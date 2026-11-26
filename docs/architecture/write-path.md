@@ -1,6 +1,7 @@
 ---
 updated: 2026-10-02
 covers: [src/housecarl-mcp/RecordWrites.cs, src/housecarl-mcp/RecordCopy.cs, src/housecarl-mcp/RecordCreates.cs,
+  src/housecarl-mcp/RecordLightFlag.cs, src/housecarl-core/LightFlag.cs,
   src/housecarl-mcp/RecordReshape.cs, src/housecarl-mcp/WriteMappers.cs, src/housecarl-mcp/InPlaceConsent.cs,
   src/housecarl-mcp/WriteSentences.cs, src/housecarl-core/WriteEngine.cs,
   src/housecarl-core/WriteVerbs.cs, src/housecarl-core/RemapEngine.cs, src/housecarl-core/ClosureCopy.cs,
@@ -335,6 +336,19 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   referencing and overriding none of its records. Listed only where the record walk did not already find it, dropped
   for a plugin whose record walk faulted, and opt-in because it costs one extra open per plugin and only a caller
   that RENAMES the set has anything to report.
+- The light flag on a houseCARL patch is set or cleared only on request, by `housecarl_esl_flag` (`LightFlag.Set`),
+  and never by default on any lane. It reaches only what `into=` reaches (a folder with the ownership marker); any other
+  plugin is refused, pointing at xEdit's file header. It opens and writes the patch the way an `into=` write does
+  (`WritePatch`, the same master re-derivation), so no FormID moves. The window is Mutagen's
+  (`RecordCompactionCompatibilityDetection.GetSmallMasterRange`): 0x800–0xFFF, or 0x000–0xFFF for a 1.71 header,
+  which is why a 1.71 patch with a master and an own id of 0x001 flags. Setting it refuses when an own id is outside
+  the window or the patch defines a worldspace; an own interior cell flags with the Engine Fixes 7.0.13 note.
+- `WritePatch` refuses a light patch whose own ids no longer fit (`LightWindowExceededException`, rendered whole by
+  `SerializeFailure`), before anything is staged, naming `esl=false`: clearing the flag keeps every id, and the next
+  write allocates from 0x1000.
+- A successful, non-dry write whose file sits in a houseCARL-owned folder, is not light, and fits, carries the offer
+  to flag it in its note (`RecordWrites.WithLightOffer`, wrapped at the service's write methods; read off the written
+  file, so a read fault drops only the line, never the write).
 - Allocation into an id window refuses LOUD when the source overflows it and never truncates; for an ESL compaction
   that is the light-master ceiling, the usable window being 0x800–0xFFF INCLUSIVE, 2048 ids.
 - A compaction is the same plugin renumbered, so `CompactBuild` deep-copies the source's whole header onto the output
@@ -491,6 +505,11 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   `CreateRecords` says it.
 
 ## Pinned by
+- `EslFlagTests` — the flag on an override-only, a 1.71-with-master id 0x001, and a new-interior-cell patch; the
+  refusals for a 1.70 id 0x001, a worldspace and a plugin no houseCARL folder holds; the resolver's own refusal kept
+  for an owned folder it cannot pick from; 2,048 ids flag, the 2,049th write refuses naming `esl=false`, the rebuild
+  keeps every id and the next write lands at 0x1000; the offer on apply, create, forward, remove and copy, and none
+  for a light patch, a dry run, an in-place write on a plugin houseCARL does not own, or a patch that does not fit.
 - `NewFileTextEncodingTests` — under English a rename of a UTF-8 Japanese or accented plugin keeps its UTF-8 bytes,
   and a merge of a UTF-8 and a Windows-1252 donor is UTF-8 throughout (Japanese plus 1252 written, not refused);
   under Japanese a rename of a UTF-8 Japanese-only or accented plugin is UTF-8, not Shift-JIS or refused; a 1252
@@ -713,7 +732,7 @@ The writes area is one class, `RecordWrites`, across `RecordWrites.cs`, `RecordC
   `CompositionRequiredException`, `LocalizedTargetUnsupportedException`), and the `patch` / `show` /
   `condition-patch` dev harnesses.
 - Tools: `housecarl_apply`, `housecarl_create`, `housecarl_remove`, `housecarl_forward`, `housecarl_copy`,
-  `housecarl_compact_plugin`, `housecarl_merge_plugins`, `housecarl_create_plugin`.
+  `housecarl_compact_plugin`, `housecarl_merge_plugins`, `housecarl_create_plugin`, `housecarl_esl_flag`.
 - `src/housecarl-core/WriteVerbs.cs` — the write-verb vocabulary, `CollectionShape`, `WriteVerbs.On` and the purpose
   filters (`HowToPlace`, `HowToPlaceOne`, `HowToPlaceOneAt`, `HowToAddress`), plus the two routes to a shape
   (`OfField`, `OfRuntimeType` / `OfElement`).
