@@ -514,7 +514,7 @@ public sealed class FieldPredicateSet
         // A scalar operand mixing the two FormID notations is refused at the same door the formid list parses through.
         if (HybridRefusal(raw, operand) is { } hybrid) return (null, hybrid);
 
-        // A bare runtime FormID operand is resolved here and carried beside the operand; one that does not resolve is refused at plan, and only where a leaf is a link.
+        // A bare runtime FormID operand is resolved here and carried beside the operand; a miss is judged at plan (LeafRefusal).
         FormKey? runtimeKey = null;
         Dictionary<string, string>? runtimeMisses = null;
         if ((op is Op.Eq or Op.Ne) && pseudo == PseudoPath.None && RuntimeFormId.TryParse(operand, out _))
@@ -1464,7 +1464,7 @@ public sealed class FieldPredicateSet
         return _classVerdicts[runtime] = ok;
     }
 
-    /// <summary>A refusal the leaves decide: a has-family or value op on a list or dict, or an enum literal no leaf's enum names.</summary>
+    /// <summary>A refusal the leaves decide: a has-family or value op on a list or dict, or an '=', '!=', 'in' or 'not in' literal no leaf in scope can hold (docs/architecture/select-and-walk.md).</summary>
     string? LeafRefusal(Predicate p, IReadOnlyList<SchemaPathWalk.Leaf> leaves)
     {
         bool count = p.PathFolds is { } pf && pf[^1] == Fold.Count;
@@ -1481,7 +1481,7 @@ public sealed class FieldPredicateSet
         var kinds = count ? new List<LeafKind> { new(Kind.Integer, "a count", 32) } : leaves.Select(KindOf).Distinct().ToList();
         if (kinds.All(k => k.Kind == Kind.Enum))
             return EnumLiteralRefusal(p, kinds.Select(k => (k.Enum!, k.Remainder)).ToList(), _typed);
-        // An unresolved runtime FormID is refused only where a leaf in scope could be the link it names.
+        // An unresolved runtime FormID is refused as one only where a link or can't-tell leaf is in scope.
         bool linkish = kinds.Any(k => k.Kind is Kind.Link or Kind.CantTell);
         foreach (var literal in p.RawMembers ?? (IReadOnlyList<string>)new[] { p.Operand })
         {
