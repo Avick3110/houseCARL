@@ -1551,7 +1551,8 @@ public sealed class FieldPredicateSet
     {
         var takes = kinds.Where(k => k.Kind is not (Kind.Any or Kind.CantTell)).Select(k => k.Kind switch
         {
-            Kind.Integer => $"as {k.Name} it takes a whole number, in decimal or as 0x hex of at most {k.Bits} bits, read as the field's bits",
+            Kind.Integer => string.Create(CultureInfo.InvariantCulture,
+                $"as {k.Name} it takes a whole number from {k.Min} to {k.Max}, compared by value, or 0x hex of at most {k.Bits} bits, read as the field's bits"),
             Kind.Float => $"as a decimal number ({k.Name}) it takes a number such as 1.5, written in decimal; 0x hex is not read on it",
             Kind.Link => "as a link it takes a FormID, 'XXXXXX:Plugin.esp' or the eight-digit runtime form" +
                          (LocalId(literal) is { } id ? $"; for this one write '{id}:<the plugin that defines it>'" : ""),
