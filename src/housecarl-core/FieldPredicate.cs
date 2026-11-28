@@ -1511,6 +1511,7 @@ public sealed class FieldPredicateSet
         else t = l.Clr;
         if (t is null) return new(Kind.CantTell);
         t = Nullable.GetUnderlyingType(t) ?? t;
+        if (SchemaPathWalk.Untyped(t)) return new(Kind.CantTell);
         if (t.IsEnum)
             // The header leaf of a record with its own MajorFlag reads in that vocabulary first, as the read decodes it.
             return l.Owner is { } o && _walk!.ClassOf(o) is { } c && ReadEngine.HeaderOwnFlags(t, c) is { } own
