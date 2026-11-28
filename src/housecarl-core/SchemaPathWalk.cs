@@ -147,8 +147,11 @@ public sealed class SchemaPathWalk
     {
         if (t is null) return default;
         var u = Nullable.GetUnderlyingType(t) ?? t;
-        return u == typeof(object) || u.Name.Contains("MemorySlice", StringComparison.Ordinal) || u == typeof(byte[]) ? default : new Leaf(null, false, u, null);
+        return Untyped(u) ? default : new Leaf(null, false, u, null);
     }
+
+    /// <summary>Whether a CLR type is one the schema cannot type a value of: <c>object</c> or raw bytes.</summary>
+    internal static bool Untyped(Type u) => u == typeof(object) || u.Name.Contains("MemorySlice", StringComparison.Ordinal) || u == typeof(byte[]);
 
     /// <summary>What a field leaf holds, as the position the next dotted step starts from.</summary>
     Pos Inner(Leaf leaf)

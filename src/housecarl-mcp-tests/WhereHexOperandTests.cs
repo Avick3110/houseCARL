@@ -221,6 +221,19 @@ public sealed class WhereHexOperandTests
     public void AnUnresolvedRuntimeFormIdWhereTheSchemaCannotTellIsRefusedAsOne() =>
         Assert.Contains("RUNTIME FormID", SchemaPlan.Of("Responses[*any].Unknown2[0] = 7F000001", "INFO"));
 
+    /// <summary>A path that ends on a raw-bytes field is can't-tell too, so an unresolved runtime FormID there is refused as one;
+    /// any other text keeps the token compare.</summary>
+    [Theory]
+    [InlineData("Responses[*any].Unknown2 = 7F000001", "INFO", "'7F000001' is a RUNTIME FormID")]
+    [InlineData("PNAM = 7F000001", "FLOR", "'7F000001' is a RUNTIME FormID")]
+    [InlineData("PNAM in [7F000001]", "FLOR", "list entry '7F000001' is a RUNTIME FormID")]
+    public void AnUnresolvedRuntimeFormIdOnARawBytesFieldIsRefusedAsOne(string clause, string type, string says)
+    {
+        Assert.Contains(says, SchemaPlan.Of(clause, type));
+        Assert.Null(SchemaPlan.Of("PNAM = 0x4", "FLOR"));
+        Assert.Null(SchemaPlan.Of("PNAM = 0102", "FLOR"));
+    }
+
     /// <summary>A condition target holds a FormID or a numeric index, so a number there is not refused as a bad link,
     /// and the schema cannot tell which it is, so a runtime FormID that does not resolve is still refused as one.</summary>
     [Fact]

@@ -39,6 +39,9 @@ public sealed class WhereHexOperandOrderTests : IDisposable
         npc.EditorID = "HcNpc";
         npc.Race.SetTo(_race);
         m.Npcs.AddNew().EditorID = "HcNpcNoRace";
+        var flora = m.Florae.AddNew();
+        flora.EditorID = "HcFlora";
+        flora.PNAM = new byte[] { 0, 0, 0, 1 };
         m.BeginWrite.ToPath(Path.Combine(_mo2.DataDir, key.FileName.String)).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
         _mo2.Profile("HcHexWorld.esm\r\n", "*HcHexWorld.esm\r\n", "");
     }
@@ -88,5 +91,14 @@ public sealed class WhereHexOperandOrderTests : IDisposable
     {
         Assert.Contains("1 match", Where("NPC_", $"Race = 00{_race.ID:X6}"));
         Assert.Contains("cannot resolve", Where("NPC_", $"Race = 7F{_race.ID:X6}"));
+    }
+
+    /// <summary>On a raw-bytes field a runtime FormID the order cannot resolve is refused as one, and one it resolves keeps the token compare.</summary>
+    [Fact]
+    public void ARawBytesFieldRefusesAnUnresolvedRuntimeFormIdAndComparesAResolvedOne()
+    {
+        Assert.Contains("cannot resolve", Where("FLOR", "PNAM = 7F000001"));
+        Assert.Contains("cannot resolve", Where("FLOR", "PNAM in [7F000001]"));
+        Assert.Contains("1 match", Where("FLOR", "PNAM = 00000001"));
     }
 }
