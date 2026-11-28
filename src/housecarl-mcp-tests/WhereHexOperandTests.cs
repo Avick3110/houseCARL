@@ -191,6 +191,14 @@ public sealed class WhereHexOperandTests
         Assert.DoesNotContain("<the plugin that defines it>", r);
     }
 
+    /// <summary>A six-character literal that reads as hex gets the plugin form only as the way to write it if it is a local id.</summary>
+    [Theory]
+    [InlineData("Race = Face01", "NPC_", "Face01", "FACE01")]
+    [InlineData("Keywords[*any] = Dec001", "WEAP", "Dec001", "DEC001")]
+    [InlineData("Race = 123456", "NPC_", "123456", "123456")]
+    public void AHexLookingWordOnALinkIsNotCalledALocalId(string clause, string type, string literal, string id) =>
+        Assert.Contains($"if '{literal}' is a local id, write '{id}:<the plugin that defines it>'", SchemaPlan.Of(clause, type));
+
     [Fact]
     public void ABareIdOnAFormKeyValueIsRefusedLikeALink() =>
         Assert.Contains("write '013F44:<the plugin that defines it>'", SchemaPlan.Of("FormKey = 013F44", "WEAP"));
