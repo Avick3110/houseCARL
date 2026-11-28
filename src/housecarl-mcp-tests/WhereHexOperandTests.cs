@@ -194,6 +194,7 @@ public sealed class WhereHexOperandTests
     [InlineData("Factions[*any].Rank = 0x100", "NPC_", "at most 8 bits")]
     [InlineData("MajorRecordFlagsRaw = 0x100000000", "STAT", "at most 32 bits")]
     [InlineData("MajorRecordFlagsRaw = -0x4", "STAT", "as an integer (int)")]
+    [InlineData("MajorRecordFlagsRaw in [4, 0x100000000]", "STAT", "'0x100000000' is no value")]
     public void HexWiderThanTheFieldOrSignedIsRefused(string clause, string type, string says) =>
         Assert.Contains(says, SchemaPlan.Of(clause, type));
 
