@@ -208,6 +208,11 @@ public sealed class WhereHexOperandTests
     public void ADecimalNoIntegerLeafCanHoldIsRefused(string clause, string type) =>
         Assert.Contains("is no value", SchemaPlan.Of(clause, type));
 
+    [Fact]
+    public void TheIntegerRefusalNamesTheRangeAndSaysOnlyHexIsBits() =>
+        Assert.Contains("as an integer (int) it takes a whole number from -2147483648 to 2147483647, compared by value, or 0x hex of at most 32 bits",
+                        SchemaPlan.Of("MajorRecordFlagsRaw = 1.5", "STAT"));
+
     /// <summary>Pins unchanged behaviour: a whole decimal in range, in any notation, still compares by value.</summary>
     [Fact]
     public void AWholeDecimalInRangeStillComparesByValue()
