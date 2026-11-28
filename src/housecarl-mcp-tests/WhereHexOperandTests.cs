@@ -121,13 +121,17 @@ public sealed class WhereHexOperandTests
     {
         Assert.Equal(Keys(_npcOne.FormKey), Run(new[] { _npcOne, _npcMinus }, "Factions[*any].Rank = 0x1"));
         Assert.Equal(Keys(_npcMinus.FormKey), Run(new[] { _npcOne, _npcMinus }, "Factions[*any].Rank = 0xFF"));
+        Assert.Null(SchemaPlan.Of("Factions[*any].Rank = 0xFF", "NPC_"));
     }
 
     [Theory]
     [InlineData("0xA")]
     [InlineData("0xa")]
-    public void HexOnAnUnsignedFieldIsItsNumber(string hex) =>
+    public void HexOnAnUnsignedFieldIsItsNumber(string hex)
+    {
         Assert.Equal(Keys(_miscTen.FormKey), Run(new[] { _miscTen, _miscHexName }, $"Value = {hex}"));
+        Assert.Null(SchemaPlan.Of($"Value = {hex}", "MISC"));
+    }
 
     [Fact]
     public void HexOnACountIsTheCount()
