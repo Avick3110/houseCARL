@@ -197,6 +197,27 @@ public sealed class WhereHexOperandTests
     public void HexWiderThanTheFieldOrSignedIsRefused(string clause, string type, string says) =>
         Assert.Contains(says, SchemaPlan.Of(clause, type));
 
+    /// <summary>Aaron's pick (A1): a decimal no integer leaf can hold (a fraction, NaN, or past the field's range) is refused.</summary>
+    [Theory]
+    [InlineData("Value = 1.5", "MISC")]
+    [InlineData("Value = NaN", "MISC")]
+    [InlineData("Value = Infinity", "MISC")]
+    [InlineData("Value = -1", "MISC")]
+    [InlineData("Rank = 300", "ECZN")]
+    [InlineData("MajorRecordFlagsRaw = 2147484672", "REFR")]
+    public void ADecimalNoIntegerLeafCanHoldIsRefused(string clause, string type) =>
+        Assert.Contains("is no value", SchemaPlan.Of(clause, type));
+
+    /// <summary>Pins unchanged behaviour: a whole decimal in range, in any notation, still compares by value.</summary>
+    [Fact]
+    public void AWholeDecimalInRangeStillComparesByValue()
+    {
+        foreach (var (clause, type) in new[] { ("Value = 10.0", "MISC"), ("Value = 1e1", "MISC"), ("Rank = 255", "ECZN"),
+                                              ("MajorRecordFlagsRaw = -2147482624", "REFR"), ("MajorRecordFlagsRaw = 2147483647", "REFR") })
+            Assert.Null(SchemaPlan.Of(clause, type));
+        Assert.Equal(Keys(_miscTen.FormKey), Run(new[] { _miscTen, _miscFourName }, "Value = 1e1"));
+    }
+
     /// <summary>A runtime FormID that does not resolve is refused only where a leaf could be the link it names; on an
     /// integer field an eight-digit literal is a number (this plan has no load order, so every runtime literal misses).</summary>
     [Fact]
