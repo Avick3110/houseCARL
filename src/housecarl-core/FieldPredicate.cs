@@ -1495,8 +1495,12 @@ public sealed class FieldPredicateSet
     /// <summary>What an '=', '!=', 'in' or 'not in' literal must be to equal a leaf.</summary>
     enum Kind { Any, CantTell, Integer, Float, Link, Enum }
 
-    /// <summary>One leaf's kind as the schema gives it: an integer's name for the refusal and its width, an enum and the header vocabulary it reads first.</summary>
-    readonly record struct LeafKind(Kind Kind, string? Name = null, int Bits = 0, Type? Enum = null, Type? Remainder = null);
+    /// <summary>One leaf's kind as the schema gives it: an integer's name for the refusal, its width and sign, an enum and the header vocabulary it reads first.</summary>
+    readonly record struct LeafKind(Kind Kind, string? Name = null, int Bits = 0, Type? Enum = null, Type? Remainder = null, bool Signed = false)
+    {
+        public Int128 Min => Signed ? -(Int128.One << (Bits - 1)) : Int128.Zero;
+        public Int128 Max => (Int128.One << (Signed ? Bits - 1 : Bits)) - 1;
+    }
 
     /// <summary>The kind of one leaf the path can end on; a leaf the schema cannot type is can't-tell, a string, bool or other value takes any text.</summary>
     LeafKind KindOf(SchemaPathWalk.Leaf l)
@@ -1521,10 +1525,10 @@ public sealed class FieldPredicateSet
         if (t == typeof(float) || t == typeof(double)) return new(Kind.Float, t == typeof(float) ? "float" : "double");
         return Type.GetTypeCode(t) switch
         {
-            TypeCode.Byte => new(Kind.Integer, "an integer (byte)", 8), TypeCode.SByte => new(Kind.Integer, "an integer (sbyte)", 8),
-            TypeCode.Int16 => new(Kind.Integer, "an integer (short)", 16), TypeCode.UInt16 => new(Kind.Integer, "an integer (ushort)", 16),
-            TypeCode.Int32 => new(Kind.Integer, "an integer (int)", 32), TypeCode.UInt32 => new(Kind.Integer, "an integer (uint)", 32),
-            TypeCode.Int64 => new(Kind.Integer, "an integer (long)", 64), TypeCode.UInt64 => new(Kind.Integer, "an integer (ulong)", 64),
+            TypeCode.Byte => new(Kind.Integer, "an integer (byte)", 8), TypeCode.SByte => new(Kind.Integer, "an integer (sbyte)", 8, Signed: true),
+            TypeCode.Int16 => new(Kind.Integer, "an integer (short)", 16, Signed: true), TypeCode.UInt16 => new(Kind.Integer, "an integer (ushort)", 16),
+            TypeCode.Int32 => new(Kind.Integer, "an integer (int)", 32, Signed: true), TypeCode.UInt32 => new(Kind.Integer, "an integer (uint)", 32),
+            TypeCode.Int64 => new(Kind.Integer, "an integer (long)", 64, Signed: true), TypeCode.UInt64 => new(Kind.Integer, "an integer (ulong)", 64),
             _ => new(Kind.Any),
         };
     }
@@ -1534,8 +1538,9 @@ public sealed class FieldPredicateSet
     {
         Kind.Any => true,
         Kind.CantTell => !unresolved,
-        // A decimal number as today; 0x hex is the field's bits, so it may not be wider than the field.
-        Kind.Integer => TryNum(literal, out _) || (TryHex(literal, out var b) && (k.Bits == 64 || b >> k.Bits == 0)),
+        // A whole decimal in the field's range, compared by value as today; 0x hex is the field's bits, so it may not be wider than the field.
+        Kind.Integer => TryNum(literal, out var d) ? Math.Floor(d) == d && d >= (double)k.Min && d <= (double)k.Max
+                      : TryHex(literal, out var b) && (k.Bits == 64 || b >> k.Bits == 0),
         Kind.Float => TryNum(literal, out _),
         Kind.Link => (!unresolved && RuntimeFormId.TryParse(literal, out _)) || TryFormKey(literal, out _),
         _ => EnumLiteralFits(literal, k.Enum!, k.Remainder),
