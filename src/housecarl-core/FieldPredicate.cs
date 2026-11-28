@@ -825,9 +825,7 @@ public sealed class FieldPredicateSet
         var fold = p.PathFolds![q];
         // A count asks how MANY, so it never builds an element; it is an integer leaf, bits and all.
         if (fold == Fold.Count)
-        {
             return DecideLeaf(p, ReadEngine.LeafRead.Integer(Count(coll)));
-        }
         var elems = Materialise(coll);
         return FoldOver(p, elems, fold,
                         e => q + 1 >= segs.Length ? DecideLeaf(p, ReadEngine.EmitToken(e, e.GetType(), parent!))
