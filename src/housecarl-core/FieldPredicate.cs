@@ -1554,11 +1554,13 @@ public sealed class FieldPredicateSet
         return $"predicate '{p.Text}': '{literal}' is no value '{p.FullPath}' can hold, so the test means nothing: {string.Join("; or ", takes)}.";
     }
 
-    /// <summary>A literal of at most six hex digits, optionally 0x-led, as the six-digit id of a plugin-qualified FormID; null otherwise.</summary>
+    /// <summary>A literal written as a local id (0x-led hex of at most six digits, or six hex digits with a digit among them) as its six-digit form; null for a word or a short number.</summary>
     static string? LocalId(string literal)
     {
         var s = literal.Trim();
-        if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) s = s[2..];
+        bool hex = s.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
+        if (hex) s = s[2..];
+        else if (s.Length != 6 || !s.Any(char.IsAsciiDigit)) return null;
         return s.Length is > 0 and <= 6 && uint.TryParse(s, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var v)
             ? v.ToString("X6", CultureInfo.InvariantCulture) : null;
     }
