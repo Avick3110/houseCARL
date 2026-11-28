@@ -136,6 +136,10 @@ public sealed class WhereHexOperandTests
         Assert.Null(SchemaPlan.Of("Keywords[*count] = 0x2", "WEAP"));
     }
 
+    [Fact]
+    public void AWordOnACountIsRefusedAsACount() =>
+        Assert.Contains("as a count it takes a whole number", SchemaPlan.Of("Keywords[*count] = foo", "WEAP"));
+
     /// <summary>Pins unchanged behaviour: decimal compares as before.</summary>
     [Fact]
     public void DecimalStillComparesAsBefore()
