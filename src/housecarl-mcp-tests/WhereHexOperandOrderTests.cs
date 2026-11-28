@@ -48,6 +48,9 @@ public sealed class WhereHexOperandOrderTests : IDisposable
 
     public void Dispose() => _mo2.Delete();
 
+    /// <summary>The call reports exactly <paramref name="n"/> matches ("1 match" is not read out of "11 matches").</summary>
+    static void Count(int n, string text) => Assert.Matches($@"(?<!\d){n} match", text);
+
     string Where(string type, string clause, string format = "text")
     {
         using var svc = _mo2.Open();
@@ -58,38 +61,38 @@ public sealed class WhereHexOperandOrderTests : IDisposable
     [Fact]
     public void AnEightDigitHexWhoseIndexIsEmptyIsTheFieldsBits()
     {
-        Assert.Contains("1 match", Where("STAT", "MajorRecordFlagsRaw = 0x80000400"));
-        Assert.Contains("1 match", Where("STAT", "MajorRecordFlagsRaw in [0x80000400]"));
+        Count(1, Where("STAT", "MajorRecordFlagsRaw = 0x80000400"));
+        Count(1, Where("STAT", "MajorRecordFlagsRaw in [0x80000400]"));
     }
 
     [Fact]
     public void AnEightDigitHexWhoseIndexResolvesIsStillTheNumber() =>
-        Assert.Contains("2 match", Where("STAT", "MajorRecordFlagsRaw = 0x00000004"));
+        Count(2, Where("STAT", "MajorRecordFlagsRaw = 0x00000004"));
 
     [Fact]
     public void AnEightDigitDecimalOnAnIntegerFieldIsANumber()
     {
         var r = Where("MISC", "Value = 90000000");
-        Assert.Contains("1 match", r);
+        Count(1, r);
         Assert.DoesNotContain("RUNTIME FormID", r);
     }
 
     [Fact]
     public void TextAndJsonAgree()
     {
-        Assert.Contains("2 match", Where("STAT", "MajorRecordFlagsRaw = 0x4"));
+        Count(2, Where("STAT", "MajorRecordFlagsRaw = 0x4"));
         using var doc = JsonDocument.Parse(Where("STAT", "MajorRecordFlagsRaw = 0x4", "json"));
         Assert.Equal(2, doc.RootElement.GetProperty("total").GetInt32());
     }
 
     [Fact]
     public void ALinkStepReadsHexOnTheTargetsIntegerField() =>
-        Assert.Contains("1 match", Where("NPC_", "Race->MajorRecordFlagsRaw = 0x0"));
+        Count(1, Where("NPC_", "Race->MajorRecordFlagsRaw = 0x0"));
 
     [Fact]
     public void ARuntimeFormIdOnALinkStillResolves()
     {
-        Assert.Contains("1 match", Where("NPC_", $"Race = 00{_race.ID:X6}"));
+        Count(1, Where("NPC_", $"Race = 00{_race.ID:X6}"));
         Assert.Contains("cannot resolve", Where("NPC_", $"Race = 7F{_race.ID:X6}"));
     }
 
@@ -99,6 +102,6 @@ public sealed class WhereHexOperandOrderTests : IDisposable
     {
         Assert.Contains("cannot resolve", Where("FLOR", "PNAM = 7F000001"));
         Assert.Contains("cannot resolve", Where("FLOR", "PNAM in [7F000001]"));
-        Assert.Contains("1 match", Where("FLOR", "PNAM = 00000001"));
+        Count(1, Where("FLOR", "PNAM = 00000001"));
     }
 }
