@@ -202,6 +202,11 @@ public sealed class WhereHexOperandTests
     public void HexWiderThanTheFieldOrSignedIsRefused(string clause, string type, string says) =>
         Assert.Contains(says, SchemaPlan.Of(clause, type));
 
+    [Theory]
+    [InlineData("Data.Unknown4 = 0x1")]
+    [InlineData("Data.Unknown4 = 0xFFFFFFFFFFFFFFFF")]
+    public void AnySixtyFourBitHexFitsALongField(string clause) => Assert.Null(SchemaPlan.Of(clause, "WEAP"));
+
     /// <summary>Aaron's pick (A1): a decimal no integer leaf can hold (a fraction, NaN, or past the field's range) is refused.</summary>
     [Theory]
     [InlineData("Value = 1.5", "MISC")]
