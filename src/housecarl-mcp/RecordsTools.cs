@@ -118,7 +118,8 @@ public static partial class RecordsTools
          "a leading 0x, resolved against the current load order; the response names the plugin it resolved to " +
          "and prints each record's runtime FormID beside its own. It is taken wherever a parameter holds only " +
          "FormIDs (formids=, references=, walk seeds, a where= 'formid in [...]' list), and by a where= '=', '!=', 'in' " +
-         "or 'not in' operand on a link field, a condition target or a raw-bytes field. " +
+         "or 'not in' operand on a link field or condition target (as that form) or raw bytes (as hex text); " +
+         "an unresolved one is refused there, on an Object leaf (condition Parameter1/2) and a step below either. " +
          "Every " +
          "list-valued parameter is set-valued (one item is a set of one), and formids=/references= accept one " +
          "\"@<absolute path>\" element to read the list from a file, including a spilled result artifact from an " +
