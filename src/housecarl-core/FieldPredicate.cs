@@ -1553,7 +1553,7 @@ public sealed class FieldPredicateSet
                 $"as {k.Name} it takes a whole number from {k.Min} to {k.Max}, compared by value, or 0x hex of at most {k.Bits} bits, read as the field's bits"),
             Kind.Float => $"as a decimal number ({k.Name}) it takes a number such as 1.5, written in decimal; 0x hex is not read on it",
             Kind.Link => "as a link it takes a FormID, 'XXXXXX:Plugin.esp' or the eight-digit runtime form" +
-                         (LocalId(literal) is { } id ? $"; for this one write '{id}:<the plugin that defines it>'" : ""),
+                         (LocalId(literal) is { } id ? $"; if '{literal}' is a local id, write '{id}:<the plugin that defines it>'" : ""),
             _ => $"as the {(k.Enum!.DeclaringType is { } d ? $"{d.Name}.{k.Enum.Name}" : k.Enum.Name)} enum it takes one of its names or a whole number",
         }).Distinct();
         return $"predicate '{p.Text}': '{literal}' is no value '{p.FullPath}' can hold, so the test means nothing: {string.Join("; or ", takes)}.";
