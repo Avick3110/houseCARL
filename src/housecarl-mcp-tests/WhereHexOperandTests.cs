@@ -171,6 +171,18 @@ public sealed class WhereHexOperandTests
         Assert.Contains("write '013F44:<the plugin that defines it>'", r);
     }
 
+    /// <summary>A word made of hex letters or a short number is still refused, but no FormID is built out of it.</summary>
+    [Theory]
+    [InlineData("Race = Face", "NPC_")]
+    [InlineData("Keywords[*any] = Bad", "WEAP")]
+    [InlineData("Race = 12", "NPC_")]
+    public void AWordOrAShortNumberOnALinkIsRefusedWithNoIdMadeFromIt(string clause, string type)
+    {
+        var r = SchemaPlan.Of(clause, type);
+        Assert.Contains("'XXXXXX:Plugin.esp'", r);
+        Assert.DoesNotContain("<the plugin that defines it>", r);
+    }
+
     [Fact]
     public void ABareIdOnAFormKeyValueIsRefusedLikeALink() =>
         Assert.Contains("write '013F44:<the plugin that defines it>'", SchemaPlan.Of("FormKey = 013F44", "WEAP"));
