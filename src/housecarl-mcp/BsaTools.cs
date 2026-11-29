@@ -254,13 +254,13 @@ public static class BsaTools
         return ToolAnswer.Served(PackReport(r, name, archive, fmtFlag, compress, rf.CreatedFresh, rf.Standing.State));
     });
 
-    /// <summary>The plugin basenames the game auto-loads an archive of this stem under, as ArchiveDiscovery binds them.</summary>
+    /// <summary>The plugin basenames that load an archive of this stem, as ArchiveDiscovery binds them.</summary>
     static string LoadingPluginNames(string stem)
     {
         const string textures = " - Textures";
         return stem.EndsWith(textures, StringComparison.OrdinalIgnoreCase) && stem.Length > textures.Length
-            ? $"'{stem[..^textures.Length]}' or '{stem}' (.esp, .esm or .esl), the only names it auto-loads under"
-            : $"'{stem}' (.esp, .esm or .esl), the only name it auto-loads under";
+            ? $"'{stem[..^textures.Length]}' or '{stem}' (.esp, .esm or .esl)"
+            : $"'{stem}' (.esp, .esm or .esl)";
     }
 
     /// <summary>The success message for a repack: how many files the archive holds, where it landed, and any root-level files BSArch dropped. <paramref name="state"/> is the folder's modlist.txt standing, read only for an into= folder; both are required so a call site cannot drop them.</summary>

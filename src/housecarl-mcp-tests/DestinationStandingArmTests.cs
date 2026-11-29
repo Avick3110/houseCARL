@@ -103,14 +103,15 @@ public sealed class DestinationStandingArmTests
         Assert.Contains("(an existing houseCARL mod folder — " + step + ".)", text);
     }
 
-    // The game auto-loads an archive only under an active plugin's basename, so an enabled folder alone does not load it.
+    // An enabled folder alone does not load an archive; a plugin of its name does, and so does the game INI's archive list, so the answer claims no exclusivity.
     [Fact]
-    public void ARepackIntoAnEnabledFolderSaysTheArchiveLoadsOnlyBesideAPluginOfItsName()
+    public void ARepackIntoAnEnabledFolderSaysAPluginOfItsNameLoadsTheArchive()
     {
         var r = new BsaPackResult(true, 3, 3, Array.Empty<string>(), "", null, null);
         var text = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, freshFolder: false, ModFolderState.Enabled);
-        Assert.Contains("loads the archive if an active plugin is named 'Test' (.esp, .esm or .esl), the only name it auto-loads under", text);
+        Assert.Contains("loads the archive if an active plugin is named 'Test' (.esp, .esm or .esl).)", text);
         Assert.DoesNotContain("the game reads the archive", text);
+        Assert.DoesNotContain("only", text);
     }
 
     // ArchiveDiscovery binds "X - Textures.bsa" to plugin X as well as to a plugin of its own full stem.
@@ -119,7 +120,8 @@ public sealed class DestinationStandingArmTests
     {
         var r = new BsaPackResult(true, 3, 3, Array.Empty<string>(), "", null, null);
         var text = BsaTools.PackReport(r, "Foo - Textures.bsa", @"C:\mods\Foo - Textures.bsa", "-sse", compress: false, freshFolder: false, ModFolderState.Enabled);
-        Assert.Contains("loads the archive if an active plugin is named 'Foo' or 'Foo - Textures' (.esp, .esm or .esl), the only names it auto-loads under", text);
+        Assert.Contains("loads the archive if an active plugin is named 'Foo' or 'Foo - Textures' (.esp, .esm or .esl).)", text);
+        Assert.DoesNotContain("only", text);
     }
 }
 
