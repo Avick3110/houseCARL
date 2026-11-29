@@ -146,9 +146,13 @@ path walk, and containment comes off Mutagen's context walk.
   a content filter, but its EditorID, its winner resolution and its containing record are real facts,
   which is what keeps a patch-deleted placed reference in the results of
   `where=["*parent.EditorID = SomeCell"]`, the crash-log lookup that step exists for.
-- The near-miss hint fires only on a zero-row scan whose predicate set is nothing but one exact,
-  un-negated `editorid =` term read on the candidate itself. With a second term ANDed in the zero has
+- The near-miss hint fires only on a zero-row scan whose predicate set is nothing but un-negated
+  `editorid` `=`, `startswith`, `contains` or `in` terms read on the candidate itself, on the winner lane
+  and on a `plugins=` scope with the default `where_source=`. With any other term ANDed in the zero has
   another candidate cause, so the hint would assert one it has not established.
+- A scan row's EditorID is the copy `where=` judged (`CrossQueryOutcome.Named`), whichever pole
+  `fields_source=` / `where_source=` displays; the fields, a projected `EditorID` among them, are the
+  display pole's. Summary rows already carry the judged copy; a `source=` pole names the pole's copy.
 - An operand or list entry that mixes the two FormID notations is refused at parse; a bare runtime
   FormID is resolved through the call's own FormID door, so it compares as the record it addresses.
 - A leading `not` flips a string operator's verdict only where that verdict is DEFINITE, so a

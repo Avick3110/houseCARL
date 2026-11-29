@@ -115,6 +115,11 @@ public sealed record CrossQueryOutcome(
     /// <summary>The scan's pinned resolver and view, so the render's per-match fills read off the same build the scan matched. Never serialized.</summary>
     internal LoadOrderService.ViewPin? Pin { get; init; }
 
+    /// <summary>Row <paramref name="i"/>'s body as read for display, named by the copy where= judged: the EditorID
+    /// is the scan's, the fields the display pole's.</summary>
+    internal ReadOutcome Named(int i, ReadOutcome o) =>
+        o.Record is { } r && Prefilled is { } pre && i < pre.Count ? o with { Record = r with { EditorId = pre[i].EditorId } } : o;
+
     public static CrossQueryOutcome Fail(string error) => new(Array.Empty<FormKey>(), null, 0, false, error);
 }
 

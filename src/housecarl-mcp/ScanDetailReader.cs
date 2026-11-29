@@ -43,7 +43,7 @@ internal sealed class ScanDetailReader : IDisposable
     /// <summary>One link-resolution cache for the whole render, so a target recurring across rows resolves once.</summary>
     internal RecordReads.LinkMemo? LinkMemo => _linkMemo;
 
-    /// <summary>Read row <paramref name="i"/> of the scan's key list.</summary>
+    /// <summary>Read row <paramref name="i"/> of the scan's key list, named by the copy where= judged.</summary>
     internal ReadOutcome Row(int i)
     {
         _ct.ThrowIfCancellationRequested();
@@ -53,8 +53,8 @@ internal sealed class ScanDetailReader : IDisposable
         if (_named is not null) return _named[i - _chunkStart];
         var body = _chunk?.Body(fk);   // the plugin is walked here, on the first row of the chunk that wants it
         Interlocked.Increment(ref _svc.Counters.ScanRowReads);
-        return _svc.ResolveReadOn(_q, fk, plugin, _fields, false, _depth, _resolveNames, _linkMemo,
-                                  _containerHint, _depths, _session, body, heldParent: _chunk is null ? null : _chunk.Parent, lineBudget: _lineBudget);
+        return _q.Named(i, _svc.ResolveReadOn(_q, fk, plugin, _fields, false, _depth, _resolveNames, _linkMemo,
+                                  _containerHint, _depths, _session, body, heldParent: _chunk is null ? null : _chunk.Parent, lineBudget: _lineBudget));
     }
 
     /// <summary>The plugin whose body this row displays: the scan's own per-match source, or the winner when the
@@ -84,8 +84,8 @@ internal sealed class ScanDetailReader : IDisposable
         {
             _ct.ThrowIfCancellationRequested();
             Interlocked.Increment(ref _svc.Counters.ScanRowReads);
-            rows.Add(_svc.ResolveReadOn(_q, _q.Keys[r], SourceAt(r), _fields, false, _depth, false, null,
-                                        _containerHint, _depths, _session, _chunk!.Body(_q.Keys[r]), heldParent: _chunk.Parent, lineBudget: _lineBudget));
+            rows.Add(_q.Named(r, _svc.ResolveReadOn(_q, _q.Keys[r], SourceAt(r), _fields, false, _depth, false, null,
+                                        _containerHint, _depths, _session, _chunk!.Body(_q.Keys[r]), heldParent: _chunk.Parent, lineBudget: _lineBudget)));
         }
         RecordReads.NameLinks(rows, _view!.Value, _session!, _linkMemo!, _ct);
         return rows;

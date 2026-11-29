@@ -312,11 +312,31 @@ public sealed class FieldPredicateSet
     /// <summary>Candidate bodies tested so far — the denominator the accounting reports against.</summary>
     public long Scanned => _scanned;
 
-    /// <summary>The EditorID this set asks for when it is nothing but an exact, un-negated <c>editorid = &lt;name&gt;</c> term on the candidate itself.</summary>
-    public string? ExactEditorId =>
-        _predicates.Count == 1
-        && _predicates[0] is { Pseudo: PseudoPath.EditorId, Op: Op.Eq, Negate: false, LinkPath: null, ParentHops: 0 } only
-            ? only.Operand : null;
+    /// <summary>This set as a test on one EditorID, when every term is an un-negated <c>editorid</c> =, startswith,
+    /// contains or in on the candidate itself; null when any term reads anything else.</summary>
+    public Func<string?, bool>? EditorIdTest =>
+        _predicates.All(p => p is { Pseudo: PseudoPath.EditorId, Op: Op.Eq or Op.StartsWith or Op.Contains or Op.In,
+                                    Negate: false, LinkPath: null, ParentHops: 0 })
+            ? eid => _predicates.All(p => EidHolds(p, eid, out _)) : null;
+
+    /// <summary>One <c>editorid</c> term on one EditorID; <paramref name="at"/> is an 'in' member's list position.</summary>
+    static bool EidHolds(Predicate p, string? eid, out int at)
+    {
+        at = 0;
+        // A null EditorID is a definite verdict either way, but the polarity must be right per op.
+        bool ok = p.Op switch
+        {
+            Op.Eq => eid is not null && string.Equals(eid, p.Operand, StringComparison.OrdinalIgnoreCase),
+            Op.Ne => eid is null || !string.Equals(eid, p.Operand, StringComparison.OrdinalIgnoreCase),
+            Op.Contains => eid is not null && eid.Contains(p.Operand, StringComparison.OrdinalIgnoreCase),
+            Op.StartsWith => eid is not null && eid.StartsWith(p.Operand, StringComparison.OrdinalIgnoreCase),
+            Op.In => eid is not null && p.EidIndex!.TryGetValue(eid, out at),
+            Op.NotIn => eid is null || !p.EidIndex!.ContainsKey(eid),
+            _ => false,
+        };
+        // A leading 'not' flips the string op's verdict, putting a record with no EditorID on the matching side.
+        return p.Negate ? !ok : ok;
+    }
 
     // PARSE — "<path> <op> <value>", longest-match the operator.
 
@@ -783,20 +803,7 @@ public sealed class FieldPredicateSet
                 bool present = !string.IsNullOrEmpty(eid);
                 return (p.Op == Op.Exists ? present : !present, EvalKind.Definite);
             }
-            // A null EditorID is a definite verdict either way, but the polarity must be right per op.
-            int at = 0;
-            bool ok = p.Op switch
-            {
-                Op.Eq => eid is not null && string.Equals(eid, p.Operand, StringComparison.OrdinalIgnoreCase),
-                Op.Ne => eid is null || !string.Equals(eid, p.Operand, StringComparison.OrdinalIgnoreCase),
-                Op.Contains => eid is not null && eid.Contains(p.Operand, StringComparison.OrdinalIgnoreCase),
-                Op.StartsWith => eid is not null && eid.StartsWith(p.Operand, StringComparison.OrdinalIgnoreCase),
-                Op.In => eid is not null && p.EidIndex!.TryGetValue(eid, out at),
-                Op.NotIn => eid is null || !p.EidIndex!.ContainsKey(eid),
-                _ => false,
-            };
-            // A leading 'not' flips the string op's verdict, putting a record with no EditorID on the matching side.
-            if (p.Negate) ok = !ok;
+            bool ok = EidHolds(p, eid, out int at);
             if (ok && _mark && _eidHits[_evalIndex] is { } eidHits) eidHits[at] = true;
             return (ok, EvalKind.Definite);
         }

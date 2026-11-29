@@ -52,6 +52,23 @@ public sealed class RecordsArtifactScopedNoteTests : ArtifactTestBase, IClassFix
         Assert.Contains(InlineNote("winner"), ManifestOf(art).Notes!);
     }
 
+    /// <summary>The artifact row is named by the copy where= judged, as the inline rows are (#1470).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // a named whole pass reads a chunk at a time
+    public void ToFile_ASplitScanRowIsNamedByTheScopedCopy_TheFieldsAreTheWinners(bool resolveNames)
+    {
+        var art = Art($"scoped-identity-{resolveNames}.jsonl");
+        RecordsTools.Records(Svc, types: new[] { "ARMO" }, plugins: Master,
+                             where: new[] { $"editorid = {RecordsWorld.RenamedArmorOldEid}" },
+                             project: new RecordsTools.RecordsProject { form = "fields", fields = new[] { "EditorID" }, resolve_names = resolveNames },
+                             fields_source: "winner", to_file: art);
+
+        var row = Je(File.ReadAllLines(art).Single(l => l.Contains(Fid(W.RenamedArmor), StringComparison.Ordinal)));
+        Assert.Equal(RecordsWorld.RenamedArmorOldEid, row.GetProperty("editorid").GetString());
+        Assert.Contains(RecordsWorld.RenamedArmorNewEid, row.ToString());
+    }
+
     /// <summary>No scoped bodies, no note: an unscoped scan reads the winner, and a sentence saying otherwise would
     /// be a warning about something that did not happen.</summary>
     [Fact]

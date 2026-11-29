@@ -686,14 +686,25 @@ internal sealed partial class RecordReads
                        + string.Join("; ", unreadablePlugins.Select(u => u.Message));
             scanNote = scanNote is null ? gap : scanNote + " " + gap;
         }
-        // A legal editorid= that matched nothing on the WINNER lane: the name may be carried by a losing copy the
-        // winner renames, which a bare "0 matches" cannot say.
-        bool nearMissShape = total == 0 && groups is null && !hasPlugins && !hasFormidSet && !conflictsOnly
+        // A where= of nothing but EditorID terms that matched nothing: the name may be carried by a copy the scan did
+        // not judge (a losing copy on the winner lane, the winner on the scoped lane), which a bare "0 matches"
+        // cannot say.
+        bool nearMissShape = total == 0 && groups is null && !hasFormidSet && !conflictsOnly
                              && refSet is null && refNone is null && string.IsNullOrEmpty(editoridContains)
-                             && types is { Count: > 0 };
-        if (nearMissShape && predicate?.ExactEditorId is { } wantedEid
-            && EditorIdNearMiss.Sentence(resolver, view, types, wantedEid, ct) is { } nearMiss)
+                             && (hasPlugins ? !whereWinnerActive : types is { Count: > 0 });
+        if (nearMissShape && predicate?.EditorIdTest is { } passes
+            && (hasPlugins
+                    ? EditorIdNearMiss.ScopedSentence(resolver, view, ScopedCandidates(), passes, ct)
+                    : EditorIdNearMiss.Sentence(resolver, view, types, passes, ct)) is { } nearMiss)
             scanNote = scanNote is null ? nearMiss : scanNote + " " + nearMiss;
+        // The scoped scan's own rows, once each, as it streamed them.
+        IEnumerable<(FormKey, string?, string)> ScopedCandidates()
+        {
+            var once = new HashSet<FormKey>();
+            return UntilFault(view.RecordsIn(plugins!, types))
+                .Where(x => once.Add(x.fk) && !(definedIn && !scopedModKeys!.Contains(x.fk.ModKey)))
+                .Select(x => (x.fk, x.body.EditorID, x.source));
+        }
         // The scope's own gap leads: it says which of the plugins the caller named are not in this answer at all.
         if (scopeMissingNote is not null)
             scanNote = scanNote is null ? scopeMissingNote : scopeMissingNote + " " + scanNote;
