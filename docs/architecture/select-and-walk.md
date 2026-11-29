@@ -217,10 +217,13 @@ path walk, and containment comes off Mutagen's context walk.
   a member only a lower scoped copy carries, a FormID named as typed; `UnmatchedMembersJudgementTests`,
   `UnmatchedMembersUnreadableTests`, `UnmatchedMembersDegradedOrderTests` and `UnmatchedMembersOffOrderTests`
   the deleted, unscannable, unreadable, load-failure, `where_source=winner` and off-order cases.
-- `WhereNearMissTests.ASecondPredicateGetsNoSentence_TheZeroHasAnotherCandidateCause` and
-  `AContainsTermGetsNoSentence_TheHintIsForTheExactSpellingOnly` — the near-miss hint's sole-term
-  rule. They assert the rendered sentence, so they pin that bullet and not `ExactEditorId` itself,
-  which no test names.
+- `WhereNearMissTests.AWidenedEditorIdTermNamesTheLosingCopyAndTheWinnersOwnEditorId`,
+  `ASecondPredicateGetsNoSentence_TheZeroHasAnotherCandidateCause` and
+  `ANegatedEditorIdTermGetsNoSentence_ItIsNotANameToLookFor` — the near-miss hint's EditorID-only rule:
+  every term an un-negated `editorid` `=`, `startswith`, `contains` or `in` on the candidate
+  (`FieldPredicateSet.EditorIdTest`), with no formid set, `conflicts_only`, `references=` or
+  `editorid_contains`, and `types=` or a `plugins=` scope. They assert the rendered sentence, so they pin
+  that bullet and not `EditorIdTest` itself.
 - `ValuePredicateTests` — the by-construction extraction through `ReadEngine.ReadLeaf`, over records built in memory: each operator's matched set against a
   brute-force set from the records' known values.
 - `GenderedArmAccountingTests` / `AbsentStepAccountingTests` — the #1071 bullet: a missing gendered arm,
