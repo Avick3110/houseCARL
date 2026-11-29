@@ -622,16 +622,18 @@ internal sealed partial class RecordReads
                         }
                         else if (total > offset && keys.Count < limit)            // in-hand body → fill the summary for free; offset= skips the first N matches, and total already counts this one
                         {
-                            keys.Add(fk);
-                            sources.Add(source);                                  // the scoped plugin's display body; null means the winner. where_source=winner keeps the scoped source so "match on winner, show origin" works.
-                            matched?.Add(hitTargets is not null ? string.Join(", ", hitTargets) : null);   // parallel to keys, multi-target only
                             // The winner comes off the SAME view the scan runs on; type, editorid and name come
                             // from the body that MATCHED.
                             var rowWinner = view.ResolveWinner(fk)?.WinnerPlugin;
                             // A scoped body that is not the winner's owes no shared-EditorID note, so it carries no pin.
                             bool winnerBody = source is null || string.Equals(source, rowWinner, StringComparison.OrdinalIgnoreCase);
-                            prefilled!.Add(RecordSummary.Of(fk, filterBody, rowWinner ?? "?", depth)
-                                           .WithRuntime(view.RuntimeAddressOf(fk)) with { Pin = winnerBody ? pin : null });
+                            // Built before any list is added to, so a throw here leaves the four parallel lists aligned.
+                            var summary = RecordSummary.Of(fk, filterBody, rowWinner ?? "?", depth)
+                                          .WithRuntime(view.RuntimeAddressOf(fk)) with { Pin = winnerBody ? pin : null };
+                            keys.Add(fk);
+                            sources.Add(source);                                  // the scoped plugin's display body; null means the winner. where_source=winner keeps the scoped source so "match on winner, show origin" works.
+                            matched?.Add(hitTargets is not null ? string.Join(", ", hitTargets) : null);   // parallel to keys, multi-target only
+                            prefilled!.Add(summary);
                         }
                     }
                     catch (Exception ex)
