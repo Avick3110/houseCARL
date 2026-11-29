@@ -146,14 +146,18 @@ path walk, and containment comes off Mutagen's context walk.
   a content filter, but its EditorID, its winner resolution and its containing record are real facts,
   which is what keeps a patch-deleted placed reference in the results of
   `where=["*parent.EditorID = SomeCell"]`, the crash-log lookup that step exists for.
-- The near-miss hint fires only on a zero-row scan whose predicate set is nothing but un-negated
-  `editorid` `=`, `startswith`, `contains` or `in` terms read on the candidate itself, on the winner lane
-  and on a `plugins=` scope with the default `where_source=`. With any other term ANDed in the zero has
+- The near-miss hint fires only on a zero-row scan whose predicate set is nothing but one exact,
+  un-negated `editorid =` term read on the candidate itself. With a second term ANDed in the zero has
   another candidate cause, so the hint would assert one it has not established.
 - A scan row's EditorID is the copy `where=` judged (`CrossQueryOutcome.Named`), whichever pole
   `fields_source=` / `where_source=` displays; the fields, a projected `EditorID` among them, are the
   display pole's. Summary rows already carry the judged copy. An in-order `source=` scan scans the
   pole's plugin, so its rows carry the pole's copy, or the winner's under `where_source="winner"`.
+- A `plugins=`-scoped zero under the default `where_source=` whose `where=` has any term on the
+  candidate's own EditorID (any operator, negated or not; `FieldPredicateSet.ReadsOwnEditorId`) carries
+  one fixed note: `where=` tested each scoped plugin's own EditorIDs, and `where_source="winner"` tests
+  the winner's. It reads nothing and names no record or plugin; it rides the scan note to every render.
+  A scoped zero on field terms only, or on `editorid_contains=` alone, stays a bare 0.
 - An operand or list entry that mixes the two FormID notations is refused at parse; a bare runtime
   FormID is resolved through the call's own FormID door, so it compares as the record it addresses.
 - A leading `not` flips a string operator's verdict only where that verdict is DEFINITE, so a
@@ -217,15 +221,14 @@ path walk, and containment comes off Mutagen's context walk.
   a member only a lower scoped copy carries, a FormID named as typed; `UnmatchedMembersJudgementTests`,
   `UnmatchedMembersUnreadableTests`, `UnmatchedMembersDegradedOrderTests` and `UnmatchedMembersOffOrderTests`
   the deleted, unscannable, unreadable, load-failure, `where_source=winner` and off-order cases.
-- `WhereNearMissTests.AWidenedEditorIdTermNamesTheLosingCopyAndTheWinnersOwnEditorId`,
-  `ASecondPredicateGetsNoSentence_TheZeroHasAnotherCandidateCause` and
-  `ANegatedEditorIdTermGetsNoSentence_ItIsNotANameToLookFor` — the near-miss hint's EditorID-only rule:
-  every term an un-negated `editorid` `=`, `startswith`, `contains` or `in` on the candidate
-  (`FieldPredicateSet.EditorIdTest`), with no formid set, `conflicts_only`, `references=` or
-  `editorid_contains`, and `types=` or a `plugins=` scope. They assert the rendered sentence, so they pin
-  that bullet and not `EditorIdTest` itself.
+- `WhereNearMissTests.ASecondPredicateGetsNoSentence_TheZeroHasAnotherCandidateCause` and
+  `AContainsTermGetsNoSentence_TheHintIsForTheExactSpellingOnly` — the near-miss hint's sole-term
+  rule. They assert the rendered sentence, so they pin that bullet and not `ExactEditorId` itself,
+  which no test names.
 - `RecordsScanIdentityTests` — the scan-row EditorID bullet: text, json, dense, the body lane, the
   reverse split, both poles the winner, no split, and summary rows.
+- `ScopedEditorIdNoteTests` — the scoped-zero note: each EditorID shape in text, json and dense, its absence
+  on a field-only term, under `where_source="winner"`, on a match and on the winner lane, and no extra group read.
 - `ValuePredicateTests` — the by-construction extraction through `ReadEngine.ReadLeaf`, over records built in memory: each operator's matched set against a
   brute-force set from the records' known values.
 - `GenderedArmAccountingTests` / `AbsentStepAccountingTests` — the #1071 bullet: a missing gendered arm,
