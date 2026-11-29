@@ -378,6 +378,17 @@ public sealed class RiderStandingTests : IDisposable
         Assert.Contains("enabled in MO2 already", text);
     }
 
+    // The folder's tick says nothing about the plugin's own, even in the plugin's own folder.
+    [Fact]
+    public void ASeqIntoThePluginsOwnEnabledFolderStillNamesThePlugin()
+    {
+        EnableOwnedFolder();
+        var o = W.Svc.WriteSeq(W.SvcPlugin, null, null);
+        Assert.True(o.Success, o.Error);
+        Assert.True(o.WroteIntoPluginFolder);
+        Assert.Contains("make sure the plugin itself is enabled too", SeqTools.Render(o));
+    }
+
     [Fact]
     public void ASeqAlreadyCurrentInAnEnabledFolderIsNotToldToEnableIt()
     {
