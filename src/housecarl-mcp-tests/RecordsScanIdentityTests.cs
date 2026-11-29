@@ -53,6 +53,16 @@ public sealed class RecordsScanIdentityTests : RecordsTestBase
         Assert.DoesNotContain($"editorid={New}", r);
     }
 
+    [Theory]
+    [InlineData("rows", "Keywords")]
+    [InlineData("fields", "Keywords[*]")]
+    public void BodyLane_RowsAndAQuantifiedFieldAreNamedByTheScopedCopy(string form, string field)
+    {
+        var r = Scoped(project: new RecordsTools.RecordsProject { form = form, fields = new[] { field } });
+        Served(r, "bodies for the 1-row window", $"editorid={Old}", $"fields (from {W.OverrideName})");
+        Assert.DoesNotContain($"editorid={New}", r);
+    }
+
     [Fact]
     public void ReverseSplit_MatchedOnTheWinner_TheRowIsNamedByTheWinner_TheFieldsAreTheScopedCopys()
     {
