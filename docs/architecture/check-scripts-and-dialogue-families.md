@@ -73,21 +73,25 @@ unexplained.
 **One sentence, and only a real one.** The look runs ONLY where that cause is the only one available — the scan's
 own gate holds it to a zero-row scan (`types=`-bounded on the winner lane, `plugins=`-bounded on the scoped lane,
 never under `where_source="winner"` there) whose `where=` is nothing but un-negated `editorid` `=`, `startswith`,
-`contains` or `in` terms; `FieldPredicateSet.EditorIdTest` is that set as a test on one name. It reads the EDID
-header and nothing else. The winner lane stops at the FIRST losing copy whose name passes under a winner whose does
-not; the scoped lane keeps, while the scan still has no match, the failed rows another plugin wins (up to `Budget`),
-fetches their winner bodies a chunk at a time, and stops at the first winner whose name passes, naming `<scoped> → <winner>` at its FormID and
-`where_source="winner"`. No candidate, no sentence: the plain zero-row result stands as it did.
+`contains` or `in` terms; `FieldPredicateSet.EditorIdTest` is that set as a test on one name. The winner lane reads
+each candidate copy's EDID header and stops at the FIRST losing copy whose name passes under a winner whose does
+not. The scoped lane keeps, while the scan still has no match, the failed rows another plugin wins (up to `Budget`,
+collected as the scan judges each row), and reads their winner bodies: the first candidate alone, then the rest in
+one pass that walks each winner (plugin, group) once and holds only the group it tests. Its example is the first
+passing candidate in scan order, named `<scoped> → <winner>` at its FormID with `where_source="winner"`; a scoped
+copy with no EditorID is worded as having none. No candidate, no sentence: the plain zero-row result stands as it did.
 
-The walk is taken one plugin at a time, in load order, so the base game's own copy ends it early and a plugin that
-indexed but will not open NOW skips rather than ending the stream — the hint must not switch itself off for a whole
-order because one file moved. Out-of-memory and cancellation still leave by the same door the scan lane sends them
-out of.
+The winner lane's walk is taken one plugin at a time, in load order, so the base game's own copy ends it early and a
+plugin that indexed but will not open NOW skips rather than ending the stream — the hint must not switch itself off
+for a whole order because one file moved. The scoped lane has no such early end: each winner is read where it sits,
+in the read door's (plugin, group) order, and a winner plugin that will not open skips its candidates. Out-of-memory
+and cancellation still leave by the same door the scan lane sends them out of.
 
 ## Pinned by
 - *The EditorID near-miss hint*: `WhereNearMissTests`, whose arms cover the rename sentence (exact, `contains`,
-  `startswith`, `in`), the winner that dropped its EditorID, the scoped sentence (one and two terms, `defined_in`,
-  json and dense), and each gate that must produce no sentence at all: a negated term, a second non-EditorID
+  `startswith`, `in`), the winner that dropped its EditorID, the scoped sentence (one and two terms, no `types=`,
+  `defined_in`, json and dense, a copy with no EditorID), the scoped look's reads (a passing first candidate walks no
+  other winner group; the example is the first in scan order), and each gate that must produce no sentence at all: a negated term, a second non-EditorID
   predicate (both lanes), a `formids=` set, `conflicts_only`, a `references=` filter, an aggregate, a scoped scan
   no winner names, and a scoped scan under `where_source="winner"`.
 - *Each .pex is read once per sweep*: `ScriptsReadOnceTests` — one archive table read and three `.pex` loads for two
@@ -97,8 +101,9 @@ out of.
 ## Where
 - `src/housecarl-core/ScriptPropertyCheck.cs` — the scripts family: `ScriptPropertyCheck.Run`,
   `ScriptCheckResult`, `ScriptUnverifiable`.
-- `src/housecarl-core/EditorIdNearMiss.cs` — `EditorIdNearMiss.Sentence`, called from the scan lane in
-  `src/housecarl-mcp/RecordQuery.cs`.
+- `src/housecarl-core/EditorIdNearMiss.cs` — `EditorIdNearMiss.Sentence` (the winner lane) and
+  `EditorIdNearMiss.ScopedSentence` (the scoped lane), both called from the scan lane in
+  `src/housecarl-mcp/RecordQuery.cs`, which also collects the scoped lane's candidates as it judges each row.
 - `DialogueOutcome` in `src/housecarl-mcp/CheckOutcome.cs` (covered by [`check-families.md`](check-families.md))
   — the four seed words as fields.
 - Tools: `housecarl_check` (`findings=["scripts"]`, `findings=["dialogue"]`), `housecarl_records` (the scan).
