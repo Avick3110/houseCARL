@@ -66,12 +66,18 @@ asserted to sum to it.
 
 The winner lane of a records scan filters on the LOAD-ORDER WINNER's body, so a record whose winner RENAMES it is
 invisible to `editorid = <the old name>`: the name the caller typed is real, it is simply carried by a losing copy.
-That reads as a clean "0 matches", which is the one answer the scan must not leave standing unexplained.
+A `plugins=` scope with the default `where_source=` is the mirror: it filters on the scoped copy, so the winner's
+name finds nothing. Either reads as a clean "0 matches", which is the one answer the scan must not leave standing
+unexplained.
 
 **One sentence, and only a real one.** The look runs ONLY where that cause is the only one available — the scan's
-own gate holds it to a zero-row, `types=`-bounded winner-lane scan whose `where=` is nothing but the exact
-`editorid =` term. It reads the EDID header and nothing else, and it stops at the FIRST losing copy carrying the
-name. No candidate, no sentence: the plain zero-row result stands as it did.
+own gate holds it to a zero-row scan (`types=`-bounded on the winner lane, `plugins=`-bounded on the scoped lane,
+never under `where_source="winner"` there) whose `where=` is nothing but un-negated `editorid` `=`, `startswith`,
+`contains` or `in` terms; `FieldPredicateSet.EditorIdTest` is that set as a test on one name. It reads the EDID
+header and nothing else. The winner lane stops at the FIRST losing copy whose name passes under a winner whose does
+not; the scoped lane re-streams the scan's own rows, fetches the winner bodies of the contested ones a chunk at a
+time, and stops at the first winner whose name passes, naming `<scoped> → <winner>` at its FormID and
+`where_source="winner"`. No candidate, no sentence: the plain zero-row result stands as it did.
 
 The walk is taken one plugin at a time, in load order, so the base game's own copy ends it early and a plugin that
 indexed but will not open NOW skips rather than ending the stream — the hint must not switch itself off for a whole
@@ -79,9 +85,11 @@ order because one file moved. Out-of-memory and cancellation still leave by the 
 out of.
 
 ## Pinned by
-- *The EditorID near-miss hint*: `WhereNearMissTests`, whose arms cover the rename sentence, the winner that dropped its EditorID, and
-  each gate that must produce no sentence at all: a `contains` term, a second predicate, a `formids=` set,
-  `conflicts_only`, a `references=` filter, an aggregate, and an explicit plugin scope.
+- *The EditorID near-miss hint*: `WhereNearMissTests`, whose arms cover the rename sentence (exact, `contains`,
+  `startswith`, `in`), the winner that dropped its EditorID, the scoped sentence (one and two terms, `defined_in`,
+  json and dense), and each gate that must produce no sentence at all: a negated term, a second non-EditorID
+  predicate (both lanes), a `formids=` set, `conflicts_only`, a `references=` filter, an aggregate, a scoped scan
+  no winner names, and a scoped scan under `where_source="winner"`.
 - *Each .pex is read once per sweep*: `ScriptsReadOnceTests` — one archive table read and three `.pex` loads for two
   children sharing a parent, and four loads, each finding keeping its own spelling, when the children spell the parent
   differently.

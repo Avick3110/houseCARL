@@ -1,0 +1,1 @@
+- **A `plugins=`-scoped scan with `fields_source="winner"` now labels each row with the EditorID `where=` matched, and a zero on an EditorID-only `where=` names the record whose other copy carries the name.** Check: scope to Skyrim.esm, search a name its winner renamed.

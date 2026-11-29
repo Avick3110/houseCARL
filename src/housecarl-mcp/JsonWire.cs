@@ -1218,9 +1218,9 @@ static class JsonWire
         if (whereWinner)
             return winnerFields
                 ? $"the MATCH and the field values are both the load-order WINNER's (where_source=winner, {wf})."
-                : $"the MATCH was selected on the load-order WINNER (where_source=winner), but the field values shown are each match's SCOPED plugin's OWN version — pass {wf} to display the winner too.";
+                : $"the MATCH was selected on the load-order WINNER (where_source=winner), and each row's editorid is the winner's, but the field values shown are each match's SCOPED plugin's OWN version — pass {wf} to display the winner too.";
         return winnerFields
-            ? $"field values are the load-order WINNER's ({wf}); each match was SELECTED on its scoped plugin's body."
+            ? $"field values are the load-order WINNER's ({wf}); each match was SELECTED on its scoped plugin's body, and its editorid is that body's."
             : $"field values are each match's SCOPED plugin's OWN version, NOT the live load-order winner — pass {wf} for load-order truth.";
     }
 

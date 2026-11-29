@@ -40,11 +40,28 @@ public sealed class WhereNearMissTests : RecordsTestBase
         Assert.Contains(RecordsWorld.RenamedArmorNewEid, r);
     }
 
+    /// <summary>Was AContainsTermGetsNoSentence: any un-negated EditorID term is the same one cause (#1470).</summary>
+    [Theory]
+    [InlineData("contains OldNa")]
+    [InlineData("startswith HcRecArmoOld")]
+    [InlineData("in [HcRecArmoOldName, HcRecNoSuchArmorAnywhere]")]
+    public void AWidenedEditorIdTermNamesTheLosingCopyAndTheWinnersOwnEditorId(string term)
+    {
+        var r = RecordsTools.Records(Svc, types: new[] { "ARMO" }, where: new[] { $"editorid {term}" });
+        Assert.Contains("near miss", r);
+        Assert.Contains($"carries '{RecordsWorld.RenamedArmorOldEid}'", r);
+        Assert.Contains(RecordsWorld.RenamedArmorNewEid, r);
+        Assert.Contains(Fid(W.RenamedArmor), r);
+    }
+
+    /// <summary>The losing copy passes both terms and the winner fails the first, yet a negated term is not a name
+    /// to look for, so the set is not the hint's shape.</summary>
     [Fact]
-    public void AContainsTermGetsNoSentence_TheHintIsForTheExactSpellingOnly()
+    public void ANegatedEditorIdTermGetsNoSentence_ItIsNotANameToLookFor()
     {
         var r = RecordsTools.Records(Svc, types: new[] { "ARMO" },
-                                     where: new[] { $"editorid contains {RecordsWorld.RenamedArmorOldEid}" });
+                                     where: new[] { "editorid startswith HcRecArmoOld", "editorid not contains Winner" });
+        Assert.Contains("0 match", r);
         Assert.DoesNotContain("near miss", r);
     }
 
@@ -111,11 +128,50 @@ public sealed class WhereNearMissTests : RecordsTestBase
         Assert.DoesNotContain("near miss", r);
     }
 
-    [Fact]
-    public void APluginScopeGetsNoSentence_TheScopedLaneAlreadyReadsEachPluginsOwnBody()
+    // ---- the scoped lane: where= judged the scoped copy, and the winner carries the name (#1470) ----------
+
+    string Scoped(string[] where, string? whereSource = null, string? format = null, bool definedIn = false) =>
+        RecordsTools.Records(Svc, plugins: new RecordsTools.RecordsScope { names = new[] { W.MasterName }, defined_in = definedIn },
+                             types: new[] { "ARMO" }, where: where, where_source: whereSource, format: format);
+
+    /// <summary>Was APluginScopeGetsNoSentence: the winner's name on a scoped scan is the near miss.</summary>
+    [Theory]
+    [InlineData("editorid = HcRecArmoWinnerName")]
+    [InlineData("editorid startswith HcRecArmoWinner")]
+    [InlineData("editorid contains WinnerNa")]
+    [InlineData("editorid startswith HcRecArmo", "editorid contains Winner")]
+    public void AScopedScanOnTheWinnersNameNamesBothNamesTheFormIdAndWhereSource(params string[] where)
     {
-        var r = RecordsTools.Records(Svc, plugins: Scope(W.MasterName), types: new[] { "ARMO" },
-                                     where: new[] { $"editorid = {RecordsWorld.RenamedArmorNewEid}" });
-        Assert.DoesNotContain("near miss", r);
+        var r = Scoped(where);
+        Assert.Contains("0 match", r);
+        Assert.Contains("near miss", r);
+        Assert.Contains($"'{RecordsWorld.RenamedArmorOldEid}' → '{RecordsWorld.RenamedArmorNewEid}' at {Fid(W.RenamedArmor)}", r);
+        Assert.Contains("where_source=\"winner\"", r);
     }
+
+    [Fact]
+    public void AScopedDefinedInScanGetsTheSameSentence() =>
+        Assert.Contains(Fid(W.RenamedArmor), Scoped(new[] { "editorid startswith HcRecArmoWinner" }, definedIn: true));
+
+    [Theory]
+    [InlineData("json")]
+    [InlineData("dense")]
+    public void AScopedSentenceRidesTheJsonAndDenseNotes(string format)
+    {
+        var r = Scoped(new[] { "editorid startswith HcRecArmoWinner" }, format: format);
+        Assert.Contains("near miss", r);
+        Assert.Contains(Fid(W.RenamedArmor), r);
+    }
+
+    [Fact]
+    public void AScopedScanWithANonEditorIdTermGetsNoSentence() =>
+        Assert.DoesNotContain("near miss", Scoped(new[] { "editorid startswith HcRecArmoWinner", "Value > 9000" }));
+
+    [Fact]
+    public void AScopedScanNoWinnerNamesGetsNoSentence() =>
+        Assert.DoesNotContain("near miss", Scoped(new[] { "editorid = HcRecNoSuchArmorAnywhere" }));
+
+    [Fact]
+    public void AScopedScanAlreadyOnTheWinnerGetsNoScopedSentence() =>
+        Assert.DoesNotContain("near miss", Scoped(new[] { $"editorid = {RecordsWorld.RenamedArmorOldEid}" }, whereSource: "winner"));
 }
