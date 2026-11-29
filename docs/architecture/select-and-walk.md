@@ -152,7 +152,8 @@ path walk, and containment comes off Mutagen's context walk.
   another candidate cause, so the hint would assert one it has not established.
 - A scan row's EditorID is the copy `where=` judged (`CrossQueryOutcome.Named`), whichever pole
   `fields_source=` / `where_source=` displays; the fields, a projected `EditorID` among them, are the
-  display pole's. Summary rows already carry the judged copy; a `source=` pole names the pole's copy.
+  display pole's. Summary rows already carry the judged copy. An in-order `source=` scan scans the
+  pole's plugin, so its rows carry the pole's copy, or the winner's under `where_source="winner"`.
 - An operand or list entry that mixes the two FormID notations is refused at parse; a bare runtime
   FormID is resolved through the call's own FormID door, so it compares as the record it addresses.
 - A leading `not` flips a string operator's verdict only where that verdict is DEFINITE, so a
