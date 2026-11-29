@@ -372,7 +372,8 @@ static class PlaceWire
             : anyContended
                 ? (enableNeed == StepNeed.No ? ". SORT it" : " and SORT it")
                   + (shownContended
-                        ? " (left pane) ABOVE the current winner(s) listed above"
+                        // A row the folder already out-ranks says so itself, so a mixed batch points at the rows that say to sort.
+                        ? " (left pane) ABOVE " + (anyOutRanked ? "each current winner listed above whose row says to sort it" : "the current winner(s) listed above")
                         : " (left pane) ABOVE the current winner(s) — max_chars cut the row(s) naming them from " +
                           "this render, so raise max_chars and re-read to see which")
                   + (anyMaybe ? ", where it sits below them (houseCARL could not read its slot in modlist.txt)" : "")
