@@ -87,7 +87,7 @@ public sealed class DestinationStandingArmTests
     public void ARepackIntoAnEnabledFolderIsNotCalledNewNorToldToEnableIt()
     {
         var r = new BsaPackResult(true, 3, 3, Array.Empty<string>(), "", null, null);
-        var text = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, ModFolderState.Enabled);
+        var text = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, freshFolder: false, ModFolderState.Enabled);
         Assert.DoesNotContain("a new houseCARL mod folder", text);
         Assert.DoesNotContain("enable it in MO2", text);
     }
@@ -97,7 +97,7 @@ public sealed class DestinationStandingArmTests
     public void ARepackIntoAnEnabledFolderSaysTheArchiveLoadsOnlyBesideAPluginOfItsName()
     {
         var r = new BsaPackResult(true, 3, 3, Array.Empty<string>(), "", null, null);
-        var text = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, ModFolderState.Enabled);
+        var text = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, freshFolder: false, ModFolderState.Enabled);
         Assert.Contains("loads the archive if an active plugin is named 'Test' (.esp, .esm or .esl)", text);
         Assert.DoesNotContain("the game reads the archive", text);
     }

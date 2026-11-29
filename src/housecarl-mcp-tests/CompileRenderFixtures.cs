@@ -81,5 +81,5 @@ static class CompileRenderFixtures
     }
 
     public static string Render(CompileResult r, CompileTools.ImportPlan plan, bool userChoseOutputDir = false) =>
-        CompileTools.Render(r, plan, userChoseOutputDir);
+        CompileTools.Render(r, plan, userChoseOutputDir, ModFolderState.Unlisted);   // a fresh folder
 }
