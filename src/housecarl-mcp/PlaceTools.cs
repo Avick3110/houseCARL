@@ -395,12 +395,9 @@ static class PlaceWire
                   + (shownOverwrite
                         ? "each path whose winner reads 'overwrite (loose)' above."
                         : "the path(s) it wins — max_chars cut the row(s) naming them from this render, so raise max_chars and re-read to see which.");
-        var enable = enableNeed switch
-        {
-            StepNeed.No => "'" + folder + "' is enabled already",
-            StepNeed.Maybe => "Enable the mod '" + folder + "' in MO2 if it is not enabled already",
-            _ => "Enable the mod '" + folder + "' in MO2",
-        };
+        var enable = enableNeed == StepNeed.No
+            ? "'" + folder + "' is enabled already"
+            : "E" + WriteSentences.EnableFolder(enableNeed, "the mod '" + folder + "'")[1..];
         return "IMPORTANT — \"wrote it\" is not \"it wins\": the placed file(s) do NOT win the VFS yet. " + enable + sort;
     }
 

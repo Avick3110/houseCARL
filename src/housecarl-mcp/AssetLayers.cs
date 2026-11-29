@@ -1089,7 +1089,7 @@ internal sealed partial class AssetLayers
         return NifSetResult.OkNewFolder(rel, chosenProv, providers, place.Ambiguous, report, rf.ModFolder, rf.CreatedFresh, winner, MergeWarnings(report.Warnings, warnings, null), profileName)
             with { WinnerIsOverwrite = winnerIsOverwrite, WinnerIsDestination = winnerIsDestination,
                    WinnerLosesOnEnable = winnerLosesOnEnable, FolderState = rf.Standing.State,
-                   SortNeed = winSrc is null ? StepNeed.No : rf.Standing.SortAbove(winSrc.ProviderName) };
+                   SortNeed = rf.Standing.SortAbove(winSrc?.ProviderName) };
     }
 
     /// <summary>Merge the write report's notes with the asset-layer warnings and an optional extra, so a disclosure cannot vanish by riding the other lane's list.</summary>
@@ -1301,7 +1301,7 @@ internal sealed partial class AssetLayers
             { SourceOffOrderProvider = offOrderProvider, SourceOffOrderOwnerEnabled = offOrderOwnerEnabled, SourceOffOrderKind = offOrderKind,
               WinnerIsOverwrite = winnerIsOverwrite, WinnerIsDestination = winnerIsDestination,
               WinnerLosesOnEnable = winnerLosesOnEnable,
-              FolderState = standing.State, SortNeed = winnerSrc is null ? StepNeed.No : standing.SortAbove(winnerSrc.ProviderName) };
+              FolderState = standing.State, SortNeed = standing.SortAbove(winnerSrc?.ProviderName) };
     }
 
     /// <summary>Read an ON-DISK source= the caller named exactly: an archive-plus-entry pair, a '.bsa' path (the entry
