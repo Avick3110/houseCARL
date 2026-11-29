@@ -29,8 +29,7 @@ public static class PlaceTools
          "Transport — format= | max_chars=.\n\n" +
          "The write is atomic and originals are never touched. The placed copies win only from a folder enabled in " +
          "MO2, and the response says which step, if any, is still owed. A new folder registers at MO2's highest priority, so enabling it is " +
-         "enough; an into= folder keeps its place in MO2's list, and the response says from that place whether it " +
-         "still has to be enabled or sorted above a loose winner in another mod. Neither folder beats a winner in MO2's overwrite folder, which no mod out-ranks: move or delete " +
+         "enough; for an into= folder the response says, from where it stands in MO2's list, whether it still has to be enabled or sorted above a loose winner in another mod (one MO2 has not listed yet also registers at the highest priority). Neither folder beats a winner in MO2's overwrite folder, which no mod out-ranks: move or delete " +
          "that copy.")]
     public static string Place(
         LoadOrderService svc,
