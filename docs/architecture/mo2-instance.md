@@ -39,6 +39,11 @@ layers skipped and stops at the first hit: the copy the game loads, for the serv
 A plugin the load order lists that no searched place provides goes into `Warnings`, never a silent
 drop, and the warning names only the places actually searched.
 
+`Mo2Composition.ModList` keeps `modlist.txt` as one list, top = highest priority, each mod with its tick, so a
+disabled mod's slot can be compared with an enabled one's; `EnabledMods` and `DisabledMods` are its two halves.
+It is `Mo2ModList.Unread` when the file is absent. `StandingOf(folder)` gives a folder's standing (unknown, unlisted,
+disabled or enabled, with its slot); assets.md has what each standing owes a write.
+
 ### A folder that will not open
 
 A folder that is not there and a folder that is there but will not open are two facts (#1385).

@@ -1717,6 +1717,9 @@ public static class WritePatchBuilder
         VoiceCarryOutcome? VoiceRename = null, SeqRegenOutcome? SeqRegen = null,
         IReadOnlyList<RemapEngine.UnscannablePlugin>? UnscannablePlugins = null)
     {
+        /// <summary>Where the source plugin stood with MO2 when it was compacted; anything but Active was compacted off-order.</summary>
+        public PluginStanding SourceStanding { get; init; } = PluginStanding.Active;
+
         public static CompactOutcome Fail(string error) =>
             new(false, error, false, "", "", false, false, Array.Empty<string>(), 0, 0, 0, 0,
                 Array.Empty<string>(), Array.Empty<RepointReport>(), 0, 0, Array.Empty<string>());

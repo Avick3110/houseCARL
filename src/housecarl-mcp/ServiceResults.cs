@@ -214,6 +214,9 @@ public sealed record SeqOutcome(
     bool Success, string? Error, string? SeqPath, string? ModFolder,
     IReadOnlyList<HousecarlCore.SeqFile.SeqQuest> Quests, string PluginFileName, bool WroteIntoPluginFolder)
 {
+    /// <summary>The destination folder's standing in modlist.txt as the write resolved it; Disabled reads as "enable it".</summary>
+    public HousecarlCore.ModFolderState FolderState { get; init; } = HousecarlCore.ModFolderState.Disabled;
+
     /// <summary>Where the source plugin resolved from: "direct path", or the located hit's own label; which copy was read decides which quest set the .seq covers. Null on a refusal taken before the source resolved.</summary>
     public string? ResolvedFrom { get; init; }
 

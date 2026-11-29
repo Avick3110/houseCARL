@@ -480,8 +480,14 @@ public sealed record NifSetResult(
         : Report is null || Error is not null ? NifSetState.Refused
         : NifSetState.Written;
 
-    /// <summary>True when the edited mesh landed in a mod folder this call CREATED, which MO2 registers at the highest priority, so it out-ranks the current winner on enable while an into= folder has to be sorted above it.</summary>
+    /// <summary>True when the edited mesh landed in a mod folder this call CREATED, which MO2 registers at the highest priority, so it out-ranks the current winner on enable.</summary>
     public bool FreshFolder { get; init; }
+
+    /// <summary>The destination folder's standing in modlist.txt as the write resolved it; Disabled reads as "enable, then sort".</summary>
+    public ModFolderState FolderState { get; init; } = ModFolderState.Disabled;
+
+    /// <summary>Whether the destination folder has to be sorted above a loose winner in another mod, read from both slots in modlist.txt.</summary>
+    public StepNeed SortNeed { get; init; } = StepNeed.Yes;
 
     /// <summary>Whether <see cref="CurrentWinner"/> is MO2's overwrite folder — the TOP loose root, so neither enabling nor sorting takes the mesh off it and the only remedy is to move that copy.</summary>
     public bool WinnerIsOverwrite { get; init; }
@@ -532,6 +538,12 @@ public sealed record PlaceResult(string AssetPath, bool Placed, long Bytes, stri
     /// <summary>Whether <see cref="CurrentWinner"/> is a BSA or the game's Data folder, the bottom of the root list, so the placed loose copy beats either on enable at any priority and no sort is owed.</summary>
     public bool WinnerLosesOnEnable { get; init; }
 
+    /// <summary>The destination folder's standing in modlist.txt as the write resolved it; Disabled reads as "enable, then sort".</summary>
+    public ModFolderState FolderState { get; init; } = ModFolderState.Disabled;
+
+    /// <summary>Whether the destination folder has to be sorted above <see cref="CurrentWinner"/>, a loose winner in another mod, read from both slots in modlist.txt.</summary>
+    public StepNeed SortNeed { get; init; } = StepNeed.Yes;
+
     public static PlaceResult Fail(string assetPath, string error, string? currentWinner = null)
         => new(assetPath, false, 0, null, currentWinner, error);
 }
@@ -540,7 +552,7 @@ public sealed record PlaceResult(string AssetPath, bool Placed, long Bytes, stri
 public sealed record PlaceOutcome(
     IReadOnlyList<PlaceResult> Results, string? ModFolder, IReadOnlyList<string> Warnings, string? LeftoverFolder, string? Error)
 {
-    /// <summary>True when the files landed in a mod folder this call CREATED, which MO2 registers at the highest priority; an into= folder's priority is already fixed and has to be sorted, so the two lanes owe different instructions.</summary>
+    /// <summary>True when the files landed in a mod folder this call CREATED, which MO2 registers at the highest priority; an into= folder owes what its modlist.txt standing says.</summary>
     public bool FreshFolder { get; init; }
 
     /// <summary>The loose roots the batch's asset build could not walk or list, each named with the reason, so a row's

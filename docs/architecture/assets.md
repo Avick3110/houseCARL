@@ -425,8 +425,25 @@ arms, because collapsing them makes four of them wrong: nothing else provides th
 already wins (a re-place); MO2's overwrite layer wins, which sits above every mod so neither enabling nor sorting
 reaches it; a BSA or the game's Data folder wins, which any enabled mod's loose copy beats at any priority; or
 another mod wins, which a *fresh* folder out-ranks on enable — MO2 registers an unseen folder at the highest
-priority — while an `into=` folder must also be sorted above it. `PlaceWire.WinnerLine` and `EnableAndSort` are the
-one home, because the JSON transport carries them verbatim.
+priority. `PlaceWire.WinnerLine` and `EnableAndSort` are the one home, because the JSON transport carries them
+verbatim.
+
+An `into=` folder owes what its `modlist.txt` standing says, read when the destination resolves
+(`OutputLocations.RiderFolder.Standing`, from `Mo2ModList.StandingOf` by the folder's own name), never from the lane
+(#1473). Against a loose winner in another mod:
+
+| standing | enable | sort above the winner |
+|---|---|---|
+| unlisted | yes | no: MO2 registers it at the highest priority |
+| disabled, slot above the winner | yes | no: enabling keeps the slot |
+| disabled, slot below | yes | yes |
+| enabled, slot above | no | no: it wins once MO2 picks up the new file |
+| enabled, slot below | no | yes |
+| `modlist.txt` absent | if not enabled | if it sits below |
+
+Against overwrite, a BSA, Data or no winner, only the enable column applies. `ModListStanding.EnableFor` and
+`SortAbove` are the table; the nif_set arms, `WinnerLine` and `EnableAndSort` compose their sentences from it.
+`compile_script`, `write_seq` and `bsa_repack` drop "enable it" for an `into=` folder already enabled.
 
 ### From a link to a Data path
 

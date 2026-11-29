@@ -34,6 +34,10 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   never a post-write verify.
 - Compact is outside that handshake: an in-place compaction re-confirms per call with its own overwrite list, so a
   prior acknowledgement of that plugin never authorizes one.
+- Compact is also the one in-place lane that takes a target outside the active order, located on disk. Its outcome
+  carries the target's `PluginStanding` (folder unlisted or disabled, plugin unticked, copy shadowed), and the header
+  says that step instead of "already active" (#1469); the new-file lane drops "DISABLE the original" when the
+  original's folder is not loaded.
 - The acknowledgement is recorded only after the write has landed. A refused call records nothing, so the prompt
   says it is shown until an in-place write LANDS rather than calling itself one-time, and its file claim is
   direction-neutral.
