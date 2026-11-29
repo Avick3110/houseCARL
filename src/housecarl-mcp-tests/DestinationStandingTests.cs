@@ -317,6 +317,21 @@ public sealed class PlaceIntoStandingTests(ITestOutputHelper log)
         }
     }
 
+    // Pins unchanged behaviour (#632), now decided by the fresh folder's unlisted standing alone.
+    [Fact]
+    public void AFreshFolderKeepsItsEnableWithNoSortArm()
+    {
+        var (p, svc, _, src) = World(f => new[] { "+WrongFace", "+" + f });
+        using (p)
+        {
+            var o = svc.PlaceAssets(new[] { new PlaceRequest(Rel, src) }, patchName: "Fix2", into: null);
+            Assert.True(o.Results[0].Placed, o.Results[0].Error);
+            var next = PlaceWire.EnableAndSort(o, o.ModFolder, 1);
+            Assert.Contains("MO2 registers a folder it has not seen at the highest priority, so once enabled the placed copy out-ranks the current winner(s) with no sorting", next);
+            Assert.Contains("a folder MO2 has not seen registers at the highest priority", PlaceWire.WinnerLine(o.Results[0], o.ModFolder, true));
+        }
+    }
+
     [Fact]
     public void AnUnlistedFolderIsToldToEnableWithNoSort()
     {
