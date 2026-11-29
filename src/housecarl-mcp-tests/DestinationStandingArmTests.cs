@@ -58,6 +58,17 @@ public sealed class DestinationStandingArmTests
     }
 
     [Fact]
+    public void PlaceIntoAFolderAboveOneLooseWinnerAndBelowAnotherAsksToSortOnlyAboveTheRowThatSaysSo()
+    {
+        var o = Outcome(Row("Lower (loose)", ModFolderState.Enabled, StepNeed.No),
+                        Row("Higher (loose)", ModFolderState.Enabled, StepNeed.Yes));
+        var next = PlaceWire.EnableAndSort(o, o.ModFolder, 2);
+        Assert.Contains("SORT it (left pane) ABOVE each current winner listed above whose row says to sort it", next);
+        Assert.DoesNotContain("the current winner(s) listed above", next);
+        Assert.DoesNotContain("sort", PlaceWire.WinnerLine(o.Results[0], "houseCARL - Fix", false));
+    }
+
+    [Fact]
     public void ACompileIntoAnEnabledFolderIsNotToldToEnableIt()
     {
         var text = CompileTools.Render(CompileRenderFixtures.Ok, CompileRenderFixtures.Plan(), false, ModFolderState.Enabled);
