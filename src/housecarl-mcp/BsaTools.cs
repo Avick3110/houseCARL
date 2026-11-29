@@ -189,7 +189,8 @@ public static class BsaTools
     [McpServerTool(Name = ToolNames.BsaRepack, Title = "Pack a folder into a .bsa archive"),
      Description(
          "Pack a folder of loose files into a Bethesda .bsa archive with BSArch, written into a new houseCARL mod " +
-         "folder under your mods directory, or with into= an existing houseCARL patch; enable it in MO2 to use it. The " +
+         "folder under your mods directory, or with into= an existing houseCARL patch; the response says whether that " +
+         "folder still has to be enabled in MO2. The " +
          "source folder is untouched. The .bsa takes its mod folder's name without the 'houseCARL - ' prefix.")]
     public static string BsaRepack(
         LoadOrderService svc,

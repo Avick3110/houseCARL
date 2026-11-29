@@ -27,8 +27,8 @@ public static class PlaceTools
          "source= names one exact file.\n" +
          "Lane — patch= names the new mod folder | into= adds to an existing houseCARL patch folder.\n" +
          "Transport — format= | max_chars=.\n\n" +
-         "The write is atomic and originals are never touched. The placed copies do not win until you enable the " +
-         "mod in MO2, and the response says so. A new folder registers at MO2's highest priority, so enabling it is " +
+         "The write is atomic and originals are never touched. The placed copies win only from a folder enabled in " +
+         "MO2, and the response says which step, if any, is still owed. A new folder registers at MO2's highest priority, so enabling it is " +
          "enough; an into= folder keeps its place in MO2's list, and the response says from that place whether it " +
          "still has to be enabled or sorted above a loose winner in another mod. Neither folder beats a winner in MO2's overwrite folder, which no mod out-ranks: move or delete " +
          "that copy.")]
