@@ -379,6 +379,16 @@ public sealed class RiderStandingTests : IDisposable
     }
 
     [Fact]
+    public void ASeqAlreadyCurrentInAnEnabledFolderIsNotToldToEnableIt()
+    {
+        EnableOwnedFolder();
+        Assert.True(W.Svc.WriteSeq(W.SvcPlugin, null, null).Success);
+        var o = W.Svc.WriteSeq(W.SvcPlugin, null, null);
+        Assert.True(o.Unchanged);
+        Assert.DoesNotContain("enabling that one mod", SeqTools.Render(o));
+    }
+
+    [Fact]
     public void ASeqNamedIntoAnEnabledFolderIsNotToldToEnableItButStillNamesThePlugin()
     {
         EnableOwnedFolder();
