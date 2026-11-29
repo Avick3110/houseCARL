@@ -157,7 +157,7 @@ path walk, and containment comes off Mutagen's context walk.
   candidate's own EditorID (any operator, negated or not; `FieldPredicateSet.ReadsOwnEditorId`) carries
   one fixed note: `where=` tested each scoped plugin's own EditorIDs, and `where_source="winner"` tests
   the winner's. It reads nothing and names no record or plugin; it rides the scan note to every render.
-  A scoped zero on field terms only, or on `editorid_contains=` alone, stays a bare 0.
+  A scoped zero on field terms only stays a bare 0.
 - An operand or list entry that mixes the two FormID notations is refused at parse; a bare runtime
   FormID is resolved through the call's own FormID door, so it compares as the record it addresses.
 - A leading `not` flips a string operator's verdict only where that verdict is DEFINITE, so a
