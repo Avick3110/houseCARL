@@ -119,13 +119,9 @@ internal static class WriteSentences
     [NoClaims("a clause spliced into the next-step sentences that carry the claim")]
     internal const string MoRefresh = "a refresh or the next game launch";
 
-    /// <summary>The enable step a folder still owes, from its modlist.txt standing; empty when it is enabled.</summary>
-    internal static string EnableFolder(StepNeed need, string folder) => need switch
-    {
-        StepNeed.No => "",
-        StepNeed.Maybe => $"enable {folder} in MO2 if it is not enabled already",
-        _ => $"enable {folder} in MO2",
-    };
+    /// <summary>The enable step a folder not known to be enabled still owes; conditional when its standing was not read.</summary>
+    internal static string EnableFolder(StepNeed need, string folder) =>
+        need == StepNeed.Maybe ? $"enable {folder} in MO2 if it is not enabled already" : $"enable {folder} in MO2";
 
     internal static string UnscannablePlugin(RemapEngine.UnscannablePlugin p) => p.Cause switch
     {

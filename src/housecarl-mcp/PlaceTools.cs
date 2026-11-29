@@ -440,7 +440,7 @@ static class PlaceWire
                  + $"and no sort out-ranks it; move or delete the overwrite copy of this path, then '{folder}' wins";
         if (r.WinnerLosesOnEnable)
             return $"currently wins the VFS: {r.CurrentWinner} — a loose file in an enabled mod beats it at any priority, "
-                 + (r.FolderState == ModFolderState.Enabled && !freshFolder
+                 + (r.FolderState == ModFolderState.Enabled
                      ? $"and '{folder}' is enabled, so the placed copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh})"
                      : $"so once '{folder}' is enabled the placed copy wins");
         if (freshFolder || r.FolderState == ModFolderState.Unlisted)
