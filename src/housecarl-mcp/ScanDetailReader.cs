@@ -50,11 +50,17 @@ internal sealed class ScanDetailReader : IDisposable
         var fk = _q.Keys[i];
         var plugin = SourceAt(i);
         FillChunk(i);
+        return _q.Named(i, Read(i, fk, plugin));
+    }
+
+    /// <summary>Row <paramref name="i"/>'s body off its display plugin, from the named chunk or one read.</summary>
+    ReadOutcome Read(int i, FormKey fk, string? plugin)
+    {
         if (_named is not null) return _named[i - _chunkStart];
         var body = _chunk?.Body(fk);   // the plugin is walked here, on the first row of the chunk that wants it
         Interlocked.Increment(ref _svc.Counters.ScanRowReads);
-        return _q.Named(i, _svc.ResolveReadOn(_q, fk, plugin, _fields, false, _depth, _resolveNames, _linkMemo,
-                                  _containerHint, _depths, _session, body, heldParent: _chunk is null ? null : _chunk.Parent, lineBudget: _lineBudget));
+        return _svc.ResolveReadOn(_q, fk, plugin, _fields, false, _depth, _resolveNames, _linkMemo,
+                                  _containerHint, _depths, _session, body, heldParent: _chunk is null ? null : _chunk.Parent, lineBudget: _lineBudget);
     }
 
     /// <summary>The plugin whose body this row displays: the scan's own per-match source, or the winner when the
@@ -84,8 +90,8 @@ internal sealed class ScanDetailReader : IDisposable
         {
             _ct.ThrowIfCancellationRequested();
             Interlocked.Increment(ref _svc.Counters.ScanRowReads);
-            rows.Add(_q.Named(r, _svc.ResolveReadOn(_q, _q.Keys[r], SourceAt(r), _fields, false, _depth, false, null,
-                                        _containerHint, _depths, _session, _chunk!.Body(_q.Keys[r]), heldParent: _chunk.Parent, lineBudget: _lineBudget)));
+            rows.Add(_svc.ResolveReadOn(_q, _q.Keys[r], SourceAt(r), _fields, false, _depth, false, null,
+                                        _containerHint, _depths, _session, _chunk!.Body(_q.Keys[r]), heldParent: _chunk.Parent, lineBudget: _lineBudget));
         }
         RecordReads.NameLinks(rows, _view!.Value, _session!, _linkMemo!, _ct);
         return rows;

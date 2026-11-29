@@ -12,8 +12,8 @@ public static class EditorIdNearMiss
     /// broad type set, not the normal stop.</summary>
     public const int Budget = 400_000;
 
-    /// <summary>The scoped lane's winner bodies fetched per gather, so the first example ends the look early.</summary>
-    const int ScopedChunk = 2_000;
+    /// <summary>The scoped lane's winner bodies fetched per gather, the scan's own where_source=winner chunk.</summary>
+    const int ScopedChunk = 10_000;
 
     /// <summary>The winner lane's sentence, or null when nothing was found within the budget: a losing copy whose
     /// EditorID passes <paramref name="passes"/> under a winner whose does not. <paramref name="getterTypes"/> is the
@@ -60,40 +60,26 @@ public static class EditorIdNearMiss
         return null;
     }
 
-    /// <summary>The scoped lane's sentence, or null when nothing was found within the budget: a scanned copy, from
-    /// <paramref name="candidates"/> (the scan's own rows, every one of which failed), whose winner's EditorID passes
-    /// <paramref name="passes"/>.</summary>
+    /// <summary>The scoped lane's sentence, or null when none of <paramref name="missed"/> fits: the scan's own failed
+    /// rows that another plugin wins, in scan order; the first whose winner's EditorID passes <paramref name="passes"/>
+    /// is the example.</summary>
     public static string? ScopedSentence(LoadOrderResolver resolver, LoadOrderResolver.IndexView view,
-                                         IEnumerable<(FormKey fk, string? editorId, string source)> candidates,
+                                         IReadOnlyList<(FormKey fk, string? editorId, string source, string winner)> missed,
                                          Func<string?, bool> passes, CancellationToken ct = default)
     {
-        int seen = 0;
         using var session = resolver.OpenSession();
-        var chunk = new List<(FormKey fk, string? editorId, string source)>(ScopedChunk);
-        // One chunk's winner bodies, judged in the scan's own order; the first pass is the example.
-        string? Drain()
+        for (int start = 0; start < missed.Count; start += ScopedChunk)
         {
+            var chunk = missed.Skip(start).Take(ScopedChunk).ToList();
             var bodies = WinnerBodies.For(view, session, chunk.Select(c => c.fk).ToList(), out _, ct);
-            foreach (var (fk, eid, source) in chunk)
+            foreach (var (fk, eid, source, winner) in chunk)
             {
                 // A winner body that will not fetch skips this candidate, not the look.
                 if (!bodies.TryGetValue(fk, out var winnerBody) || !passes(winnerBody.EditorID)) continue;
-                var winner = view.ResolveWinner(fk)!.Value.WinnerPlugin;
                 return $"near miss: '{eid ?? "<none>"}' → '{winnerBody.EditorID}' at {FormIdToken.Of(fk)} — where= judged {source}'s own copy, "
                      + $"and {winner} wins that record under the second name, so pass where_source=\"winner\" to match on the winner's names.";
             }
-            chunk.Clear();
-            return null;
         }
-        foreach (var c in candidates)
-        {
-            ct.ThrowIfCancellationRequested();   // a client that aborted stops the look, as it stops the scan
-            if (++seen > Budget) return null;
-            // Only a copy some other plugin wins can carry a different name.
-            if (view.ResolveWinner(c.fk) is not { } w || string.Equals(w.WinnerPlugin, c.source, StringComparison.OrdinalIgnoreCase)) continue;
-            chunk.Add(c);
-            if (chunk.Count == ScopedChunk && Drain() is { } hit) return hit;
-        }
-        return chunk.Count > 0 ? Drain() : null;
+        return null;
     }
 }
