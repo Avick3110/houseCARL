@@ -103,7 +103,7 @@ internal static class WriteSentences
         PluginStanding.FolderDisabled =>
             $"mod folder: {modFolder}  — switched OFF in MO2: enable it to use the plugin\n",
         PluginStanding.Unticked =>
-            $"mod folder: {modFolder}  — enabled, but '{file}' is not ticked: tick it in MO2's right pane to use it\n",
+            $"mod folder: {modFolder}  — '{file}' is not active in your load order: tick it in MO2's right pane to use it (refresh MO2 first if the pane does not list it yet)\n",
         _ => InPlaceModFolder(modFolder),
     };
 
