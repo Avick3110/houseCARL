@@ -80,6 +80,16 @@ public sealed class DestinationStandingArmTests
         Assert.DoesNotContain("a new houseCARL mod folder", text);
         Assert.DoesNotContain("enable it in MO2", text);
     }
+
+    // The game auto-loads an archive only under an active plugin's basename, so an enabled folder alone does not load it.
+    [Fact]
+    public void ARepackIntoAnEnabledFolderSaysTheArchiveLoadsOnlyBesideAPluginOfItsName()
+    {
+        var r = new BsaPackResult(true, 3, 3, Array.Empty<string>(), "", null, null);
+        var text = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, ModFolderState.Enabled);
+        Assert.Contains("loads the archive if an active plugin is named 'Test' (.esp, .esm or .esl)", text);
+        Assert.DoesNotContain("the game reads the archive", text);
+    }
 }
 
 /// <summary>An output folder's standing is read from modlist.txt when it resolves: a fresh one is unlisted, an into=

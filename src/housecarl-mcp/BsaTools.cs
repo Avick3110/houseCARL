@@ -264,7 +264,10 @@ public static class BsaTools
         sb.Append(name)
           .Append(" (").Append(fmtFlag.TrimStart('-')).Append(compress ? ", compressed" : ", uncompressed").Append(") → ").Append(archive).Append('\n');
         sb.Append(intoState is { } state
-            ? "(an existing houseCARL mod folder — " + WriteSentences.EnableToUse(state, "the archive") + ".)"
+            ? "(an existing houseCARL mod folder — " + (HousecarlCore.ModListStanding.EnableFor(state) == HousecarlCore.StepNeed.No
+                ? $"it is enabled in MO2 already, so once MO2 picks up the new file ({WriteSentences.MoRefresh}) the game "
+                  + $"loads the archive if an active plugin is named '{name[..^4]}' (.esp, .esm or .esl), the only name it auto-loads under"
+                : WriteSentences.EnableToUse(state, "the archive")) + ".)"
             : "(a new houseCARL mod folder — enable it in MO2 to use the archive.)");
         // A null count means the format carries no .bsa header, or the header of one that should have been read failed.
         if (r.Packed is null)
