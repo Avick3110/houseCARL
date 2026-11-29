@@ -196,6 +196,14 @@ public sealed class WhereNearMissTests : RecordsTestBase
         Assert.Equal(before, Svc.Counters.GroupReads.GetValueOrDefault((W.OverrideName, "Weapons")));
     }
 
+    [Fact]
+    public void AScopedCopyWithNoEditorIdIsWordedAsHavingNone_NotQuotedAsAName()
+    {
+        var sentence = ScopedLook(new[] { W.RenamedArmor }, RecordsWorld.RenamedArmorNewEid);
+        Assert.Contains($"NO EditorID → '{RecordsWorld.RenamedArmorNewEid}'", sentence);
+        Assert.DoesNotContain("<none>", sentence);
+    }
+
     /// <summary>The armor group is walked before the weapon group, yet the weapon is earlier in scan order, so it is the example.</summary>
     [Fact]
     public void AScopedLookNamesTheFirstPassingCandidateInScanOrder_NotTheFirstWalked()
