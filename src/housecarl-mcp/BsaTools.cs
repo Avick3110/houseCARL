@@ -251,19 +251,19 @@ public static class BsaTools
         if (!r.Success)
             return Refuse($"repack FAILED: no .bsa written at '{archive}'. Raw BSArch output:\n" + r.Raw + RootSkipNote(r.RootSkipped));
 
-        return ToolAnswer.Served(PackReport(r, name, archive, fmtFlag, compress, rf.CreatedFresh ? null : rf.Standing.State));
+        return ToolAnswer.Served(PackReport(r, name, archive, fmtFlag, compress, rf.CreatedFresh, rf.Standing.State));
     });
 
-    /// <summary>The success message for a repack: how many files the archive holds, where it landed, and any root-level files BSArch dropped. <paramref name="intoState"/> is an into= folder's modlist.txt standing, null for a fresh folder.</summary>
+    /// <summary>The success message for a repack: how many files the archive holds, where it landed, and any root-level files BSArch dropped. <paramref name="state"/> is the folder's modlist.txt standing, read only for an into= folder; both are required so a call site cannot drop them.</summary>
     internal static string PackReport(HousecarlCore.BsaPackResult r, string name, string archive, string fmtFlag, bool compress,
-                                      HousecarlCore.ModFolderState? intoState = null)
+                                      bool freshFolder, HousecarlCore.ModFolderState state)
     {
         var sb = new StringBuilder();
         sb.Append("packed ");
         if (r.Packed is { } packed) sb.Append(packed).Append(" file(s) into ");
         sb.Append(name)
           .Append(" (").Append(fmtFlag.TrimStart('-')).Append(compress ? ", compressed" : ", uncompressed").Append(") → ").Append(archive).Append('\n');
-        sb.Append(intoState is { } state
+        sb.Append(!freshFolder
             ? "(an existing houseCARL mod folder — " + (HousecarlCore.ModListStanding.EnableFor(state) == HousecarlCore.StepNeed.No
                 ? $"it is enabled in MO2 already, so once MO2 picks up the new file ({WriteSentences.MoRefresh}) the game "
                   + $"loads the archive if an active plugin is named '{name[..^4]}' (.esp, .esm or .esl), the only name it auto-loads under"

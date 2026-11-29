@@ -362,7 +362,7 @@ public static class CompileTools
     }
 
     internal static string Render(HousecarlCore.CompileResult r, ImportPlan plan, bool userChoseOutputDir,
-                                  ModFolderState folderState = ModFolderState.Disabled)
+                                  ModFolderState folderState)
     {
         var sb = new StringBuilder();
         if (!r.Ran) return "error: " + r.RunError;   // the compiler couldn't be run at all

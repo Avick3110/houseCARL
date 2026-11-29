@@ -96,7 +96,7 @@ public sealed class BsaPackCountTests : IDisposable
     [Fact]
     public void RepackReportsTheFileCount()
     {
-        var report = BsaTools.PackReport(Packed(3, Array.Empty<string>()), "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false);
+        var report = BsaTools.PackReport(Packed(3, Array.Empty<string>()), "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, freshFolder: true, ModFolderState.Unlisted);
 
         Assert.Contains("packed 3 file(s) into Test.bsa", report);
     }
@@ -104,7 +104,7 @@ public sealed class BsaPackCountTests : IDisposable
     [Fact]
     public void RepackReportsTheSkippedRootFiles()
     {
-        var report = BsaTools.PackReport(Packed(1, new[] { "readme.txt", "loose.nif" }), "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false);
+        var report = BsaTools.PackReport(Packed(1, new[] { "readme.txt", "loose.nif" }), "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, freshFolder: true, ModFolderState.Unlisted);
 
         Assert.Contains("2 file(s) at the source folder's root were NOT archived", report);
         Assert.Contains("subfolder", report);
@@ -113,7 +113,7 @@ public sealed class BsaPackCountTests : IDisposable
     [Fact]
     public void AnUncountableArchiveFormatReportsNoCount()
     {
-        var report = BsaTools.PackReport(Packed(null, Array.Empty<string>()), "Test.ba2", @"C:\mods\Test.ba2", "-fo4", compress: false);
+        var report = BsaTools.PackReport(Packed(null, Array.Empty<string>()), "Test.ba2", @"C:\mods\Test.ba2", "-fo4", compress: false, freshFolder: true, ModFolderState.Unlisted);
 
         Assert.DoesNotContain("file(s) into", report);
         Assert.Contains("not counted or checked against the source", report);
@@ -123,7 +123,7 @@ public sealed class BsaPackCountTests : IDisposable
     [Fact]
     public void ABsaWhoseHeaderCouldNotBeReadWarnsInsteadOfBlamingTheFormat()
     {
-        var report = BsaTools.PackReport(Packed(null, Array.Empty<string>()), "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false);
+        var report = BsaTools.PackReport(Packed(null, Array.Empty<string>()), "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, freshFolder: true, ModFolderState.Unlisted);
 
         Assert.Contains("WARNING", report);
         Assert.Contains("could not read its .bsa header", report);
@@ -134,7 +134,7 @@ public sealed class BsaPackCountTests : IDisposable
     {
         var r = new BsaPackResult(true, 3, null, Array.Empty<string>(), "", null, null);
 
-        var report = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false);
+        var report = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, freshFolder: true, ModFolderState.Unlisted);
 
         Assert.Contains("packed 3 file(s) into Test.bsa", report);
         Assert.Contains("could not be fully scanned", report);
