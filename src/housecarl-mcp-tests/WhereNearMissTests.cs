@@ -152,6 +152,11 @@ public sealed class WhereNearMissTests : RecordsTestBase
     }
 
     [Fact]
+    public void AScopedScanWithNoTypesGetsTheSameSentence() =>
+        Assert.Contains(Fid(W.RenamedArmor), RecordsTools.Records(Svc, plugins: new RecordsTools.RecordsScope { names = new[] { W.MasterName } },
+                                                                  where: new[] { $"editorid = {RecordsWorld.RenamedArmorNewEid}" }));
+
+    [Fact]
     public void AScopedDefinedInScanGetsTheSameSentence() =>
         Assert.Contains(Fid(W.RenamedArmor), Scoped(new[] { "editorid startswith HcRecArmoWinner" }, definedIn: true));
 
