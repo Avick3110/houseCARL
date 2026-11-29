@@ -88,11 +88,9 @@ public sealed record ModListStanding(ModFolderState State, int Slot, Mo2ModList 
         _ => StepNeed.Yes,
     };
 
-    /// <summary>Whether sorting this folder above the enabled mod <paramref name="rival"/> is owed; an unlisted folder registers above every mod.</summary>
+    /// <summary>Whether sorting this folder above the enabled mod <paramref name="rival"/> is owed; an unlisted folder (slot -1) registers above every mod, and an unread list or an unlisted rival cannot tell.</summary>
     public StepNeed SortAbove(string rival)
     {
-        if (State == ModFolderState.Unlisted) return StepNeed.No;
-        if (State == ModFolderState.Unknown) return StepNeed.Maybe;
         int theirs = List.SlotOf(rival);
         return theirs < 0 ? StepNeed.Maybe : Slot < theirs ? StepNeed.No : StepNeed.Yes;
     }
