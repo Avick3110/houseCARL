@@ -1,4 +1,6 @@
-﻿using HousecarlMcp;
+﻿using HousecarlCore;
+using HousecarlMcp;
+using Mutagen.Bethesda.Plugins;
 using Xunit;
 
 namespace HousecarlMcpTests;
@@ -174,4 +176,32 @@ public sealed class WhereNearMissTests : RecordsTestBase
     [Fact]
     public void AScopedScanAlreadyOnTheWinnerGetsNoScopedSentence() =>
         Assert.DoesNotContain("near miss", Scoped(new[] { $"editorid = {RecordsWorld.RenamedArmorOldEid}" }, whereSource: "winner"));
+
+    // ---- the scoped look's reads: candidates in scan order, each winner group walked once ----------------
+
+    string? ScopedLook(FormKey[] candidates, params string[] passing)
+    {
+        var pin = Svc.CapturePin();
+        var missed = candidates.Select(fk => (fk, (string?)null, W.MasterName, pin.View.ResolveWinner(fk)!.Value.WinnerPlugin)).ToList();
+        return EditorIdNearMiss.ScopedSentence(pin.Resolver, pin.View, missed, eid => passing.Contains(eid));
+    }
+
+    /// <summary>The second candidate's winner sits in another group, which a look that already has its answer never walks.</summary>
+    [Fact]
+    public void AScopedLookWhoseFirstCandidatePassesReadsNoOtherWinnerGroup()
+    {
+        int before = Svc.Counters.GroupReads.GetValueOrDefault((W.OverrideName, "Weapons"));
+        var sentence = ScopedLook(new[] { W.RenamedArmor, W.Weapons[0] }, RecordsWorld.RenamedArmorNewEid);
+        Assert.Contains(Fid(W.RenamedArmor), sentence);
+        Assert.Equal(before, Svc.Counters.GroupReads.GetValueOrDefault((W.OverrideName, "Weapons")));
+    }
+
+    /// <summary>The armor group is walked before the weapon group, yet the weapon is earlier in scan order, so it is the example.</summary>
+    [Fact]
+    public void AScopedLookNamesTheFirstPassingCandidateInScanOrder_NotTheFirstWalked()
+    {
+        var sentence = ScopedLook(new[] { W.DroppedEidArmor, W.Weapons[0], W.RenamedArmor }, "HcRecW0", RecordsWorld.RenamedArmorNewEid);
+        Assert.Contains(Fid(W.Weapons[0]), sentence);
+        Assert.DoesNotContain(Fid(W.RenamedArmor), sentence);
+    }
 }

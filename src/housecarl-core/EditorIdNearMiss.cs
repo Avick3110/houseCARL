@@ -12,9 +12,6 @@ public static class EditorIdNearMiss
     /// broad type set, not the normal stop.</summary>
     public const int Budget = 400_000;
 
-    /// <summary>The scoped lane's winner bodies fetched per gather, the scan's own where_source=winner chunk.</summary>
-    const int ScopedChunk = 10_000;
-
     /// <summary>The winner lane's sentence, or null when nothing was found within the budget: a losing copy whose
     /// EditorID passes <paramref name="passes"/> under a winner whose does not. <paramref name="getterTypes"/> is the
     /// scan's own type scope, so the look reads exactly the records the scan read.</summary>
@@ -68,18 +65,34 @@ public static class EditorIdNearMiss
                                          Func<string?, bool> passes, CancellationToken ct = default)
     {
         using var session = resolver.OpenSession();
-        for (int start = 0; start < missed.Count; start += ScopedChunk)
+        // The first candidate alone, so a rename it carries answers with no other winner body read.
+        var (at, winnerEid) = FirstPassing(view, session, missed, 0, Math.Min(1, missed.Count), passes, ct);
+        if (at < 0) (at, winnerEid) = FirstPassing(view, session, missed, 1, missed.Count, passes, ct);
+        if (at < 0) return null;
+        var (fk, eid, source, winner) = missed[at];
+        return $"near miss: '{eid ?? "<none>"}' → '{winnerEid}' at {FormIdToken.Of(fk)} — where= judged {source}'s own copy, "
+             + $"and {winner} wins that record under the second name, so pass where_source=\"winner\" to match on the winner's names.";
+    }
+
+    /// <summary>The lowest index in [<paramref name="from"/>, <paramref name="to"/>) whose winner's EditorID passes,
+    /// with that name, or -1: each winner (plugin, group) walked once and held only while it is tested.</summary>
+    static (int at, string? winnerEid) FirstPassing(LoadOrderResolver.IndexView view, LoadOrderResolver.OverlaySession session,
+                                                    IReadOnlyList<(FormKey fk, string? editorId, string source, string winner)> missed,
+                                                    int from, int to, Func<string?, bool> passes, CancellationToken ct)
+    {
+        var index = new Dictionary<FormKey, int>(Math.Max(0, to - from));
+        for (int i = from; i < to; i++) index.TryAdd(missed[i].fk, i);
+        int best = -1;
+        string? name = null;
+        // A winner body that will not fetch skips this candidate, not the look.
+        OrderedGather.ForEachGroup(view, session, index.Select(e => (missed[e.Value].winner, e.Key)), (_, bodies, _) =>
         {
-            var chunk = missed.Skip(start).Take(ScopedChunk).ToList();
-            var bodies = WinnerBodies.For(view, session, chunk.Select(c => c.fk).ToList(), out _, ct);
-            foreach (var (fk, eid, source, winner) in chunk)
+            foreach (var (fk, body) in bodies)
             {
-                // A winner body that will not fetch skips this candidate, not the look.
-                if (!bodies.TryGetValue(fk, out var winnerBody) || !passes(winnerBody.EditorID)) continue;
-                return $"near miss: '{eid ?? "<none>"}' → '{winnerBody.EditorID}' at {FormIdToken.Of(fk)} — where= judged {source}'s own copy, "
-                     + $"and {winner} wins that record under the second name, so pass where_source=\"winner\" to match on the winner's names.";
+                int i = index[fk];
+                if ((best < 0 || i < best) && passes(body.EditorID)) { best = i; name = body.EditorID; }
             }
-        }
-        return null;
+        }, new Dictionary<string, PluginUnreadableException>(StringComparer.OrdinalIgnoreCase), ct);
+        return (best, name);
     }
 }
