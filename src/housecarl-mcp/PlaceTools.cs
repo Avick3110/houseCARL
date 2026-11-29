@@ -324,9 +324,8 @@ static class PlaceWire
         => $"the fresh folder at '{leftoverFolder}' holds a partial result — delete it or retry with into=.";
 
     /// <summary>The instruction a placement is incomplete without: written bytes do not win the VFS until the mod
-    /// is enabled, and on the into= lane sorted above the current winner. One home, because both transports carry
-    /// it verbatim. The five arms, and why the lane decides as much as contention does, are in
-    /// docs/architecture/assets.md. <paramref name="rendered"/> is how many rows reached the page, so a contended
+    /// is enabled and sits above the current winner. One home, because both transports carry it verbatim. Which of
+    /// the two the folder's modlist.txt standing still owes is in docs/architecture/assets.md. <paramref name="rendered"/> is how many rows reached the page, so a contended
     /// row max_chars cut is named as cut rather than pointed at with "listed above".</summary>
     internal static string EnableAndSort(PlaceOutcome o, string? modFolder, int rendered)
     {
