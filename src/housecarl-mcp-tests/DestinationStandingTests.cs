@@ -70,6 +70,20 @@ public sealed class CompactStandingTests(ITestOutputHelper log)
         Assert.Contains("tick it in MO2's right pane", text);
     }
 
+    // Data is not a folder MO2 switches, so the unticked line must not call it enabled.
+    [Fact]
+    public void InPlaceCompactOfAnUntickedPluginInTheGameDataFolderDoesNotCallItEnabled()
+    {
+        using var w = new CompactServiceWorld();
+        WriteOff(w, "StagingMod");
+        File.Move(Path.Combine(w.Mods, "StagingMod", OffKey.FileName.String), Path.Combine(w.Root, "game", "Data", OffKey.FileName.String));
+        Directory.Delete(Path.Combine(w.Mods, "StagingMod"));
+        var text = CompactInPlace(w, "HcCsOff.esp");
+        Assert.Contains("mod folder: Data  — 'HcCsOff.esp' is not active in your load order: tick it in MO2's right pane", text);
+        Assert.Contains("refresh MO2 first if the pane does not list it yet", text);
+        Assert.DoesNotContain("enabled", text.Split('\n').First(l => l.StartsWith("mod folder:")));
+    }
+
     // Pins unchanged behaviour: an active target keeps the line apply, remove, forward and create also print.
     [Fact]
     public void InPlaceCompactOfAnActivePluginStillSaysAlreadyActive()
