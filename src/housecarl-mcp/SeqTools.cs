@@ -112,7 +112,8 @@ public static class SeqTools
             ? "the .seq is in the folder you named (out_path) — no houseCARL mod folder was created; make sure that mod is enabled in MO2 so the game reads Data\\SEQ\\."
             : o.FolderState == HousecarlCore.ModFolderState.Enabled
                 ? "the .seq is in a houseCARL mod folder that is enabled in MO2 already, so the game reads it from Data\\SEQ\\ once MO2 picks up the new file ("
-                  + WriteSentences.MoRefresh + ")" + (o.WroteIntoPluginFolder ? "." : " — make sure the plugin itself is enabled too.")
+                  // An own-folder plugin can still be unticked or off-order, so the folder's tick says nothing about it.
+                  + WriteSentences.MoRefresh + ") — make sure the plugin itself is enabled too."
             : o.WroteIntoPluginFolder
                 ? "the .seq is in the plugin's OWN houseCARL folder — enabling that one mod in MO2 deploys both the .esp and its .seq."
                 : "the .seq is in a houseCARL mod folder — enable it in MO2 (AND make sure the plugin itself is enabled) so the game reads Data\\SEQ\\.");
