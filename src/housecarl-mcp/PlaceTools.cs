@@ -29,8 +29,8 @@ public static class PlaceTools
          "Transport — format= | max_chars=.\n\n" +
          "The write is atomic and originals are never touched. The placed copies do not win until you enable the " +
          "mod in MO2, and the response says so. A new folder registers at MO2's highest priority, so enabling it is " +
-         "enough; an into= folder's priority is already fixed, so it must also be sorted above a loose winner in " +
-         "another mod. Neither folder beats a winner in MO2's overwrite folder, which no mod out-ranks: move or delete " +
+         "enough; an into= folder keeps its place in MO2's list, and the response says from that place whether it " +
+         "still has to be enabled or sorted above a loose winner in another mod. Neither folder beats a winner in MO2's overwrite folder, which no mod out-ranks: move or delete " +
          "that copy.")]
     public static string Place(
         LoadOrderService svc,
@@ -331,13 +331,16 @@ static class PlaceWire
     /// row max_chars cut is named as cut rather than pointed at with "listed above".</summary>
     internal static string EnableAndSort(PlaceOutcome o, string? modFolder, int rendered)
     {
-        bool anyContended = false, shownContended = false, anyOverwrite = false, shownOverwrite = false, anyLosesOnEnable = false;
+        bool anyContended = false, shownContended = false, anyOutRanked = false, anyMaybe = false,
+             anyOverwrite = false, shownOverwrite = false, anyLosesOnEnable = false;
         int placedRows = 0, destinationRows = 0;
+        var state = ModFolderState.Disabled;
         for (int i = 0; i < o.Results.Count; i++)
         {
             var r = o.Results[i];
             if (!r.Placed) continue;
             placedRows++;
+            state = r.FolderState;
             if (r.CurrentWinner is null) continue;
             // A row the destination folder itself won owes no instruction: it keeps winning, so counting it as contention would ask for a sort above this folder.
             if (r.WinnerIsDestination) { destinationRows++; continue; }
@@ -345,7 +348,10 @@ static class PlaceWire
             if (r.WinnerIsOverwrite) { anyOverwrite = true; if (i < rendered) shownOverwrite = true; continue; }
             // A BSA or Data winner loses to any enabled mod's loose copy, so it owes no sort on either lane.
             if (r.WinnerLosesOnEnable) { anyLosesOnEnable = true; continue; }
+            // A loose winner the folder already sits above owes no sort; the folder's modlist.txt slot says which.
+            if (r.SortNeed == StepNeed.No) { anyOutRanked = true; continue; }
             anyContended = true;
+            anyMaybe |= r.SortNeed == StepNeed.Maybe;
             if (i < rendered) shownContended = true;
         }
         var folder = modFolder ?? "(the new folder)";
@@ -354,14 +360,29 @@ static class PlaceWire
             return "the placed file(s) went into '" + folder + "', which already provided these path(s) and already "
                  + "wins the VFS for them — it is enabled, so there is nothing to enable or sort (sort it above any "
                  + "mod you later add that also provides them).";
-        var sort = anyContended
-            ? (o.FreshFolder
-                ? ". MO2 registers a folder it has not seen at the highest priority, so once enabled the placed copy " +
-                  "out-ranks the current winner(s) with no sorting (sort it above any mod you later add that also provides these path(s))."
-                : shownContended
-                    ? " and SORT it (left pane) ABOVE the current winner(s) listed above. Only then does the placed copy win."
-                    : " and SORT it (left pane) ABOVE the current winner(s) — max_chars cut the row(s) naming them from " +
-                      "this render, so raise max_chars and re-read to see which. Only then does the placed copy win.")
+        bool unseen = o.FreshFolder || state == ModFolderState.Unlisted;
+        var enableNeed = unseen ? StepNeed.Yes : ModListStanding.EnableFor(state);
+        // An enabled folder that already out-ranks every other provider owes nothing.
+        if (enableNeed == StepNeed.No && !anyContended && !anyOverwrite)
+            return "the placed file(s) went into '" + folder + "', which is enabled and already out-ranks every other "
+                 + "provider of these path(s), so they win once MO2 picks up the new files (" + WriteSentences.MoRefresh
+                 + ") — nothing to enable or sort (sort it above any mod you later add that also provides them).";
+        var sort = unseen && (anyContended || anyOutRanked)
+            ? ". MO2 registers a folder it has not seen at the highest priority, so once enabled the placed copy " +
+              "out-ranks the current winner(s) with no sorting (sort it above any mod you later add that also provides these path(s))."
+            : anyContended
+                ? (enableNeed == StepNeed.No ? ". SORT it" : " and SORT it")
+                  + (shownContended
+                        ? " (left pane) ABOVE the current winner(s) listed above"
+                        : " (left pane) ABOVE the current winner(s) — max_chars cut the row(s) naming them from " +
+                          "this render, so raise max_chars and re-read to see which")
+                  + (anyMaybe ? ", where it sits below them (houseCARL could not read its slot in modlist.txt)" : "")
+                  + ". Only then does the placed copy win."
+            : anyOutRanked
+                ? (enableNeed == StepNeed.No
+                    ? ", and it already sits ABOVE the loose current winner(s) in the left pane."
+                    : ". It already sits ABOVE the current winner(s) in the left pane, so once enabled the placed copy wins with no " +
+                      "sorting (sort it above any mod you later add that also provides these path(s)).")
             : anyOverwrite
                 ? "."
                 : anyLosesOnEnable
@@ -374,8 +395,13 @@ static class PlaceWire
                   + (shownOverwrite
                         ? "each path whose winner reads 'overwrite (loose)' above."
                         : "the path(s) it wins — max_chars cut the row(s) naming them from this render, so raise max_chars and re-read to see which.");
-        return "IMPORTANT — \"wrote it\" is not \"it wins\": the placed file(s) do NOT win the VFS yet. Enable the mod '"
-             + folder + "' in MO2" + sort;
+        var enable = enableNeed switch
+        {
+            StepNeed.No => "'" + folder + "' is enabled already",
+            StepNeed.Maybe => "Enable the mod '" + folder + "' in MO2 if it is not enabled already",
+            _ => "Enable the mod '" + folder + "' in MO2",
+        };
+        return "IMPORTANT — \"wrote it\" is not \"it wins\": the placed file(s) do NOT win the VFS yet. " + enable + sort;
     }
 
     static void AppendResult(StringBuilder sb, PlaceResult r, string? modFolder, bool freshFolder, bool poleWithheld,
@@ -414,10 +440,19 @@ static class PlaceWire
                  + $"and no sort out-ranks it; move or delete the overwrite copy of this path, then '{folder}' wins";
         if (r.WinnerLosesOnEnable)
             return $"currently wins the VFS: {r.CurrentWinner} — a loose file in an enabled mod beats it at any priority, "
-                 + $"so once '{folder}' is enabled the placed copy wins";
-        return freshFolder
-            ? $"currently wins the VFS: {r.CurrentWinner} — a folder MO2 has not seen registers at the highest priority, so '{folder}' out-ranks it once enabled"
-            : $"currently wins the VFS: {r.CurrentWinner} — sort '{folder}' ABOVE it";
+                 + (r.FolderState == ModFolderState.Enabled && !freshFolder
+                     ? $"and '{folder}' is enabled, so the placed copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh})"
+                     : $"so once '{folder}' is enabled the placed copy wins");
+        if (freshFolder || r.FolderState == ModFolderState.Unlisted)
+            return $"currently wins the VFS: {r.CurrentWinner} — a folder MO2 has not seen registers at the highest priority, so '{folder}' out-ranks it once enabled";
+        return r.SortNeed switch
+        {
+            StepNeed.No => r.FolderState == ModFolderState.Enabled
+                ? $"currently wins the VFS: {r.CurrentWinner} — '{folder}' is enabled and already sits ABOVE it, so the placed copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh})"
+                : $"currently wins the VFS: {r.CurrentWinner} — '{folder}' already sits ABOVE it, so the placed copy wins once '{folder}' is enabled",
+            StepNeed.Maybe => $"currently wins the VFS: {r.CurrentWinner} — sort '{folder}' ABOVE it if it sits below it",
+            _ => $"currently wins the VFS: {r.CurrentWinner} — sort '{folder}' ABOVE it",
+        };
     }
 }
 

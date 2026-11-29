@@ -110,6 +110,9 @@ public static class SeqTools
         // Where the file landed decides the next step, so the three destinations get three different sentences.
         sb.Append(o.UserChoseOutput
             ? "the .seq is in the folder you named (out_path) — no houseCARL mod folder was created; make sure that mod is enabled in MO2 so the game reads Data\\SEQ\\."
+            : o.FolderState == HousecarlCore.ModFolderState.Enabled
+                ? "the .seq is in a houseCARL mod folder that is enabled in MO2 already, so the game reads it from Data\\SEQ\\ once MO2 picks up the new file ("
+                  + WriteSentences.MoRefresh + ")" + (o.WroteIntoPluginFolder ? "." : " — make sure the plugin itself is enabled too.")
             : o.WroteIntoPluginFolder
                 ? "the .seq is in the plugin's OWN houseCARL folder — enabling that one mod in MO2 deploys both the .esp and its .seq."
                 : "the .seq is in a houseCARL mod folder — enable it in MO2 (AND make sure the plugin itself is enabled) so the game reads Data\\SEQ\\.");

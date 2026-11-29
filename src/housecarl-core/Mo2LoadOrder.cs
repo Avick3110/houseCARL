@@ -31,7 +31,72 @@ public sealed record Mo2Composition(
     IReadOnlyList<string> OrderedPluginNames,
     IReadOnlySet<string> ActivePluginNames,
     IReadOnlyList<string> InactivePluginNames,
-    IReadOnlyList<string> ImplicitPluginNames);
+    IReadOnlyList<string> ImplicitPluginNames)
+{
+    /// <summary>modlist.txt's mods in one priority-ordered list with each one's tick; <see cref="Mo2ModList.Unread"/> when the file was absent.</summary>
+    public Mo2ModList ModList { get; init; } = Mo2ModList.Unread;
+}
+
+/// <summary>Where a mod folder stands in modlist.txt: not read, not listed, listed unticked, or listed ticked.</summary>
+public enum ModFolderState { Unknown, Unlisted, Disabled, Enabled }
+
+/// <summary>Where a written plugin file stands with MO2: in the active order, or why not.</summary>
+public enum PluginStanding { Active, FolderUnlisted, FolderDisabled, Unticked, Shadowed }
+
+/// <summary>Whether a step is owed to make a write win: no, yes, or cannot tell.</summary>
+public enum StepNeed { No, Yes, Maybe }
+
+/// <summary>modlist.txt as one list, top = highest priority, disabled mods kept in their slots so a slot can be compared with an enabled one.</summary>
+public sealed record Mo2ModList(IReadOnlyList<(string Name, bool Enabled)> Mods, bool Read)
+{
+    /// <summary>No modlist.txt was read, so no folder's standing is known.</summary>
+    public static readonly Mo2ModList Unread = new([], false);
+
+    /// <summary>The standing of the mod folder named <paramref name="folder"/>, by its own name.</summary>
+    public ModListStanding StandingOf(string folder)
+    {
+        if (!Read) return new(ModFolderState.Unknown, -1, this);
+        for (int i = 0; i < Mods.Count; i++)
+            if (Mods[i].Name.Equals(folder, StringComparison.OrdinalIgnoreCase))
+                return new(Mods[i].Enabled ? ModFolderState.Enabled : ModFolderState.Disabled, i, this);
+        return new(ModFolderState.Unlisted, -1, this);
+    }
+
+    /// <summary>The slot of <paramref name="mod"/>, 0 = highest priority, or -1 when not listed.</summary>
+    internal int SlotOf(string mod)
+    {
+        for (int i = 0; i < Mods.Count; i++)
+            if (Mods[i].Name.Equals(mod, StringComparison.OrdinalIgnoreCase)) return i;
+        return -1;
+    }
+}
+
+/// <summary>One mod folder's standing in modlist.txt, and what it owes to beat a rival; the steps are in docs/architecture/mo2-instance.md.</summary>
+public sealed record ModListStanding(ModFolderState State, int Slot, Mo2ModList List)
+{
+    /// <summary>A standing nothing was read for.</summary>
+    public static readonly ModListStanding Unknown = new(ModFolderState.Unknown, -1, Mo2ModList.Unread);
+
+    /// <summary>A folder MO2 has not seen: it registers at the highest priority, disabled.</summary>
+    public static readonly ModListStanding Fresh = new(ModFolderState.Unlisted, -1, Mo2ModList.Unread);
+
+    /// <summary>Whether enabling a folder in <paramref name="state"/> is owed.</summary>
+    public static StepNeed EnableFor(ModFolderState state) => state switch
+    {
+        ModFolderState.Enabled => StepNeed.No,
+        ModFolderState.Unknown => StepNeed.Maybe,
+        _ => StepNeed.Yes,
+    };
+
+    /// <summary>Whether sorting this folder above the enabled mod <paramref name="rival"/> is owed; an unlisted folder registers above every mod.</summary>
+    public StepNeed SortAbove(string rival)
+    {
+        if (State == ModFolderState.Unlisted) return StepNeed.No;
+        if (State == ModFolderState.Unknown) return StepNeed.Maybe;
+        int theirs = List.SlotOf(rival);
+        return theirs < 0 ? StepNeed.Maybe : Slot < theirs ? StepNeed.No : StepNeed.Yes;
+    }
+}
 
 /// <summary>An MO2 profile text file is locked by another process right now — the sharing or lock violation only, which is a transient to retry; it derives from <see cref="IOException"/> so mid-write catches keep seeing it.</summary>
 public sealed class ProfileUnreadableException : IOException
@@ -153,9 +218,10 @@ public static class Mo2LoadOrder
     /// <summary>The parse behind <see cref="ReadComposition"/>, which <see cref="Build"/> calls directly.</summary>
     static Mo2Composition ParseComposition(string profileDir, List<string>? warnings)
     {
-        var enabled = new List<string>();
-        var disabled = new List<string>();
-        ParseModlist(Path.Combine(profileDir, "modlist.txt"), enabled, disabled, warnings);
+        var mods = new List<(string Name, bool Enabled)>();
+        bool modlistRead = ParseModlist(Path.Combine(profileDir, "modlist.txt"), mods, warnings);
+        var enabled = mods.Where(m => m.Enabled).Select(m => m.Name).ToList();
+        var disabled = mods.Where(m => !m.Enabled).Select(m => m.Name).ToList();
 
         var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var inactive = new List<string>();
@@ -168,16 +234,17 @@ public static class Mo2LoadOrder
             if (!active.Contains(name) && !inactiveSet.Contains(name))
                 implicitNames.Add(name);                            // in the order, never in plugins.txt → force-loaded master/CC
 
-        return new Mo2Composition(enabled, disabled, ordered, active, inactive, implicitNames);
+        return new Mo2Composition(enabled, disabled, ordered, active, inactive, implicitNames)
+            { ModList = modlistRead ? new Mo2ModList(mods, true) : Mo2ModList.Unread };
     }
 
-    /// <summary>modlist.txt to enabled and disabled mod folder names in file order (top = highest priority); a <c>…_separator</c> entry is skipped from both lists.</summary>
-    static void ParseModlist(string modlistPath, List<string> enabled, List<string> disabled, List<string>? warnings)
+    /// <summary>modlist.txt to mod folder names with their tick, in file order (top = highest priority); a <c>…_separator</c> entry is skipped. False when the file is absent.</summary>
+    static bool ParseModlist(string modlistPath, List<(string Name, bool Enabled)> mods, List<string>? warnings)
     {
         if (!File.Exists(modlistPath))
         {
             warnings?.Add($"modlist.txt not found at '{modlistPath}' — duplicate-name plugins cannot be priority-resolved.");
-            return;
+            return false;
         }
         foreach (var raw in ReadProfileLines(modlistPath))
         {
@@ -187,8 +254,9 @@ public static class Mo2LoadOrder
             if (marker != '+' && marker != '-') continue;           // only +/- lines are mods
             var name = line[1..].Trim();
             if (name.Length == 0 || name.EndsWith("_separator", StringComparison.OrdinalIgnoreCase)) continue;
-            (marker == '+' ? enabled : disabled).Add(name);
+            mods.Add((name, marker == '+'));
         }
+        return true;
     }
 
     /// <summary>Build filename to winning real path: overwrite, then enabled mods highest-priority first with the first sighting winning, then the game Data folder.</summary>

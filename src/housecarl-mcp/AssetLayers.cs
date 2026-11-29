@@ -1088,7 +1088,8 @@ internal sealed partial class AssetLayers
                 || string.Equals(winSrc.ProviderName, AssetResolver.DataLayerName, StringComparison.OrdinalIgnoreCase));
         return NifSetResult.OkNewFolder(rel, chosenProv, providers, place.Ambiguous, report, rf.ModFolder, rf.CreatedFresh, winner, MergeWarnings(report.Warnings, warnings, null), profileName)
             with { WinnerIsOverwrite = winnerIsOverwrite, WinnerIsDestination = winnerIsDestination,
-                   WinnerLosesOnEnable = winnerLosesOnEnable };
+                   WinnerLosesOnEnable = winnerLosesOnEnable, FolderState = rf.Standing.State,
+                   SortNeed = winSrc is null ? StepNeed.No : rf.Standing.SortAbove(winSrc.ProviderName) };
     }
 
     /// <summary>Merge the write report's notes with the asset-layer warnings and an optional extra, so a disclosure cannot vanish by riding the other lane's list.</summary>
@@ -1140,7 +1141,7 @@ internal sealed partial class AssetLayers
             int placed = 0;
             foreach (var req in requests)
             {
-                var r = PlaceOne(req, view, captured.ModsRootOrNull, rf.OutputDir);
+                var r = PlaceOne(req, view, captured.ModsRootOrNull, rf.OutputDir, rf.Standing);
                 results.Add(r);
                 if (r.Placed) placed++;
             }
@@ -1170,7 +1171,7 @@ internal sealed partial class AssetLayers
     /// <summary>Place one asset: validate the destination rel-path, get the source bytes, and write them atomically
     /// under <paramref name="outDir"/>. Reports the CURRENT winner, because the placed file does not win until enabled.
     /// <paramref name="modsRoot"/> is from the same capture as <paramref name="view"/>.</summary>
-    PlaceResult PlaceOne(PlaceRequest req, AssetResolver.AssetView view, string? modsRoot, string outDir)
+    PlaceResult PlaceOne(PlaceRequest req, AssetResolver.AssetView view, string? modsRoot, string outDir, ModListStanding standing)
     {
         string rel;
         try { rel = AssetResolver.ValidateRelPath(req.AssetPath); }
@@ -1299,7 +1300,8 @@ internal sealed partial class AssetLayers
         return new PlaceResult(rel, true, bytes.Length, sourceDesc, winner, null)
             { SourceOffOrderProvider = offOrderProvider, SourceOffOrderOwnerEnabled = offOrderOwnerEnabled, SourceOffOrderKind = offOrderKind,
               WinnerIsOverwrite = winnerIsOverwrite, WinnerIsDestination = winnerIsDestination,
-              WinnerLosesOnEnable = winnerLosesOnEnable };
+              WinnerLosesOnEnable = winnerLosesOnEnable,
+              FolderState = standing.State, SortNeed = winnerSrc is null ? StepNeed.No : standing.SortAbove(winnerSrc.ProviderName) };
     }
 
     /// <summary>Read an ON-DISK source= the caller named exactly: an archive-plus-entry pair, a '.bsa' path (the entry

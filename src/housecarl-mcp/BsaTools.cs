@@ -250,18 +250,21 @@ public static class BsaTools
         if (!r.Success)
             return Refuse($"repack FAILED: no .bsa written at '{archive}'. Raw BSArch output:\n" + r.Raw + RootSkipNote(r.RootSkipped));
 
-        return ToolAnswer.Served(PackReport(r, name, archive, fmtFlag, compress));
+        return ToolAnswer.Served(PackReport(r, name, archive, fmtFlag, compress, rf.CreatedFresh ? null : rf.Standing.State));
     });
 
-    /// <summary>The success message for a repack: how many files the archive holds, where it landed, and any root-level files BSArch dropped.</summary>
-    internal static string PackReport(HousecarlCore.BsaPackResult r, string name, string archive, string fmtFlag, bool compress)
+    /// <summary>The success message for a repack: how many files the archive holds, where it landed, and any root-level files BSArch dropped. <paramref name="intoState"/> is an into= folder's modlist.txt standing, null for a fresh folder.</summary>
+    internal static string PackReport(HousecarlCore.BsaPackResult r, string name, string archive, string fmtFlag, bool compress,
+                                      HousecarlCore.ModFolderState? intoState = null)
     {
         var sb = new StringBuilder();
         sb.Append("packed ");
         if (r.Packed is { } packed) sb.Append(packed).Append(" file(s) into ");
         sb.Append(name)
           .Append(" (").Append(fmtFlag.TrimStart('-')).Append(compress ? ", compressed" : ", uncompressed").Append(") → ").Append(archive).Append('\n');
-        sb.Append("(a new houseCARL mod folder — enable it in MO2 to use the archive.)");
+        sb.Append(intoState is { } state
+            ? "(an existing houseCARL mod folder — " + WriteSentences.EnableToUse(state, "the archive") + ".)"
+            : "(a new houseCARL mod folder — enable it in MO2 to use the archive.)");
         // A null count means the format carries no .bsa header, or the header of one that should have been read failed.
         if (r.Packed is null)
             sb.Append(fmtFlag is "-fo4" or "-fo4dds" or "-sf1" or "-sf1dds" or "-tes3"

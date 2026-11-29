@@ -84,6 +84,7 @@ internal sealed partial class RecordWrites
             var name = pluginName.Trim();
             string? srcPath;
             string? offOrderNote = null;
+            var sourceStanding = PluginStanding.Active;
             if (view.ContainsPlugin(name))
             {
                 if (view.ExcludedPlugins.TryGetValue(name, out var excluded))
@@ -111,6 +112,13 @@ internal sealed partial class RecordWrites
                 srcPath = loc.Path!;
                 offOrderNote = $"'{name}' is not in the active load order (found: {loc.Where}) — compacted OFF-ORDER; " +
                                "masters resolved from the active order. Enable the result in MO2 to use it.";
+                sourceStanding = loc.Served switch
+                {
+                    OutputLocations.ServedStanding.ModDisabled => PluginStanding.FolderDisabled,
+                    OutputLocations.ServedStanding.ModUnregisteredLayer => PluginStanding.FolderUnlisted,
+                    OutputLocations.ServedStanding.Shadowed => PluginStanding.Shadowed,
+                    _ => PluginStanding.Unticked,
+                };
             }
 
             ModKey modKey;
@@ -356,7 +364,7 @@ internal sealed partial class RecordWrites
                 true, null, false, outPath, name, inPlace, esl, build.Masters, build.RecordsCopied, build.RecordsRenumbered,
                 movedMap.Count, build.Bytes, id.ExternalPlugins, repointed, id.PluginsScanned, id.UnscannableRecords, id.UnscannableSamples,
                 markerNotes.Count > 0 ? string.Join(" ", markerNotes) : null, assetRename, id.ExternalOverriders, voiceRename, seqRegen,
-                id.UnscannablePlugins);
+                id.UnscannablePlugins) { SourceStanding = sourceStanding };
         }
     }
 

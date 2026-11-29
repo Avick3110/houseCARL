@@ -95,6 +95,40 @@ internal static class WriteSentences
     internal static string InPlaceModFolder(string modFolder) =>
         $"mod folder: {modFolder}  — already active in your load order; re-sort only if a winner changed\n";
 
+    /// <summary>The in-place header line for a plugin rewritten where it sits, from where it stood with MO2; only an active one is "already active".</summary>
+    internal static string InPlaceTargetFolder(string modFolder, string file, PluginStanding standing) => standing switch
+    {
+        PluginStanding.FolderUnlisted =>
+            $"mod folder: {modFolder}  — MO2 has not registered this folder yet: enable it in MO2 to use the plugin (MO2 registers a folder it has not seen at the highest priority)\n",
+        PluginStanding.FolderDisabled =>
+            $"mod folder: {modFolder}  — switched OFF in MO2: enable it to use the plugin\n",
+        PluginStanding.Unticked =>
+            $"mod folder: {modFolder}  — enabled, but '{file}' is not ticked: tick it in MO2's right pane to use it\n",
+        PluginStanding.Shadowed =>
+            $"mod folder: {modFolder}  — not the copy the game loads: another enabled layer serves '{file}'\n",
+        _ => InPlaceModFolder(modFolder),
+    };
+
+    /// <summary>A rider folder's "enable it in MO2 to use {what}" clause, from its modlist.txt standing; an enabled folder owes no enable.</summary>
+    internal static string EnableToUse(ModFolderState state, string what) => ModListStanding.EnableFor(state) switch
+    {
+        StepNeed.No => $"it is enabled in MO2 already, so the game reads {what} once MO2 picks up the new file ({MoRefresh})",
+        StepNeed.Maybe => $"enable it in MO2 if it is not enabled already, to use {what}",
+        _ => $"enable it in MO2 to use {what}",
+    };
+
+    /// <summary>When an enabled folder's new loose file takes effect.</summary>
+    [NoClaims("a clause spliced into the next-step sentences that carry the claim")]
+    internal const string MoRefresh = "a refresh or the next game launch";
+
+    /// <summary>The enable step a folder still owes, from its modlist.txt standing; empty when it is enabled.</summary>
+    internal static string EnableFolder(StepNeed need, string folder) => need switch
+    {
+        StepNeed.No => "",
+        StepNeed.Maybe => $"enable {folder} in MO2 if it is not enabled already",
+        _ => $"enable {folder} in MO2",
+    };
+
     internal static string UnscannablePlugin(RemapEngine.UnscannablePlugin p) => p.Cause switch
     {
         RemapEngine.UnscannableCause.Unopenable =>

@@ -173,7 +173,7 @@ public static class CompileTools
 
         // 8) compile + render.
         var result = HousecarlCore.PapyrusCompile.CompileObject(compilerExe!, objectName, plan.Dirs, rf.OutputDir);
-        var rendered = Render(result, plan, userChoseOutputDir: !string.IsNullOrWhiteSpace(out_path));
+        var rendered = Render(result, plan, userChoseOutputDir: !string.IsNullOrWhiteSpace(out_path), rf.Standing.State);
         if (result.Success)
         {
             // Never report a clean "done" for a .pex that will not deploy from where out_path= put it.
@@ -361,7 +361,8 @@ public static class CompileTools
         return sb.ToString();
     }
 
-    internal static string Render(HousecarlCore.CompileResult r, ImportPlan plan, bool userChoseOutputDir)
+    internal static string Render(HousecarlCore.CompileResult r, ImportPlan plan, bool userChoseOutputDir,
+                                  ModFolderState folderState = ModFolderState.Disabled)
     {
         var sb = new StringBuilder();
         if (!r.Ran) return "error: " + r.RunError;   // the compiler couldn't be run at all
@@ -372,7 +373,7 @@ public static class CompileTools
             // The destination line must match where the .pex went; a deployability caveat rides on deployWarning.
             sb.Append(userChoseOutputDir
                 ? "the .pex is in the output folder you chose (path above)."
-                : "the .pex is in a houseCARL patch-mod folder — enable it in MO2 to use it.");
+                : "the .pex is in a houseCARL patch-mod folder — " + WriteSentences.EnableToUse(folderState, "it") + ".");
             sb.Append('\n').Append(ImportSummary(plan));
             if (r.Diagnostics.Count > 0)   // a .pex was produced but the compiler emitted notes — surface them as warnings
             {

@@ -25,7 +25,11 @@ internal sealed class OutputLocations
     internal readonly object FolderAllocationGate = new();
 
     /// <summary>The resolved output location for a NON-.esp rider: the directory to WRITE into, the mod-folder ROOT cleanup operates on, whether THIS call created it fresh, and the folder's <paramref name="Stem"/> without the "houseCARL - " prefix; contract in docs/architecture/output-and-artifacts.md.</summary>
-    public readonly record struct RiderFolder(string OutputDir, string ModFolder, bool CreatedFresh, string Stem);
+    public readonly record struct RiderFolder(string OutputDir, string ModFolder, bool CreatedFresh, string Stem)
+    {
+        /// <summary>The folder's standing in modlist.txt, read as it resolved; a fresh one is unlisted.</summary>
+        public ModListStanding Standing { get; init; } = ModListStanding.Unknown;
+    }
 
     /// <summary>How ONE rider lane names the mod folder it creates — the calling tool's own statement, the way <see cref="FreshPatchRemedy"/> is for the record lanes. <paramref name="RefuseTaken"/> is set only by a lane whose artifact's exact basename is load-bearing; <paramref name="Noun"/> is what the lane writes, for the patch=/into= refusal.</summary>
     public readonly record struct RiderNaming(string Param, StemRefusal? RefuseTaken = null, string Noun = "output");
@@ -47,7 +51,8 @@ internal sealed class OutputLocations
         {
             // needEsp:false because a rider targets the FOLDER, and the fresh remedy is the CALLING LANE's (#357).
             var folder = ResolveOwnedPatchFolder(roots, into, needEsp: false, FreshPatchRemedy.None, riderNaming: naming);
-            return new RiderFolder(folder, folder, CreatedFresh: false, FolderStem(folder));   // reused — the user owns it; cleanup leaves it
+            return new RiderFolder(folder, folder, CreatedFresh: false, FolderStem(folder))   // reused — the user owns it; cleanup leaves it
+                { Standing = StandingOf(roots, folder) };
         }
 
         var active = ActivePluginBasenames(roots, snapshot.BuiltPluginNames);   // before the lock: may build the order
@@ -58,8 +63,20 @@ internal sealed class OutputLocations
             var newFolder = LooseListings.OnDisk(roots.ModsDir, ModFolderName(newStem));
             Directory.CreateDirectory(newFolder);
             WriteOwnerMeta(newFolder, "(houseCARL output)");   // ownership marker; this folder may hold scripts / a .bsa / loose files, not an .esp
-            return new RiderFolder(newFolder, newFolder, CreatedFresh: true, newStem);
+            return new RiderFolder(newFolder, newFolder, CreatedFresh: true, newStem)
+                { Standing = ModListStanding.Fresh };
         }
+    }
+
+    /// <summary>The standing of the mod folder at <paramref name="folderPath"/> in the profile's modlist.txt, by the folder's own name.</summary>
+    internal static ModListStanding StandingOf(Mo2Roots roots, string folderPath)
+        => ReadModList(roots).StandingOf(Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+
+    /// <summary>The profile's modlist.txt, or <see cref="Mo2ModList.Unread"/> when it cannot be read.</summary>
+    static Mo2ModList ReadModList(Mo2Roots roots)
+    {
+        try { return Mo2LoadOrder.ReadComposition(roots.ProfileDir).ModList; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Mo2ModList.Unread; }
     }
 
     /// <summary>The <c>Scripts\</c> output folder for a compiled .pex, under a houseCARL mod folder, which MO2 deploys into the game's Data\Scripts.</summary>
@@ -318,7 +335,7 @@ internal sealed class OutputLocations
             if (identical)
                 return new SeqOutcome(true, null, dest, rf.ModFolder, built.Quests, built.PluginFileName, autoInto is not null)
                     { ResolvedFrom = resolvedFrom, PluginPath = pluginPath, Unchanged = true, TimestampRefreshed = touched,
-                      UserChoseOutput = chosenOutput, DeployWarning = deployWarning };
+                      UserChoseOutput = chosenOutput, DeployWarning = deployWarning, FolderState = rf.Standing.State };
 
             // On out_path= the replaced file may be the mod's own .seq, and an identical replace lost nothing.
             bool replaced = File.Exists(dest);
@@ -343,7 +360,7 @@ internal sealed class OutputLocations
             return new SeqOutcome(true, null, dest, rf.ModFolder, built.Quests, built.PluginFileName, autoInto is not null)
                 { ResolvedFrom = resolvedFrom, PluginPath = pluginPath, Replaced = replaced,
                   ReplacedSameBytes = replacedSameBytes,
-                  UserChoseOutput = chosenOutput, DeployWarning = deployWarning };
+                  UserChoseOutput = chosenOutput, DeployWarning = deployWarning, FolderState = rf.Standing.State };
         }
     }
 

@@ -405,12 +405,15 @@ static partial class WriteTools
         if (o.InPlace)
             sb.Append("compacted ").Append(file).Append(" IN PLACE (").Append(o.Bytes)
               .Append(" bytes — ").Append(WriteSentences.InPlaceRewritten).Append(")\n")
-              .Append(WriteSentences.InPlaceModFolder(modFolder))
+              .Append(WriteSentences.InPlaceTargetFolder(modFolder, file, o.SourceStanding))
               .Append(WriteSentences.RoundTripChecked);
         else
             sb.Append("wrote compacted ").Append(file).Append(" (new plugin; ").Append(o.Bytes).Append(" bytes)\n")
-              .Append("mod folder: ").Append(modFolder).Append("  — enable it and DISABLE the original '").Append(file)
-              .Append("' mod in MO2 (same basename — MO2 serves one). Review in xEdit first.\n");
+              .Append("mod folder: ").Append(modFolder)
+              // An original in a folder MO2 does not load is already off, so disabling it is not a step.
+              .Append(o.SourceStanding is PluginStanding.FolderUnlisted or PluginStanding.FolderDisabled
+                  ? $"  — enable it in MO2; the original '{file}' sits in a mod folder MO2 does not load, so there is nothing to disable. Review in xEdit first.\n"
+                  : $"  — enable it and DISABLE the original '{file}' mod in MO2 (same basename — MO2 serves one). Review in xEdit first.\n");
 
         int overrides = o.RecordsCopied - o.RecordsRenumbered;
         bool movedNothing = o.RecordsMoved == 0 && o.RecordsRenumbered > 0;

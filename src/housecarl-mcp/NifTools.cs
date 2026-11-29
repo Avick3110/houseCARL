@@ -237,8 +237,8 @@ public static class NifTools
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
          "By default the verified mesh is written at the same path into a new houseCARL MO2 mod folder, originals " +
          "untouched; a BSA-packed source becomes a loose override. A new folder registers at MO2's highest " +
-         "priority, so enabling it makes the edit win; an into= folder's priority is already fixed, so sort it " +
-         "above a loose winner in another mod. Neither folder beats a winner in MO2's overwrite folder, which no mod " +
+         "priority, so enabling it makes the edit win; an into= folder keeps its place in MO2's list, and the response " +
+         "says from that place whether it still has to be enabled or sorted above a loose winner in another mod. Neither folder beats a winner in MO2's overwrite folder, which no mod " +
          "out-ranks. in_place=true instead overwrites the chosen loose copy (the winner, or the copy " +
          "source_provider= names) where it sits, with no backup; editing a shadowed copy leaves the game loading " +
          "the winner. Data " +
@@ -905,11 +905,16 @@ static class NifSetWire
             // An into= call did not create this folder, so it must not be announced as a new one.
             sb.Append(d.FreshFolder ? "\n  wrote the verified mesh into a new mod folder: " : "\n  wrote the verified mesh into the mod folder: ")
               .Append(d.OutputModFolder).Append('\n');
+            var folderName = Path.GetFileName(d.OutputModFolder) is { Length: > 0 } f ? f : "the new folder";
+            // The folder's modlist.txt standing decides what is still owed; docs/architecture/assets.md has the table.
+            var enableNeed = ModListStanding.EnableFor(d.FolderState);
+            string enable = WriteSentences.EnableFolder(enableNeed, "this folder");
+            const string notWonYet = " 'Wrote it' is not 'it wins' until you do.\n";
             // A successful write can land with NO current winner, and there is nothing to sort above then.
             if (d.CurrentWinner is null)
-                sb.Append("  TO MAKE IT WIN: nothing else provides this path — once '")
-                  .Append(Path.GetFileName(d.OutputModFolder) is { Length: > 0 } f ? f : "the new folder")
-                  .Append("' is enabled in MO2, the edited copy wins. 'Wrote it' is not 'it wins' until you do.\n");
+                sb.Append(enableNeed == StepNeed.No
+                    ? $"  WINS: nothing else provides this path, and '{folderName}' is enabled, so the edited copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh}) — nothing to enable or sort.\n"
+                    : $"  TO MAKE IT WIN: nothing else provides this path — once '{folderName}' is enabled in MO2, the edited copy wins.{notWonYet}");
             else if (d.WinnerIsDestination)
                 // The folder the mesh just landed in is the winner: an into= re-edit, already enabled and already on top.
                 sb.Append("  ALREADY WINS: '")
@@ -917,23 +922,21 @@ static class NifSetWire
                   .Append("' already provided this mesh and is enabled, so the edited copy replaces its own earlier copy and keeps winning — nothing to enable or sort.\n");
             else if (d.WinnerLosesOnEnable)
                 // A BSA or the game's Data folder is the bottom of the root list: any enabled mod's loose copy beats it.
-                sb.Append("  TO MAKE IT WIN: enable this folder in MO2 — a loose file in an enabled mod beats ")
-                  .Append(d.CurrentWinner)
-                  .Append(" at any priority, so no sorting is needed. 'Wrote it' is not 'it wins' until you do.\n");
+                sb.Append(enableNeed == StepNeed.No
+                    ? $"  WINS: '{folderName}' is enabled, and a loose file in an enabled mod beats {d.CurrentWinner} at any priority, so the edited copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh}) — nothing to enable or sort.\n"
+                    : $"  TO MAKE IT WIN: {enable} — a loose file in an enabled mod beats {d.CurrentWinner} at any priority, so no sorting is needed.{notWonYet}");
             else if (d.WinnerIsOverwrite)
                 // MO2's overwrite folder is the top loose root: no mod folder out-ranks it and no left-pane sort reaches it.
-                sb.Append("  TO MAKE IT WIN: enable this folder in MO2, then move or delete the copy in ")
+                sb.Append("  TO MAKE IT WIN: ").Append(enableNeed == StepNeed.No ? "move or delete the copy in " : enable + ", then move or delete the copy in ")
                   .Append(d.CurrentWinner)
-                  .Append(" — MO2's overwrite folder sits ABOVE every mod in the VFS, so neither enabling nor sorting takes this path off it. 'Wrote it' is not 'it wins' until you do.\n");
-            else if (d.FreshFolder)
+                  .Append(" — MO2's overwrite folder sits ABOVE every mod in the VFS, so neither enabling nor sorting takes this path off it.").Append(notWonYet);
+            else if (d.FreshFolder || d.FolderState == ModFolderState.Unlisted)
                 // A folder MO2 has not seen registers at the highest priority, so ticking it is the whole job.
                 sb.Append("  TO MAKE IT WIN: enable this folder in MO2 — MO2 registers a folder it has not seen at the highest priority, so it out-ranks ")
                   .Append(d.CurrentWinner)
                   .Append(" with no sorting (loose beats BSA; among loose, the later mod wins). 'Wrote it' is not 'it wins' until you do.\n");
             else
-                sb.Append("  TO MAKE IT WIN: enable this folder in MO2 and sort it ABOVE ")
-                  .Append(d.CurrentWinner)
-                  .Append(" (loose beats BSA; among loose, the later mod wins). 'Wrote it' is not 'it wins' until you do.\n");
+                sb.Append(LooseWinnerStep(enableNeed, d.SortNeed, enable, folderName, d.CurrentWinner));
         }
 
         if (d.Warnings.Count > 0)
@@ -942,6 +945,24 @@ static class NifSetWire
             foreach (var w in d.Warnings) sb.Append("    - ").Append(w).Append('\n');
         }
         return sb.ToString().TrimEnd('\n');
+    }
+
+    /// <summary>The next step for an existing folder against a loose winner in another mod, from what enabling and sorting are still owed.</summary>
+    static string LooseWinnerStep(StepNeed enableNeed, StepNeed sortNeed, string enable, string folderName, string winner)
+    {
+        const string tail = " (loose beats BSA; among loose, the later mod wins). 'Wrote it' is not 'it wins' until you do.\n";
+        string sort = sortNeed == StepNeed.Maybe ? $"sort it ABOVE {winner} if it sits below it" : $"sort it ABOVE {winner}";
+        if (enableNeed == StepNeed.No)
+            return sortNeed switch
+            {
+                StepNeed.No => $"  WINS: '{folderName}' is enabled and already sits ABOVE {winner}, so the edited copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh}) — nothing to enable or sort.\n",
+                _ => $"  TO MAKE IT WIN: this folder is enabled already; in MO2's left pane, {sort}{tail}",
+            };
+        if (sortNeed == StepNeed.No)
+            return $"  TO MAKE IT WIN: {enable} — it already sits ABOVE {winner} in the left pane, so no sorting is needed{tail}";
+        return enableNeed == StepNeed.Maybe
+            ? $"  TO MAKE IT WIN: {enable}, and {sort} — houseCARL could not read this profile's modlist.txt, so it cannot tell which{tail}"
+            : $"  TO MAKE IT WIN: {enable} and {sort}{tail}";
     }
 
     static void AppendProviders(StringBuilder sb, IReadOnlyList<NifProvider> providers)
