@@ -70,7 +70,7 @@ public static class EditorIdNearMiss
         if (at < 0) (at, winnerEid) = FirstPassing(view, session, missed, 1, missed.Count, passes, ct);
         if (at < 0) return null;
         var (fk, eid, source, winner) = missed[at];
-        return $"near miss: '{eid ?? "<none>"}' → '{winnerEid}' at {FormIdToken.Of(fk)} — where= judged {source}'s own copy, "
+        return $"near miss: {(eid is null ? "NO EditorID" : $"'{eid}'")} → '{winnerEid}' at {FormIdToken.Of(fk)} — where= judged {source}'s own copy, "
              + $"and {winner} wins that record under the second name, so pass where_source=\"winner\" to match on the winner's names.";
     }
 
