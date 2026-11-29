@@ -56,10 +56,8 @@ public sealed record Mo2ModList(IReadOnlyList<(string Name, bool Enabled)> Mods,
     public ModListStanding StandingOf(string folder)
     {
         if (!Read) return new(ModFolderState.Unknown, -1, this);
-        for (int i = 0; i < Mods.Count; i++)
-            if (Mods[i].Name.Equals(folder, StringComparison.OrdinalIgnoreCase))
-                return new(Mods[i].Enabled ? ModFolderState.Enabled : ModFolderState.Disabled, i, this);
-        return new(ModFolderState.Unlisted, -1, this);
+        int i = SlotOf(folder);
+        return new(i < 0 ? ModFolderState.Unlisted : Mods[i].Enabled ? ModFolderState.Enabled : ModFolderState.Disabled, i, this);
     }
 
     /// <summary>The slot of <paramref name="mod"/>, 0 = highest priority, or -1 when not listed.</summary>
@@ -88,9 +86,10 @@ public sealed record ModListStanding(ModFolderState State, int Slot, Mo2ModList 
         _ => StepNeed.Yes,
     };
 
-    /// <summary>Whether sorting this folder above the enabled mod <paramref name="rival"/> is owed; an unlisted folder (slot -1) registers above every mod, and an unread list or an unlisted rival cannot tell.</summary>
-    public StepNeed SortAbove(string rival)
+    /// <summary>Whether sorting this folder above the enabled mod <paramref name="rival"/> is owed; an unlisted folder (slot -1) registers above every mod, and an unread list or an unlisted rival cannot tell; no rival owes no sort.</summary>
+    public StepNeed SortAbove(string? rival)
     {
+        if (rival is null) return StepNeed.No;
         int theirs = List.SlotOf(rival);
         return theirs < 0 ? StepNeed.Maybe : Slot < theirs ? StepNeed.No : StepNeed.Yes;
     }
@@ -218,8 +217,9 @@ public static class Mo2LoadOrder
     {
         var mods = new List<(string Name, bool Enabled)>();
         bool modlistRead = ParseModlist(Path.Combine(profileDir, "modlist.txt"), mods, warnings);
-        var enabled = mods.Where(m => m.Enabled).Select(m => m.Name).ToList();
-        var disabled = mods.Where(m => !m.Enabled).Select(m => m.Name).ToList();
+        var enabled = new List<string>();
+        var disabled = new List<string>();
+        foreach (var (name, on) in mods) (on ? enabled : disabled).Add(name);
 
         var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var inactive = new List<string>();
