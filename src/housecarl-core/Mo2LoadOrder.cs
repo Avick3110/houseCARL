@@ -69,7 +69,7 @@ public sealed record Mo2ModList(IReadOnlyList<(string Name, bool Enabled)> Mods,
     }
 }
 
-/// <summary>One mod folder's standing in modlist.txt, and what it owes to beat a rival; the steps are in docs/architecture/mo2-instance.md.</summary>
+/// <summary>One mod folder's standing in modlist.txt, and what it owes to beat a rival; the steps are in docs/architecture/assets.md.</summary>
 public sealed record ModListStanding(ModFolderState State, int Slot, Mo2ModList List)
 {
     /// <summary>A standing nothing was read for.</summary>
