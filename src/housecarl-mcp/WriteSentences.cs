@@ -104,8 +104,6 @@ internal static class WriteSentences
             $"mod folder: {modFolder}  — switched OFF in MO2: enable it to use the plugin\n",
         PluginStanding.Unticked =>
             $"mod folder: {modFolder}  — enabled, but '{file}' is not ticked: tick it in MO2's right pane to use it\n",
-        PluginStanding.Shadowed =>
-            $"mod folder: {modFolder}  — not the copy the game loads: another enabled layer serves '{file}'\n",
         _ => InPlaceModFolder(modFolder),
     };
 

@@ -116,7 +116,6 @@ internal sealed partial class RecordWrites
                 {
                     OutputLocations.ServedStanding.ModDisabled => PluginStanding.FolderDisabled,
                     OutputLocations.ServedStanding.ModUnregisteredLayer => PluginStanding.FolderUnlisted,
-                    OutputLocations.ServedStanding.Shadowed => PluginStanding.Shadowed,
                     _ => PluginStanding.Unticked,
                 };
             }
