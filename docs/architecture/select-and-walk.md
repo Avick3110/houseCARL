@@ -224,6 +224,8 @@ path walk, and containment comes off Mutagen's context walk.
   (`FieldPredicateSet.EditorIdTest`), with no formid set, `conflicts_only`, `references=` or
   `editorid_contains`, and `types=` or a `plugins=` scope. They assert the rendered sentence, so they pin
   that bullet and not `EditorIdTest` itself.
+- `RecordsScanIdentityTests` — the scan-row EditorID bullet: text, json, dense, the body lane, the
+  reverse split, both poles the winner, no split, and summary rows.
 - `ValuePredicateTests` — the by-construction extraction through `ReadEngine.ReadLeaf`, over records built in memory: each operator's matched set against a
   brute-force set from the records' known values.
 - `GenderedArmAccountingTests` / `AbsentStepAccountingTests` — the #1071 bullet: a missing gendered arm,
