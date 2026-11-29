@@ -75,8 +75,8 @@ own gate holds it to a zero-row scan (`types=`-bounded on the winner lane, `plug
 never under `where_source="winner"` there) whose `where=` is nothing but un-negated `editorid` `=`, `startswith`,
 `contains` or `in` terms; `FieldPredicateSet.EditorIdTest` is that set as a test on one name. It reads the EDID
 header and nothing else. The winner lane stops at the FIRST losing copy whose name passes under a winner whose does
-not; the scoped lane re-streams the scan's own rows, fetches the winner bodies of the contested ones a chunk at a
-time, and stops at the first winner whose name passes, naming `<scoped> → <winner>` at its FormID and
+not; the scoped lane keeps, while the scan still has no match, the failed rows another plugin wins (up to `Budget`),
+fetches their winner bodies a chunk at a time, and stops at the first winner whose name passes, naming `<scoped> → <winner>` at its FormID and
 `where_source="winner"`. No candidate, no sentence: the plain zero-row result stands as it did.
 
 The walk is taken one plugin at a time, in load order, so the base game's own copy ends it early and a plugin that

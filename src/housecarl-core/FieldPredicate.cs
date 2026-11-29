@@ -317,7 +317,12 @@ public sealed class FieldPredicateSet
     public Func<string?, bool>? EditorIdTest =>
         _predicates.All(p => p is { Pseudo: PseudoPath.EditorId, Op: Op.Eq or Op.StartsWith or Op.Contains or Op.In,
                                     Negate: false, LinkPath: null, ParentHops: 0 })
-            ? eid => _predicates.All(p => EidHolds(p, eid, out _)) : null;
+            ? eid =>
+            {
+                foreach (var p in _predicates) if (!EidHolds(p, eid, out _)) return false;
+                return true;
+            }
+            : null;
 
     /// <summary>One <c>editorid</c> term on one EditorID; <paramref name="at"/> is an 'in' member's list position.</summary>
     static bool EidHolds(Predicate p, string? eid, out int at)

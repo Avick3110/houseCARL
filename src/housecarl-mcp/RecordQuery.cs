@@ -224,6 +224,9 @@ internal sealed partial class RecordReads
         }
         // Plugins the winner scan could not open at all — a whole-plugin coverage gap, named in the response.
         var unreadablePlugins = new List<PluginUnreadableException>();
+        // The scoped rows an EditorID-only where= failed whose winner is another plugin: the near-miss look's candidates.
+        var nameTest = hasPlugins && !whereWinnerActive ? predicate?.EditorIdTest : null;
+        var missedNames = nameTest is null ? null : new List<(FormKey, string?, string, string)>();
 
         // The filters before where=: conflicts_only by touching plugins (when asked), editorid_contains, and a body with nothing live to test.
         PreWhere BeforeWhere(IMajorRecordGetter body, bool touching)
@@ -605,6 +608,9 @@ internal sealed partial class RecordReads
                         if (predicate is not null && !predicate.Matches(filterBody, ReachRow(fk)))    // value filter on the same in-hand body, no extra fetch
                         {
                             if (predicate.FatalError is not null) return false;   // e.g. a numeric op against a non-numeric field — abort and surface it
+                            if (missedNames is not null && total == 0 && missedNames.Count < EditorIdNearMiss.Budget
+                                && view.ResolveWinner(fk) is { } mw && !string.Equals(mw.WinnerPlugin, source, StringComparison.OrdinalIgnoreCase))
+                                missedNames.Add((fk, filterBody.EditorID, source!, mw.WinnerPlugin));
                             return true;
                         }
                         if (ReachOpen(fk)) return true;
@@ -691,20 +697,12 @@ internal sealed partial class RecordReads
         // cannot say.
         bool nearMissShape = total == 0 && groups is null && !hasFormidSet && !conflictsOnly
                              && refSet is null && refNone is null && string.IsNullOrEmpty(editoridContains)
-                             && (hasPlugins ? !whereWinnerActive : types is { Count: > 0 });
+                             && (hasPlugins || types is { Count: > 0 });
         if (nearMissShape && predicate?.EditorIdTest is { } passes
             && (hasPlugins
-                    ? EditorIdNearMiss.ScopedSentence(resolver, view, ScopedCandidates(), passes, ct)
+                    ? missedNames is null ? null : EditorIdNearMiss.ScopedSentence(resolver, view, missedNames, passes, ct)
                     : EditorIdNearMiss.Sentence(resolver, view, types, passes, ct)) is { } nearMiss)
             scanNote = scanNote is null ? nearMiss : scanNote + " " + nearMiss;
-        // The scoped scan's own rows, once each, as it streamed them.
-        IEnumerable<(FormKey, string?, string)> ScopedCandidates()
-        {
-            var once = new HashSet<FormKey>();
-            return UntilFault(view.RecordsIn(plugins!, types))
-                .Where(x => once.Add(x.fk) && !(definedIn && !scopedModKeys!.Contains(x.fk.ModKey)))
-                .Select(x => (x.fk, x.body.EditorID, x.source));
-        }
         // The scope's own gap leads: it says which of the plugins the caller named are not in this answer at all.
         if (scopeMissingNote is not null)
             scanNote = scanNote is null ? scopeMissingNote : scopeMissingNote + " " + scanNote;
