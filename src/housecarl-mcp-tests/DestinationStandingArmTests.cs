@@ -92,6 +92,17 @@ public sealed class DestinationStandingArmTests
         Assert.DoesNotContain("enable it in MO2", text);
     }
 
+    [Theory]
+    [InlineData(ModFolderState.Disabled, "enable it in MO2 to use the archive")]
+    [InlineData(ModFolderState.Unlisted, "enable it in MO2 to use the archive")]
+    [InlineData(ModFolderState.Unknown, "enable it in MO2 if it is not enabled already, to use the archive")]
+    public void ARepackIntoAFolderNotKnownEnabledIsCalledExistingAndToldToEnableIt(ModFolderState state, string step)
+    {
+        var r = new BsaPackResult(true, 3, 3, Array.Empty<string>(), "", null, null);
+        var text = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, freshFolder: false, state);
+        Assert.Contains("(an existing houseCARL mod folder — " + step + ".)", text);
+    }
+
     // The game auto-loads an archive only under an active plugin's basename, so an enabled folder alone does not load it.
     [Fact]
     public void ARepackIntoAnEnabledFolderSaysTheArchiveLoadsOnlyBesideAPluginOfItsName()
