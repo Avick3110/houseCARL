@@ -41,7 +41,7 @@ public sealed record Mo2Composition(
 public enum ModFolderState { Unknown, Unlisted, Disabled, Enabled }
 
 /// <summary>Where a written plugin file stands with MO2: in the active order, or why not.</summary>
-public enum PluginStanding { Active, FolderUnlisted, FolderDisabled, Unticked, Shadowed }
+public enum PluginStanding { Active, FolderUnlisted, FolderDisabled, Unticked }
 
 /// <summary>Whether a step is owed to make a write win: no, yes, or cannot tell.</summary>
 public enum StepNeed { No, Yes, Maybe }

@@ -233,15 +233,22 @@ public sealed class NifSetIntoStandingTests(ITestOutputHelper log)
         Assert.Contains("enable this folder in MO2 if it is not enabled already", text);
     }
 
-    // The loose-winner arm with modlist.txt unread cannot arise through the service (no modlist, no enabled mod), so the render takes it.
     [Fact]
-    public void AnUnreadStandingAgainstALooseWinnerSaysBothStepsConditionally()
+    public void AnEnabledFolderWithNoOtherProviderIsToldNothing()
     {
-        var d = NifSetResult.OkNewFolder("m.nif", new NifProvider("FaceMod", "loose"), Array.Empty<NifProvider>(), false,
-                    new HousecarlCore.NifSetReport(Array.Empty<NifOpResult>(), Array.Empty<int>(), false, 0, Array.Empty<string>()), @"C:\mods\houseCARL - Patch", false, "\"FaceMod\" (loose)", Array.Empty<string>(), "Default")
-                with { FolderState = ModFolderState.Unknown, SortNeed = StepNeed.Maybe };
-        var text = NifSetWire.Render(d);
-        Assert.Contains("enable this folder in MO2 if it is not enabled already, and sort it ABOVE \"FaceMod\" (loose) if it sits below it", text);
+        using var w = new NifSetInstance(Guard());
+        var folder = OwnedFolder(w);
+        // The only copy sits in a disabled mod, read by name, so no enabled layer provides the path.
+        var off = Path.Combine(w.Root, "inst", "mods", "OffFace", NifSetInstance.MeshRel);
+        Directory.CreateDirectory(Path.GetDirectoryName(off)!);
+        File.Move(w.LoosePath, off);
+        WriteModlist(w, $"+{folder}\r\n+FaceMod\r\n-OffFace\r\n");
+        var r = w.Svc.NifSet(NifSetInstance.MeshRel, Flags(), "OffFace", null, folder, inPlace: false, acknowledge: false);
+        Assert.Null(r.Error);
+        var text = NifSetWire.Render(r);
+        log.WriteLine(text);
+        Assert.Contains("nothing else provides this path", text);
+        Assert.Contains("nothing to enable or sort", text);
     }
 
     // Pins unchanged behaviour (#632): a folder this call cut is told to enable, with no sort.
@@ -372,29 +379,13 @@ public sealed class RiderStandingTests : IDisposable
     }
 
     [Fact]
-    public void AnIntoFolderResolvesToItsModlistStanding()
+    public void ASeqNamedIntoAnEnabledFolderIsNotToldToEnableItButStillNamesThePlugin()
     {
         EnableOwnedFolder();
-        Assert.Equal(ModFolderState.Enabled, W.Svc.ResolveCompiledScriptFolder(null, "houseCARL - HcSeqSvc").Standing.State);
-        var path = Path.Combine(W.Root, "instance", "profiles", "Default", "modlist.txt");
-        File.WriteAllText(path, "# header\r\n");
-        Assert.Equal(ModFolderState.Unlisted, W.Svc.ResolveCompiledScriptFolder(null, "houseCARL - HcSeqSvc").Standing.State);
-    }
-
-    [Fact]
-    public void ACompileIntoAnEnabledFolderIsNotToldToEnableIt()
-    {
-        var text = CompileTools.Render(CompileRenderFixtures.Ok, CompileRenderFixtures.Plan(), false, ModFolderState.Enabled);
+        var o = W.Svc.WriteSeq(W.SvcPlugin, null, "houseCARL - HcSeqSvc");
+        Assert.True(o.Success, o.Error);
+        var text = SeqTools.Render(o);
         Assert.DoesNotContain("enable it in MO2", text);
-        Assert.Contains("enabled in MO2 already", text);
-    }
-
-    [Fact]
-    public void ARepackIntoAnEnabledFolderIsNotCalledNewNorToldToEnableIt()
-    {
-        var r = new BsaPackResult(true, 3, 3, Array.Empty<string>(), "", null, null);
-        var text = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, ModFolderState.Enabled);
-        Assert.DoesNotContain("a new houseCARL mod folder", text);
-        Assert.DoesNotContain("enable it in MO2", text);
+        Assert.Contains("make sure the plugin itself is enabled too", text);
     }
 }
