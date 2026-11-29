@@ -929,7 +929,7 @@ static class NifSetWire
                 sb.Append("  TO MAKE IT WIN: ").Append(enableNeed == StepNeed.No ? "move or delete the copy in " : enable + ", then move or delete the copy in ")
                   .Append(d.CurrentWinner)
                   .Append(" — MO2's overwrite folder sits ABOVE every mod in the VFS, so neither enabling nor sorting takes this path off it.").Append(notWonYet);
-            else if (d.FreshFolder || d.FolderState == ModFolderState.Unlisted)
+            else if (d.FolderState == ModFolderState.Unlisted)
                 // A folder MO2 has not seen registers at the highest priority, so ticking it is the whole job.
                 sb.Append("  TO MAKE IT WIN: enable this folder in MO2 — MO2 registers a folder it has not seen at the highest priority, so it out-ranks ")
                   .Append(d.CurrentWinner)

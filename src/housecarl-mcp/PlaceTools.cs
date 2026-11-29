@@ -358,7 +358,7 @@ static class PlaceWire
             return "the placed file(s) went into '" + folder + "', which already provided these path(s) and already "
                  + "wins the VFS for them — it is enabled, so there is nothing to enable or sort (sort it above any "
                  + "mod you later add that also provides them).";
-        bool unseen = o.FreshFolder || state == ModFolderState.Unlisted;
+        bool unseen = state == ModFolderState.Unlisted;
         var enableNeed = unseen ? StepNeed.Yes : ModListStanding.EnableFor(state);
         // An enabled folder that already out-ranks every other provider owes nothing.
         if (enableNeed == StepNeed.No && !anyContended && !anyOverwrite)
@@ -439,7 +439,7 @@ static class PlaceWire
                  + (r.FolderState == ModFolderState.Enabled
                      ? $"and '{folder}' is enabled, so the placed copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh})"
                      : $"so once '{folder}' is enabled the placed copy wins");
-        if (freshFolder || r.FolderState == ModFolderState.Unlisted)
+        if (r.FolderState == ModFolderState.Unlisted)
             return $"currently wins the VFS: {r.CurrentWinner} — a folder MO2 has not seen registers at the highest priority, so '{folder}' out-ranks it once enabled";
         return r.SortNeed switch
         {

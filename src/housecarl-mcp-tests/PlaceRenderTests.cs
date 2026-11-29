@@ -25,7 +25,9 @@ public class PlaceRenderTests
                                          : "OtherMod (loose)", null)
                        { WinnerIsOverwrite = contended && overwriteWinner,
                          WinnerIsDestination = contended && destinationWinner,
-                         WinnerLosesOnEnable = contended && bsaWinner })
+                         WinnerLosesOnEnable = contended && bsaWinner,
+                         // A fresh folder's standing is unlisted, as the service sets it.
+                         FolderState = fresh ? HousecarlCore.ModFolderState.Unlisted : HousecarlCore.ModFolderState.Disabled })
             .Concat(Enumerable.Range(0, failed)
                 .Select(i => new PlaceResult($"meshes/hc/bad{i}.nif", false, 0, null, null, "nothing supplies this path")))
             .ToList(),
@@ -184,9 +186,10 @@ public class PlaceRenderTests
         // Same hazard the contended arm already handles: the remedy names rows this render never wrote. The overwrite
         // row sits LAST, so a cap that stops the list early leaves it unnamed.
         var rows = Enumerable.Range(0, 39)
-            .Select(i => new PlaceResult($"meshes/hc/ok{i}.nif", true, 42, "SomeMod (loose)", "OtherMod (loose)", null))
+            .Select(i => new PlaceResult($"meshes/hc/ok{i}.nif", true, 42, "SomeMod (loose)", "OtherMod (loose)", null)
+                    { FolderState = HousecarlCore.ModFolderState.Unlisted })
             .Append(new PlaceResult("meshes/hc/last.nif", true, 42, "SomeMod (loose)", "overwrite (loose)", null)
-                    { WinnerIsOverwrite = true })
+                    { WinnerIsOverwrite = true, FolderState = HousecarlCore.ModFolderState.Unlisted })
             .ToList();
         var o = new PlaceOutcome(rows, @"C:\mods\houseCARL - MyFixes", Array.Empty<string>(), null, null)
                 { FreshFolder = true };
