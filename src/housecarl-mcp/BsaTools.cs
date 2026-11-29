@@ -254,6 +254,15 @@ public static class BsaTools
         return ToolAnswer.Served(PackReport(r, name, archive, fmtFlag, compress, rf.CreatedFresh, rf.Standing.State));
     });
 
+    /// <summary>The plugin basenames the game auto-loads an archive of this stem under, as ArchiveDiscovery binds them.</summary>
+    static string LoadingPluginNames(string stem)
+    {
+        const string textures = " - Textures";
+        return stem.EndsWith(textures, StringComparison.OrdinalIgnoreCase) && stem.Length > textures.Length
+            ? $"'{stem[..^textures.Length]}' or '{stem}' (.esp, .esm or .esl), the only names it auto-loads under"
+            : $"'{stem}' (.esp, .esm or .esl), the only name it auto-loads under";
+    }
+
     /// <summary>The success message for a repack: how many files the archive holds, where it landed, and any root-level files BSArch dropped. <paramref name="state"/> is the folder's modlist.txt standing, read only for an into= folder; both are required so a call site cannot drop them.</summary>
     internal static string PackReport(HousecarlCore.BsaPackResult r, string name, string archive, string fmtFlag, bool compress,
                                       bool freshFolder, HousecarlCore.ModFolderState state)
@@ -266,7 +275,7 @@ public static class BsaTools
         sb.Append(!freshFolder
             ? "(an existing houseCARL mod folder — " + (HousecarlCore.ModListStanding.EnableFor(state) == HousecarlCore.StepNeed.No
                 ? $"it is enabled in MO2 already, so once MO2 picks up the new file ({WriteSentences.MoRefresh}) the game "
-                  + $"loads the archive if an active plugin is named '{name[..^4]}' (.esp, .esm or .esl), the only name it auto-loads under"
+                  + $"loads the archive if an active plugin is named {LoadingPluginNames(name[..^4])}"
                 : WriteSentences.EnableToUse(state, "the archive")) + ".)"
             : "(a new houseCARL mod folder — enable it in MO2 to use the archive.)");
         // A null count means the format carries no .bsa header, or the header of one that should have been read failed.

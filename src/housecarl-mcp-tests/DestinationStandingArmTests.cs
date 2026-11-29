@@ -109,8 +109,17 @@ public sealed class DestinationStandingArmTests
     {
         var r = new BsaPackResult(true, 3, 3, Array.Empty<string>(), "", null, null);
         var text = BsaTools.PackReport(r, "Test.bsa", @"C:\mods\Test.bsa", "-sse", compress: false, freshFolder: false, ModFolderState.Enabled);
-        Assert.Contains("loads the archive if an active plugin is named 'Test' (.esp, .esm or .esl)", text);
+        Assert.Contains("loads the archive if an active plugin is named 'Test' (.esp, .esm or .esl), the only name it auto-loads under", text);
         Assert.DoesNotContain("the game reads the archive", text);
+    }
+
+    // ArchiveDiscovery binds "X - Textures.bsa" to plugin X as well as to a plugin of its own full stem.
+    [Fact]
+    public void ARepackOfATexturesArchiveNamesBothPluginsThatLoadIt()
+    {
+        var r = new BsaPackResult(true, 3, 3, Array.Empty<string>(), "", null, null);
+        var text = BsaTools.PackReport(r, "Foo - Textures.bsa", @"C:\mods\Foo - Textures.bsa", "-sse", compress: false, freshFolder: false, ModFolderState.Enabled);
+        Assert.Contains("loads the archive if an active plugin is named 'Foo' or 'Foo - Textures' (.esp, .esm or .esl), the only names it auto-loads under", text);
     }
 }
 
