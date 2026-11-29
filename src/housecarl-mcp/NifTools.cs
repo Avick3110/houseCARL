@@ -237,8 +237,7 @@ public static class NifTools
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
          "By default the verified mesh is written at the same path into a new houseCARL MO2 mod folder, originals " +
          "untouched; a BSA-packed source becomes a loose override. A new folder registers at MO2's highest " +
-         "priority, so enabling it makes the edit win; an into= folder keeps its place in MO2's list, and the response " +
-         "says from that place whether it still has to be enabled or sorted above a loose winner in another mod. Neither folder beats a winner in MO2's overwrite folder, which no mod " +
+         "priority, so enabling it makes the edit win; for an into= folder the response says, from where it stands in MO2's list, whether it still has to be enabled or sorted above a loose winner in another mod (one MO2 has not listed yet also registers at the highest priority). Neither folder beats a winner in MO2's overwrite folder, which no mod " +
          "out-ranks. in_place=true instead overwrites the chosen loose copy (the winner, or the copy " +
          "source_provider= names) where it sits, with no backup; editing a shadowed copy leaves the game loading " +
          "the winner. Data " +
