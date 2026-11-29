@@ -144,4 +144,13 @@ public sealed class OutputFolderStandingTests : IDisposable
         Assert.Equal(StepNeed.No, list.StandingOf("NotListed").SortAbove("Rival"));
         Assert.Equal(StepNeed.Maybe, Mo2ModList.Unread.StandingOf("A").SortAbove("Rival"));
     }
+
+    // No render reads a no-winner SortNeed, so the null-rival answer is pinned here directly.
+    [Fact]
+    public void NoRivalOwesNoSort()
+    {
+        var list = new Mo2ModList(new[] { ("A", true) }, true);
+        Assert.Equal(StepNeed.No, list.StandingOf("A").SortAbove(null));
+        Assert.Equal(StepNeed.No, ModListStanding.Fresh.SortAbove(null));
+    }
 }
