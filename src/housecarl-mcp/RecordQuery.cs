@@ -14,6 +14,10 @@ internal sealed partial class RecordReads
     static bool WindowCapped(Dictionary<string, int>? groups, int limit, int total, int offset, int returned) =>
         groups is null && limit > 0 && total > offset + returned;
 
+    /// <summary>The note on a plugins=-scoped zero whose where= reads the candidate's own EditorID.</summary>
+    internal const string ScopedEditorIdNote =
+        "note: where= tested each scoped plugin's own EditorIDs; pass where_source=\"winner\" to test the winning plugin's instead.";
+
     /// <summary>Scan the order for records matching a filter, in a SINGLE enumeration pass with the matching record's
     /// body in hand: type= streams the winner body, plugins= each scoped plugin's own, conflicts_only= alone reads
     /// the index.</summary>
@@ -224,9 +228,6 @@ internal sealed partial class RecordReads
         }
         // Plugins the winner scan could not open at all — a whole-plugin coverage gap, named in the response.
         var unreadablePlugins = new List<PluginUnreadableException>();
-        // The scoped rows an EditorID-only where= failed whose winner is another plugin: the near-miss look's candidates.
-        var nameTest = hasPlugins && !whereWinnerActive ? predicate?.EditorIdTest : null;
-        var missedNames = nameTest is null ? null : new List<(FormKey, string?, string, string)>();
 
         // The filters before where=: conflicts_only by touching plugins (when asked), editorid_contains, and a body with nothing live to test.
         PreWhere BeforeWhere(IMajorRecordGetter body, bool touching)
@@ -608,9 +609,6 @@ internal sealed partial class RecordReads
                         if (predicate is not null && !predicate.Matches(filterBody, ReachRow(fk)))    // value filter on the same in-hand body, no extra fetch
                         {
                             if (predicate.FatalError is not null) return false;   // e.g. a numeric op against a non-numeric field — abort and surface it
-                            if (missedNames is not null && total == 0 && missedNames.Count < EditorIdNearMiss.Budget
-                                && view.ResolveWinner(fk) is { } mw && !string.Equals(mw.WinnerPlugin, source, StringComparison.OrdinalIgnoreCase))
-                                missedNames.Add((fk, filterBody.EditorID, source!, mw.WinnerPlugin));
                             return true;
                         }
                         if (ReachOpen(fk)) return true;
@@ -692,17 +690,17 @@ internal sealed partial class RecordReads
                        + string.Join("; ", unreadablePlugins.Select(u => u.Message));
             scanNote = scanNote is null ? gap : scanNote + " " + gap;
         }
-        // A where= of nothing but EditorID terms that matched nothing: the name may be carried by a copy the scan did
-        // not judge (a losing copy on the winner lane, the winner on the scoped lane), which a bare "0 matches"
-        // cannot say.
-        bool nearMissShape = total == 0 && groups is null && !hasFormidSet && !conflictsOnly
+        // A legal editorid= that matched nothing on the WINNER lane: the name may be carried by a losing copy the
+        // winner renames, which a bare "0 matches" cannot say.
+        bool nearMissShape = total == 0 && groups is null && !hasPlugins && !hasFormidSet && !conflictsOnly
                              && refSet is null && refNone is null && string.IsNullOrEmpty(editoridContains)
-                             && (hasPlugins || types is { Count: > 0 });
-        if (nearMissShape && predicate?.EditorIdTest is { } passes
-            && (hasPlugins
-                    ? missedNames is null ? null : EditorIdNearMiss.ScopedSentence(resolver, view, missedNames, passes, ct)
-                    : EditorIdNearMiss.Sentence(resolver, view, types, passes, ct)) is { } nearMiss)
+                             && types is { Count: > 0 };
+        if (nearMissShape && predicate?.ExactEditorId is { } wantedEid
+            && EditorIdNearMiss.Sentence(resolver, view, types, wantedEid, ct) is { } nearMiss)
             scanNote = scanNote is null ? nearMiss : scanNote + " " + nearMiss;
+        // A scoped zero on an EditorID term: say which copy's names were tested (select-and-walk.md). Reads nothing.
+        if (total == 0 && hasPlugins && !whereWinnerActive && predicate is { ReadsOwnEditorId: true })
+            scanNote = scanNote is null ? ScopedEditorIdNote : scanNote + " " + ScopedEditorIdNote;
         // The scope's own gap leads: it says which of the plugins the caller named are not in this answer at all.
         if (scopeMissingNote is not null)
             scanNote = scanNote is null ? scopeMissingNote : scopeMissingNote + " " + scanNote;
