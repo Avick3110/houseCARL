@@ -471,7 +471,7 @@ static class AssetWire
                 AppendSelectorNotes(sb, d.SelectorNotes, room);
                 AppendNotes(sb, d.Notes, room);
             },
-            (sb, r, _) => AppendPath(sb, r, d),
+            (sb, r) => AppendPath(sb, r, d),
             out int rendered,
             // The accounting block is priced INSIDE max_chars, the way the check sweep's footer is, so max_chars means the same on this tool as on every other.
             reserve: AccountingReserve(d) + spillText.Length);

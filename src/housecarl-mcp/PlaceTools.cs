@@ -284,7 +284,7 @@ static class PlaceWire
                     if (!lines.TryAppend(sb, "[!] discovery: " + o.Warnings[w] + "\n")) break;
                 if (w < o.Warnings.Count) sb.Append(WarningsOmitted(o.Warnings.Count - w, cap));
             },
-            (sb, r, _) => AppendResult(sb, r, modFolder, o.FreshFolder, poleWithheld?.Contains(r.AssetPath) == true,
+            (sb, r) => AppendResult(sb, r, modFolder, o.FreshFolder, poleWithheld?.Contains(r.AssetPath) == true,
                                        faceNotes?.GetValueOrDefault(r.AssetPath)),
             out int rendered,
             reserve: TrailerReserve(o, modFolder, placed, failed));

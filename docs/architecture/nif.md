@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-12-01
 covers: [src/housecarl-core/NifService.cs, src/housecarl-core/NifLinks.cs, src/housecarl-mcp/NifTools.cs, src/housecarl-mcp/NifBatch.cs, src/housecarl-mcp/MeshSelection.cs]
 ---
 # The NIF layer: reading mesh values, and the two write gates
@@ -59,9 +59,15 @@ Transport is SPEC §2.1's. `limit=` and `offset=` choose which meshes this call 
 selection and returns the census: read and not read (absent among them), loose, BSA and file on disk, SE stream or not,
 and unknown blocks. `format=json` gives one row per mesh: the summary as fields, and the requested sections as the text
 the text answer prints. `to_file=` writes every mesh, one parsed mesh held at a time, and renders the manifest. The text
-answer is the per-mesh blocks, unchanged, then the notes, then the `[accounting]` line. When the capped render differs
-from the uncapped one (a mesh or a section cut), the window is written whole to the results directory, and the answer
-names the file (§2.1.1). It is no longer only cut. The json lane spills when its rows do not all fit. One view is
+answer is the per-mesh blocks, unchanged, then the notes, then the `[accounting]` line. A mesh is the batch's unit and
+is laid whole or not at all: `BatchRender` hands its item renderer no room, so no section, shape, link or summary list
+is cut inside a mesh, `rendered` counts only meshes on the page whole, and the next page starts at the first mesh not
+shown. A mesh wider than the whole budget shows nothing inline but the oversize notice, whose `max_chars` shows it in
+one call (#1475). When the capped render differs from the uncapped one (a mesh cut), the window is written whole to
+the results directory, and the answer names the file (§2.1.1). It is no longer only cut.
+
+`sections=shapes` carries each skinned shape's bone COUNT (`bones: 46`); the names are under `sections=bones` (and
+`all`). The names were about half of a skinned mesh's shapes text, and readers asked for them only as `bones`. The json lane spills when its rows do not all fit. One view is
 captured per call, so each archive's table is read once.
 
 `nif_set` takes its mesh as `paths=`, a one-entry list. A second entry is refused in one sentence, and the retired

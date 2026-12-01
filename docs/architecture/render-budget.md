@@ -1,5 +1,5 @@
 ---
-updated: 2026-10-17
+updated: 2026-12-01
 covers: [src/housecarl-mcp/RenderCap.cs, src/housecarl-mcp/RenderBudget.cs, src/housecarl-mcp/RenderBounds.cs, src/housecarl-mcp/ComparisonMeter.cs, src/housecarl-mcp/SweepEmission.cs, src/housecarl-mcp/SweepDemand.cs, src/housecarl-mcp/BodyAllocation.cs, src/housecarl-mcp/BatchRender.cs, src/housecarl-mcp/TransportAccounting.cs, src/housecarl-mcp/RowProjection.cs, src/housecarl-core/CharCountedStream.cs, src/housecarl-core/JsonTextEncoder.cs]
 ---
 # The render budget: what `max_chars` counts, and who gets to spend it
@@ -95,7 +95,9 @@ sections, per-record sections, dialogue topic blocks, facegen finding rows and h
 
 - **A declared cost is an upper bound for the test; the charge is what was measured.** A site declaring 0
   overshoots by one unit and no more, because the response's length only ever grows. `BatchRender` writes an
-  item and retracts it (`sb.Length = mark`) rather than pre-measuring at all.
+  item and retracts it (`sb.Length = mark`) rather than pre-measuring at all. Its item renderer takes no room
+  argument, so an item cannot cut inside itself and the count it keeps is of whole items (#1475: nif_inspect's
+  sections used to cut against the room left and the mesh was still counted).
 - **An allocated subject's units are measured before the render**, in both transports, by the demand pass
   composing them with the same helper that will write them. For the dialogue topic blocks that measurement is
   exact: composing the blocks independently and concatenating them is byte-identical to a one-pass render, and

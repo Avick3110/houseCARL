@@ -81,7 +81,7 @@ public static class NifTools
                      "'paths', 'shader', 'strings', 'nodes', 'bones', or 'all'; comma-, space- or JSON-array-separated " +
                      "(e.g. [\"shapes\",\"shader\"]). Per shape unless noted: 'shapes' the shape name, the NiAVObject " +
                      "flags (hex, decoded by deviation from the type's documented default plus the 0x80000 bit) and " +
-                     "scale, with that shape's partitions, alpha, texture-set paths and bones inline; 'partitions' " +
+                     "scale, with that shape's partitions, alpha, texture-set paths and bone count inline; 'partitions' " +
                      "the BSDismember partitions (decoded to SBP_* names); 'alpha' the alpha property (blend / test / " +
                      "threshold); 'paths' one line per site, in the line " + ToolNames.AssetStatus +
                      " links=true prints (which lists each file once, at its first site): each texture-set slot " +
@@ -95,7 +95,7 @@ public static class NifTools
                      "HairTint / EnvironmentMap / Parallax, the SLSF1+SLSF2 flags by name, and on a Skyrim-layout " +
                      "shader the lighting values: emissive colour and multiple, glossiness, specular strength and " +
                      "colour, alpha; anything not reported is named with its reason, either the library does not " +
-                     "read it for that block type or the mesh has another game's layout); 'bones' the bone list; " +
+                     "read it for that block type or the mesh has another game's layout); 'bones' the bone names; " +
                      "'nodes' the node tree per mesh, with the same flag decode; 'strings' the header string table " +
                      "per mesh. There is no 'textures' section: texture-set paths are under 'shapes' and 'paths'. " +
                      "Applies to every mesh in the call; unrecognized tokens are reported. Empty = the summary.")]
@@ -121,8 +121,8 @@ public static class NifTools
             string? format = null,
         [Description("Optional. Character ceiling on the whole response: the mesh whose block would cross it is not " +
                      "written, and the read result (the window under limit=) is written whole to a file in the " +
-                     "server's results directory, which the response names. Detail sections cut against what the " +
-                     "response has left. 0 = the server default (~40k).")]
+                     "server's results directory, which the response names. A mesh is shown whole or not at all; one " +
+                     "wider than the whole response is named with the max_chars that shows it. 0 = the server default (~40k).")]
             int max_chars = 0,
         [Description("Optional. Write the complete result to this absolute .jsonl path (line 1 = manifest, then one row " +
                      "per mesh, the format=json rows) and render only the manifest inline. It covers the whole " +
@@ -458,18 +458,18 @@ static class NifWire
                     sb.Append("\n[!] unrecognized section(s) ignored: ").Append(string.Join(", ", unknownSections))
                       .Append("  (").Append(NifTools.KnownSectionsHint).Append(")\n");
             },
-            // The mesh's sections cut against the ROOM LEFT, not against max_chars, or the mesh lands past the ceiling.
-            (sb, r, room) => AppendMesh(sb, r, want, room, readIncomplete, rootIncomplete, discoveryIncomplete),
+            // The mesh is the unit: written whole, then laid or taken back out whole by the batch.
+            (sb, r) => AppendMesh(sb, r, want, readIncomplete, rootIncomplete, discoveryIncomplete),
             out shown, reserve), cap);
     }
 
-    /// <summary>The requested detail sections of one read mesh as the text answer prints them, uncut; null when none
-    /// was requested or the mesh did not read.</summary>
+    /// <summary>The requested detail sections of one read mesh as the text answer prints them; null when none was
+    /// requested or the mesh did not read.</summary>
     internal static string? SectionsText(NifInspectData d, HashSet<string> want)
     {
         if (want.Count == 0 || d.Inspect is null) return null;
         var sb = new StringBuilder();
-        AppendSections(sb, d, want, new RenderCap(int.MaxValue / 2, int.MaxValue / 2));
+        AppendSections(sb, d, want);
         return sb.ToString();
     }
 
@@ -484,7 +484,7 @@ static class NifWire
     /// summary and requested sections. An ABSENT is hedged at the point of use on each batch-level scan caveat — the
     /// unreadable archive, the loose root that would not read, the archives never scanned — because the top-of-output
     /// alarm scrolls away in a long batch.</summary>
-    static void AppendMesh(StringBuilder sb, NifInspectData d, HashSet<string> want, RenderCap cap, bool readIncomplete,
+    static void AppendMesh(StringBuilder sb, NifInspectData d, HashSet<string> want, bool readIncomplete,
                            bool rootIncomplete, bool discoveryIncomplete)
     {
         sb.Append('\n').Append(d.RelPath.Length > 0 ? d.RelPath : "(empty path)").Append('\n');
@@ -527,7 +527,8 @@ static class NifWire
           .Append("  user ").Append(nif.UserVersion).Append(" stream ").Append(nif.StreamVersion)
           .Append(nif.IsSkyrimSE ? "  [Skyrim SE]" : "  [NOT an SE stream — LE / FO4 / other]").Append('\n');
 
-        AppendClampedList(sb, "  blocks: " + nif.BlockCount + " — ", nif.BlockTypes.Select(t => t.Type + " x" + t.Count), cap);
+        sb.Append("  blocks: ").Append(nif.BlockCount).Append(" — ")
+          .Append(string.Join(", ", nif.BlockTypes.Select(t => t.Type + " x" + t.Count))).Append('\n');
 
         if (!nif.HasUnknownBlocks)
             sb.Append("  unknown blocks: none\n");
@@ -540,35 +541,26 @@ static class NifWire
               .Append(string.Join(", ", nif.UnknownBlockTypes))
               .Append("  (preserved intact, reported not modeled — likely another game's format)\n");
 
-        AppendClampedList(sb, "  shapes (" + nif.Shapes.Count + "): ", nif.Shapes.Select(s => "'" + s.Name + "'"), cap);
+        sb.Append("  shapes (").Append(nif.Shapes.Count).Append("): ")
+          .Append(string.Join(", ", nif.Shapes.Select(s => "'" + s.Name + "'"))).Append('\n');
         sb.Append("  nodes: ").Append(nif.Nodes.Count).Append("  (pass sections=nodes for the tree)\n");
-        AppendSections(sb, d, want, cap);
+        AppendSections(sb, d, want);
     }
 
-    /// <summary>The requested detail sections of a read mesh, each cut against <paramref name="cap"/>'s room.</summary>
-    static void AppendSections(StringBuilder sb, NifInspectData d, HashSet<string> want, RenderCap cap)
+    /// <summary>The requested detail sections of a read mesh, each whole.</summary>
+    static void AppendSections(StringBuilder sb, NifInspectData d, HashSet<string> want)
     {
         var nif = d.Inspect!;
-        // A section the budget cannot start is COUNTED, so the room for that line and for each section's own cut marker is charged here.
-        var room = cap.Less(SectionsMissed(want.Count, cap.Cap).Length + BatchRender.CutReserve("", cap.Cap));
-        int missed = 0;
-        if (want.Contains("shapes") && !RenderShapesDetail(sb, nif, room)) missed++;
-        if (want.Contains("partitions") && !RenderPerShape(sb, nif, room, "partitions", s => s.Partitions.Count > 0,
-            s => string.Join(", ", s.Partitions.Select(p => $"{p.BodyPartId} ({p.BodyPartName}, flags {p.PartFlags})")))) missed++;
-        if (want.Contains("alpha") && !RenderPerShape(sb, nif, room, "alpha", s => s.Alpha is not null,
-            s => AlphaLine(s.Alpha!))) missed++;
-        if (want.Contains("paths") && !RenderPaths(sb, d, room)) missed++;
-        if (want.Contains("shader") && !RenderShader(sb, nif, room)) missed++;
-        if (want.Contains("bones") && !RenderPerShape(sb, nif, room, "bones", s => s.Bones.Count > 0,
-            s => string.Join(", ", s.Bones))) missed++;
-        if (want.Contains("nodes") && !RenderNodes(sb, nif, room)) missed++;
-        if (want.Contains("strings") && !RenderStrings(sb, nif, room)) missed++;
-        if (missed > 0) sb.Append(SectionsMissed(missed, cap.Cap));
+        if (want.Contains("shapes")) RenderShapesDetail(sb, nif);
+        if (want.Contains("partitions")) RenderPerShape(sb, nif, "partitions", s => s.Partitions.Count > 0,
+            s => string.Join(", ", s.Partitions.Select(p => $"{p.BodyPartId} ({p.BodyPartName}, flags {p.PartFlags})")));
+        if (want.Contains("alpha")) RenderPerShape(sb, nif, "alpha", s => s.Alpha is not null, s => AlphaLine(s.Alpha!));
+        if (want.Contains("paths")) RenderPaths(sb, d);
+        if (want.Contains("shader")) RenderShader(sb, nif);
+        if (want.Contains("bones")) RenderPerShape(sb, nif, "bones", s => s.Bones.Count > 0, s => string.Join(", ", s.Bones));
+        if (want.Contains("nodes")) RenderNodes(sb, nif);
+        if (want.Contains("strings")) RenderStrings(sb, nif);
     }
-
-    /// <summary>The line that says how many requested detail sections had no room to start at all.</summary>
-    static string SectionsMissed(int missed, int cap) =>
-        "  … [" + missed + " requested section(s) omitted at max_chars=" + cap + "; raise max_chars to see them]\n";
 
     static void AppendProviders(StringBuilder sb, IReadOnlyList<NifProvider> providers)
     {
@@ -584,14 +576,11 @@ static class NifWire
         sb.Append('\n');
     }
 
-    static bool RenderShapesDetail(StringBuilder sb, NifInspect nif, RenderCap cap)
+    static void RenderShapesDetail(StringBuilder sb, NifInspect nif)
     {
-        // The caveat is charged WITH the heading: a section that cannot hold both does not start.
-        if (!cap.TryAppend(sb, "\n--- shapes (" + nif.Shapes.Count + ") ---\n" + (SlotNamingCaveat(nif) ?? ""))) return false;
-        int shown = 0;   // the cut notice counts the remainder, not the total
+        sb.Append("\n--- shapes (").Append(nif.Shapes.Count).Append(") ---\n").Append(SlotNamingCaveat(nif));
         foreach (var s in nif.Shapes)
         {
-            int mark = sb.Length;
             sb.Append("  '").Append(s.Name).Append("'  flags ").Append(DescribeFlags(s.Flags, s.FlagsDefault, s.FlagsDefaultType, s.BlockType))
               .Append("  scale ").Append(Fmt(s.Scale)).Append('\n');
             if (s.Partitions.Count > 0)
@@ -599,47 +588,34 @@ static class NifWire
             if (s.Alpha is not null)
                 sb.Append("    alpha: ").Append(AlphaLine(s.Alpha)).Append('\n');
             foreach (var t in s.Textures) AppendTexture(sb, t);
+            // The count, not the names: the names are half a skinned mesh's shapes text, and sections=bones lists them.
             if (s.Bones.Count > 0)
-                sb.Append("    bones: ").Append(string.Join(", ", s.Bones)).Append('\n');
-            if (Cut(sb, cap, mark, nif.Shapes.Count - shown)) return true;
-            shown++;
+                sb.Append("    bones: ").Append(s.Bones.Count).Append('\n');
         }
-        return true;
     }
 
-    static bool RenderPerShape(StringBuilder sb, NifInspect nif, RenderCap cap, string title, Func<NifShape, bool> has, Func<NifShape, string> line)
+    static void RenderPerShape(StringBuilder sb, NifInspect nif, string title, Func<NifShape, bool> has, Func<NifShape, string> line)
     {
-        if (!cap.TryAppend(sb, "\n--- " + title + " ---\n")) return false;
-        var matched = nif.Shapes.Where(has).ToList();   // the omitted remainder counts the filtered subset, not total shapes
+        sb.Append("\n--- ").Append(title).Append(" ---\n");
         int shown = 0;
-        foreach (var s in matched)
+        foreach (var s in nif.Shapes.Where(has))
         {
-            int mark = sb.Length;
             sb.Append("  '").Append(s.Name).Append("': ").Append(line(s)).Append('\n');
-            if (Cut(sb, cap, mark, matched.Count - shown)) return true;
             shown++;
         }
         if (shown == 0) sb.Append("  (none)\n");
-        return true;
     }
 
     /// <summary>The paths section: each site NifLinks reads in the copy read, in the line asset_status links= prints, with the slot's name where the shader gives one.</summary>
-    static bool RenderPaths(StringBuilder sb, NifInspectData d, RenderCap cap)
+    static void RenderPaths(StringBuilder sb, NifInspectData d)
     {
-        // Charged with the heading, for the same reason the shapes section charges it there.
-        if (!cap.TryAppend(sb, "\n--- paths (each site: texture-set slots, effect-shader textures, the root node's own HDT-SMP and BODYTRI strings; a child node's extra data is under 'strings') ---\n"
-                             + (SlotNamingCaveat(d.Inspect!) ?? "")
-                             + "  links read from " + ReadFrom(d) + "; each Data path's standing is the load order's\n")) return false;
-        if (d.LinksError is { } err) { AssetWire.AppendLinksNotRead(sb, err); return true; }
+        sb.Append("\n--- paths (each site: texture-set slots, effect-shader textures, the root node's own HDT-SMP and BODYTRI strings; a child node's extra data is under 'strings') ---\n")
+          .Append(SlotNamingCaveat(d.Inspect!))
+          .Append("  links read from ").Append(ReadFrom(d)).Append("; each Data path's standing is the load order's\n");
+        if (d.LinksError is { } err) { AssetWire.AppendLinksNotRead(sb, err); return; }
         var links = d.Links ?? Array.Empty<ResolvedNifLink>();
-        for (int i = 0; i < links.Count; i++)
-        {
-            int mark = sb.Length;
-            AssetWire.AppendLink(sb, links[i], slotName: true);
-            if (Cut(sb, cap, mark, links.Count - i)) return true;
-        }
+        foreach (var link in links) AssetWire.AppendLink(sb, link, slotName: true);
         if (links.Count == 0) sb.Append("  (the mesh names no file)\n");
-        return true;
     }
 
     /// <summary>One texture slot line; the index is always printed and the semantic name rides alongside rather than
@@ -653,14 +629,12 @@ static class NifWire
 
     /// <summary>The shader section: per shape, the block type and shader type, the decoded flag words, and the lighting
     /// values — multi-line per shape, because a visual diagnosis reads it top to bottom.</summary>
-    static bool RenderShader(StringBuilder sb, NifInspect nif, RenderCap cap)
+    static void RenderShader(StringBuilder sb, NifInspect nif)
     {
-        if (!cap.TryAppend(sb, "\n--- shader (per shape; slot names above come from these type+flags) ---\n")) return false;
-        var shaded = nif.Shapes.Where(s => s.Shader is not null).ToList();   // the omitted remainder counts the filtered subset
+        sb.Append("\n--- shader (per shape; slot names above come from these type+flags) ---\n");
         int shown = 0;
-        foreach (var s in shaded)
+        foreach (var s in nif.Shapes.Where(s => s.Shader is not null))
         {
-            int mark = sb.Length;
             var sh = s.Shader!;
             sb.Append("  '").Append(s.Name).Append("': ").Append(sh.BlockType);
             // A block that does not serialize a shader type says so, rather than reporting a default-valued one.
@@ -678,11 +652,9 @@ static class NifWire
                 sb.Append("    flags: none decoded — this library models no named flag word for the ")
                   .Append(sh.GameType).Append(" layout (the raw block is intact; nothing is being hidden)\n");
             AppendShaderValues(sb, sh);
-            if (Cut(sb, cap, mark, shaded.Count - shown)) return true;
             shown++;
         }
         if (shown == 0) sb.Append("  (no shape carries a shader property)\n");
-        return true;
     }
 
     /// <summary>One decoded flag word; an unnamed bit is stated as its <c>bitN</c> token, as records does, never dropped.</summary>
@@ -751,34 +723,20 @@ static class NifWire
              + "means UNMODELLED, not undetermined; pass sections=shader for each shape's layout.\n";
     }
 
-    static bool RenderNodes(StringBuilder sb, NifInspect nif, RenderCap cap)
+    static void RenderNodes(StringBuilder sb, NifInspect nif)
     {
-        if (!cap.TryAppend(sb, "\n--- node tree (" + nif.Nodes.Count + ") ---\n")) return false;
-        int shown = 0;
+        sb.Append("\n--- node tree (").Append(nif.Nodes.Count).Append(") ---\n");
         foreach (var n in nif.Nodes)
-        {
-            int mark = sb.Length;
             sb.Append("  ").Append(new string(' ', n.Depth * 2)).Append(n.Name.Length > 0 ? n.Name : "(unnamed)")
               .Append("  ").Append(DescribeFlags(n.Flags, n.FlagsDefault, n.FlagsDefaultType, n.BlockType)).Append('\n');
-            if (Cut(sb, cap, mark, nif.Nodes.Count - shown)) return true;
-            shown++;
-        }
-        return true;
     }
 
-    static bool RenderStrings(StringBuilder sb, NifInspect nif, RenderCap cap)
+    static void RenderStrings(StringBuilder sb, NifInspect nif)
     {
-        if (!cap.TryAppend(sb, "\n--- header string table (" + nif.HeaderStrings.Count + ") ---\n")) return false;
-        int shown = 0;
-        foreach (var s in nif.HeaderStrings)
-        {
-            int mark = sb.Length;
-            sb.Append("  [").Append(shown).Append("] ").Append(s).Append('\n');
-            if (Cut(sb, cap, mark, nif.HeaderStrings.Count - shown)) return true;
-            shown++;
-        }
-        if (shown == 0) sb.Append("  (none)\n");
-        return true;
+        sb.Append("\n--- header string table (").Append(nif.HeaderStrings.Count).Append(") ---\n");
+        for (int i = 0; i < nif.HeaderStrings.Count; i++)
+            sb.Append("  [").Append(i).Append("] ").Append(nif.HeaderStrings[i]).Append('\n');
+        if (nif.HeaderStrings.Count == 0) sb.Append("  (none)\n");
     }
 
     static string AlphaLine(NifAlpha a)
@@ -806,42 +764,12 @@ static class NifWire
         return sb.Append(']').ToString();
     }
 
-    /// <summary>The one-line list's cut notice, spelled once so its length can be charged before the list renders.</summary>
-    static string Clamped(int remaining, int cap) =>
-        " … [" + remaining + " more omitted at max_chars=" + cap + "; raise max_chars to see all]";
-
     /// <summary>The set bit positions of a 32-bit flags word, comma-joined (e.g. "1,2,3,26"), or "none".</summary>
     static string BitList(uint f)
     {
         var bits = new List<int>();
         for (int i = 0; i < 32; i++) if ((f & (1u << i)) != 0) bits.Add(i);
         return bits.Count == 0 ? "none" : string.Join(",", bits);
-    }
-
-    /// <summary>Append a label and its comma-joined items as one line, cut with an explicit notice at the cap.</summary>
-    static void AppendClampedList(StringBuilder sb, string label, IEnumerable<string> items, RenderCap cap)
-    {
-        var list = items.ToList();
-        // The line's own cut notice is charged before its first item.
-        var room = cap.Less(Clamped(list.Count, cap.Cap).Length + 1);
-        sb.Append(label);
-        int shown = 0;
-        for (; shown < list.Count; shown++)
-        {
-            if (!room.TryAppend(sb, (shown > 0 ? ", " : "") + list[shown])) break;
-        }
-        if (shown < list.Count) sb.Append(Clamped(list.Count - shown, cap.Cap));
-        sb.Append('\n');
-    }
-
-    /// <summary>True (and appends the cut notice) when the unit written since <paramref name="mark"/> crossed the budget
-    /// — the unit is taken back out whole. Tested AFTER the unit is written, the only point its size is known.</summary>
-    static bool Cut(StringBuilder sb, RenderCap cap, int mark, int remaining)
-    {
-        if (sb.Length <= cap.Budget) return false;
-        sb.Length = mark;
-        BatchRender.AppendCut(sb, remaining, "", cap.Cap);
-        return true;
     }
 
     static string Fmt(float f) => f.ToString("0.#######", System.Globalization.CultureInfo.InvariantCulture);

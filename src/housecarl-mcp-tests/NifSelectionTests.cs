@@ -376,6 +376,31 @@ public sealed class NifSelectionTests : IDisposable
         Assert.Contains("[accounting] total=3", r);
     }
 
+    /// <summary>Under any cap the accounting counts only meshes on the page whole: each counted mesh carries its file
+    /// row's sections verbatim, no other mesh is on the page, and the next page starts at the first mesh not shown.</summary>
+    [Fact]
+    public void RenderedCountsOnlyWholeMeshesAndTheNextPageStartsAfterThem()
+    {
+        const string spilled = "spilled: complete result (3 rows) -> ";
+        int partial = 0;   // caps that showed some meshes and not all
+        for (int cap = 1_000; cap <= 8_000; cap += 100)
+        {
+            var r = NifTools.NifInspect(_svc, provider: "Arch", sections: "all", max_chars: cap);
+            if (!r.Contains(spilled)) continue;
+            var rows = File.ReadAllLines(r[(r.IndexOf(spilled, StringComparison.Ordinal) + spilled.Length)..].Split('\n')[0])
+                           .Skip(1).Select(Json).ToList();
+            int rendered = int.Parse(System.Text.RegularExpressions.Regex.Match(r, @"rendered=(\d+)").Groups[1].Value);
+
+            Assert.Equal(rendered, System.Text.RegularExpressions.Regex.Matches(r, "\n  read from: ").Count);
+            foreach (var row in rows.Take(rendered)) Assert.Contains(row.GetProperty("sections").GetString()!, r);
+            foreach (var row in rows.Skip(rendered)) Assert.DoesNotContain("\n" + row.GetProperty("path").GetString() + "\n", r);
+            Assert.DoesNotContain(" more omitted at max_chars", r);
+            Assert.Contains(rendered > 0 ? $"offset={rendered} for the next page" : "raise max_chars for the one at offset=0", r);
+            if (rendered > 0) partial++;
+        }
+        Assert.True(partial > 0, "no cap in the sweep showed some meshes and spilled the rest");
+    }
+
     /// <summary>A spill of one window of the selection names that window in its query echo.</summary>
     [Fact]
     public void ASpilledWindowNamesItselfInTheManifest()
