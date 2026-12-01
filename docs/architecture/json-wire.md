@@ -260,8 +260,9 @@ own lane can survive.
   `RecordsOverlayEnvelopeKindTests` covers the overlay post-state pole. The same class pins the delta and tree rows'
   `matched_list_count`, `matched_item_count` and `both_absent_count` inline, and a delta `to_file` row and its
   `row_schema` (`matched_list_count`, `both_absent_count`, `unresolved_string_count`); `unresolved_string_count` inline
-  on a delta row; `PresentNullLinkAgreementTests` pins `present_null_link_count` inline on a delta and a tree row. No
-  test reads a tree `to_file` row, whose `row_schema` lists `nodes`.
+  on a delta row; `PresentNullLinkAgreementTests` pins `present_null_link_count` inline on a delta and a tree row. `PartialFormWinnerTests.TheTreeArtifactsManifestDeclaresTheWinnerItWrites`
+  reads a tree `to_file` row's keys, not its values, through `RowSchemaAgreement.AssertAgrees`; a tree error row omits
+  `nodes`, so a file holding one lists `nodes?`.
 
 ## Where
 
