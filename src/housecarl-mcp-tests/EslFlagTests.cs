@@ -137,6 +137,19 @@ public sealed class EslFlagTests
         Assert.Equal(before, File.ReadAllBytes(path));
     }
 
+    // an empty source is refused before anything resolves an output, so no mod folder is cut
+    [Fact]
+    public void AnEmptySourceIsRefusedAndCutsNoFolder()
+    {
+        using var w = new RecordsWorld();
+        var folders = Directory.GetDirectories(w.ModsDir).Order().ToArray();
+
+        var r = WriteTools.EslFlag(w.Svc, source: " ");
+
+        Assert.StartsWith("error: source is empty", r);
+        Assert.Equal(folders, Directory.GetDirectories(w.ModsDir).Order().ToArray());
+    }
+
     // a plugin no houseCARL folder holds is refused, pointing at xEdit
     [Fact]
     public void APluginThatIsNotAHouseCarlPatchIsRefusedPointingAtXEdit()
