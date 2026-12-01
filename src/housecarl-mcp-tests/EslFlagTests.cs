@@ -59,6 +59,7 @@ public sealed class EslFlagTests
         var r = WriteTools.EslFlag(w.Svc, source: "HcLfOvr.esp");
 
         Assert.Contains("flagged HcLfOvr.esp light", r);
+        Assert.Contains($"({new FileInfo(o.OutputPath).Length} bytes); no FormID moved: its 0 own records keep their ids.", r);
         Assert.True(Read(o.OutputPath).Light);
     }
 
@@ -72,6 +73,7 @@ public sealed class EslFlagTests
         var r = WriteTools.EslFlag(w.Svc, source: "HcLfHand.esp");
 
         Assert.Contains("flagged HcLfHand.esp light", r);
+        Assert.Contains($"({new FileInfo(path).Length} bytes); no FormID moved: its 1 own record keeps its id, the highest at 0x001.", r);
         Assert.Contains("a later into= write that would leave one of its own records outside 0x001–0xFFF is refused", r);
         var back = Read(path);
         Assert.True(back.Light);
@@ -293,6 +295,8 @@ public sealed class EslFlagTests
 
         Assert.True(o.Success, o.Error);
         Offered(o.Note, "HcLfOffer.esp");
+        var highest = Read(o.OutputPath).Own.Max();
+        Assert.Contains($"2 own records, the highest at 0x{highest:X3} of 0xFFF;", o.Note);
     }
 
     [Fact]
