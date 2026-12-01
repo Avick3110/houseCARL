@@ -121,8 +121,9 @@ public static class NifTools
             string? format = null,
         [Description("Optional. Character ceiling on the whole response: the mesh whose block would cross it is not " +
                      "written, and the read result (the window under limit=) is written whole to a file in the " +
-                     "server's results directory, which the response names. A mesh is shown whole or not at all; one " +
-                     "wider than the whole response is named with the max_chars that shows it. 0 = the server default (~40k).")]
+                     "server's results directory, which the response names. A mesh is shown whole or not at all; in " +
+                     "text, one too wide for the response even alone is replaced by a notice naming the max_chars " +
+                     "that shows it (format=json names no number: its rows stop before it). 0 = the server default (~40k).")]
             int max_chars = 0,
         [Description("Optional. Write the complete result to this absolute .jsonl path (line 1 = manifest, then one row " +
                      "per mesh, the format=json rows) and render only the manifest inline. It covers the whole " +

@@ -62,10 +62,14 @@ the text answer prints. `to_file=` writes every mesh, one parsed mesh held at a 
 answer is the per-mesh blocks, unchanged, then the notes, then the `[accounting]` line. A mesh is the batch's unit and
 is laid whole or not at all: `BatchRender` hands its item renderer no room, so no section, shape, link or summary list
 is cut inside a mesh, `rendered` counts only meshes on the page whole, and the next page starts at the first mesh not
-shown. A mesh wider than the whole budget shows nothing inline but the oversize notice, whose `max_chars` shows it in
-one call (#1475). When the capped render differs from the uncapped one (a mesh cut), the window is written whole to
-the results directory, and the answer names the file (§2.1.1). It is no longer only cut. The json lane spills when its
-rows do not all fit. One view is captured per call, so each archive's table is read once.
+shown. In the text answer, a mesh that would not fit the budget even right after the header shows none of its text:
+the answer is the header, any alarms, the meshes before it, the oversize notice naming the `max_chars` that shows it in
+one call (#1475), then the notes, the spill and the `[accounting]` line. A mesh that would fit right after the header
+but not where it falls (after the alarms or the meshes before it) gets the plain cut notice, with no number. When the
+capped render differs from the uncapped one (a mesh not shown, or an alarm list clamped to the budget), the window is
+written whole to the results directory, and the answer names the file (§2.1.1). The json lane lays whole rows against
+the cap less 4,096 chars (and its notes) and names no `max_chars`: a mesh wider than that leaves the rows before it,
+`next_offset` at it, and the spill, which it writes when its rows do not all fit. One view is captured per call, so each archive's table is read once.
 
 `sections=shapes` carries each skinned shape's bone COUNT (`bones: 46`); the names are under `sections=bones` (and
 `all`). The names were about half of a skinned mesh's shapes text, and readers asked for them only as `bones`.
