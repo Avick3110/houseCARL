@@ -9,7 +9,7 @@ namespace HousecarlMcp;
 /// total, while an AUTO-SPILL writes the window the call resolved and the marker says so.</summary>
 internal static class AssetArtifact
 {
-    /// <summary>The columns' order; the manifest lists those the rows wrote, and a key a row adds (face_note, hidden, links) where the row writes it.</summary>
+    /// <summary>The columns' order; the manifest lists those the rows wrote, and a key a row adds (face_note, hidden, links_error, links) where the row writes it.</summary>
     internal static readonly string[] RowSchema =
     {
         "path", "formid", "slot", "exists", "winner", "winner_kind", "winner_mod", "provider_count", "providers",
