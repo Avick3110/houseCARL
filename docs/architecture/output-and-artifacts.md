@@ -49,7 +49,9 @@ result artifact file. These are the contracts those three share, cited from the 
   written as JSON `null` counts as present). `Writer.WriteRow` reads each row's top-level keys back off its own bytes
   and `Save` builds the list from them, so no lane writes it by hand (#1476). The list a lane passes is the column
   ORDER only: a declared key no row wrote is left out, a `?` on it is ignored, and a key a row writes that the lane
-  did not declare follows the key it was first written after. A file with no rows carries the declared list as
+  did not declare follows the key it was first written after, behind any undeclared key already placed there, so two
+  such keys keep the order they were first seen in. That order still turns on which row comes first, so a lane whose
+  column order must not flip declares its optional keys (`AssetArtifact.RowSchema` does). A file with no rows carries the declared list as
   given. Nested keys are not columns. The rows themselves are untouched: an ok row still leaves out `error`.
 - **A cut row is counted on line 1:** the writer counts each row whose deep read was cut at its line budget
   (`Writer.Cuts`, beside `type_counts`; a delta or tree row counts a comparison whose side was cut), and the manifest
@@ -181,7 +183,7 @@ prefix so a throwing lane and a returning lane can both use it.
   `RecordsArtifactTests.AnAutoSpillAnnouncesTheCompleteResultWithItsRowCountNotTheRenderedPrefix` and
   `…AWindowedAutoSpillSaysWindowAndNeverClaimsTheCompleteResult` for the `ceiling` auto-spill.
 - *`row_schema` is what the rows carry*: `ResultArtifactRowSchemaTests` pins the writer (a key on some rows marked, a
-  declared mark ignored, a declared key no row wrote left out, an undeclared key's place, the empty file, the row
+  declared mark ignored, a declared key no row wrote left out, an undeclared key's place and first-seen order, the empty file, the row
   bytes); `RowSchemaAgreement.AssertAgrees` checks a lane's file:
   - records scan, every form but delta, tree, chain and info_order:
     `RecordsArtifactTests.EveryFormThatSpillsToAFile_StampsTheToolThatWroteIt`; a rows file with `matches`:
@@ -192,7 +194,8 @@ prefix so a throwing lane and a returning lane can both use it.
     `RecordsOwnedChildTests.Artifact_ThePreciseTiersRowSchemaNamesTheChildDeclarersColumn`;
   - nif_inspect: `NifSelectionTests.ToFileSchemaMarksErrorOnlyWhereAMeshDidNotRead`;
   - asset_status: `NpcFaceDoorTests.AToFileSchemaListsFaceNoteAndMarksErrorOnlyBesideABadFormid`,
-    `HiddenReasonTests.AToFileRowCarriesTheHiddenRule`, and with `links=` `AssetWalkTests.LinksReachTheFileOrAreRefused`;
+    `HiddenReasonTests.AToFileRowCarriesTheHiddenRule`, and with `links=` `AssetWalkTests.LinksReachTheFileOrAreRefused` and
+    `AssetWalkTests.ALinksFilesColumnsKeepTheirOrderWhicheverRowComesFirst`;
   - the asset walk: `HiddenReasonTests.AWalkFileWithAHiddenAndAPresentNodeMarksHidden`;
   - check: `FaceGenFamilyTests.ToFileWritesEveryFindingAsAJsonlArtifactAndRendersTheManifest`.
 
