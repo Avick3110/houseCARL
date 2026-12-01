@@ -339,9 +339,11 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
 - The light flag on a houseCARL patch is set or cleared only on request, by `housecarl_esl_flag` (`LightFlag.Set`),
   and never by default on any lane. It reaches only what `into=` reaches (a folder with the ownership marker); any other
   plugin is refused, pointing at xEdit's file header. It opens and writes the patch the way an `into=` write does
-  (`WritePatch`, the same master re-derivation), so no FormID moves. The window is Mutagen's
-  (`RecordCompactionCompatibilityDetection.GetSmallMasterRange`): 0x800–0xFFF, or 0x000–0xFFF for a 1.71 header,
-  which is why a 1.71 patch with a master and an own id of 0x001 flags. Setting it refuses when an own id is outside
+  (`WritePatch`, the same master re-derivation), so no FormID moves. The window is the engine's (BEES `LoaderHooks.cpp`):
+  0x800–0xFFF, or 0x001–0xFFF for a 1.71 header that declares a master, which is why a 1.71 patch with a master and an
+  own id of 0x001 flags. `LightFlag.Assess` takes Mutagen's `GetSmallMasterRange` and raises its floor: on Mutagen 0.54.4
+  it gives 0x000–0xFFF for any 1.71 header, master or not, and its serializer checks only that, so Mutagen's own check
+  is the looser one and never refuses a file the window admits. Setting it refuses when an own id is outside
   the window or the patch defines a worldspace; an own interior cell flags with the Engine Fixes 7.0.13 note.
 - `WritePatch` refuses a light patch whose own ids no longer fit (`LightWindowExceededException`, rendered whole by
   `SerializeFailure`), before anything is staged, naming `esl=false`: clearing the flag keeps every id, and the next

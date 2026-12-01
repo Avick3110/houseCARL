@@ -5,13 +5,13 @@ using Mutagen.Bethesda.Skyrim;
 
 namespace HousecarlCore;
 
-/// <summary>The light (ESL) flag on a houseCARL patch: the window Mutagen gives for its header and masters, whether its
+/// <summary>The light (ESL) flag on a houseCARL patch: the window the engine gives for its header and masters, whether its
 /// own records fit it, and the one write that sets or clears the flag with every FormID kept. Contract in
 /// docs/architecture/write-path.md.</summary>
 public static class LightFlag
 {
     /// <summary>What a plugin's own records say about the light window.</summary>
-    /// <param name="Low">The lowest object id Mutagen allows in a light plugin with this header and masters.</param>
+    /// <param name="Low">The lowest object id the engine allows in a light plugin with this header and masters.</param>
     /// <param name="High">The highest, 0xFFF on Skyrim SE.</param>
     /// <param name="Own">How many records the plugin itself defines.</param>
     /// <param name="Highest">The highest own object id, null when it defines none.</param>
@@ -24,11 +24,13 @@ public static class LightFlag
         public bool Fits => Outside == 0 && NewWorldspaces.Count == 0;
     }
 
-    /// <summary>Read <paramref name="mod"/>'s own records against Mutagen's light window for its header and masters.</summary>
+    /// <summary>Read <paramref name="mod"/>'s own records against the light window for its header and masters.</summary>
     public static Fit Assess(ISkyrimModGetter mod)
     {
         var range = RecordCompactionCompatibilityDetection.GetSmallMasterRange(mod);
         uint low = range?.Min ?? FormIdRange.EslWindowFloor, high = range?.Max ?? FormIdRange.EslWindowCeiling;
+        // The engine opens 001-7FF only to a plugin that declares a master, and never 000; Mutagen 0.54.4 checks neither.
+        low = Math.Max(low, mod.ModHeader.MasterReferences.Count > 0 ? 1u : FormIdRange.EslWindowFloor);
         int own = 0, outside = 0;
         uint? highest = null, firstOutside = null;
         foreach (var r in mod.EnumerateMajorRecords())
