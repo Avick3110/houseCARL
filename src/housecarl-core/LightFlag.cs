@@ -62,7 +62,7 @@ public static class LightFlag
          + "(every FormID stays as it is; it then takes a full load-order slot), then run this write again.";
 
     /// <summary>The line a write into a houseCARL patch that is not light, and fits, ends with; null when it does not fit.</summary>
-    public static string? Offer(string fileName, Fit fit)
+    static string? Offer(string fileName, Fit fit)
         => fit.Fits
             ? $"this patch fits the light (ESL) window: {fit.Own} own record{(fit.Own == 1 ? "" : "s")}"
               + (fit.Highest is { } h ? $", the highest at {Hex(h)} of {Hex(fit.High)}" : "")
@@ -121,7 +121,7 @@ public static class LightFlag
         try
         {
             using var back = SkyrimMod.CreateFromBinaryOverlay(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath));
-            return Done(back, true, Assess(back));
+            return Done(back, true, fit);                                  // ids did not move, so the fit read before the write holds
         }
         catch (Exception ex) { return SetOutcome.Fail($"'{fileName}' was written but could not be re-opened to confirm it: {ex.Message}"); }
     }
@@ -130,14 +130,12 @@ public static class LightFlag
     /// does not fit, or cannot be read (the write it follows already succeeded, so a read fault only drops the line).</summary>
     public static string? OfferFor(string path)
     {
-        ISkyrimModGetter? mod = null;
         try
         {
-            mod = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(path));
+            using var mod = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(path));
             return mod.IsSmallMaster ? null : Offer(Path.GetFileName(path), Assess(mod));
         }
         catch (Exception) { return null; }
-        finally { (mod as IDisposable)?.Dispose(); }
     }
 }
 

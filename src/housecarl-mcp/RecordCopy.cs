@@ -152,7 +152,7 @@ internal sealed partial class RecordWrites
 
     /// <summary>The closure-copy operation's service half: resolve the ordered source universe, walk the source record's
     /// seed links, then hand the result to <see cref="ClosureCopy.BuildAndWrite"/>. Prose-free — the tool layer owns every sentence.</summary>
-    internal ClosureCopyOutcome CopyClosure(
+    ClosureCopyOutcome CopyClosureUnoffered(
         FormKey sourceKey, IReadOnlyList<string> sourcePoles,
         IReadOnlyList<string> seedPaths, IReadOnlyList<WalkExclusion> exclusions,
         FormKey? targetKey, string? newEditorid,

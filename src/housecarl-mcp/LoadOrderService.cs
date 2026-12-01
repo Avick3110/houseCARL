@@ -587,17 +587,17 @@ public sealed partial class LoadOrderService : IDisposable, IAssetHost, ICheckHo
     public WritePatchBuilder.PatchOutcome ApplyEdits(IReadOnlyList<BulkOp> ops, string? patchName, string? into,
         bool fullReadback = false, string? target = null, bool inPlace = false, bool acknowledge = false,
         bool dryRun = false, IReadOnlyList<string?>? fromRecords = null, IReadOnlyList<string?>? opOrigins = null)
-        => RecordWrites.WithLightOffer(_writes.ApplyEdits(ops, patchName, into, fullReadback, target, inPlace, acknowledge, dryRun, fromRecords, opOrigins));
+        => _writes.ApplyEdits(ops, patchName, into, fullReadback, target, inPlace, acknowledge, dryRun, fromRecords, opOrigins);
     public WritePatchBuilder.RemovalOutcome RemoveRecords(IReadOnlyList<string> formids, string? patch,
         string? target = null, bool inPlace = false, bool acknowledge = false)
-        => RecordWrites.WithLightOffer(_writes.RemoveRecords(formids, patch, target, inPlace, acknowledge));
+        => _writes.RemoveRecords(formids, patch, target, inPlace, acknowledge);
     public WritePatchBuilder.ForwardOutcome ForwardRecords(IReadOnlyList<string> formids, string fromPlugin, string? patchName, string? into,
         bool fullReadback = false, string? target = null, bool inPlace = false, bool acknowledge = false,
         bool dryRun = false)
-        => RecordWrites.WithLightOffer(_writes.ForwardRecords(formids, fromPlugin, patchName, into, fullReadback, target, inPlace, acknowledge, dryRun));
+        => _writes.ForwardRecords(formids, fromPlugin, patchName, into, fullReadback, target, inPlace, acknowledge, dryRun);
     public WritePatchBuilder.CreateOutcome CreateRecordsBatch(IReadOnlyList<CreateOp> records, string? patchName, string? into, bool fullReadback = false,
         string? target = null, bool inPlace = false, bool acknowledge = false, bool replace = false)
-        => RecordWrites.WithLightOffer(_writes.CreateRecordsBatch(records, patchName, into, fullReadback, target, inPlace, acknowledge, replace));
+        => _writes.CreateRecordsBatch(records, patchName, into, fullReadback, target, inPlace, acknowledge, replace);
     public WritePatchBuilder.CreatePluginOutcome CreatePlugin(string pluginName, bool esl = false, string? author = null, string? description = null)
         => _writes.CreatePlugin(pluginName, esl, author, description);
     public WritePatchBuilder.CompactOutcome CompactPlugin(
@@ -611,7 +611,7 @@ public sealed partial class LoadOrderService : IDisposable, IAssetHost, ICheckHo
         IReadOnlyList<string> seedPaths, IReadOnlyList<WalkExclusion> exclusions,
         FormKey? targetKey, string? newEditorid,
         string? patchName, string? into)
-        => RecordWrites.WithLightOffer(_writes.CopyClosure(sourceKey, sourcePoles, seedPaths, exclusions, targetKey, newEditorid, patchName, into));
+        => _writes.CopyClosure(sourceKey, sourcePoles, seedPaths, exclusions, targetKey, newEditorid, patchName, into);
 
     internal RecordWrites WriteArea => _writes;   // the writes area instance, for tests that reach its seams
     internal bool GateHeldByThisThread => Monitor.IsEntered(_gate);   // for a test seam that must know whether it runs inside the hold
