@@ -17,7 +17,7 @@ static class NifSetMeshes
 
     static NiVersion Se => new() { FileVersion = NiVersion.ToFile("20.2.0.7"), UserVersion = 12, StreamVersion = 100 };
 
-    static byte[] Save(NifFile f)
+    public static byte[] Save(NifFile f)
     {
         using var ms = new MemoryStream();
         Assert.Equal(0, f.Save(ms));
@@ -78,19 +78,25 @@ static class NifSetMeshes
         return Save(f);
     }
 
-    /// <summary>Each block's string values, in block order.</summary>
-    public static List<string[]> StringValues(byte[] bytes)
+    /// <summary>A mesh's bytes loaded, asserting the load succeeded.</summary>
+    public static NifFile Load(byte[] bytes)
     {
         var nif = new NifFile();
         using (var ms = new MemoryStream(bytes)) Assert.Equal(0, nif.Load(ms));
+        return nif;
+    }
+
+    /// <summary>Each block's string values, in block order.</summary>
+    public static List<string[]> StringValues(byte[] bytes)
+    {
+        var nif = Load(bytes);
         return nif.Blocks.Select(b => b?.StringRefs?.Select(r => r?.String ?? "").ToArray() ?? Array.Empty<string>()).ToList();
     }
 
     /// <summary>The block id of the first block satisfying <paramref name="match"/>.</summary>
     public static int BlockIndex(byte[] bytes, Func<NiflySharp.INiObject, bool> match)
     {
-        var nif = new NifFile();
-        using (var ms = new MemoryStream(bytes)) Assert.Equal(0, nif.Load(ms));
+        var nif = Load(bytes);
         return nif.Blocks.ToList().FindIndex(b => b is not null && match(b));
     }
 

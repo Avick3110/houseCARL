@@ -32,11 +32,9 @@ public sealed class NifSetVerifyGateTests
     [Fact]
     public void BlockContentGateRefusesACollateralStringValueChange()
     {
-        var nif = new NiflySharp.NifFile();
-        using (var ms = new MemoryStream(_guard)) nif.Load(ms);
+        var nif = Load(_guard);
         nif.Blocks.OfType<NiflySharp.Blocks.NiNode>().First(n => n.Name?.String == "GuardChildA").Name = new NiflySharp.NiStringRef("GuardChildZ");
-        byte[] edited;
-        using (var ms = new MemoryStream()) { nif.Save(ms); edited = ms.ToArray(); }
+        var edited = Save(nif);
         int shapeIdx = BlockIndex(edited, b => b is NiflySharp.Blocks.BSTriShape s && s.Name?.String == "GuardShape");
         Assert.Contains("should not have touched",
             NifService.VerifyBlockContent(_guard, edited, new HashSet<int> { shapeIdx }, expectHeader: true));

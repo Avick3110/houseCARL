@@ -472,7 +472,7 @@ public static class NifService
         return new NifSetOutcome(edited, report, null);
     }
 
-    /// <summary>Apply one op, returning before/after plus the single block it may change, or a named error that
+    /// <summary>Apply one op, returning before/after plus the block(s) it may change, or a named error that
     /// aborts the call; the two NiflySharp mutation rules are in docs/architecture/nif.md.</summary>
     static (string? Error, string? Target, string? Before, string? After, NiflySharp.INiObject[]? TouchedBlocks, bool TouchedHeader) ApplyOp(NifFile nif, NifSetOp op)
     {
@@ -643,8 +643,7 @@ public static class NifService
         if (target == op.Path)
             return ($"the header string '{target}' already reads that way — nothing to change. Nothing was written.", null, null, null, null, false);
 
-        var all = HeaderStringRefs(nif).ToList();
-        var refs = all.Where(r => (r.String ?? "") == target).ToList();
+        var refs = HeaderStringRefs(nif).Where(r => (r.String ?? "") == target).ToList();
         if (refs.Count == 0)
             return ($"no header string in this mesh reads '{target}'. Pass the string EXACTLY as {ToolNames.NifInspect} "
                   + "sections=strings prints it (matching is case-sensitive). Nothing was written.", null, null, null, null, false);
@@ -662,7 +661,7 @@ public static class NifService
                       + "it would hide the block from the engine. Pass the block's VALUE instead. Nothing was written.", null, null, null, null, false);
 
         // The blocks that hold a moved ref are the ones whose string values change.
-        var owners = nif.Blocks.Where(b => BlockStringRefs(b).Any(s => refs.Any(r => ReferenceEquals(r, s)))).ToArray();
+        var owners = nif.Blocks.Where(b => BlockStringRefs(b).Any(r => (r.String ?? "") == target)).ToArray();
         foreach (var r in refs) r.String = op.Path;
         return (null, target, target, op.Path, owners, true);
     }
