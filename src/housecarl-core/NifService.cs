@@ -737,7 +737,7 @@ public static class NifService
         if (unexpected.Count > 0)
             return $"the edit changed block(s) [{string.Join(", ", unexpected.Select(i => i + " " + c.Value.types[i]))}] it should not have touched (expected only [{string.Join(", ", expectedBlocks.OrderBy(x => x))}]). Refusing, nothing written.";
 
-        // A header change is legitimate in exactly two cases — a rename, or an expected block that changed SIZE.
+        // The compared header carries the blinded table; which of its changes pass is in docs/architecture/nif.md.
         bool expectedBlockResized = expectedBlocks.Any(i => i >= 0 && i < a.Value.blocks.Length && a.Value.blocks[i].Length != c.Value.blocks[i].Length);
         if (c.Value.header.AsSpan().SequenceEqual(a.Value.header) == false && !expectHeader && !expectedBlockResized)
             return "the edit changed the header (its string table or a non-touched block's size entry), which no in-place same-size op should. Refusing, nothing written.";
