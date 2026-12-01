@@ -220,8 +220,8 @@ prefix so a throwing lane and a returning lane can both use it.
   list kind (`AWalkRecordsArtifactWalksTheSameNodesAsTheListInline` is #1284), a FormID artifact is epoch-checked on
   the walk, `nif_inspect formids=` and `check`, `@@` is literal everywhere, and each file mistake is one sentence on
   every list; `ListDoorSurfaceTests` that every `ListArg` parameter is published as an array of strings carrying
-  the `["@<absolute path>"]` sentence. *No test pins `copy` or `merge_plugins` reading a file into a write that
-  lands; both are pinned on a refusal reached through the file.*
+  the `["@<absolute path>"]` sentence. *No test pins `copy` reading a file into a write that
+  lands; it is pinned on a refusal reached through the file.*
 - *Re-entering an artifact*, error rows: pinned across `RecordsArtifactTests`' re-entry facts —
   `AMixedArtifactReEntersOnItsResolvedRowsWithNoWasItEditedMisdiagnosis` (error rows are skipped) and
   `AnAllErrorArtifactIsRefusedByItsRealCauseNeverByAccusingTheFile` (an all-error artifact refuses by its real cause).

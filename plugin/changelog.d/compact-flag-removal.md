@@ -1,0 +1,1 @@
+- **`housecarl_compact_plugin` and `housecarl_merge_plugins` are removed: a call to either is refused in one sentence naming `housecarl_esl_flag` and xEdit for compacting, or zMerge and xEdit for merging.** Check: call either name; nothing runs.

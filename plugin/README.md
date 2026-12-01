@@ -15,11 +15,11 @@ A write produces a new plugin in a new MO2 mod folder. Editing an existing plugi
 
 ## Tools
 
-All 32 tools carry the `housecarl_` prefix.
+All 30 tools carry the `housecarl_` prefix.
 
 | Substrate | Tools |
 |---|---|
-| Records | `records` `check` `apply` `create` `remove` `forward` `copy` `write_seq` `create_plugin` `esl_flag` `compact_plugin` `merge_plugins` |
+| Records | `records` `check` `apply` `create` `remove` `forward` `copy` `write_seq` `create_plugin` `esl_flag` |
 | Assets | `asset_status` `place` |
 | NIF | `nif_inspect` `nif_set` |
 | Papyrus | `compile_script` `decompile_script` |

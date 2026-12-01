@@ -24,11 +24,11 @@ Four rules. The surface follows from them.
 
 ## The tool surface
 
-All 32 tools carry the `housecarl_` prefix.
+All 30 tools carry the `housecarl_` prefix.
 
 | Substrate | Tools |
 |---|---|
-| Records | `records` `check` `apply` `create` `remove` `forward` `copy` `write_seq` `create_plugin` `esl_flag` `compact_plugin` `merge_plugins` |
+| Records | `records` `check` `apply` `create` `remove` `forward` `copy` `write_seq` `create_plugin` `esl_flag` |
 | Assets | `asset_status` `place` |
 | NIF | `nif_inspect` `nif_set` |
 | Papyrus | `compile_script` `decompile_script` |
@@ -129,7 +129,7 @@ The in-place lane keeps no backup and has no undo. The first in-place write to a
 
 **Readback.** Each edited field is read back from the written file. `readback=true` deep-reads every touched record. The readback reports the file's content. The patch has no effect until it is enabled in MO2; MO2 adds a newly activated plugin at the end of the load order.
 
-**Beyond field edits.** Create records with fresh FormIDs, including nested dialogue structures. Remove records and list entries. Forward a named plugin's version of a record as a winning override, or revert a record to vanilla. Copy an NPC's appearance closure into a standalone record with no dependency on the donor. Create an empty plugin. ESL-compact a plugin, carrying its FormID-keyed FaceGen and voice files. Merge plugins with collision-only renumbering. Unused masters are trimmed on every write.
+**Beyond field edits.** Create records with fresh FormIDs, including nested dialogue structures. Remove records and list entries. Forward a named plugin's version of a record as a winning override, or revert a record to vanilla. Copy an NPC's appearance closure into a standalone record with no dependency on the donor. Create an empty plugin. Flag a finished houseCARL patch light (ESL) without moving a FormID. Unused masters are trimmed on every write.
 
 Dialogue records have bookkeeping that a byte-valid insert does not satisfy: [docs/dialogue.md](docs/dialogue.md).
 

@@ -328,8 +328,8 @@ the local ID + plugin name and let the runtime compose the address.
 | `0xFF` | **dynamic / runtime-generated** (no backing file) | n/a |
 
 **The FE/light caveat, burned into houseCARL's own tooling:** an ESL's local FormID space is only the low
-12 bits, because bits `0x00FFF000` are stolen for the light sub-index — *why* `housecarl_compact_plugin`
-targets the `0x800–0xFFF` window, and why "FE xxx yyy" in xEdit reads as `FE` + sub-index `xxx` + local
+12 bits, because bits `0x00FFF000` are stolen for the light sub-index — *why* a light
+plugin's own records sit in the `0x800–0xFFF` window, and why "FE xxx yyy" in xEdit reads as `FE` + sub-index `xxx` + local
 `yyy`. When you call `LookupForm(0x812, "MyLight.esl")` you pass the **local** `0x812`, not `0xFE000812`.
 And **never persist a `0xFF`-range (dynamic) FormID** assuming stability across saves; treat `0xFF` as "no
 defining file" (SPID keys permanent storage off the character FormID, `IsDynamicForm()`, `PCLevelMultManager.cpp:11`).
