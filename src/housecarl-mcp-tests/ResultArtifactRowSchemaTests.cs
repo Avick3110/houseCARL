@@ -72,12 +72,13 @@ public sealed class ResultArtifactRowSchemaTests : IDisposable
         RowSchemaAgreement.AssertAgrees(file);
     }
 
-    /// <summary>A declared <c>?</c> is the old hand mark; the rows decide, so a key every row carries is plain.</summary>
+    /// <summary>A declared <c>?</c> is the old hand mark; the rows decide, so a key every row carries is plain, and it
+    /// keeps its declared place.</summary>
     [Fact]
     public void ADeclaredMarkIsIgnoredWhenEveryRowCarriesTheKey()
     {
-        var file = Write(new[] { "path", "name?" }, new[] { ("path", "a"), ("name", "x") });
-        Assert.Equal(new[] { "path", "name" }, RowSchemaAgreement.Schema(file));
+        var file = Write(new[] { "path", "name?", "slot" }, new[] { ("path", "a"), ("slot", "s"), ("name", "x") });
+        Assert.Equal(new[] { "path", "name", "slot" }, RowSchemaAgreement.Schema(file));
     }
 
     [Fact]
