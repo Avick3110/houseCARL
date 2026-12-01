@@ -257,6 +257,23 @@ public sealed class EslFlagTests
         Assert.DoesNotContain(ToolNames.EslFlag, next.Note ?? "");   // past the window: no offer
     }
 
+    // copy's own write path reaches the same refusal, whole, with the patch unchanged
+    [Fact]
+    public void ACopyIntoAFullLightPatchGetsTheWholeRefusal()
+    {
+        using var w = new CopyServiceWorld();
+        var made = w.Svc.CreateRecordsBatch(Enumerable.Range(0, 2048).Select(i => Kw($"HcLfCg{i}")).ToArray(), "HcLfCpGrow", null);
+        Assert.True(made.Success, made.Error);
+        Assert.Contains("flagged HcLfCpGrow.esp light", WriteTools.EslFlag(w.Svc, source: "HcLfCpGrow.esp"));
+        var before = File.ReadAllBytes(made.OutputPath);
+
+        var o = w.Copy(w.SrcNpc, new[] { "Src.esp" }, CopyServiceWorld.HeadParts, CopyServiceWorld.NoExclusions, null, "HcLfCgNpc", null, "HcLfCpGrow.esp");
+
+        Assert.False(o.Success);
+        Assert.StartsWith("houseCARL did not write 'HcLfCpGrow.esp'", o.EngineError);
+        Assert.Equal(before, File.ReadAllBytes(made.OutputPath));
+    }
+
     // ---- the offer: each lane's write into a houseCARL patch that is not light and fits ends with it ----
 
     static void Offered(string? note, string file)
