@@ -160,10 +160,16 @@ returned:
 
 1. **block-content diff** (`VerifyBlockContent`) — normalize the unedited and the edited mesh through nifly's
    canonical writer, slice BOTH by their own block-size tables, and compare block CONTENT by index. Content, not byte
-   position: a raw position diff false-aborts on a length-changing rename. Only the block(s) or header the op declares
-   may differ; a stray block, geometry or footer change aborts. A header change is legitimate in exactly two cases — a
-   rename (which authors the string table) or an expected block that changed SIZE, which mechanically updates the
-   header's derived block-size table.
+   position: a raw position diff false-aborts on a length-changing rename. The compare is STRING-BLIND: a string ref's
+   bytes are its index into the header table, and nifly rebuilds that table on every save (one entry per distinct
+   string, in first-reference order, unreferenced entries dropped), so a swap onto a string already in the table
+   shifts every later index. Each side's exposed non-empty refs are set to one sentinel and saved again before the
+   bytes are compared, and each block's ordered string VALUES are compared apart. Only the block(s) or header the op
+   declares may differ, in bytes or in values; a stray block, geometry, string value or footer change aborts. A rename
+   or swap declares the block(s) holding the refs it moved. A header change is legitimate in exactly two cases — a
+   rename or swap (which authors the string table) or an expected block that changed SIZE, which mechanically updates
+   the header's derived block-size table. A ref nifly does not expose cannot be blinded: if a merge renumbers it, its
+   bytes differ and the gate refuses, which is right, since the save would leave it pointing at the wrong string.
 2. **semantic read-back** (`VerifyReadBack`) — reload the written bytes, re-inspect, and assert each op's target now
    reads as REQUESTED, the block census and unknown-block count are unchanged, and the SE stream is intact. This is
    what catches a silent no-op, and for `set_shader_value` it re-reads the CONCRETE property rather than the interface,
@@ -184,11 +190,11 @@ persist on save.
 ### Refusals, and what a green verify proves
 
 Ambiguity is a named refusal, never a first-match write. `set_path` carries two addressing forms in one op, and the
-header-string form refuses three cases by redirect rather than swapping: a shape's or node's NAME goes to
-`rename_shape` / `rename_node`, which carry the rename-onto-an-existing-name guard; an extra-data block's Name is the
-KEY the engine looks the block up by, so swapping it would hide the block; and a replacement already in the table is
-refused because merging two entries renumbers every later index, which the verification cannot tell from a collateral
-edit.
+header-string form refuses two cases by redirect rather than swapping: a shape's or node's NAME goes to
+`rename_shape` / `rename_node`, which refuse renaming onto any shape's or node's existing name; and an extra-data
+block's Name is the KEY the engine looks the block up by, so swapping it would hide the block. A replacement already in
+the table is a merge and writes: the old entry is dropped once nothing references it, and the string-blind gate sees
+the renumbered indices as no change.
 
 Out-of-convention shader values WARN and proceed rather than refuse. The 0–1 range is a convention, and real meshes
 carry values outside it (negative and above-1 emissive components, alpha well above 1), so refusing would refuse edits

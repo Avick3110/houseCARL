@@ -27,6 +27,21 @@ public sealed class NifSetVerifyGateTests
         Assert.Null(NifService.VerifyBlockContent(_guard, edited, new HashSet<int> { shapeIdx, childIdx }, expectHeader: false));
     }
 
+    // #1471: gate 1 compares string VALUES apart from the bytes, so a same-length rename of an undeclared node, which
+    // leaves every block's bytes alone, is still caught.
+    [Fact]
+    public void BlockContentGateRefusesACollateralStringValueChange()
+    {
+        var nif = new NiflySharp.NifFile();
+        using (var ms = new MemoryStream(_guard)) nif.Load(ms);
+        nif.Blocks.OfType<NiflySharp.Blocks.NiNode>().First(n => n.Name?.String == "GuardChildA").Name = new NiflySharp.NiStringRef("GuardChildZ");
+        byte[] edited;
+        using (var ms = new MemoryStream()) { nif.Save(ms); edited = ms.ToArray(); }
+        int shapeIdx = BlockIndex(edited, b => b is NiflySharp.Blocks.BSTriShape s && s.Name?.String == "GuardShape");
+        Assert.Contains("should not have touched",
+            NifService.VerifyBlockContent(_guard, edited, new HashSet<int> { shapeIdx }, expectHeader: true));
+    }
+
     // probe: "gate 2 REFUSES a no-op write (read-back != requested)"
     [Fact]
     public void ReadBackGateRefusesANoOpWrite()
