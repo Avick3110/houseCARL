@@ -64,13 +64,20 @@ public static class ResultArtifact
 
         /// <summary>The row_schema the rows bear out: <paramref name="declared"/> gives the order only (a <c>?</c> on it is
         /// ignored), a key no row wrote is left out, a key the caller did not declare follows the key it was first written
-        /// after, and a key only some rows carry is marked <c>key?</c>; with no rows, the declared list as given.</summary>
+        /// after, in first-seen order, and a key only some rows carry is marked <c>key?</c>; with no rows, the declared list as given.</summary>
         IReadOnlyList<string> SchemaOfRows(IReadOnlyList<string> declared)
         {
             if (_rowCount == 0) return declared;
             var keys = declared.Select(k => k.TrimEnd('?')).Where(_keyCounts.ContainsKey).ToList();
+            var placed = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (key, after) in _keysSeen)
-                if (!keys.Contains(key)) keys.Insert(keys.IndexOf(after!) + 1, key);   // a row's first key: IndexOf(null) is -1, so the front
+            {
+                if (keys.Contains(key)) continue;
+                var at = keys.IndexOf(after!) + 1;   // a row's first key: IndexOf(null) is -1, so the front
+                while (at < keys.Count && placed.Contains(keys[at])) at++;   // behind keys already placed after the same key
+                keys.Insert(at, key);
+                placed.Add(key);
+            }
             return keys.Select(k => _keyCounts[k] == _rowCount ? k : k + "?").ToList();
         }
 

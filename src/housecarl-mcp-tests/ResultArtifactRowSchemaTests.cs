@@ -103,6 +103,14 @@ public sealed class ResultArtifactRowSchemaTests : IDisposable
         RowSchemaAgreement.AssertAgrees(file);
     }
 
+    [Fact]
+    public void UndeclaredKeysWrittenAfterTheSameKeyKeepTheirFirstSeenOrder()
+    {
+        var file = Write(new[] { "a" }, new[] { ("a", "1"), ("x", "1") }, new[] { ("a", "2"), ("y", "2") });
+        Assert.Equal(new[] { "a", "x?", "y?" }, RowSchemaAgreement.Schema(file));
+        RowSchemaAgreement.AssertAgrees(file);
+    }
+
     /// <summary>Pins unchanged behaviour: with no row there is nothing to read the schema off, so it is the declared list as given.</summary>
     [Fact]
     public void AnEmptyResultKeepsTheDeclaredList()

@@ -82,6 +82,28 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
                         AssetTools.AssetStatus(_w.Svc, under: new[] { "meshes/hcwalk" }, links: true, counts_only: true));
     }
 
+    /// <summary>A links= file lists links_error and links in one order whichever row comes first.</summary>
+    [Fact]
+    public void ALinksFilesColumnsKeepTheirOrderWhicheverRowComesFirst()
+    {
+        using var p = new PlaceInstance();
+        PlaceInstance.Loose(p.Mod("ModL"), @"meshes\good.nif", AssetWalkWorld.Mesh(new[] { @"textures\t.dds" }, null));
+        PlaceInstance.Loose(p.Mod("ModL"), @"meshes\bad.nif", "x"u8.ToArray());
+        p.ProfileWithDummy("ModL", "+ModL");
+        var svc = p.Open();
+        string Order(params string[] paths)
+        {
+            var file = Path.Combine(p.Root, Guid.NewGuid().ToString("N") + ".jsonl");
+            AssetTools.AssetStatus(svc, paths: paths, links: true, to_file: file);
+            RowSchemaAgreement.AssertAgrees(file);
+            return string.Join(",", RowSchemaAgreement.Schema(file));
+        }
+
+        var goodFirst = Order(@"meshes\good.nif", @"meshes\bad.nif");
+        Assert.Contains("links_error?,links?", goodFirst);
+        Assert.Equal(goodFirst, Order(@"meshes\bad.nif", @"meshes\good.nif"));
+    }
+
     /// <summary>A disabled donor: NPC → head part → hair mesh → SMP XML and three textures, each marked from the donor,
     /// elsewhere with its winner, or absent; and place takes the from-source set in one call.</summary>
     [Fact]
