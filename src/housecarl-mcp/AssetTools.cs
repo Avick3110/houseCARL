@@ -102,7 +102,7 @@ public static class AssetTools
                      ".xwm/.wav and .lip it ships as, for a line that is a seed, a seeded topic's line, or one a form link reaches; no line is found off the NPC that speaks it), then the links each file names (a mesh's textures, SMP XML and " +
                      "BODYTRI, a script's parent .pex), recursively. Each node is marked from-source (source_provider= " +
                      "ships it), elsewhere (another provider wins it, named), present, or absent; keyed nodes sit at a " +
-                     "FormID-named path, so a renumbering copy carries them rather than placing them. A formids= " +
+                     "FormID-named path, so they serve only a copy that keeps the FormKey; a copy that changes it leaves them at the old id. A formids= " +
                      "seed, or a root, with no FaceGen pair is a note with the reason, not a node. With " +
                      "source_provider= shipping any node, the node list is followed by those nodes as a housecarl_place assets= " +
                      "array (counts_only=: their count only; none ships: no such line, and the count reads from_source=0). " +
@@ -397,7 +397,7 @@ public static class AssetTools
                 if (r.FormId is not null && r.Error is not null) { selectorNotes.Add($"formids '{r.FormId}': {r.Error}"); continue; }
                 // A bad explicit path stays a seed, so the walk answers it as its own error node.
                 paths.Add(r.RelPath);
-                // A formids= row's path is named by the root NPC's id, so a renumbering copy carries it.
+                // A formids= row's path is named by the root NPC's id, so it is keyed.
                 if (r.Slot is not null) keyed[r.RelPath] = r.FaceNote;
             }
         }
