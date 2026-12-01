@@ -707,7 +707,7 @@ public static class NifService
     }
 
     /// <summary>GATE 1 — block-content diff (docs/architecture/nif.md): null when only the expected block(s)/header
-    /// changed, string-blind bytes and string values alike, else a named refusal. Internal so NifSetGuardProbe can feed
+    /// changed, string-blind bytes and string values alike, else a named refusal. Internal so NifSetVerifyGateTests can feed
     /// it a collateral change directly.</summary>
     internal static string? VerifyBlockContent(byte[] original, byte[] edited, HashSet<int> expectedBlocks, bool expectHeader)
     {
