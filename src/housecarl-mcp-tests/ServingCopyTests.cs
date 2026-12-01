@@ -114,10 +114,8 @@ public sealed class ServingCopyTests
     }
 
     /// <summary>Q1: the target's mod switched off after the write's in-gate pin; the write finishes on the pin's copy with no refusal.</summary>
-    [Theory]
-    [InlineData("apply")]
-    [InlineData("compact")]
-    public void AnInPlaceWriteFinishesOnItsPinsCopyWhenTheTargetsModGoesOffAfterThePin(string lane)
+    [Fact]
+    public void AnInPlaceWriteFinishesOnItsPinsCopyWhenTheTargetsModGoesOffAfterThePin()
     {
         using var w = new ServingCopyWorld(highFirst: true);
         w.Svc.Stats();                                          // the index is built off the high copy
@@ -127,10 +125,8 @@ public sealed class ServingCopyTests
 
         Assert.Equal("ok", Guard.Tool("housecarl_probe", _ =>
         {
-            r = lane == "apply"
-                ? Out(w.Svc.ApplyEdits(new[] { new BulkOp { Formid = ServingCopyWorld.Fid(w.Weapon), FieldPath = "EditorID", Value = "HcServeEdited" } },
-                                       null, null, target: ServingCopyWorld.Target, inPlace: true, acknowledge: true))
-                : Out(w.Svc.CompactPlugin(ServingCopyWorld.Target, inPlace: true, acknowledge: true));
+            r = Out(w.Svc.ApplyEdits(new[] { new BulkOp { Formid = ServingCopyWorld.Fid(w.Weapon), FieldPath = "EditorID", Value = "HcServeEdited" } },
+                                     null, null, target: ServingCopyWorld.Target, inPlace: true, acknowledge: true));
             return ToolAnswer.Served("ok");
         }));
         w.Svc.WriteArea.AfterInGatePinForGuard = null;
@@ -272,7 +268,6 @@ public sealed class ServingCopyTests
     [InlineData("create")]
     [InlineData("remove")]
     [InlineData("forward")]
-    [InlineData("compact")]
     public void EachInPlaceLaneRefusesWhenAHigherCopyAppears(string lane)
     {
         using var w = new ServingCopyWorld(highFirst: false);
@@ -288,9 +283,8 @@ public sealed class ServingCopyTests
             "create" => Out(w.Svc.CreateRecordsBatch(new[] { new CreateOp { RecordType = "Keyword", Editorid = "HcServeNewKw" } },
                                                      null, null, target: T, inPlace: true, acknowledge: true)),
             "remove" => Out(RemoveInPlace(w)),
-            "forward" => Out(w.Svc.ForwardRecords(new[] { "000801:HcServeBase.esm" }, "HcServeBase.esm", null, null,
+            _ => Out(w.Svc.ForwardRecords(new[] { "000801:HcServeBase.esm" }, "HcServeBase.esm", null, null,
                                                   target: T, inPlace: true, acknowledge: true)),
-            _ => Out(w.Svc.CompactPlugin(T, inPlace: true, acknowledge: true)),
         };
 
         Assert.False(r.Success);
@@ -299,24 +293,6 @@ public sealed class ServingCopyTests
         Assert.Equal(high, Md5(w.HighPath));
 
         static (bool, string?) Out(dynamic o) => (o.Success, o.Error);
-    }
-
-    /// <summary>Compacting the master in place with repoint_externals refuses when a referencer's higher copy appears; no file changes.</summary>
-    [Fact]
-    public void ACompactRepointRefusesWhenAReferencerHasAHigherCopy()
-    {
-        using var w = new ServingCopyWorld(highFirst: false);
-        w.Svc.Stats();
-        w.AddHighCopy();
-        string low = Md5(w.LowPath), high = Md5(w.HighPath), master = Md5(w.MasterPath);
-
-        var refused = w.Svc.CompactPlugin("HcServeBase.esm", inPlace: true, repointExternals: true, acknowledge: true);
-
-        Assert.False(refused.Success);
-        Assert.Contains("HighMod", refused.Error);
-        Assert.Equal(low, Md5(w.LowPath));
-        Assert.Equal(high, Md5(w.HighPath));
-        Assert.Equal(master, Md5(w.MasterPath));
     }
 
     /// <summary>The profile's load order reads back empty: the in-place remove refuses naming the empty read, no rebuild is counted, no file changes.</summary>
@@ -409,7 +385,6 @@ public sealed class ServingCopyWorld : IDisposable
     public ToolPathResolver Tools { get; }
     public string LowPath { get; }
     public string HighPath { get; }
-    public string MasterPath { get; }
     public FormKey Weapon { get; }
     public FormKey Keep { get; }
     readonly SkyrimMod _master;
@@ -431,8 +406,8 @@ public sealed class ServingCopyWorld : IDisposable
         _master = new SkyrimMod(new ModKey("HcServeBase", ModType.Master), SkyrimRelease.SkyrimSE);
         _master.ModHeader.Flags |= SkyrimModHeader.HeaderFlag.Master;
         _master.Weapons.Add(new Weapon(new FormKey(_master.ModKey, 0x801), SkyrimRelease.SkyrimSE) { EditorID = "HcServeBaseWeap" });
-        MasterPath = Path.Combine(data, "HcServeBase.esm");
-        _master.BeginWrite.ToPath(MasterPath).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
+        var masterPath = Path.Combine(data, "HcServeBase.esm");
+        _master.BeginWrite.ToPath(masterPath).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
         Weapon = new FormKey(ModKey.FromFileName(Target), 0x801);
         Keep = new FormKey(ModKey.FromFileName(Target), 0x802);
 

@@ -110,68 +110,61 @@ public sealed class ToolCallShimWirePathTests
         Assert.False(old.BodyRan, old.Describe());
     }
 
-    /// <summary><c>compact_plugin</c>'s subject is the SOURCE pole, so <c>source=</c> reaches the body and the
-    /// old <c>plugin=</c> spelling is refused by name, naming <c>source</c>: no shim maps it any more.</summary>
+    /// <summary><c>esl_flag</c>'s subject is the SOURCE pole, so <c>source=</c> reaches the body and the
+    /// old <c>plugin=</c> spelling is refused by name, naming <c>source</c>: no shim maps it.</summary>
     [Fact]
-    public void CompactPluginTakesSourceAndRefusesTheOldPluginSpellingByName()
+    public void EslFlagTakesSourceAndRefusesTheOldPluginSpellingByName()
     {
-        var direct = _s.Call(ToolNames.CompactPlugin, """{"source":"Skyrim.esm"}""");
+        var direct = _s.Call(ToolNames.EslFlag, """{"source":"Skyrim.esm"}""");
         Assert.True(direct.IsError, direct.Describe());   // the config prompt is a refusal
         Assert.True(direct.BodyRan, direct.Describe());
 
-        var old = _s.Call(ToolNames.CompactPlugin, """{"plugin":"Skyrim.esm"}""");
+        var old = _s.Call(ToolNames.EslFlag, """{"plugin":"Skyrim.esm"}""");
         Assert.True(old.IsError, old.Describe());
         Assert.False(old.BodyRan, old.Describe());
         Assert.Contains("required parameter missing: source. Supplied: plugin.", old.Text, StringComparison.Ordinal);
     }
 
-    /// <summary>The tools whose <c>patch=</c> is the output mod FOLDER never take <c>plugin_name=</c> onto it,
-    /// and it does not reach <c>compact_plugin</c>'s SOURCE pole either: on both tools the spelling is refused
-    /// by name instead of silently naming the folder after a plugin.</summary>
+    /// <summary><c>compile_script</c>'s <c>patch=</c> is the output mod FOLDER, and <c>plugin_name=</c> never binds
+    /// onto it: the spelling is refused by name instead of silently naming the folder after a plugin.</summary>
     [Fact]
-    public void PluginNameNeverBindsToTheOutputFolderPatchOnTheRiderTools()
+    public void PluginNameNeverBindsToTheOutputFolderPatchOnCompileScript()
     {
-        var compact = _s.Call(ToolNames.CompactPlugin, """{"plugin_name":"Skyrim.esm"}""");
-        Assert.True(compact.IsError, compact.Describe());
-        Assert.False(compact.BodyRan, compact.Describe());
-        Assert.Contains("required parameter missing: source. Supplied: plugin_name.", compact.Text, StringComparison.Ordinal);
-
         var compile = _s.Call(ToolNames.CompileScript, """{"script":"X.psc","plugin_name":"MyMod.esp"}""");
         Assert.True(compile.IsError, compile.Describe());
         Assert.Contains("unknown parameter: plugin_name", compile.Text, StringComparison.Ordinal);
         Assert.False(compile.BodyRan, compile.Describe());
     }
 
-    /// <summary>A stray <c>target=</c> on a tool that has none is the named unknown WITH the supported list —
-    /// never a rewrite onto <c>in_place</c>, which would engage the opt-in overwrite lane from a call that
-    /// never spelled it.</summary>
+    /// <summary>A stray <c>target=</c> on a tool that has none is the named unknown — never a rewrite onto another
+    /// parameter.</summary>
     [Fact]
-    public void AStrayTargetOnCompactPluginIsANamedUnknown_NotAnInPlaceTypeError()
+    public void AStrayTargetOnEslFlagIsANamedUnknown()
     {
-        var r = _s.Call(ToolNames.CompactPlugin, """{"source":"X.esp","target":"X.esp"}""");
+        var r = _s.Call(ToolNames.EslFlag, """{"source":"X.esp","target":"X.esp"}""");
 
         Assert.True(r.IsError, r.Describe());
+        Assert.False(r.BodyRan, r.Describe());
         Assert.Contains("unknown parameter: target", r.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("could not be bound", r.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain("in_place (expects", r.Text, StringComparison.Ordinal);
     }
 
-    /// <summary>1.x's <c>plugin_name=</c> is not mapped onto <c>compact_plugin</c>'s own <c>source=</c>: the one
+    /// <summary>1.x's <c>plugin_name=</c> is not mapped onto <c>esl_flag</c>'s own <c>source=</c>: the one
     /// refusal names BOTH the required parameter it did not supply and the spelling it did — an old name standing
     /// in for a required parameter is exactly the caller who needs the accepted list, and the missing-parameter
     /// pass returning first must not swallow it.</summary>
     [Fact]
-    public void TheOnePointXPluginNameSpellingIsRefusedByName_NotMappedOntoCompactPluginsOwnSource()
+    public void TheOnePointXPluginNameSpellingIsRefusedByName_NotMappedOntoEslFlagsOwnSource()
     {
-        var r = _s.Call(ToolNames.CompactPlugin, """{"plugin_name":"Skyrim.esm"}""");
+        var r = _s.Call(ToolNames.EslFlag, """{"plugin_name":"Skyrim.esm"}""");
 
         Assert.True(r.IsError, r.Describe());
         Assert.False(r.BodyRan, r.Describe());
-        Assert.Contains($"error: {ToolNames.CompactPlugin}: required parameter missing: source. " +
-                        $"Supplied: plugin_name. plugin_name is not a parameter of {ToolNames.CompactPlugin} " +
+        Assert.Contains($"error: {ToolNames.EslFlag}: required parameter missing: source. " +
+                        $"Supplied: plugin_name. plugin_name is not a parameter of {ToolNames.EslFlag} " +
                         "(it accepts only: ", r.Text, StringComparison.Ordinal);
         // The accepted list is the tool's own, not a fixed string: it must carry the parameter the caller meant.
-        Assert.Contains("source,", r.Text, StringComparison.Ordinal);
+        Assert.Contains("source", r.Text[r.Text.IndexOf("(it accepts only: ", StringComparison.Ordinal)..], StringComparison.Ordinal);
     }
 
     // ---- a boolean, quoted or bare, never selects the in-place lane ---------------------------------------

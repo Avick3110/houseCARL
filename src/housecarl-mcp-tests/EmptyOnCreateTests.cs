@@ -15,24 +15,19 @@ namespace HousecarlMcpTests;
 [Trait("tier", "integration")]
 public sealed class EmptyOnCreateTests
 {
-    /// <summary>A master with a 4-byte-INAM MESG, and two plugins (one with another) to merge and compact.</summary>
+    /// <summary>A master with a 4-byte-INAM MESG.</summary>
     sealed class World : IDisposable
     {
         readonly ScratchMo2 _mo2 = new("hc-empty-on-create-");
         public LoadOrderService Svc { get; }
         public static readonly ModKey Master = new("HcEoMaster", ModType.Master);
-        public static readonly ModKey A = new("HcEoA", ModType.Plugin);
-        public static readonly ModKey B = new("HcEoB", ModType.Plugin);
         public FormKey MasterMessage { get; }
 
         public World()
         {
             MasterMessage = Write(Master, "HcEoMasterMsg");
-            Write(A, "HcEoAMsg");
-            Write(B, "HcEoBMsg");
-            var names = new[] { Master, A, B }.Select(k => k.FileName.String).ToList();
-            _mo2.Profile(string.Join("\r\n", names) + "\r\n", string.Join("", names.Select(n => "*" + n + "\r\n")),
-                string.Join("", new[] { B, A, Master }.Select(k => "+" + k.Name + "\r\n")));
+            var name = Master.FileName.String;
+            _mo2.Profile(name + "\r\n", "*" + name + "\r\n", "+" + Master.Name + "\r\n");
             Svc = _mo2.Open();
         }
 
@@ -237,26 +232,6 @@ public sealed class EmptyOnCreateTests
         var o = w.Svc.ForwardRecords(new[] { FormIdToken.Of(w.MasterMessage) }, World.Master.FileName.String, "HcEoFwd", null);
         Assert.True(o.Success, o.Error);
         Assert.Equal(new[] { 4 }, Lengths(o.OutputPath, k => k == w.MasterMessage, "INAM"));
-    }
-
-    // Merge carries each donor's 4-byte INAM unchanged.
-    [Fact]
-    public void Merge_CarriesTheBytes()
-    {
-        using var w = new World();
-        var o = w.Svc.MergePlugins(new[] { World.A.FileName.String, World.B.FileName.String }, "HcEoMerged");
-        Assert.True(o.Success, o.Error);
-        Assert.Equal(new[] { 4, 4 }, Lengths(o.OutputPath, _ => true, "INAM"));
-    }
-
-    // Compact carries the 4-byte INAM unchanged.
-    [Fact]
-    public void Compact_CarriesTheBytes()
-    {
-        using var w = new World();
-        var o = w.Svc.CompactPlugin(World.A.FileName.String);
-        Assert.True(o.Success, o.Error);
-        Assert.Equal(new[] { 4 }, Lengths(o.OutputPath, _ => true, "INAM"));
     }
 
     // The probe reaches every record type (flat, arm, cell and nested alike) with no anomaly, and finds only the class.

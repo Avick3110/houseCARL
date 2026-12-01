@@ -5,10 +5,9 @@ using HousecarlCore;
 
 namespace HousecarlMcp;
 
-/// <summary>The plugin-level write tools — create a header-only plugin, set a houseCARL patch's light flag, compact a
-/// plugin's FormIDs, merge plugins into one — each taking a whole plugin FILE as its subject, riding its own core builder
-/// rather than the record-edit path, and writing a NEW plugin except on compact's <c>in_place=</c> lane and the flag,
-/// which rewrites the houseCARL patch it names.
+/// <summary>The plugin-level write tools — create a header-only plugin, set a houseCARL patch's light flag — each taking
+/// a whole plugin FILE as its subject, riding its own core builder rather than the record-edit path; create_plugin writes
+/// a NEW plugin, and the flag rewrites the houseCARL patch it names.
 /// <para>The RENDER helpers every write tool calls are the other half of this class, in WriteTextRender.cs.</para></summary>
 [McpServerToolType]
 public static partial class WriteTools
@@ -60,68 +59,6 @@ public static partial class WriteTools
             return ToolAnswer.Refusal("error: source is empty. Name the houseCARL patch to flag (e.g. 'MyPatch.esp').");
         var outcome = svc.SetLightFlag(source, esl);
         return ToolAnswer.Outcome(outcome.Success, RenderEslFlag(outcome));
-    });
-
-    [McpServerTool(Name = ToolNames.CompactPlugin, Title = "Compact / ESL-renumber a plugin's FormIDs"),
-     Description(
-         "Compact a plugin's FormIDs, the data-layer twin of xEdit's \"Compact FormIDs for ESL\". Renumbers every record " +
-         "the plugin defines (flat and nested: cells, placed references, dialogue lines, navmesh, landscape), repoints every " +
-         "reference within the plugin, and leaves its overrides of other mods at their masters' FormIDs. When anything is renumbered " +
-         "it first walks the whole load order for plugins that reference those records (see repoint_externals=). FaceGen and " +
-         "voice files keyed to a renumbered record are carried beside the output, and a .seq is rebuilt from the output when " +
-         "the source shipped one; the report says what was carried.\n\n" +
-         "References compiled into Papyrus scripts (hardcoded FormIDs, GetFormFromFile) are not remapped: verify scripted " +
-         "records after compacting. To flag a houseCARL patch light without renumbering anything, use " + ToolNames.EslFlag + ".")]
-    public static string CompactPlugin(
-        LoadOrderService svc,
-        [Description("The plugin filename to compact (e.g. 'CoolMod.esp'). It need not be active: a plugin not in the load order (a patch not yet enabled, one in a disabled mod) is found on disk by filename and compacted off-order. Either way its declared masters must be active. The output keeps this exact basename.")]
-            string source,
-        [Description("Default true: renumber into the light range 0x800–0xFFF (2048 ids) and flag the result light (ESL), freeing a load-order slot. false: renumber contiguously from 0x800 with no light flag or ceiling, just closing gaps. An override-only plugin with esl=true has nothing to renumber: every record is copied as is and the light flag is set.")]
-            bool esl = true,
-        [Description("Default false: write a new plugin with the source's exact basename (so plugins that list it as a master still resolve) in a fresh houseCARL mod folder, leaving the original untouched. Review it, then in MO2 enable its folder and disable the original mod (the response says when the original sits in a folder MO2 does not load, so there is nothing to disable). true: overwrite the original with no houseCARL backup or undo; needs acknowledge=true. A localized plugin is refused in place; the new-plugin lane compacts it but writes its text into the plugin itself (no longer localized), and the report says so; check that text before swapping it in. If the external-reference scan could not read some plugin, any in-place rewrite is refused; the new-plugin lane reports it as a note.")]
-            bool in_place = false,
-        [Description("Default false: if any plugin outside the target references a record being renumbered, the call is refused and lists them. true: also rewrite those referencers in place to follow the renumber, with no backup; needs in_place=true and acknowledge=true. Refused when a referencer is localized or could not be read; the default refusal already says which ones are.")]
-            bool repoint_externals = false,
-        [Description("Default false. Consent for an in-place rewrite (in_place=true or repoint_externals=true). Without it the call returns a prompt listing every file that would be overwritten; call again with acknowledge=true to proceed.")]
-            bool acknowledge = false,
-        [Description("Optional. Base name for the new mod folder (auto-suffixed if taken); ignored with in_place=true. The plugin inside always keeps the source's basename.")]
-            string? patch = null) => Guard.Tool(ToolNames.CompactPlugin, call =>
-    {
-        if (svc.ConfigPromptOrNull() is { } prompt) return ToolAnswer.Refusal(prompt);
-        if (string.IsNullOrWhiteSpace(source))
-            return ToolAnswer.Refusal("error: source is empty. Name the plugin filename to compact (e.g. 'CoolMod.esp').");
-        var outcome = svc.CompactPlugin(source, esl, in_place, repoint_externals, acknowledge, patch);
-        return ToolAnswer.Outcome(outcome.Success || outcome.NeedsAcknowledge, RenderCompact(outcome));
-    });
-
-    [McpServerTool(Name = ToolNames.MergePlugins, Title = "Merge plugins into one new plugin"),
-     Description(
-         "Merge one or more active plugins into one new plugin (the zMerge / Merge Plugins job): the donors' records combine " +
-         "under a new filename in a new mod folder. The donor files and their mods are never touched; there is no in-place " +
-         "lane.\n\n" +
-         "The normal job is merging a family of patches and leaving the mods they patch active, which frees load-order slots " +
-         "without changing what any mod does. Merging a base mod together with its patches moves its records to a new plugin " +
-         "identity, so everything else that patches or references it must be merged or repointed too.\n\n" +
-         "After: review the merged plugin, enable its mod folder in MO2, then deactivate the donor plugins but keep the donor " +
-         "mod folders enabled. Merge carries only the files keyed to the plugin name (facegen, voice, .seq); every other " +
-         "donor asset (meshes, textures, scripts, BSA contents) still loads from the donor folders. A donor .bsa stops loading " +
-         "once its same-named plugin is inactive: extract it into the mod folder (" + ToolNames.BsaExtract + ") or load it with " +
-         "a same-named dummy plugin (" + ToolNames.CreatePlugin + ").\n\n" +
-         "Master (ESM) status and Author/Description are never carried from a donor header; the report names each drop. " +
-         "Light (ESL) status is carried only when every donor was light and every merged object id fits 0x800–0xFFF; " +
-         "otherwise the report says which reason applied and whether " + ToolNames.CompactPlugin + " can still make it light.")]
-    public static string MergePlugins(
-        LoadOrderService svc,
-        [Description("The donor plugin filenames, at least one, each active in your load order (e.g. [\"CoolMod.esp\", \"CoolMod Patch.esp\"]). A set: order and repeats do not matter; load order decides id priority and conflicts. One donor is a rename: the same records under the new name, keeping every object id at or above 0x800. With several, the donor earliest in the load order keeps its object ids, later donors renumber only ids already taken, and any id below 0x800 renumbers. A record several donors carry resolves to the load-order winner, and each such conflict is reported; nested children the winner does not list (dialogue lines under a topic, references under a cell) are grafted into the winner's copy. A record injected into one donor's FormID space and carried by another is merged and renumbered like any other. Plugins outside the merge that depend on a donor are named as warnings, never refused; fix each before disabling the donors: a referencer, include it or repoint it; an overrider, include it or rebuild it against the output; one that only lists a donor as a master, remove that master." + ListText.Plugins)]
-            ListArg plugins,
-        [Description("Name of the new mod folder; the merged plugin takes it too, so patch='MyMerge' writes 'houseCARL - MyMerge\\MyMerge.esp'. Never auto-suffixed, since configs, INIs and dependents bind to the exact basename: the name is refused when a mod folder 'houseCARL - <name>' exists, a <name>.esp is active, or a <name>.esp sits anywhere your order is not loading it. Every donor NPC's facegen and every voiced line are copied to folders under this name, and a .seq is refreshed when any donor shipped one. Saves that depend on the donors will not survive the switch; best for a new game.")]
-            string patch) => Guard.Tool(ToolNames.MergePlugins, call =>
-    {
-        if (svc.ConfigPromptOrNull() is { } prompt) return ToolAnswer.Refusal(prompt);
-        var (names, _, _, listErr) = plugins.Read("plugins", ListKind.Plugin);
-        if (listErr is not null) return ToolAnswer.Refusal(listErr);
-        var outcome = svc.MergePlugins(names ?? Array.Empty<string>(), patch);
-        return ToolAnswer.Outcome(outcome.Success, RenderMerge(outcome));
     });
 }
 

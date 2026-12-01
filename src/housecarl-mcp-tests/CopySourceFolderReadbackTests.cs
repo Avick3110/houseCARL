@@ -6,6 +6,7 @@ using Mutagen.Bethesda.Skyrim;
 using HousecarlCore;
 using HousecarlMcp;
 using Xunit;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
@@ -86,7 +87,7 @@ public sealed class TwoDisabledDonorsWorld : IDisposable
             Write(collide, ReservedNameFolder, baseMod, donor);
             // A copy of the FaceGen inside that folder, so a placement handed the name "Data" and reaching the mod
             // folder would SUCCEED. It must not: the name means the layer, and the failure is the proof.
-            var collideFace = Path.Combine(ModsDir, ReservedNameFolder, FaceGenPath.For(DonorNpc, FaceGenSlot.Mesh));
+            var collideFace = Path.Combine(ModsDir, ReservedNameFolder, FaceGenFixturePath.For(DonorNpc, FaceGenSlot.Mesh));
             Directory.CreateDirectory(Path.GetDirectoryName(collideFace)!);
             File.WriteAllBytes(collideFace, Encoding.ASCII.GetBytes("FACEGEN-IN-THE-RESERVED-NAME-FOLDER"));
         }
@@ -101,7 +102,7 @@ public sealed class TwoDisabledDonorsWorld : IDisposable
         }
 
         // The ONLY copy of the FaceGen, beside the DEFINING plugin — the second arm's folder.
-        FaceRel = FaceGenPath.For(DonorNpc, FaceGenSlot.Mesh);
+        FaceRel = FaceGenFixturePath.For(DonorNpc, FaceGenSlot.Mesh);
         var loose = Path.Combine(ModsDir, DefiningFolder, FaceRel);
         Directory.CreateDirectory(Path.GetDirectoryName(loose)!);
         File.WriteAllBytes(loose, FaceBytes);
@@ -227,7 +228,7 @@ public sealed class CopySourceFolderReadbackTests : IDisposable
         // …and the folder a caller would otherwise reach for — the one the RECORD came from — does not have it.
         var wrong = PlaceTools.Place(_w.Svc, new[]
         {
-            new PlaceTarget { Path = FaceGenPath.For(cloneKey, FaceGenSlot.Mesh),
+            new PlaceTarget { Path = FaceGenFixturePath.For(cloneKey, FaceGenSlot.Mesh),
                               Source = _w.FaceRel, SourceProvider = TwoDisabledDonorsWorld.OverrideFolder },
         }, patch: "HcTwoWrong");
         Assert.Contains(TwoDisabledDonorsWorld.OverrideFolder, wrong);

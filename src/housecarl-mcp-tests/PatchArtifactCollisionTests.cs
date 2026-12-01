@@ -6,8 +6,8 @@ using Xunit;
 
 namespace HousecarlMcp.Tests;
 
-/// <summary>A world for the two tools whose patch= names an ARTIFACT whose basename is load-bearing: merge_plugins
-/// (the merged plugin) and bsa_repack (the .bsa). One active donor plugin, a mods dir to collide in, a folder of
+/// <summary>A world for bsa_repack, whose patch= names an ARTIFACT whose basename is load-bearing (the .bsa). One
+/// active plugin, a mods dir to collide in, a folder of
 /// loose files to repack, and a saved BSArch path (a stub .exe — every assertion here refuses before BSArch would
 /// run).</summary>
 public sealed class PatchArtifactWorld : IDisposable
@@ -72,29 +72,14 @@ public sealed class PatchArtifactWorld : IDisposable
     }
 }
 
-/// <summary>patch= on merge_plugins and bsa_repack names an artifact whose EXACT basename is what resolves it — a
-/// _DISTR.ini or a master entry for the merged plugin, the game's archive auto-load for the .bsa — so a collision
+/// <summary>patch= on bsa_repack names an artifact whose EXACT basename is what resolves it — the game's archive
+/// auto-load for the .bsa — so a collision
 /// refuses by name, the way create_plugin's does, and nothing is written under an invented suffix.</summary>
 [Trait("tier", "integration")]
 public sealed class PatchArtifactCollisionTests : IClassFixture<PatchArtifactWorld>
 {
     readonly PatchArtifactWorld _w;
     public PatchArtifactCollisionTests(PatchArtifactWorld w) => _w = w;
-
-    [Fact]
-    public void Merge_folder_collision_refuses_by_name_and_writes_nothing()
-    {
-        var folder = _w.PlantFolder("HcArtMerge");
-
-        var o = _w.Svc.MergePlugins(new[] { PatchArtifactWorld.Donor }, "HcArtMerge");
-
-        Assert.False(o.Success);
-        Assert.Contains("houseCARL - HcArtMerge", o.Error);
-        Assert.Contains("merged plugin", o.Error);
-        Assert.DoesNotContain("HcArtMerge_001", o.Error);
-        Assert.Empty(Directory.GetFileSystemEntries(folder));                      // the planted folder is untouched
-        Assert.False(Directory.Exists(Path.Combine(_w.Mods, "houseCARL - HcArtMerge_001")));
-    }
 
     [Fact]
     public void Repack_folder_collision_refuses_by_name_rather_than_renaming_the_archive()

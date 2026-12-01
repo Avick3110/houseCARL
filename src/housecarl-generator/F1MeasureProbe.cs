@@ -73,7 +73,7 @@ internal static class F1MeasureProbe
         WriteMod(mods, DonorFolder, donor, baseMod);
 
         var donorDir = Path.Combine(mods, DonorFolder);
-        var faceRel = FaceGenPath.For(donorFk, FaceGenSlot.Mesh);
+        var faceRel = FaceGenFixturePath.For(donorFk, FaceGenSlot.Mesh);
         var loosePath = Path.Combine(donorDir, faceRel);
         Directory.CreateDirectory(Path.GetDirectoryName(loosePath)!);
         var donorBytes = Encoding.ASCII.GetBytes("DISABLED-DONOR-FACEGEN-LOOSE-BYTES");
@@ -218,7 +218,7 @@ internal static class F1MeasureProbe
         ov.Npcs.GetOrAddAsOverride(dnpc);
         WriteMod(mods, "DisabledA", ov, baseMod, donor);
 
-        var faceRel = FaceGenPath.For(donorFk, FaceGenSlot.Mesh);
+        var faceRel = FaceGenFixturePath.For(donorFk, FaceGenSlot.Mesh);
         var faceBytes = Encoding.ASCII.GetBytes("FACEGEN-BESIDE-THE-DEFINING-PLUGIN");
         var loose = Path.Combine(mods, "DisabledB", faceRel);
         Directory.CreateDirectory(Path.GetDirectoryName(loose)!);

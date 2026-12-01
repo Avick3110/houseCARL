@@ -106,18 +106,6 @@ public static class SubrecordInventory
         public static readonly Remedy Remove = new(
             "fix that record in xEdit first, or remove it in the same call if it should go too",
             "fix those records in xEdit first, or remove them in the same call if they should go too");
-
-        /// <summary>An in-place compact of the target itself.</summary>
-        public static readonly Remedy CompactTarget = new(
-            "fix that record in xEdit first; compacting into a new plugin (in_place=false) leaves the original alone, but " +
-            "its copy of that record loses the same subrecords",
-            "fix those records in xEdit first; compacting into a new plugin (in_place=false) leaves the original alone, but " +
-            "its copies of those records lose the same subrecords");
-
-        /// <summary>An external referencer the compact would repoint in place.</summary>
-        public static readonly Remedy Referencer = new(
-            "fix that record in xEdit first, or compact without repoint_externals and handle that plugin's references yourself",
-            "fix those records in xEdit first, or compact without repoint_externals and handle that plugin's references yourself");
     }
 
     /// <summary>Null when the unedited round trip over the target's own masters loses nothing outside the records the op drops whole, else one refusal; a serialize fault throws.</summary>

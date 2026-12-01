@@ -162,7 +162,7 @@ public static class PluginTextEncoding
     /// <summary>A lane record's key: the language it was read in, since a plugin's lane depends on it, and the filename.</summary>
     static string LaneKey(string pluginNameOrPath, Language language) => $"{language}|{Path.GetFileName(pluginNameOrPath)}";
 
-    /// <summary>The encodings a write of ONE plugin's own text embeds (in place, or compacted to a copy): the lane the
+    /// <summary>The encodings an in-place write of ONE plugin's own text embeds: the lane the
     /// read of that file resolved to, so text the write did not change comes back byte-identical.</summary>
     public static EncodingBundle WriteInPlace(string sourcePath)
         => InPlaceIsUtf8(sourcePath) ? Utf8Bundle : LegacyBundle;
@@ -181,10 +181,6 @@ public static class PluginTextEncoding
     /// read as UTF-8, or a copy decoded UTF-8 text into it.</summary>
     public static bool NewFileIsUtf8(IModGetter mod)
         => LaneOf(mod.ModKey.FileName.String) == PluginTextLane.Utf8 || CarriesUtf8.TryGetValue(mod, out _);
-
-    /// <summary>Whether a merge goes out UTF-8: a donor's text was decoded into it as UTF-8, or the game's language has no
-    /// code page, where a merged file is UTF-8 as xEdit's is.</summary>
-    public static bool MergedIsUtf8(IModGetter merged) => NoCodePage || CarriesUtf8.TryGetValue(merged, out _);
 
     /// <summary>The mods a copy decoded UTF-8 text into, the provenance half of the new-file encoding.</summary>
     static readonly ConditionalWeakTable<IModGetter, object> CarriesUtf8 = new();
@@ -320,8 +316,8 @@ public static class PluginTextEncoding
         public int GetBytes(ReadOnlySpan<char> chars, Span<byte> bytes) => throw Unsupported();
 
         static NotSupportedException Unsupported() =>
-            new("read encoding; a write picks its encoding per file: WriteEngine.WriteInPlace (in place, or a compacted copy) "
-              + "embeds PluginTextEncoding.WriteInPlace, and WritePatch and WriteMerged pick theirs in WriteEngine.SerializeNew");
+            new("read encoding; a write picks its encoding per file: WriteEngine.WriteInPlace "
+              + "embeds PluginTextEncoding.WriteInPlace, and WritePatch picks its own in WriteEngine.SerializeNew");
 
         static bool HasNonAscii(ReadOnlySpan<byte> bytes)
         {

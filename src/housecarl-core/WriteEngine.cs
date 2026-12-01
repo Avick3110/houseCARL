@@ -1388,22 +1388,12 @@ public static class WriteEngine
         catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
-    /// <summary>Serialize a plugin rewritten from its OWN text: edited IN PLACE back over ITSELF, or compacted to a copy
-    /// that keeps its basename. DELIBERATELY NOT <see cref="WritePatch"/>: no baseline force-include and no floor,
+    /// <summary>Serialize a plugin rewritten from its OWN text, IN PLACE back over ITSELF, in its own file's text lane.
+    /// DELIBERATELY NOT <see cref="WritePatch"/>: no baseline force-include and no floor,
     /// because this re-emits an EXISTING authored plugin. The caller MUST have
     /// released every overlay it holds on the target; see docs/architecture/write-path.md.</summary>
     public static void WriteInPlace(SkyrimMod targetMod, IReadOnlyList<ISkyrimModGetter> ownMasters, string outputPath,
                                     string? dataDir, Func<FormKey, bool>? isFaction)
-        => WriteOwnShape(targetMod, ownMasters, outputPath, dataDir, isFaction, merged: false);
-
-    /// <summary>Serialize a MERGE: a new file in the in-place shape (own masters, counter verbatim, no baseline), whose
-    /// encoding is the new-file rule's, since its text is its donors' and no file of its name was read.</summary>
-    public static void WriteMerged(SkyrimMod merged, IReadOnlyList<ISkyrimModGetter> ownMasters, string outputPath, string? dataDir)
-        => WriteOwnShape(merged, ownMasters, outputPath, dataDir, isFaction: null, merged: true);
-
-    /// <summary>The in-place shape's write: a merge takes the new-file encoding, anything else its own file's lane.</summary>
-    static void WriteOwnShape(SkyrimMod targetMod, IReadOnlyList<ISkyrimModGetter> ownMasters, string outputPath,
-                              string? dataDir, Func<FormKey, bool>? isFaction, bool merged)
     {
         var expected = targetMod.ModKey.FileName.String;
         var actual = Path.GetFileName(outputPath);
@@ -1423,7 +1413,7 @@ public static class WriteEngine
         // Same composed-null-arm serialize guard as WritePatch — an in-place edit can compose a record too.
         if (isFaction is not null) OwnerRanks.Settle(targetMod, isFaction);   // the lane's faction test, for every owner its records brought in; null only where the caller settled already or has no owners
         string staged;
-        try { staged = WriteInPlaceStaged(targetMod, ordered, outputPath, merged); }
+        try { staged = WriteInPlaceStaged(targetMod, ordered, outputPath); }
         // A value this file's own encoding cannot spell: in place there is no second pass, so this is a refusal.
         catch (Exception ex) when (PluginTextEncoding.RootUnspellable(ex) is { } bad)
         {
@@ -1449,17 +1439,14 @@ public static class WriteEngine
     };
 
     /// <summary>Stage 1 of the in-place write: own declared masters, the counter verbatim with NO floor, no baseline, staged in the sibling temp.</summary>
-    static string WriteInPlaceStaged(SkyrimMod targetMod, ISkyrimModGetter[] ordered, string outputPath, bool merged)
+    static string WriteInPlaceStaged(SkyrimMod targetMod, ISkyrimModGetter[] ordered, string outputPath)
     {
         var tmpDir = Path.Combine(Path.GetDirectoryName(outputPath)!, ".housecarl-tmp");
         var tmpPath = Path.Combine(tmpDir, Path.GetFileName(outputPath));
         Directory.CreateDirectory(tmpDir);
         try
         {
-            if (merged)
-                SerializeNew(PluginTextEncoding.MergedIsUtf8(targetMod), tmpPath, e => SerializeInPlace(targetMod, ordered, tmpPath, null, e));
-            else
-                SerializeInPlace(targetMod, ordered, tmpPath, null, PluginTextEncoding.WriteInPlace(outputPath));
+            SerializeInPlace(targetMod, ordered, tmpPath, null, PluginTextEncoding.WriteInPlace(outputPath));
             return tmpPath;
         }
         catch
@@ -3130,43 +3117,6 @@ public sealed class LocalizedTargetUnsupportedException : InvalidOperationExcept
         "Remove's default lane only drops records from a patch houseCARL made, so houseCARL cannot remove anything from this " +
         "plugin: to undo one of its overrides, forward the master's version into a new plugin with housecarl_forward " +
         "(no in_place=), and to delete a record it defines, use xEdit or the Creation Kit.";
-
-    /// <summary>Where this plugin's strings are, as a clause a lane refusing for its OWN reason can drop in.</summary>
-    public static string ShapeClause(LocalizedAssessment a) => a.Shape switch
-    {
-        LocalizedShape.LooseComplete =>
-            "It is flagged LOCALIZED and its text lives in separate .STRINGS files in a Strings folder beside it ("
-            + string.Join(", ", a.Languages) + ").",
-        LocalizedShape.LoosePartial =>
-            "It is flagged LOCALIZED, its text lives in separate .STRINGS files beside it, and "
-            + string.Join("; ", a.IncompleteLanguages.Select(kv => $"{kv.Key} is missing its .{string.Join("/.", kv.Value)}"))
-            + ".",
-        LocalizedShape.LooseWithGameDataDuplicate =>
-            "It is flagged LOCALIZED and its text lives in separate .STRINGS files, present BOTH beside the plugin and "
-            + "in your game's Data\\Strings folder.",
-        LocalizedShape.BsaEmbedded when a.BsaUnreadable =>
-            "It is flagged LOCALIZED and the archive " + Path.GetFileName(a.BsaPath) + " " + BsaWhere(a)
-            + " could not be read, so houseCARL cannot tell where its text is" + AlsoLoose(a) + ".",
-        LocalizedShape.BsaEmbedded =>
-            "It is flagged LOCALIZED and its text lives inside " + Path.GetFileName(a.BsaPath) + AlsoLoose(a) + ".",
-        LocalizedShape.GameDataOnly =>
-            "It is flagged LOCALIZED and its text lives in separate .STRINGS files in your game's Data\\Strings folder, "
-            + "not beside the plugin" + MissingThere(a) + ".",
-        // The same absence discipline as WhereTheTextIs's arm: it says it could not FIND them, never that none exist.
-        LocalizedShape.Nowhere =>
-            "It is flagged LOCALIZED and houseCARL cannot find its .STRINGS files: " + NothingMatched(a) + ".",
-        LocalizedShape.StringsFolderUnreadable =>
-            "It is flagged LOCALIZED and houseCARL could not read the Strings folder beside it, so where its text "
-            + "lives is unknown.",
-        LocalizedShape.ModFolderUnreadable =>
-            "It is flagged LOCALIZED and houseCARL could not read the folder the plugin sits in, so where its text "
-            + "lives is unknown.",
-        LocalizedShape.Unreadable =>
-            "houseCARL could not read it to see whether it is localized or where its text lives.",
-        // Asserts no localization state, for the same reason WhereTheTextIs' arm does not — the render seam.
-        _ =>
-            "houseCARL has no account of where its text lives.",
-    };
 
     /// <summary>Throw a sentence that is already whole — <see cref="Shaped"/>'s. The ONLY way to build this exception.</summary>
     public static LocalizedTargetUnsupportedException FromSentence(string message) => new(message);

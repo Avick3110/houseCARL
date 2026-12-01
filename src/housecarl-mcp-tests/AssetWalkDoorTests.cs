@@ -5,6 +5,7 @@ using Mutagen.Bethesda.Skyrim;
 using HousecarlCore;
 using HousecarlMcp;
 using Xunit;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
@@ -253,7 +254,7 @@ public sealed class AssetWalkDoorTests : IClassFixture<AssetWalkDoorWorld>
     {
         var d = Walk(NpcsAndLines);
         string Id(string k) => FormIdToken.Of(_w.Keys[k]);
-        string Face(string npc, FaceGenSlot slot) => FaceGenPath.For(_w.Keys[npc], slot);
+        string Face(string npc, FaceGenSlot slot) => FaceGenFixturePath.For(_w.Keys[npc], slot);
         string VoiceOf(string line, string voice, string topic) => VoicePath.For(_w.Keys[line], voice, "HcDoorQst", topic, 1, VoiceFile.Fuz);
         var expected = new[]
         {

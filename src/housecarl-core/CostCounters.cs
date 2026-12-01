@@ -58,9 +58,6 @@ public sealed class CostCounters
     /// <summary>Off-order files a comparison pole swept.</summary>
     public long OffOrderSweeps;
 
-    /// <summary>Identify passes run by compact and merge.</summary>
-    public int IdentifyPasses;
-
     /// <summary>The most record bodies the last forward walk held at once; reset per walk.</summary>
     public int WalkBodyHighWater;
 

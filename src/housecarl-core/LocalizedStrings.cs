@@ -182,20 +182,6 @@ public static class LocalizedStrings
         return LocalizedTargetUnsupportedException.Shaped(pluginFileName, a, laneClause);
     }
 
-    /// <summary>Did houseCARL actually READ this plugin's header and find the LOCALIZED flag set? The predicate a lane needs before its output SAYS something about localization.</summary>
-    public static bool ConfirmedLocalized(LocalizedShape shape) => shape switch
-    {
-        LocalizedShape.LooseComplete or LocalizedShape.LoosePartial or LocalizedShape.LooseWithGameDataDuplicate
-            or LocalizedShape.BsaEmbedded or LocalizedShape.GameDataOnly or LocalizedShape.StringsFolderUnreadable
-            or LocalizedShape.ModFolderUnreadable or LocalizedShape.Nowhere => true,
-
-        LocalizedShape.NotLocalized => false,
-
-        LocalizedShape.Unreadable => false,
-
-        _ => false,
-    };
-
     /// <summary>The same decision as <see cref="RefusalFor"/>, rendered WITHOUT the "houseCARL did not write X" head.</summary>
     public static string? RefusalReasonFor(string pluginPath, string pluginFileName, string? dataDir)
         => RefusalShapeFor(pluginPath, pluginFileName, dataDir)?.Why;
@@ -237,13 +223,6 @@ public static class LocalizedStrings
         }
         catch { return true; }
     }
-
-    /// <summary>Could houseCARL find NO strings source at all for a plugin it read and found flagged localized (#371)? <see cref="LocalizedShape.Unreadable"/> is deliberately not one of them.</summary>
-    public static bool ResolvesNowhere(LocalizedShape shape) => shape switch
-    {
-        LocalizedShape.Nowhere or LocalizedShape.StringsFolderUnreadable or LocalizedShape.ModFolderUnreadable => true,
-        _ => false,
-    };
 
     /// <summary>The loose table files this plugin's own folder carries — what a read resolves against, and what a refusal has to leave byte-identical.</summary>
     public static IReadOnlyList<string> OwnTableFiles(string pluginPath)

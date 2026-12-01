@@ -12,7 +12,7 @@ internal interface IWriteHost : ILoadOrderHost
     FormIdDoor OpenWriteFormIdDoor();
 }
 
-/// <summary>The writes area: apply, create, remove, forward, copy, compact, merge, create_plugin.</summary>
+/// <summary>The writes area: apply, create, remove, forward, copy, create_plugin, the light flag.</summary>
 internal sealed partial class RecordWrites
 {
     /// <summary>Every head member this area takes, and nothing else.</summary>
@@ -33,7 +33,7 @@ internal sealed partial class RecordWrites
     /// <summary>Test seam: invoked inside the write gate after a write committed, just before its first post-write file read; null in the product.</summary>
     internal Action? AfterCommitForGuard;
 
-    /// <summary>Test seam: invoked inside the write gate after the apply and compact lanes' pin, before their serving-copy check; null in the product.</summary>
+    /// <summary>Test seam: invoked inside the write gate after the apply lane's pin, before its serving-copy check; null in the product.</summary>
     internal Action? AfterInGatePinForGuard;
 
     /// <summary>Apply one or more edits as a single patch: map each op to a core PatchEdit, resolve the output, then
@@ -712,7 +712,7 @@ internal sealed partial class RecordWrites
     /// docs/architecture/output-and-artifacts.md.</summary>
     string ResolveOutputPath(OutputRoots snapshot, string? patchName, string? into, out bool extend, out bool createdFolder, bool create = true,
                              FreshPatchRemedy freshPatch = FreshPatchRemedy.None, string? noFreshRule = null,
-                             bool? stemFromCaller = null, OutputLocations.StemRefusal? refuseTaken = null)
+                             bool? stemFromCaller = null)
     {
         createdFolder = false;
         // Naming both lanes is refused before any folder is touched.
@@ -740,7 +740,7 @@ internal sealed partial class RecordWrites
         lock (_output.FolderAllocationGate)                             // the same allocation lock as the rider lanes
         {
             var freeStem = OutputLocations.UniqueStem(roots, active, baseStem, stemFromCaller ?? !string.IsNullOrWhiteSpace(patchName),
-                                      new PatchStemShadow.Target(s => s + ".esp", "patch"), refuseTaken);
+                                      new PatchStemShadow.Target(s => s + ".esp", "patch"));
             var newFolder = Path.Combine(roots.ModsDir, OutputLocations.ModFolderName(freeStem));
             var plugin = freeStem + ".esp";
             // A dry run (create:false) resolves the would-be path only — no folder, no meta.ini.

@@ -3,6 +3,7 @@ using HousecarlMcp;
 using Mutagen.Bethesda.Plugins;
 using Xunit;
 using static HousecarlMcpTests.PlaceInstance;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
@@ -145,7 +146,7 @@ public sealed class PlaceSourcePoleTests : IClassFixture<PlaceSourcePoleWorld>
     [Fact]
     public void ADifferentSourcePathIsARenameThatLeadsWithTheSource()
     {
-        var destRel = FaceGenPath.For(FormKey.Factory("000FFF:Dummy.esp"), FaceGenSlot.Mesh);
+        var destRel = FaceGenFixturePath.For(FormKey.Factory("000FFF:Dummy.esp"), FaceGenSlot.Mesh);
         Assert.NotEqual(FacegenRel, destRel);
 
         var o = Place(destRel, FacegenRel, _w.LoserName);

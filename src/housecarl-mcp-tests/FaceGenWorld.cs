@@ -4,6 +4,7 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using HousecarlMcp;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
@@ -243,8 +244,8 @@ public class FaceGenWorld : IDisposable
     }
 
     static string GeomDir(string master) => @"meshes\actors\character\facegendata\facegeom\" + master;
-    static string Mesh(FormKey fk) => HousecarlCore.FaceGenPath.For(fk, HousecarlCore.FaceGenSlot.Mesh);
-    static string Tint(FormKey fk) => HousecarlCore.FaceGenPath.For(fk, HousecarlCore.FaceGenSlot.Tint);
+    static string Mesh(FormKey fk) => FaceGenFixturePath.For(fk, HousecarlCore.FaceGenSlot.Mesh);
+    static string Tint(FormKey fk) => FaceGenFixturePath.For(fk, HousecarlCore.FaceGenSlot.Tint);
 
     static void Loose(string modDir, string rel)
     {

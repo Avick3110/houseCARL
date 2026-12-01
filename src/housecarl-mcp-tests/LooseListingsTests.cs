@@ -114,25 +114,6 @@ public sealed class LooseListingsTests : IDisposable
     }
 
     [Fact]
-    public void AListedVoiceFileIsCarriedNotSkipped()
-    {
-        const string voice = @"Sound\Voice\ModA.esp\MaleNord";
-        Put(_modA, voice + @"\Topic_00000801_1.fuz");
-        using var r = Build();
-        Assert.True(r.Frozen().Capture().Resolve(voice + @"\Topic_00000801_1.fuz").Exists);   // an earlier call warms the folder
-        Put(_modA, voice + @"\Topic_00000802_1.fuz");
-
-        var outDir = Path.Combine(_root, "out");
-        var key = ModKey.FromFileName("ModA.esp");
-        var map = new Dictionary<FormKey, FormKey> { [new(key, 0x801)] = new(key, 0x901), [new(key, 0x802)] = new(key, 0x902) };
-        var carry = AssetRenameService.CarryVoice(Path.Combine(_modA, "ModA.esp"), map, r.Frozen().Capture(), outDir);
-
-        Assert.Empty(carry.Failures);
-        Assert.Equal(2, carry.FilesCarried);
-        Assert.True(File.Exists(Path.Combine(outDir, voice, "Topic_00000902_1.fuz")));
-    }
-
-    [Fact]
     public void AnEnabledFoldersOffOrderProbeAnswersOffTheCallsListing()
     {
         using var r = Build();

@@ -227,25 +227,6 @@ public sealed class GameLanguageTests : IDisposable
         Assert.Contains("Skyrim.esm's German .DLSTRINGS string tables were not found", r);
     }
 
-    /// <summary>A German order whose plugin's tables come only from a translation mod's loose Strings: the census
-    /// finds them where the read does, so a compact goes ahead instead of refusing tables the read uses.</summary>
-    [Fact]
-    public void AGermanOrderWithTablesOnlyInATranslationModPassesTheCensus()
-    {
-        var staging = Path.Combine(_root, "staging");
-        Directory.CreateDirectory(staging);
-        WriteLocalized(Path.Combine(staging, "HcTm.esp"), Language.German, GermanName);
-        File.Copy(Path.Combine(staging, "HcTm.esp"), Path.Combine(ModDir("SwordMod"), "HcTm.esp"));
-        var strings = Path.Combine(ModDir("SwordMod German"), "Strings");
-        Directory.CreateDirectory(strings);
-        foreach (var f in Directory.GetFiles(Path.Combine(staging, "Strings"))) File.Copy(f, Path.Combine(strings, Path.GetFileName(f)));
-        var svc = Open("GERMAN", new[] { "SwordMod German", "SwordMod" }, new[] { "HcTm.esp" });
-
-        var r = WriteTools.CompactPlugin(svc, "HcTm.esp");
-        Assert.DoesNotContain("error:", r);
-        Assert.DoesNotContain("refused", r);
-    }
-
     /// <summary>The same refusal reached by a profile switch that keeps the plugin order: the next call answers with
     /// the one sentence, not a plugin "held open by another program".</summary>
     [Fact]
@@ -334,11 +315,6 @@ public sealed class GameLanguageTests : IDisposable
         Assert.DoesNotContain("error:", read);
         Assert.Contains("HcEnWeap", read);
         Assert.DoesNotContain("Big Iron Sword", read);
-
-        // The census agrees: no German text found, so a compact refuses, naming the language it looked for.
-        var r = WriteTools.CompactPlugin(svc, "HcEn.esp");
-        Assert.Contains(".STRINGS files beside it in English only, none in German, the game's language", r);
-        Assert.Contains("Put this plugin's German .STRINGS where houseCARL can see them", r);
     }
 
     /// <summary>sLanguage that names no game language, or a number, refuses in one sentence naming the INI and the value.</summary>

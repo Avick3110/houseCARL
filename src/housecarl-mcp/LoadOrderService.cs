@@ -600,12 +600,7 @@ public sealed partial class LoadOrderService : IDisposable, IAssetHost, ICheckHo
         => _writes.CreateRecordsBatch(records, patchName, into, fullReadback, target, inPlace, acknowledge, replace);
     public WritePatchBuilder.CreatePluginOutcome CreatePlugin(string pluginName, bool esl = false, string? author = null, string? description = null)
         => _writes.CreatePlugin(pluginName, esl, author, description);
-    public WritePatchBuilder.CompactOutcome CompactPlugin(
-        string pluginName, bool esl = true, bool inPlace = false, bool repointExternals = false,
-        bool acknowledge = false, string? patchName = null)
-        => _writes.CompactPlugin(pluginName, esl, inPlace, repointExternals, acknowledge, patchName);
     public LightFlag.SetOutcome SetLightFlag(string source, bool light) => _writes.SetLightFlag(source, light);
-    public WritePatchBuilder.MergeOutcome MergePlugins(IReadOnlyList<string>? plugins, string? patch) => _writes.MergePlugins(plugins, patch);
     internal ClosureCopyOutcome CopyClosure(
         FormKey sourceKey, IReadOnlyList<string> sourcePoles,
         IReadOnlyList<string> seedPaths, IReadOnlyList<WalkExclusion> exclusions,

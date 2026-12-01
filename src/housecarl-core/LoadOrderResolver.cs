@@ -468,8 +468,7 @@ public sealed class LoadOrderResolver : IDisposable
                         by.Add(i);
                     }
                     touched = "a record it overrides after that record's winner is read without its version, marked on summary, fields, tree, delta, dense and to_file reads, " +
-                              "default-lane apply and forward on either lane refuse to write it, CopyFrom refuses it as a source, " +
-                              "and an in-place compaction or merge of a plugin it masters is refused";
+                              "default-lane apply and forward on either lane refuse to write it, and CopyFrom refuses it as a source";
                 }
                 catch (Exception walk)
                 {
@@ -919,9 +918,8 @@ public sealed class LoadOrderResolver : IDisposable
         public (int Idx, Type? Seek) GroupOf(string pluginName, FormKey fk)
             => _r._nameToIdx.TryGetValue(pluginName, out int i) ? (i, _s.CopyType(fk, i, out _)) : (int.MaxValue, null);
 
-        /// <summary>The master filenames a plugin DECLARES in its header, in declared order; throws on a name not in the order or excluded this build,
-        /// except one excluded for a parse failure when <paramref name="parseExcluded"/> is set, whose header still reads.</summary>
-        public IReadOnlyList<string> DeclaredMasters(string pluginName, bool parseExcluded = false) => _r.DeclaredMasters(pluginName, _s, _absences, parseExcluded);
+        /// <summary>The master filenames a plugin DECLARES in its header, in declared order; throws on a name not in the order or excluded this build.</summary>
+        public IReadOnlyList<string> DeclaredMasters(string pluginName) => _r.DeclaredMasters(pluginName, _s, _absences);
 
         internal ConflictTree? ResolveTree(OverlaySession session, FormKey fk) => _r.ResolveTree(session, fk, _s);
 
@@ -1033,11 +1031,11 @@ public sealed class LoadOrderResolver : IDisposable
     /// build, and <see cref="PluginUnreadableException"/> on a plugin that opened at index time but cannot be opened now.</summary>
     public IReadOnlyList<string> DeclaredMasters(string pluginName) => DeclaredMasters(pluginName, _snap, null);
 
-    IReadOnlyList<string> DeclaredMasters(string pluginName, IndexSnapshot s, AbsenceCache? absences, bool parseExcluded = false)
+    IReadOnlyList<string> DeclaredMasters(string pluginName, IndexSnapshot s, AbsenceCache? absences)
     {
         if (!_nameToIdx.TryGetValue(pluginName, out int idx))
             throw new ArgumentException($"plugin not in the load order: {pluginName}.{AbsenceCache.Clause(absences, this, pluginName)}");
-        if (s.Excluded.Contains(idx) && !(parseExcluded && !s.Unopenable.Contains(idx)))
+        if (s.Excluded.Contains(idx))
             throw new ArgumentException($"plugin '{pluginName}' was excluded from this session: {s.ExcludedPlugins[pluginName]}");
         ISkyrimModGetter ov;
         CheckUnchanged(idx, s);
