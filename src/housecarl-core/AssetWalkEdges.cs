@@ -11,7 +11,7 @@ using Mutagen.Bethesda.Skyrim;
 namespace HousecarlCore;
 
 /// <summary>One file a record or file leads to: its Data path, the edge that reached it, whether the game finds it by
-/// FormID (a renumber carries it rather than placing it), and a note the row carries.</summary>
+/// FormID (keyed: it serves only a copy that keeps the FormKey), and a note the row carries.</summary>
 public sealed record WalkEdge(string Path, WalkEdgeKind Edge, bool Keyed = false, string? Note = null);
 
 /// <summary>The implicit record → file edges of the asset walk (docs/architecture/assets.md, Walking the links): each

@@ -476,7 +476,8 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
         Assert.Contains(d.Notes, n => n.Contains("HcWalkTraitsAlone") && n.Contains(NpcFace.TraitsNoTemplate));
     }
 
-    /// <summary>A formids= walk seed with a source: both FaceGen nodes keyed, and the place set carries the keyed warning.</summary>
+    /// <summary>A formids= walk seed with a source: both FaceGen nodes keyed, and the place set carries the keyed warning,
+    /// which promises no carry: no product path renames a FormID-keyed file after a renumber.</summary>
     [Fact]
     public void AFormidsSeedIsKeyed()
     {
@@ -484,6 +485,8 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
         foreach (var slot in new[] { FaceGenSlot.Mesh, FaceGenSlot.Tint })
             Assert.Contains(FaceGenFixturePath.For(_w.Keys["HcWalkHero"], slot) + "\n  seed of the selection   [keyed]", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("keyed nodes keep their FormID-named path", text);
+        Assert.Contains("a copy that changes a FormKey leaves them at the old id, and nothing renames them", text);
+        Assert.DoesNotContain("carries them", text);
     }
 
     /// <summary>A walk past max_chars, text and json, stays within the cap and names a results-directory file holding
