@@ -137,6 +137,37 @@ public sealed class EslFlagTests
         Assert.Equal(before, File.ReadAllBytes(path));
     }
 
+    // a light 1.71 patch holding an own id past its window rebuilds full with esl=false, every id kept
+    [Fact]
+    public void ALightPatchPastItsWindowRebuildsFull()
+    {
+        using var w = new RecordsWorld();
+        var path = HandMadePatch(w, "HcLfPast", 1.71f, 0x1000, extra: m => m.IsSmallMaster = true);
+        Assert.True(Read(path).Light);
+
+        var r = WriteTools.EslFlag(w.Svc, source: "HcLfPast.esp", esl: false);
+
+        Assert.Contains("rebuilt HcLfPast.esp as a full plugin", r);
+        var back = Read(path);
+        Assert.False(back.Light);
+        Assert.Equal(new uint[] { 0x1000 }, back.Own.Order());
+    }
+
+    // a light patch that would lose subrecords on a rewrite refuses esl=false too, writing nothing (pins unchanged behaviour)
+    [Fact]
+    public void ALightPatchThatDoesNotRoundTripRefusesTheRebuildUntouched()
+    {
+        using var w = new RecordsWorld();
+        var path = HandMadePatch(w, "HcLfLossyL", 1.71f, 0x001, extra: m => { m.IsSmallMaster = true; InPlaceRoundTripTests.AddArma(m); });
+        InPlaceRoundTripTests.ToIssueOrder(path);
+        var before = File.ReadAllBytes(path);
+
+        var r = WriteTools.EslFlag(w.Svc, source: "HcLfLossyL.esp", esl: false);
+
+        Assert.Contains("drop into=", r);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
     // an empty source is refused before anything resolves an output, so no mod folder is cut
     [Fact]
     public void AnEmptySourceIsRefusedAndCutsNoFolder()
