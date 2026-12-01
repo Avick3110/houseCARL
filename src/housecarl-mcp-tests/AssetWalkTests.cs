@@ -104,6 +104,20 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
         Assert.Equal(goodFirst, Order(@"meshes\bad.nif", @"meshes\good.nif"));
     }
 
+    /// <summary>A to_file= that selects no rows lists the keys only some rows write as <c>key?</c>, never plain (fold 2, r2 #1).</summary>
+    [Fact]
+    public void AnEmptyAssetFileMarksTheKeysOnlySomeRowsWrite()
+    {
+        var file = Path.Combine(_w.Root, Guid.NewGuid().ToString("N") + ".jsonl");
+        AssetTools.AssetStatus(_w.Svc, under: new[] { "meshes/nothere" }, to_file: file);
+        var schema = RowSchemaAgreement.Schema(file);
+        foreach (var key in new[] { "face_note", "hidden", "links_error", "links" })
+        {
+            Assert.DoesNotContain(key, schema);
+            Assert.Contains(key + "?", schema);
+        }
+    }
+
     /// <summary>A disabled donor: NPC → head part → hair mesh → SMP XML and three textures, each marked from the donor,
     /// elsewhere with its winner, or absent; and place takes the from-source set in one call.</summary>
     [Fact]

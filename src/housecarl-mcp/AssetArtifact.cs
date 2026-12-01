@@ -12,9 +12,9 @@ internal static class AssetArtifact
     /// <summary>The columns' order; the manifest lists those the rows wrote (output-and-artifacts.md).</summary>
     internal static readonly string[] RowSchema =
     {
-        "path", "formid", "slot", "face_note", "exists", "winner", "winner_kind", "winner_mod", "provider_count", "providers",
-        "ambiguous", "hidden", "pair_path", "pair_exists", "pair_winner", "pair_winner_kind", "pair_winner_mod", "pair_differs",
-        "provider_standing", "error", "links_error", "links",
+        "path", "formid", "slot", "face_note?", "exists", "winner", "winner_kind", "winner_mod", "provider_count", "providers",
+        "ambiguous", "hidden?", "pair_path", "pair_exists", "pair_winner", "pair_winner_kind", "pair_winner_mod", "pair_differs",
+        "provider_standing", "error", "links_error?", "links?",
     };
 
     /// <summary>Write the artifact for one resolution: the spill to render, or a named error the caller renders
