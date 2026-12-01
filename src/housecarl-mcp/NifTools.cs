@@ -269,7 +269,9 @@ public static class NifTools
                      "to replace, exactly as sections=strings prints it (case-sensitive). A target the mesh does not " +
                      "carry is refused with nothing written. A shape or node name more than one block answers to is " +
                      "refused as ambiguous rather than written to the first match; several blocks referencing the " +
-                     "same header string all move together. Two kinds of header string cannot be swapped: a shape's " +
+                     "same header string all move together. A path the mesh already holds merges the two strings: " +
+                     "every reference to target moves onto it and target leaves the table, so sections=strings then " +
+                     "lists one entry fewer, renumbered. Two kinds of header string cannot be swapped: a shape's " +
                      "or node's name (use rename_shape or rename_node, which refuse a name already in use), and the " +
                      "key an extra-data block is looked up by (swapping it would hide the block; pass the block's " +
                      "value instead).")]
