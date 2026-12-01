@@ -1,1 +1,1 @@
-- **New `housecarl_esl_flag` flags a finished houseCARL patch light (or, with `esl=false`, makes it a full plugin again) without moving a FormID, and a write that would take a light patch past 0xFFF is refused, naming that rebuild.** Check: a write into a patch that fits ends with the offer to flag it.
+- **New `housecarl_esl_flag` flags a finished houseCARL patch light without moving a FormID; `esl=false` makes it a full plugin again.** Check: a write into a patch that fits ends with the offer to flag it.
