@@ -5,7 +5,6 @@ covers: [src/housecarl-mcp/RecordWrites.cs, src/housecarl-mcp/RecordCopy.cs, src
   src/housecarl-mcp/RecordReshape.cs, src/housecarl-mcp/WriteMappers.cs, src/housecarl-mcp/InPlaceConsent.cs,
   src/housecarl-mcp/WriteSentences.cs, src/housecarl-core/WriteEngine.cs,
   src/housecarl-core/WriteVerbs.cs, src/housecarl-core/RemapEngine.cs, src/housecarl-core/ClosureCopy.cs,
-  src/housecarl-core/MergeInjection.cs, src/housecarl-core/MergeLoadPosition.cs,
   src/housecarl-core/WritePatchBuilder.cs, src/housecarl-core/OwnerRanks.cs,
   src/housecarl-mcp/ApplyTools.cs, src/housecarl-mcp/CreateTools.cs, src/housecarl-mcp/ForwardTools.cs,
   src/housecarl-mcp/RemoveTools.cs, src/housecarl-mcp/CopyTools.cs, src/housecarl-mcp/WriteTools.cs,
@@ -16,8 +15,9 @@ covers: [src/housecarl-mcp/RecordWrites.cs, src/housecarl-mcp/RecordCopy.cs, src
 ## What it is
 The service half of every write verb: from a call's parsed ops to a plugin on disk, and the one catalogue the
 resulting prose is rendered from. Every lane writes a new plugin by default: apply, create, remove and forward also
-take the `in_place=true` opt-in described below; closure copy, merge and create_plugin have no in-place route at all;
-and compact can overwrite its source, but under its own per-call confirm rather than the persistent handshake.
+take the `in_place=true` opt-in described below; closure copy and create_plugin have no in-place route at all; and
+`esl_flag` rewrites only a houseCARL patch's header flag, moving no FormID. Compacting and merging plugins are not
+houseCARL's: a call to either removed tool is refused in one sentence naming xEdit or zMerge (`AliasTable`).
 Pre-flight belongs to [`corpus-rulebook.md`](corpus-rulebook.md); where a write lands belongs to
 [`output-and-artifacts.md`](output-and-artifacts.md). Neither is repeated here.
 
@@ -33,12 +33,6 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
 - Consent is a persistent first-touch handshake keyed off the resolved path, shared by the edit, create, remove and
   forward lanes, so acknowledging a plugin once covers all four. `acknowledge=true` waives the consent axis only,
   never a post-write verify.
-- Compact is outside that handshake: an in-place compaction re-confirms per call with its own overwrite list, so a
-  prior acknowledgement of that plugin never authorizes one.
-- Compact is also the one in-place lane that takes a target outside the active order, located on disk. Its outcome
-  carries the target's `PluginStanding` (folder unlisted or disabled, plugin unticked), and the header
-  says that step instead of "already active" (#1469); the new-file lane drops "DISABLE the original" when the
-  original's folder is not loaded.
 - The acknowledgement is recorded only after the write has landed. A refused call records nothing, so the prompt
   says it is shown until an in-place write LANDS rather than calling itself one-time, and its file claim is
   direction-neutral.
@@ -50,26 +44,25 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   file untouched. The unwritable-parent probe answers AFTER the gate and before anything is staged, so a first touch
   of a read-only folder meets the consent prompt first.
 - Side-effect notes after a landed write — consent, the marker, a now-stale `.seq` — are best-effort; none can fail
-  the write, and the engine's own note is joined first so it survives the merge.
+  the write, and the engine's own note is joined first so it survives the join.
 - One write at a time: `_writeGate` is held from resolve through commit, while argument parsing and op mapping run
   outside it, so a malformed call never queues behind a real write.
 - Every response from the four record lanes — apply, create, remove, forward — decided after a capture carries that
   build's epoch: success, refusal, dry run and consent prompt alike, and an outcome that consulted no build carries
-  none. Only their four outcomes hold a `Stamp`; compact, merge, copy and create_plugin capture a view but render no
-  epoch at all.
+  none. Only their four outcomes hold a `Stamp`; copy and create_plugin capture a view but render no epoch at all.
 - A write response states only what it re-read from the written FILE: the file's value, `not-checked` where the file
   could not answer, and a did-not-land verdict only off a walk that succeeded. Never the applied in-memory value.
   An opaque `bytes` leaf re-reads as a byte count with its structure NOT checked.
 - A file's text encoding follows whose text it carries, never a file name standing in for it. A file rewritten from
-  its own text (in place, or compacted to a copy that keeps its basename, so its lane, keyed by that name, is the source's) keeps the lane its read resolved to
+  its own text (in place) keeps the lane its read resolved to
   (`PluginTextEncoding.WriteInPlace`) and refuses a value that lane cannot spell; an all-ASCII file there takes the
   language's code page, UTF-8 only in a language with none (DECISIONS 2026-10-25 (11)). Every other file is new
-  text: a patch (`WritePatch`, `NewFileIsUtf8`) and a merge (`WriteEngine.WriteMerged`, `MergedIsUtf8`) go out UTF-8
-  when a copy decoded UTF-8 text into them, else in the strict code page with the whole file written again as UTF-8
-  when that cannot spell a value; a merge in a language with no code page is UTF-8 outright, as xEdit's is, and an
+  text: a patch (`WritePatch`, `NewFileIsUtf8`) goes out UTF-8
+  when a copy decoded UTF-8 text into it, else in the strict code page with the whole file written again as UTF-8
+  when that cannot spell a value, and an
   `into=` patch whose own read was UTF-8 stays UTF-8. A copy is any record or field taken out of a plugin into the
   file, each run through `PluginTextEncoding.CopyInto`: `GenericGetOrAddAsOverride` (apply, forward, create's parents,
-  copy onto a target), CopyFrom's field, the closure copy's renumber, and the merge's build. The provenance is text
+  copy onto a target), CopyFrom's field, and the closure copy's renumber. The provenance is text
   decoded inside the copy, so an override whose own name is Windows-1252 keeps it whatever its record's origin, and a
   localized plugin's tables count only where they count toward its lane (English), and only its English tables: a copy
   of a localized record decodes every language's table Mutagen finds, which a new file never writes (it keeps only the
@@ -79,22 +72,19 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   left untyped and the faction test resolves to a faction. That record's text does not mark the file, so the file goes
   out in the code page unless something else marks it or the code page cannot spell its text (then the second pass
   writes it UTF-8). Text decoded during the copy counts even
-  when it is not kept: a merge whose UTF-8 donor loses every non-ASCII record to a Windows-1252 donor goes out UTF-8.
+  when it is not kept.
   This rule replaces 2.0.1's (a new file is UTF-8 if its own name, a master's, or a record's origin resolved as UTF-8)
-  and changes three outputs on purpose: a merge of a UTF-8 and a Windows-1252 donor rewrites the Windows-1252 donor's
-  text as UTF-8; a patch over a Windows-1252 override of a UTF-8 plugin's record stays Windows-1252; and, with the
+  and changes outputs on purpose: a patch over a Windows-1252 override of a UTF-8 plugin's record stays Windows-1252; and, with the
   master-name and record-origin arms gone, a file whose only tie to a UTF-8 plugin is mastering it or holding a record
   it defines goes out in the code page when that can spell its text, so an `into=` patch mastering a UTF-8 plugin
-  keeps its own Windows-1252 text. A merge keeps the in-place shape
-  (own masters, the counter verbatim, no baseline) but none of its encoding: no file of its name was read.
+  keeps its own Windows-1252 text.
 - Every lane that rewrites a file it read runs the round-trip check in `SubrecordInventory` before any op touches
   it, dry run included: apply, create, remove and forward in place; apply, create, forward, copy and remove on an
-  existing patch (`into=`); and the in-place compact over its target and every referencer it would repoint, on the
-  acknowledged call, after the writable-folder pre-flight and before the compacted plugin is written. Create runs it after its spec pre-flight, as apply
+  existing patch (`into=`); and `esl_flag` on the patch it flags. Create runs it after its spec pre-flight, as apply
   does. The unedited file is serialized through `WriteEngine.SerializeInPlace` into a capture that holds the bytes in
   memory and refuses every other file-system call, over the target's own declared masters only: the session's overlays
   of them on apply, create, forward and every `into=` lane (the write reuses them), the ones the write itself opens on
-  the in-place remove, and ones opened from the view on compact. The whole order is not
+  the in-place remove. The whole order is not
   opened: beyond the declared masters it only sorts the header's master list, which the walk maps away. No load order at
   all is not used, because it changes what the serialize does (a record below the FormID floor refuses, a FormID 0
   record is written differently). A master the order lacks or cannot open is left out and retried with no load order,
@@ -121,18 +111,14 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   (Aaron, 2026-09-29): an LTEX `INAM` of all zero bytes below form version 43, the `NAME` of a REFR flagged deleted, a
   REFR `XRMR` of all zero bytes, and a RACE `PHWT` every occurrence of which is written back as its own leading bytes
   with only an all-zero tail cut (dev/plans/INPLACE_ROUNDTRIP_MEASURE_2026-09-28.md). An `INAM` with a flag set, or a
-  `PHWT` whose cut tail holds a value, still refuses. When the check cannot run — the file does not
-  parse, cannot be read, or the walk faults — the call is refused in the check's own sentence, never passed. A serialize
+  `PHWT` whose cut tail holds a value, still refuses. When the check cannot run — the file cannot be read, or the
+  walk faults — the call is refused in the check's own sentence, never passed. A serialize
   fault on an in-place lane is reported as one the write would meet the same way; on an `into=` lane, whose write goes
   through another chain, it is reported as the check not running.
-  A localized target is not walked: the service lanes refuse it before consent and `WriteInPlace`, `WriteMerged` and
-  `WritePatch` refuse it before staging, so no write the check could stop lands. Compaction never reaches that guard:
-  in place it is refused at the service, and the new-file lane clears LOCALIZED in `CompactBuild` and writes the
-  plugin de-localized. The header is out of scope (unused masters are
-  dropped there on purpose). Merge, a compact into a new plugin and a fresh patch do not run it: their output is a new
-  file whose content is the parse, which is the read half of #961, not a write that destroys the original. The check
-  reads the target through the full parse while the in-place compact copies from the overlay, so on compact it
-  approximates that write rather than repeating it. Every in-place render that ran the check carries
+  A localized target is not walked: the service lanes refuse it before consent and `WriteInPlace` and
+  `WritePatch` refuse it before staging, so no write the check could stop lands. The header is out of scope (unused masters are
+  dropped there on purpose). A fresh patch does not run it: its output is a new
+  file whose content is the parse, which is the read half of #961, not a write that destroys the original. Every in-place render that ran the check carries
   `WriteSentences.RoundTripChecked`, which claims only that: every subrecord kept at its length, gains, the rename and
   the four measured losses allowed, values not compared; the `into=` renders claim nothing about it.
 - A read-back proves what is in the file, never what wins in the ORDER.
@@ -183,17 +169,16 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   becomes a master (#1204). The rank is the word's low 24 bits sign-extended, exact for any rank within ±2^23. The
   faction test is one lookup, `OwnerRanks.FactionIn(view)`: the order's winning record for the owner's key is a FACT,
   wherever it lives, so an injected faction counts; the dry-run master preview uses the same lookup. It runs where a
-  lane takes its records: the renumber, merge and repoint lanes on their copies before the remap, so the merge
-  build's donor-dangling check sees a typed owner; closure copy on each record its source chain fetches, so the walk never
+  lane takes its records: the renumber (`RemapEngine.RenumberRecordsInto`) on its copies before the remap; closure
+  copy on each record its source chain fetches, so the walk never
   follows the word, and on the patch it extends; and at the serialize doors, `WritePatch` and `WriteInPlace`, before
   their catch blocks, with the faction test the lane hands them, for the owners an opened file, an override or a field
   copy brought in. The test is a required argument: the apply, remove, forward, record-create and closure-copy lanes
-  hand one; the renumber, merge and repoint lanes, settled before their remap, and plugin creation pass `null`; the
+  hand one; plugin creation passes `null`; the
   round-trip check serializes through `SerializeInPlace`, which settles nothing. An NPC owner and an owner
   the order cannot name stay untyped. A load-order link cache on the open was measured instead and rejected: on ARR its
   first owner lookup cost 13 s and 4 GB. The getter-side walks still see the word: records reads, the reverse-reference
-  index and `references=`, the compaction and merge referencer scans, the errors check, and two that refuse a write:
-  merge's donor pre-flight (`TryScanMergeDonor` and `MergeInjection.UnremappableLink`, before the build) and closure
+  index and `references=`, the errors check, and one that refuses a write: closure
   copy's leak check on an attach target (`FindBoundLeak`, on the target's override before it is settled) (#1235).
 - Every write stages into a `.housecarl-tmp` sibling of the target and commits through `AtomicFile.Commit`, so the
   target only ever holds the old or the new complete file; the caller must release every handle it holds on the
@@ -249,8 +234,6 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   `WritePatchBuilder`, not by the engine or the service.
 - The in-place write's localized backstop names no lane, which is why each service lane pre-flights localization
   itself.
-- `RemapEngine.LocalizedAmong` fails closed on a referencer it could not open, which is what forces the two-class
-  split in `SplitBlockedReferencers`.
 - A call's destinations are mutually exclusive — `patch=` / `into=` / `in_place=`, and the `out_path=` of `write_seq`,
   `compile_script` and `decompile_script`, which supersedes the `patch=`/`into=` pair, says so, and is checked before
   it — and a named lane is honoured or refused BY NAME rather than accepted-and-ignored. Emptiness is judged one way
@@ -287,10 +270,6 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   run's `would become` value the decode of its in-memory reading. The json op row carries that same decode as the
   read's key `display`, beside `after_on_disk` (a dry run's: beside `after`), which stays a bare token. The decode is
   taken only from the leaf's own read line, never from another field's.
-- An external OVERRIDER is warned about by name rather than routed through the referencer path, an override being an
-  identity and not a link; a merge's swap is PLUGIN-level, not mod-level, because the merged records still reference
-  the donors' files by path; and the light, master, localized and header-text notes are keyed on what the DONORS
-  carried, never on the donor count.
 - A `.seq` write gives "already current" and "replaced" their own headlines and states the absent epoch, the bytes
   being load-order-independent and a skipped write reported as a write reading like a silent failure.
 - Which write verbs work on a collection leaf is derived ONCE from its SHAPE — list or dict, crossed with how an
@@ -322,23 +301,8 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
 - Renumbering a record is `record.Duplicate(newKey)` into a FRESH mod followed by `RemapLinks(dict)`. `RemapLinks`
   repoints outgoing references only, and the record's own FormKey setter — reachable but non-public — leaves the
   FormKey-keyed group cache stale, so it is never used.
-- The identify pass is one whole-order walk per operation, never a held index, and its coverage is accounted: a
-  record whose link walk throws is counted and sampled, and a plugin that could not be read THROUGH is named with
-  its cause and is not counted as scanned.
-- The two unscannable causes stay apart because the remedies differ — a file that would not OPEN is almost always
-  another program holding it, while one that opened and then faulted part-way is not. A header read that faults
-  falls THROUGH to the records, a different read that may well succeed, and the plugin is named once, for the fault
-  that came first.
-- An external REFERENCER is found by outgoing link and can be repointed; an external OVERRIDER is found by record
-  IDENTITY, cannot be auto-repointed, and is warned about instead. The identity test runs BEFORE the link test, and
-  the deleted-record skip scopes to the link walk alone, so a deleted override is still a dependent.
-- A third dependent kind is read from HEADERS: a plugin declaring a transform-set plugin as a master while
-  referencing and overriding none of its records. Listed only where the record walk did not already find it, dropped
-  for a plugin whose record walk faulted, and opt-in because it costs one extra open per plugin and only a caller
-  that RENAMES the set has anything to report.
-- The light flag is set by `housecarl_esl_flag` (`LightFlag.Set`), by `create_plugin esl=true` (its default is
-  false), and by `compact_plugin`, whose `esl` defaults to true on both its lanes, `in_place` included; no other lane
-  sets it. `housecarl_esl_flag esl=false` clears it on a houseCARL patch. `housecarl_esl_flag` reaches only what
+- The light flag is set by `housecarl_esl_flag` (`LightFlag.Set`) and by `create_plugin esl=true` (its default is
+  false); no other lane sets it. `housecarl_esl_flag esl=false` clears it on a houseCARL patch. `housecarl_esl_flag` reaches only what
   `into=` reaches (a folder with the ownership marker); any other plugin is refused, pointing at xEdit's file header.
   It opens and writes the patch the way an `into=` write does (`WritePatch`, the same master re-derivation, after the
   same round-trip check), so no FormID moves. The window is the engine's (BEES `LoaderHooks.cpp`): 0x800–0xFFF, or 0x001–0xFFF for a 1.71 header that declares a master, which is why a 1.71 patch with a master and an
@@ -353,57 +317,8 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
 - A successful, non-dry write whose file sits in a houseCARL-owned folder, is not light, and fits, carries the offer
   to flag it in its note (`RecordLightFlag.cs`, around each writes-area entry: apply, remove, forward, create, copy; read off the written
   file, so a read fault drops only the line, never the write).
-- Allocation into an id window refuses LOUD when the source overflows it and never truncates; for an ESL compaction
-  that is the light-master ceiling, the usable window being 0x800–0xFFF INCLUSIVE, 2048 ids.
-- A compaction is the same plugin renumbered, so `CompactBuild` deep-copies the source's whole header onto the output
-  in both lanes (#1215): flags, the HEDR version as-is (an old 0.94 or 1.70 header stays at it), author (CNAM),
-  description (SNAM), overridden forms (ONAM, mapped by the renumber's `RemapLinks`), INTV and INCC. It then clears
-  LOCALIZED (the output carries its strings inline), sets LIGHT from `esl` and sets NextObjectID to the floor plus the
-  originating record count, moved or not; the write sets the masters and the record count. Merge does not do this: it names each donor
-  header it drops instead.
-- The plugin itself is renumbered and serialised whole, but everything downstream of the renumber gets only the
-  records it MOVES, the map entries whose id changes (#1205): the identify pass, the referencer repoint and the
-  report's count. The facegen and voice carries go by lane: in place they take the moved records only, since an
-  unmoved record keeps its id and so its file paths, and whatever wins them still applies; into a new file they take
-  every record the plugin defines, since the new mod folder starts empty and an unmoved NPC or voiced line would
-  otherwise lose its face or voice once the original mod is disabled. A new-file copy takes the face or voice winning
-  at compaction time, so a later change to the mod that won it no longer reaches the compacted plugin. A run where every originating record already sits at its compacted id
-  (a re-run, or a first compaction of an already-contiguous plugin) therefore finds no referencer to refuse or
-  rewrite, and in place carries nothing; it says that no id moved and, conditionally, that it does not repair an earlier
-  failed repoint, and does not call itself a clean compaction. A partial move repoints only a referencer of a moved
-  record. The referencer refusal says a link left on an old id may resolve to a different record of the plugin, not only dangle,
-  because the renumber starts at 0x800 where the plugin's records usually already sit.
-- A merge KEEPS an object id wherever it is in-window and unclaimed, donors claiming in load order, and allocates a
-  fresh id only for a collision or an id below the write floor.
 - A record living only in a NESTED group has no flat top-level group, so the flat renumber refuses it by name rather
-  than dropping it; the structural renumber walks the source mod's structure instead, which is what keeps parentage,
-  and re-files a renumbered interior cell by its NEW id.
-- A cross-donor conflict on one FormKey resolves to the LOAD-ORDER WINNER and is reported per losing donor; donors
-  walk in reverse load order so the winner places first, and a losing donor's nested children the winner does not
-  re-list are GRAFTED into the winner's container. A structural mismatch on the winner's side, or an unrecognized
-  nested block shape, THROWS into the all-or-nothing refusal — any engine fault abandons the renumber or merge with
-  nothing shippable — rather than dropping a child.
-- A repoint result's entry count is the size of the dict APPLIED, not the number of links rewritten, which Mutagen
-  does not report.
-- The in-place repoint opens the single target mutable, resolves the target's OWN declared masters to overlays and
-  re-serializes over itself; a declared master that is inactive, unopenable or missing from disk is a loud refusal
-  with the file untouched, because this runs only once the compacted plugin is already on disk.
-- Every remap method opens at most one plugin mutable at a time and disposes its master overlays after the write, so
-  the load order is never held parsed.
-- An INJECTED record — carried by one donor under another plugin's FormID — originates to no donor, so it is given
-  to the FIRST donor carrying it and renumbered with that donor's own records; left out of the dict it is copied at
-  an identity naming a plugin the merge removes, and the write fails with a raw missing-mod fault after the whole
-  merge is built. Which plugin DEFINES it is not decidable from the order, so nothing claims it.
-- A donor link whose target no donor holds is refused before anything is built, and only the links that SURVIVE the
-  merge are asked about: the merge keeps the load-order winner's body, so a stale reference a later donor already
-  fixed must not refuse the merge.
-- The merged plugin must load after its masters and AT the last donor's position, because the merge baked the donors'
-  conflict outcomes in as they stood there. Positions come in 0-based from the resolver and are reported 1-based, and
-  a master that is not flagged ESM can sit after the last donor — an order the advice cannot satisfy, so it is
-  FLAGGED rather than an impossible slot printed.
-- The placement names no other plugins: the records whose winner it decides are the overrides the donors carry at
-  their MASTERS' FormIDs, which no pass in a merge enumerates, so the constraint is stated and the roster is not
-  guessed at.
+  than dropping it.
 - A closure copy internalizes the walk's reached set with `Duplicate(newKey)` + `RemapLinks`, never field by field,
   so no field can be forgotten; allocation comes off the patch's own counter, so an EXTENDED patch keeps counting.
 - Those duplicates are built in a SCRATCH mod sharing the patch's ModKey and transplanted in. That is a correctness
@@ -505,7 +420,7 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
 - The rule is per created record. A probed field that one of that record's own edits touches is the author's value and
   silent, an explicit empty or a value of the wrong size included; a probed field no edit of that record touched is
   reported, and in a batch the hoisted line stands while any record left it untouched. Records read from disk and
-  carried (forward, copy-as-new, merge, compact, in-place re-emit) keep their bytes and carry no sentence: only
+  carried (forward, copy-as-new, in-place re-emit) keep their bytes and carry no sentence: only
   `CreateRecords` says it.
 
 ## Pinned by
@@ -514,23 +429,20 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   for an owned folder it cannot pick from; 2,048 ids flag, the 2,049th write refuses naming `esl=false`, the rebuild
   keeps every id and the next write lands at 0x1000; the offer on apply, create, forward, remove and copy, and none
   for a light patch, a dry run, an in-place write on a plugin houseCARL does not own, or a patch that does not fit.
-- `NewFileTextEncodingTests` — under English a rename of a UTF-8 Japanese or accented plugin keeps its UTF-8 bytes,
-  and a merge of a UTF-8 and a Windows-1252 donor is UTF-8 throughout (Japanese plus 1252 written, not refused);
-  under Japanese a rename of a UTF-8 Japanese-only or accented plugin is UTF-8, not Shift-JIS or refused; a 1252
-  rename keeps its bytes in English and Japanese, and a Korean one is UTF-8; a merge that cannot write names the merge
-  with no exception type or `in_place=`; a compacted copy keeps its source's encoding; a clone, a patch over a UTF-8
+- `RetiredNameRedirectTests.CompactPluginIsRefusedInOneSentenceNamingEslFlagAndXEdit` and
+  `MergePluginsIsRefusedInOneSentenceNamingZMergeAndXEdit` — the two removed tools' one-sentence refusals, nothing run.
+- `NewFileTextEncodingTests` — a clone, a patch over a UTF-8
   override, a forward of it and a CopyFrom of a UTF-8 name are UTF-8; a patch over a 1252 override of a UTF-8 record
   stays 1252; removing from a UTF-8 patch keeps it UTF-8; Japanese typed into a patch with no UTF-8 contributor is
   Shift-JIS under Japanese; Japanese in place into an all-ASCII plugin under English refuses. Under English, a
   localized record whose only UTF-8 text is in its French table leaves a Windows-1252 patch 1252 (#1457), each way it
   can reach one: an apply `into=` and a later write into it, one `patch=` call beside a 1252 record, a forward, a copy
-  clone, a CopyFrom of its name, and a merge with a 1252 donor; a compacted copy of a localized plugin with 1252 English
-  tables stays 1252; a localized plugin's lane is its English tables' (ASCII, or 1252) while its French value still
+  clone, and a CopyFrom of its name; a localized plugin's lane is its English tables' (ASCII, or 1252) while its French value still
   decodes; and a patch over a localized record with UTF-8 English tables is UTF-8.
 - `EmptyOnCreateTests` — each of the five probed fields written at 0 bytes and named by a bare create (text and json);
   a Message upsert-replace and a Message create editing an unrelated field still name INAM; an explicit empty and an
   author value silent; a batch of one type says the line once, and a row cut keeps it (text and json); vanilla
-  markers, GLOB / GMST / interior cell / nested creates silent; forward, merge and compact carry a 4-byte INAM
+  markers, GLOB / GMST / interior cell / nested creates silent; forward carries a 4-byte INAM
   unchanged; the probe reaches every record type with no anomaly and lists exactly the class with each member's fields.
 - `InPlaceGuardContractTests` — the `in_place`⇔`target=` contract and the `into=` / `patch=` exclusion on the edit,
   create and remove lanes, and a target that is not an active plugin refused; `ForwardFromPluginTests`'
@@ -557,12 +469,10 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   byte-identical; removing or forwarding over that record itself writes; create's spec error comes before the check;
   the standard order writes, keeps the male models and renders `RoundTripChecked`; a `BODT` record writes (the rename);
   each of the four allowed losses writes, and a loss outside their conditions (an `INAM` with IsSnow set, a `PHWT` tail with a value) still refuses; a subrecord grown past
-  its length refuses; a file the check cannot read or parse is refused in the check's own words; a target linking an
+  its length refuses; a target linking an
   inactive plugin still gets the lane's "NOT active" sentence; and
   `TheParserStillReadsTheReproductionWithoutTheMaleModels` pins Mutagen 0.54.4's read of that order.
-  `CompactRoundTripTests` — an in-place compact of such a target, and a repoint of such a referencer, refused with
-  every file byte-identical; the unacknowledged compact asks for consent without the check; a copy `into=` such a
-  patch refused.
+  `CopyRoundTripTests` — a copy `into=` such a patch refused.
 - `WriteSurfaceTwinParityTests` — every `WriteSentences` const decides and still states its declared phrases, every `Twins`
   member is rendered by both lanes, and every outer `[MustState]` sentence reaches a render.
 - `FormIdFloorWorkflowTests` — the 0x800 floor before an allocation and the in-memory counter persisted verbatim by the
@@ -602,10 +512,6 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   having no serializable content.
 - `CoerceAuditTests` — every writable scalar, enum, value, formlink and coercible-element leaf in the corpus resolves to
   a coercible type; `CoerceSampleTests` — each value-type rule builds an instance assignable to its target.
-- `CompactRepointReferencerTests`, the REPOINT-MIXED tests — both refusals split on the shape `LocalizedAmong`
-  returns, rendered on the real renderers. They do not pin the fail-closed half:
-  `AHeldReferencerIsDroppedByTheIdentifyPassBeforeThePreflight` shows a held referencer never reaches the
-  pre-flight, because the identify pass drops it first, so that half is unpinned.
 - `FreshnessCaptureTests.OneMultiEditWrite_ResolvesEveryEditAgainstOneBuild` — one call's patch carries ONE build's bodies. The two captures agreeing about
   membership is not separately pinned.
 - `RemedyVerbsAgreementTests` (population / routes / agreement) and `RemedyVerbsSiteTests` (sites) — the shape-indexed verb table: every shape's
@@ -644,41 +550,9 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   INV4-COMPOSEHOMES — each verb list and its recital agree with each other and with a vocabulary written
   independently in the test, which is what lets the derived subtractions fail; INV4-MARK — the recital marks exactly
   one verb as the default; INV4-TAILGLOSS — the verb the recital ends with is the one the glued gloss describes.
-- `RemapFlatRenumberTests` (the former `remap-wave1-guard` arms HAPPY / CAPACITY / NESTED) — the whole compact proven on disk (records renumbered into the
-  ESL window, an internal reference repointed, the identify pass finding the external referencer and not the donor,
-  the in-place repoint rewriting it), the window-overflow refusal, and the flat renumber's nested-only refusal.
-- `RemapNestedCompactTests` (the former `remap-wave2-compact-guard` arms NESTED / EXTERNAL) — the structural renumber keeping every nesting shape
-  (cell→placed, worldspace→exterior cell→placed, topic→INFO) with internal references repointed, and the
-  identify-plus-repoint half over it.
-- `MergeServiceCombineTests` (the former `merge-service-guard` arms MERGE / WINNER / GRAFT) — the first donor's ids
-  kept, a later donor's collision renumbered, the cross-donor reference repointed, conflicts resolved to the
-  load-order winner and reported with winner and loser named, and the losing donor's un-relisted INFO grafted into the
-  winning topic; `MergeServiceRenameTests` (arm HEADER) — the light, master and header-text notes keyed on what the
-  donors carried; `MergeServiceDeclarerTests` (arm DECLARER) — a declarer-only dependent reaching the rendered report.
-- `CompactHeaderTests` — an ESM-flagged plugin with author, description, ONAM (a self entry mapped), INTV, INCC and
-  HEDR 1.70 keeps all of them and gets the compaction's own NextObjectID, in place and into a new plugin; a second
-  compaction moves nothing, neither refuses nor rewrites the referencer, and its report says so with no renumber count
-  or clean line; a partial move repoints only a referencer of a moved record; the referencer refusal no longer claims
-  the old ids cease to exist.
-- `CompactOverriderDetectTests` — an overrider is a warn that lets the compaction succeed
-  while a referencer is refused and named, the contrast that holds the two apart.
-- `MasterDeclarerScanTests.ADeclarerOnlyDependentIsFoundAndNamed`, `AReferencerIsNotAlsoListedAsADeclarer`,
-  `APluginThePassCouldNotReadIsNotCalledADeclarer`, `APluginDeclaringAMasterOutsideTheTransformSetIsNotADeclarer` and
-  `ACorruptMasterTableReadsTheSameForBothCallers` — the declarer category's exclusions and the header-fault reading.
-- `IdentifyScanCoverageTests.AReferencerLockedAfterTheIndexWasBuiltIsReportedUnscannable` and
-  `TheReportSaysAnUnreadablePluginCouldNotBeOpened` — a plugin that could not be read through is named with its
-  cause; `InPlaceCompactRefusesWhenAReferencerCouldNotBeRead` — what that gap costs the caller.
-- `MergeInjectedRecordTests.AnInjectedRecordCarriedByADonorIsRenumberedIntoTheOutput` and
-  `APluginOutsideTheMergeCarryingTheSameInjectedRecordIsWarnedAboutByName` — the injected-record rule and its posture
-  toward a plugin outside the merge; `ADonorReferenceNoDonorHoldsIsRefusedBeforeAnythingIsBuilt`,
-  `AStaleReferenceALaterDonorAlreadyFixedDoesNotRefuseTheMerge` and
-  `ADeletedRecordsStaleReferenceDoesNotRefuseTheMerge` — the unremappable-link refusal and the two links it does not
-  ask about.
-- `MergeSitingTests.PositionsComeInZeroBasedAndComeBackOneBased` and `AMasterBelowTheLastDonorIsFlagged` — the
-  placement derivation itself; `MergePlacementTests.ThePlacementParagraphGivesTheDonorRangeAndTheSlot`,
-  `…NamesTheLastMasterAndItsPosition`, `…ClaimsNoWinnerOverARenumberedRecord` (the paragraph names the donors'
-  overrides at their masters' FormIDs and no roster) and `ASingleDonorGetsItsOwnPositionAndClaimsNothingAboutAnInterval`
-  — the rendered paragraph.
+- `RemapFlatRenumberTests` — the renumbering copy under copy's closure proven on disk (records copied under new keys,
+  an internal reference repointed), a global placed through the abstract group, and the flat renumber's nested-only
+  refusal.
 - `ClosureCopyInternalizeTests`, `ClosureCopyStripTests`, `ClosureCopyLeakTests` and `ClosureCopyAttachTests` —
   fresh keys off the patch's own counter with an extended patch still counting, the scratch-mod step (a record the
   caller already put in the patch survives untouched, and the arm fails if the step is removed), nullability judged
@@ -704,7 +578,7 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
 
 ## Where
 The writes area is one class, `RecordWrites`, across `RecordWrites.cs`, `RecordCopy.cs`, `RecordCreates.cs`,
-`RecordReshape.cs` and `WriteMappers.cs`. The head builds it over itself (`IWriteHost`, declared at the top of
+`RecordReshape.cs`, `RecordLightFlag.cs` and `WriteMappers.cs`. The head builds it over itself (`IWriteHost`, declared at the top of
 `RecordWrites.cs`) and the `OutputLocations` instance, and reaches it through one-line delegators
 ([`load-order-service.md`](load-order-service.md)).
 - `src/housecarl-mcp/RecordWrites.cs` — among others: `ApplyEdits`, `RemoveRecords`, `ForwardRecords` and their
@@ -716,8 +590,9 @@ The writes area is one class, `RecordWrites`, across `RecordWrites.cs`, `RecordC
 - `src/housecarl-mcp/RecordCopy.cs` — the closure copy, among others: `BuildSourceChain`, `CopyClosure`.
 - `src/housecarl-mcp/RecordCreates.cs` — among others: `CreateRecordsBatch`, `BuildCreateSpec`, `CommitCreate`,
   `CommitCreateInPlace`, the post-write `EnrichWith*` checks.
-- `src/housecarl-mcp/RecordReshape.cs` — the plugin-level lanes, among others: `CreatePlugin`, `CompactPlugin`
-  (which overwrites inside its own lane), `MergePlugins`, and the blocked-referencer helpers (`BlockedReferencer*`).
+- `src/housecarl-mcp/RecordReshape.cs` — `CreatePlugin`, the plugin-level lane.
+- `src/housecarl-mcp/RecordLightFlag.cs` — `SetLightFlag`, `NotAHouseCarlPatch`, and the light offer each record lane
+  ends with.
 - `src/housecarl-mcp/InPlaceConsent.cs` — `InPlaceConsent`, the in-place consent the write lanes and `nif_set` share
   through `ILoadOrderHost`: `IsAcknowledged`, `Persist`, `ParentUnwritable`, `HandshakeLead`.
 - `src/housecarl-mcp/WriteMappers.cs` — the wire mappers, among others: `MapEdit`, `MapCreateEdit`, `MapStruct`,
@@ -728,7 +603,7 @@ The writes area is one class, `RecordWrites`, across `RecordWrites.cs`, `RecordC
   (`GenericGetOrAddAsOverride`, `NestedGetOrAddAsOverride`, `EnumerateFlatGroups`, `RemovalTypeFor`, `SeekTypeFor`),
   create (`CanCreateType`, `GenericAddNew`, `GenericUpsertNew`, `NestedAddNew`, `AddExteriorCell`, `AddInteriorCell`,
   `EnsureFormIdFloor`), the child-group carry (`CaptureChildGroup`, `RestoreChildGroup`, `ChildBearingProperties`),
-  the serialize (`WritePatch`, `WriteInPlace`, `WriteMerged`, `SerializeNew`, `SerializeInPlace`, `CommitStagedPatch`,
+  the serialize (`WritePatch`, `WriteInPlace`, `SerializeNew`, `SerializeInPlace`, `CommitStagedPatch`,
   `RootNullArm`, `PluginIsLocalized`), path
   navigation and the verbs (`ApplyVerb`, `ApplyScalarVerb`, `ApplyListVerb`, `ApplyDictVerb`, `BuildStruct`,
   `StepIntoElement`, `SetFloi`, `CopyField`), the coercion family (`Coerce` / `CanCoerce` and the `Try*` rules), the
@@ -736,31 +611,28 @@ The writes area is one class, `RecordWrites`, across `RecordWrites.cs`, `RecordC
   `CompositionRequiredException`, `LocalizedTargetUnsupportedException`), and the `patch` / `show` /
   `condition-patch` dev harnesses.
 - Tools: `housecarl_apply`, `housecarl_create`, `housecarl_remove`, `housecarl_forward`, `housecarl_copy`,
-  `housecarl_compact_plugin`, `housecarl_merge_plugins`, `housecarl_create_plugin`, `housecarl_esl_flag`.
+  `housecarl_create_plugin`, `housecarl_esl_flag`.
 - `src/housecarl-core/WriteVerbs.cs` — the write-verb vocabulary, `CollectionShape`, `WriteVerbs.On` and the purpose
   filters (`HowToPlace`, `HowToPlaceOne`, `HowToPlaceOneAt`, `HowToAddress`), plus the two routes to a shape
   (`OfField`, `OfRuntimeType` / `OfElement`).
-- `src/housecarl-core/RemapEngine.cs` — the shared foundation under compact and merge:
-  `IdentifyExternalReferencers`, `BuildSequentialRemap` / `BuildMergeRemap`, `RenumberRecordsInto` /
-  `RenumberModInto`, `MergeModsInto` with its graft helpers, `LocalizedAmong` and `RepointInPlace`.
+- `src/housecarl-core/RemapEngine.cs` — `RenumberRecordsInto` and `TryAddToFlatGroup`, the renumbering copy under
+  copy's closure.
 - `src/housecarl-core/ClosureCopy.cs` — `Internalize`, `StripBoundLinks`, `AttachSeedFields`, `FindBoundLeak` and
   `BuildAndWrite`, behind `housecarl_copy`; the walk that feeds it is
   [`walk-and-reverse.md`](walk-and-reverse.md)'s.
-- `src/housecarl-core/MergeInjection.cs` (`Renumberable`, `UnremappableLink`) and
-  `src/housecarl-core/MergeLoadPosition.cs` (`Derive`, `MergeSiting`) — the two merge pre-flights.
 - The tool fronts: `src/housecarl-mcp/ApplyTools.cs`, `CreateTools.cs`, `ForwardTools.cs` and `RemoveTools.cs` —
   argument reading and the lane and transport gates.
-- `src/housecarl-mcp/WriteTools.cs` — the three plugin-level tools (`housecarl_create_plugin`,
-  `housecarl_compact_plugin`, `housecarl_merge_plugins`), plus the retired 1.x wire DTOs (`BulkOp`, `CreateOp`,
+- `src/housecarl-mcp/WriteTools.cs` — the two plugin-level tools (`housecarl_create_plugin`,
+  `housecarl_esl_flag`), plus the retired 1.x wire DTOs (`BulkOp`, `CreateOp`,
   `StructInput`, `NestedSet`).
 - `src/housecarl-mcp/WriteTextRender.cs` — the other half of `static partial class WriteTools`: every write
   tool's text render (every `Render*`), the readback and report appenders, the remedy and read-back helpers the json
   render in `JsonWire.cs` shares, and `CreateRootFailures`, at the same `WriteTools.` addresses.
 - `src/housecarl-core/WritePatchBuilder.cs` — the core half: `Apply` / `ApplyInPlace`, `CreateRecords` /
   `CreateRecordsInPlace`, `RemoveRecords` / `RemoveRecordsInPlace`, `ForwardRecords` / `ForwardRecordsInPlace`,
-  `CreatePlugin`, `CompactBuild` and `MergeBuild`. The four record lanes — apply, create, remove, forward — are the
+  `CreatePlugin`. The four record lanes — apply, create, remove, forward — are the
   ones that split a `…Core` body, so the one captured build's fingerprint stamps every one of THEIR outcomes from a
-  single place; `CreatePlugin`, `CompactBuild` and `MergeBuild` have no such split and their results carry no stamp at
+  single place; `CreatePlugin` has no such split and its result carries no stamp at
   all. Plus the shared seams: `LinkTypeLookup`, `ResolveForwardSources`,
   `SyncEditedTopicMarkers`, `DryRunMastersPreview`, `MasterGrowNote`, `SerializeFailure`, `ReadBackInFull`,
   `VerifyLandedAgainstFile` and `VerifyCreatedAgainstFile`.

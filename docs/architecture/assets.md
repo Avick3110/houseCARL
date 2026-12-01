@@ -1,6 +1,6 @@
 ---
 updated: 2026-11-13
-covers: [src/housecarl-core/WalkParts.cs, src/housecarl-core/walk-parts.json, src/housecarl-core/OwnedChildUnion.cs, src/housecarl-core/AssetResolver.cs, src/housecarl-core/LooseListings.cs, src/housecarl-core/ArchiveReader.cs, src/housecarl-core/NifLinks.cs, src/housecarl-core/AssetWalkEdges.cs, src/housecarl-mcp/AssetWalk.cs, src/housecarl-mcp/AssetWalkWire.cs, src/housecarl-core/AssetSourceSelection.cs, src/housecarl-core/OffOrderAssetSource.cs, src/housecarl-core/AssetGlob.cs, src/housecarl-core/AssetLinkHarvest.cs, src/housecarl-core/AssetPathHint.cs, src/housecarl-core/AssetDataPath.cs, src/housecarl-core/Mo2SkipRules.cs, src/housecarl-core/AssetRenameService.cs, src/housecarl-core/ArchiveDiscovery.cs, src/housecarl-core/BsaArchive.cs, src/housecarl-core/VoicePath.cs, src/housecarl-core/VoiceCheck.cs, src/housecarl-mcp/AssetLayers.cs, src/housecarl-mcp/FileSelection.cs, src/housecarl-mcp/AssetResults.cs, src/housecarl-mcp/AssetTools.cs, src/housecarl-mcp/AssetArtifact.cs, src/housecarl-mcp/BsaTools.cs, src/housecarl-mcp/PlaceTools.cs, src/housecarl-mcp/ModsPathAddress.cs]
+covers: [src/housecarl-core/WalkParts.cs, src/housecarl-core/walk-parts.json, src/housecarl-core/OwnedChildUnion.cs, src/housecarl-core/AssetResolver.cs, src/housecarl-core/LooseListings.cs, src/housecarl-core/ArchiveReader.cs, src/housecarl-core/NifLinks.cs, src/housecarl-core/AssetWalkEdges.cs, src/housecarl-mcp/AssetWalk.cs, src/housecarl-mcp/AssetWalkWire.cs, src/housecarl-core/AssetSourceSelection.cs, src/housecarl-core/OffOrderAssetSource.cs, src/housecarl-core/AssetGlob.cs, src/housecarl-core/AssetLinkHarvest.cs, src/housecarl-core/AssetPathHint.cs, src/housecarl-core/AssetDataPath.cs, src/housecarl-core/Mo2SkipRules.cs, src/housecarl-core/ArchiveDiscovery.cs, src/housecarl-core/BsaArchive.cs, src/housecarl-core/VoicePath.cs, src/housecarl-core/VoiceCheck.cs, src/housecarl-mcp/AssetLayers.cs, src/housecarl-mcp/FileSelection.cs, src/housecarl-mcp/AssetResults.cs, src/housecarl-mcp/AssetTools.cs, src/housecarl-mcp/AssetArtifact.cs, src/housecarl-mcp/BsaTools.cs, src/housecarl-mcp/PlaceTools.cs, src/housecarl-mcp/ModsPathAddress.cs]
 ---
 # The asset layer: which copy of a file the game uses
 
@@ -87,8 +87,8 @@ resolver reads no profile.
   failed archives and build warnings of its facegen and scripts families; the `place`
   lane, above its rows, which is where its source-scan hedge points; `nif_set`'s no-copy refusals (a named source,
   the `*winner` pole, or no source), which share that hedge, under the error line (a text-only lane with no
-  max_chars, so cut at the server default); the create lane, under the coverage reports whose hedges depend on them;
-  and the compact and merge carry notes, under the first pass that hedged. The dialogue and `place` hedges fire on a
+  max_chars, so cut at the server default); and the create lane, under the coverage reports whose hedges depend on
+  them. The dialogue and `place` hedges fire on a
   failed archive too, which those responses do not list, so they point at the named roots for the loose half only
   and send the archive half to `asset_status`, which names it.
   Whichever place, it is **once per response and in both transports**: a lane that names them twice in one document
@@ -173,7 +173,7 @@ resolver reads no profile.
   (`ResolveOwnedPatchFolder`), the `Scripts` or `SEQ` subfolder of an `out_path=` folder
   (`SubfolderOutputContract`), and the Data `Strings` folder a plugin falls back to (`GameLanguage.FoldersFor`).
   Joins outside these lanes still use `Path.Combine` too, among them the instance layout, game INIs and profiles, and the
-  folders and plugin paths the merge, compact, reshape and BSA writes make (`RecordWrites.cs`, `RecordReshape.cs`,
+  folders and plugin paths the reshape and BSA writes make (`RecordWrites.cs`, `RecordReshape.cs`,
   `BsaTools.cs`). On Windows the join is the plain one,
   today's string; a case-folding match per segment is where a case-sensitive file system would need one, not built here.
 
@@ -374,31 +374,6 @@ undetermined reason, never a false "fine" — including a line that borrows anot
 voiced but not computable here. It runs after a create that already succeeded, so a whole-check failure rides
 `CheckError` and is never thrown.
 
-### Carrying assets across a renumber
-
-A renumber changes record ids while the files the engine looks up *by* FormID keep their old names.
-`AssetRenameService` carries them, composing existing primitives. What it carries goes by lane: in place, the moved
-records only, since an unmoved record keeps its id and so its file paths; into a new file, every record the plugin
-defines, since the new mod folder starts empty. A new-file copy takes the face or voice winning at compaction time
-(see [write-path.md](write-path.md)). Four contracts:
-
-- **Two phases, one helper.** Facegen and voice both ride `CarryItems`: every read stages to a `.houseCARL-tmp`
-  sibling, and only once every read is done are the temps committed. A renumber packs the new ids into the window
-  the source used, so in the in-place lane a direct new-id write could clobber a *different* record's not-yet-read
-  old-id file.
-- **Non-destructive.** Only the new-FormID copies are written, under the output mod folder; the old files are left
-  as orphans the engine no longer looks up.
-- **Never fails the write.** The records are already on disk, so an asset it cannot carry is a named warning. An
-  NPC with no facegen of its own is normal; only found-but-unwritable is a failure, and a `ReadIncomplete` build
-  means "no facegen"/"no voice" is never silently trusted.
-- **Voice discovery scans disk, not the dialogue graph.** A voice filename embeds the quest/topic EditorIDs, voice
-  type and response number, none of which a renumber changes, so only the id segment moves — plus the plugin folder
-  segment on a merge. Re-deriving the graph per INFO silently misses radiant and quest-alias lines.
-
-`.seq` is not part of this: it lists master-relative on-disk FormIDs, all of which a renumber shifts, so it is
-**rebuilt** from the renumbered plugin rather than renamed, and refresh-only — a source that shipped none gets a
-named advisory, not an invented file (xEdit parity). Strings stay out: they are plugin-name-keyed.
-
 ### Archives
 
 Reads go through **Mutagen's own in-process reader**; only repack drives **BSArch**, because Mutagen 0.53.1 exposes
@@ -587,8 +562,8 @@ a string that names no Data path is an error node. Every node, an error node too
 which `AddFile` and `AddError` both call): one row per path, counted against the file bound. A present `.nif` walks on through its links, read off the copy
 that answers it, and a `.pex` through its parent class; a mesh whose links or a script whose parent cannot be read is
 a walk note on that file, not a second row at its path. FaceGen, `.seq` and voice nodes are **keyed**: they sit at a
-path named by the defining plugin and id, so a copy that keeps the FormKey places them as walked, and a renumbering
-one carries them through the carry above. With a source, the response ends with the from-source set as the
+path named by the defining plugin and id, so a copy that keeps the FormKey places them as walked; one that changes
+the FormKey leaves them at the old id. With a source, the response ends with the from-source set as the
 `assets=` array `place` takes in one call. The walk is bounded by the `asset_status` path bound and `walk.max_nodes`
 records entered (default 2,000, seeds included, one budget for every seed), each said when reached. A walk past `max_chars`, text or json, is written whole to a results-directory file (one row
 per node, SPEC §2.1.1) that the response names; when the `assets=` array itself would not fit, the response points at
@@ -639,7 +614,8 @@ reason, plus the chain's errors:
 
 - **Mutagen derives the pair.** Each root's mesh and tint are the `\facegendata\` links of Mutagen's
   `EnumerateAssetLinks(Resolved)` over a race cache the door holds, so no lane spells a FaceGen path of its own.
-  `FaceGenPath.For` stays only to spell a path for a key already chosen (the carry, the file scan).
+  The tests' face fixtures spell a key's path with `FaceGenFixturePath` (in the generator project), apart from the
+  product's own check, so a test sees the two drift.
 - **houseCARL adds the Traits walk** (`FaceRoots`, capped at `TemplateChainCap` hops), which Mutagen lacks, and,
   where Mutagen yields no link, **one reason**: the first unmet input of Mutagen's gate, in the order no race / race
   not read / not a race, no `FaceGenHead`, `Traits` with no `Template`, `ACBS` 0x100. Mutagen's gate is named as it
@@ -728,7 +704,7 @@ provided either; the generic lane does not, because it legitimately answers for 
 - *One build per call*: the memory rule, by `ArchiveReadOnceTests`: a walk (meshes and scripts, and with
   `source_provider=` its off-order probes), an off-order hit and its byte read, `links=`, a `nif_inspect` batch,
   `nif_set`, native pairing (packed DLLs and scripts), the config audit, a `place` batch (resolved, named and raw-path
-  entries), a voice carry, and a compaction's and a merge's FaceGen and voice carries each read an archive's table once
+  entries) each read an archive's table once
   for two or more of its entries; where a test drives two lanes (the walk, the probe, native pairing), each lane reads
   its own archive, so the count is one per lane. An archive without folder names
   (`AnArchiveWithoutFolderNamesReadsThroughTheWholeArchiveTable`) and one with two folder records equal ignoring case
@@ -748,7 +724,7 @@ provided either; the generic lane does not, because it legitimately answers for 
   `AFileRemovedAfterAnEarlierCallWarmedItsFolderIsNeitherListedNorResolved`), and one added after this call listed its
   folder is neither (`AFileAddedAfterThisCallResolvedItsFolderIsNotListedEither`); root files
   (`ARootFileListedForAModIsTheOneItsResolveSees`), SkyPatcher discovery
-  (`AListedSkyPatcherIniIsNeverCalledPresentOnlyInsideABsa`), the voice carry (`AListedVoiceFileIsCarriedNotSkipped`),
+  (`AListedSkyPatcherIniIsNeverCalledPresentOnlyInsideABsa`),
   an enabled folder's off-order probe (`AnEnabledFoldersOffOrderProbeAnswersOffTheCallsListing`,
   `AnEnabledFoldersRootArchiveAddedAfterTheCallListedItIsNotFound`), a call with no freshness check
   (`ACallThatSkippedTheFreshnessCheckStillListsAndResolvesAlike`); four Data-root globs in one call take one walk
@@ -807,9 +783,6 @@ provided either; the generic lane does not, because it legitimately answers for 
   a plain folder and everything beneath it but not a sibling prefix, and the union of several selectors; each selector
   that matches nothing is named, and a blank or bad one beside a usable one is noted; an extract writes only the matches
   and refuses an empty match.
-- *Carrying assets across a renumber*: the four contracts are pinned by `CompactFacegenCarryTests` and
-  `CompactVoiceCarryTests` — the two-phase carry (the overlapping-window arm), the old files left as
-  orphans, a record with nothing to carry is not a failure, and voice found by scanning disk.
 - *Archives*: the reader's byte parity with BSArch, and its reading of archives BSArch rejects, are pinned by the
   manual `bsa-probe` command (`BsaProbe`; needs a local BSArch and archive, so it is not on CI).
 - *Archives*: `BsaExtractTests.AnEntryResolvingOutsideTheDestinationIsRefused` — unpack refuses an entry resolving outside
@@ -894,7 +867,7 @@ provided either; the generic lane does not, because it legitimately answers for 
 `AssetSourceSelection.cs` and `OffOrderAssetSource.cs` decide which provider a read comes from; `AssetGlob.cs` and
 `AssetLinkHarvest.cs` are the two selectors; `Mo2SkipRules.cs` is the visibility rule (its ini read is in
 `Mo2Instance.cs`); `AssetDataPath.cs` is the link-to-Data-path door; `AssetPathHint.cs` is the root-prefix hint; `VoicePath.cs` and
-`VoiceCheck.cs` are the voice paths; `AssetRenameService.cs` is the renumber carry; `BsaArchive.cs` lists, unpacks and
+`VoiceCheck.cs` are the voice paths; `BsaArchive.cs` lists, unpacks and
 packs. `src/housecarl-mcp/AssetLayers.cs` is the service lane over all of it: the class `AssetLayers`, which the head
 builds over itself and the output instance and reaches through one-line delegators, with the SkyPatcher replay in `SkyPatcherReplay.cs`
 and the shared file selection in `FileSelection.cs`.

@@ -21,8 +21,8 @@ A link `ErrorCheck` cannot resolve whose target a parse-excluded plugin defines 
 A major record flagged Deleted carries no content by engine rule: the game reads the header, sees the flag, and
 never looks at a body. So its outgoing links are not live — it references nothing, and there is no field to test.
 `DeletedRecordRule.HasNoLiveBody` is the one place that rule lives, and every walker reads no link off a deleted
-record. The scan's `references=` arm, `ErrorCheck`'s dangling sweep (active and off-order),
-`RemapEngine.IdentifyExternalReferencers`, and `WritePatchBuilder.TryScanMergeDonor` check it BEFORE the link walk;
+record. The scan's `references=` arm and `ErrorCheck`'s dangling sweep (active and off-order) check it BEFORE the
+link walk;
 the one link door, `RecordLinks.Walk`, applies it itself, so the three record walks that read through it (the asset
 walk, copy's closure walk and the records forward walk, whose field paths check it before `ReadEngine.CollectLinksAt`)
 enter a deleted record as a node and follow none of its links, with no note (#1316). What the asset walk harvests off
@@ -35,12 +35,11 @@ deleted gives the same answer with nothing left in the unscannable bucket. (A Mu
 clean, so this only bites on records the engine or another tool wrote.)
 
 **Scope: the link walk and the body-content filters only.** Anything read from the record HEADER stays live,
-because the header is parsed eagerly and is not what throws — the external-OVERRIDER test is identity-only and runs
-BEFORE the guard, and the `editorid_contains` filter stays live because EDID is an early subrecord.
+because the header is parsed eagerly and is not what throws — the `editorid_contains` filter stays live because
+EDID is an early subrecord.
 
 **Consequence:** a deleted record whose body DOES parse and DOES link to a searched target is not returned by
-`references=`, not reported as dangling, not listed as an external referencer, and does not refuse a merge whose
-donor it sits in.
+`references=` and not reported as dangling.
 
 ### The integrity sweep's honest boundary
 
@@ -202,8 +201,7 @@ accounting's emitted counts, the `limit=` and `max_chars=` echoes, `findings_def
 ## Pinned by
 - *A DELETED record has no live body*: `DeletedLinkWalkTests`, which drives both a SEMANTIC arm — a
   deleted record with an intact body carrying a link, which must not be reported — and a CRASH arm — a deleted record
-  whose lazy parse throws, which must not be accounted unscannable — against live controls in the errors sweep and the
-  compact/merge scan. `UnreadLinksWalkTests` — the door gives a deleted, throwing perk no links; the asset walk,
+  whose lazy parse throws, which must not be accounted unscannable — against live controls in the errors sweep. `UnreadLinksWalkTests` — the door gives a deleted, throwing perk no links; the asset walk,
   copy's walk and the records walk (plain, `seed_paths=` and `follow=`) enter a deleted record and follow nothing off it.
 - *The listing budget spends in two phases*: `CheckErrorsFamilyTests.Fact14_PhaseOrderSentence_OnlyOnTheCappedSweepWithBaselineFindings` — which
   pins the SENTENCE and its gating: the phase-order line renders on a capped sweep with baseline findings and is

@@ -103,8 +103,7 @@ flm-lines research answer 2).
     lines' switch-off and unreadable marks spell `SkyPatcher.ini` (`SkyPatcherTools`); the draft's not-absolute
     refusal's example path spells `SkyPatcher\weapon\` (`SkyPatcherDraft.Prepare`); the overlay's packed-value unpack
     and two item splits use literal `=` and `,` (`SkyPatcherOverlay`); the records tool's source parameter text and
-    its malformed-overlay error spell `.ini` (`RecordsTools`); the merge reminder's donor-named config spells
-    `Plugin.esp.ini` (`WriteSentences`).
+    its malformed-overlay error spell `.ini` (`RecordsTools`).
 
 ## Pinned by
 - `RuntimeFormatSourceTests.TheCommittedSkillRegionsMatchAFreshPrint` — the committed regions are the print, and

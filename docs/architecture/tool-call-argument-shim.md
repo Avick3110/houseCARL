@@ -121,15 +121,16 @@ object, which is then re-serialized indented. The note is added after the body w
   alone.
 - *Pass order*, pass 4: `ToolCallShimWirePathTests.EveryToolWithARequiredParameterRefusesAnEmptyCallNamingEveryMissingParameter`
   and `AnExplicitNullForARequiredParameterIsRefusedAsMissingAndSaysItWasNull` — the named missing-parameter refusal,
-  an explicit null counted as missing; `TheOnePointXPluginNameSpellingIsRefusedByName_NotMappedOntoCompactPluginsOwnSource`
+  an explicit null counted as missing; `TheOnePointXPluginNameSpellingIsRefusedByName_NotMappedOntoEslFlagsOwnSource`
   — when the call also carries an undeclared key, the refusal names that key and the accepted list too (all in the
   same class).
-- *Pass order*, pass 5: `ToolCallShimWirePathTests.AStrayTargetOnCompactPluginIsANamedUnknown_NotAnInPlaceTypeError`
+- *Pass order*, pass 5: `ToolCallShimWirePathTests.AStrayTargetOnEslFlagIsANamedUnknown`
   — an undeclared argument is refused as a named unknown, never rewritten onto another parameter. It does not assert
   the supported list.
 - *No pass maps a 1.x parameter name*: `ToolCallShimWirePathTests.CreatePluginTakesPatchAndRefusesTheOldPluginSpellingByName`
-  and `CompactPluginTakesSourceAndRefusesTheOldPluginSpellingByName` — the old `plugin=` spelling is refused, not
-  rebound (on `compact_plugin` by pass 4, since `source` is required).
+  and `EslFlagTakesSourceAndRefusesTheOldPluginSpellingByName` — the old `plugin=` spelling is refused, not
+  rebound (on `esl_flag` by pass 4, since `source` is required); `PluginNameNeverBindsToTheOutputFolderPatchOnCompileScript`
+  — `plugin_name=` is a named unknown on `compile_script`, never bound onto its output-folder `patch=`.
 - *The typed answer*: `TypedAnswerWireTests` — a body refusal and the config prompt reach the client as `isError`,
   text unchanged; `TypedAnswerTests` — a refused write is marked refused and keeps its text and, on json, its
   outcome document; a served write and the consent prompt (text and json) are not; the Guard's own refusal is.
