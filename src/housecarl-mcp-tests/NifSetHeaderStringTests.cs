@@ -188,4 +188,13 @@ public sealed class NifSetHeaderStringTests
         Assert.Contains("verification: string table rebuilt, new string read back + ", text);
         Assert.DoesNotContain("header string table", text);
     }
+
+    // #1482: the success line lists the block whose ref moved.
+    [Fact]
+    public void ASwapReportLineListsTheOwnerBlock()
+    {
+        var mesh = TwoTri();
+        int owner = BlockIndex(mesh, b => b is NiflySharp.Blocks.NiStringExtraData sd && sd.StringData?.String == StaleTriPath);
+        Assert.Contains($" + block(s) [{owner}]; ", Rendered(MergeStaleTri(mesh)));
+    }
 }
