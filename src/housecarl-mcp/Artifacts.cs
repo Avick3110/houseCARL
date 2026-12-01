@@ -317,7 +317,7 @@ internal static class Artifacts
             if (row.CutAt is { } at) writer.Cuts.AddCompared(row.Formid, row.Subject?.EditorId, at);
         }
         var (manifest, err) = writer.Save(target, ToolNames.Records, query, "formid",
-                                          new[] { "formid", "type", "editorid", "editorid_note?", "subject", "reference", "stack_above?", "winner?", "note?", "complete", "deltas", "delta_count", "no_verdict_count", "not_on_type?", "nothing_compared?", "agreed_count", "matched_list_count", "matched_item_count", "both_absent_count", "present_null_link_count", "unresolved_string_count" },
+                                          new[] { "formid", "type", "editorid", "editorid_note?", "subject", "reference", "stack_above?", "note?", "complete", "deltas", "delta_count", "no_verdict_count", "not_on_type?", "nothing_compared?", "agreed_count", "matched_list_count", "matched_item_count", "both_absent_count", "present_null_link_count", "unresolved_string_count" },
                                           "input order", rows.Count, epoch ?? "", ManifestNotes(scan));
         return err is not null ? (null, err) : (new SpillInfo(target.Path, manifest!, reason), null);
     }
@@ -335,7 +335,7 @@ internal static class Artifacts
             if (row.CutAt is { } at) writer.Cuts.AddCompared(row.Formid, row.EditorId, at);
         }
         var (manifest, err) = writer.Save(target, ToolNames.Records, query, "formid",
-                                          new[] { "formid", "type", "editorid", "editorid_note?", "reference", "touchers", "winner?", "child_declarers?", "nodes" },
+                                          new[] { "formid", "type", "editorid", "editorid_note?", "reference", "touchers", "child_declarers?", "nodes" },
                                           "input order", rows.Count, epoch ?? "", ManifestNotes(scan, PreciseChildNotes(rows)));
         return err is not null ? (null, err) : (new SpillInfo(target.Path, manifest!, reason), null);
     }

@@ -35,8 +35,8 @@ static class AssetWalkWire
     /// <summary>How the walk's file carries each of the walk's notes in its manifest.</summary>
     internal const string NotePrefix = "walk note: ";
 
-    /// <summary>The columns of the walk's spilled file, one row per node; hidden only on a hidden node.</summary>
-    static readonly string[] RowSchema = { "path", "edge", "pulled_by", "standing", "provider", "provider_kind", "keyed", "note", "error", "hidden" };
+    /// <summary>The columns of the walk's spilled file, one row per node; a hidden node's hidden member is listed after them.</summary>
+    static readonly string[] RowSchema = { "path", "edge", "pulled_by", "standing", "provider", "provider_kind", "keyed", "note", "error" };
 
     /// <summary>Write every node to <paramref name="target"/>, one row each, <paramref name="reason"/> naming why
     /// (<c>to_file</c> or <c>ceiling</c>), <paramref name="seeds"/> the seed parameters the call gave; the spill to render, or why it failed.</summary>
