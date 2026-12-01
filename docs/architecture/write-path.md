@@ -1,5 +1,5 @@
 ---
-updated: 2026-10-02
+updated: 2026-12-01
 covers: [src/housecarl-mcp/RecordWrites.cs, src/housecarl-mcp/RecordCopy.cs, src/housecarl-mcp/RecordCreates.cs,
   src/housecarl-mcp/RecordLightFlag.cs, src/housecarl-core/LightFlag.cs,
   src/housecarl-mcp/RecordReshape.cs, src/housecarl-mcp/WriteMappers.cs, src/housecarl-mcp/InPlaceConsent.cs,
@@ -336,11 +336,12 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   referencing and overriding none of its records. Listed only where the record walk did not already find it, dropped
   for a plugin whose record walk faulted, and opt-in because it costs one extra open per plugin and only a caller
   that RENAMES the set has anything to report.
-- The light flag on a houseCARL patch is set or cleared only on request, by `housecarl_esl_flag` (`LightFlag.Set`),
-  and never by default on any lane. It reaches only what `into=` reaches (a folder with the ownership marker); any other
-  plugin is refused, pointing at xEdit's file header. It opens and writes the patch the way an `into=` write does
-  (`WritePatch`, the same master re-derivation, after the same round-trip check), so no FormID moves. The window is the engine's (BEES `LoaderHooks.cpp`):
-  0x800–0xFFF, or 0x001–0xFFF for a 1.71 header that declares a master, which is why a 1.71 patch with a master and an
+- The light flag is set by `housecarl_esl_flag` (`LightFlag.Set`), by `create_plugin esl=true` (its default is
+  false), and by `compact_plugin`, whose `esl` defaults to true on both its lanes, `in_place` included; no other lane
+  sets it. `housecarl_esl_flag esl=false` clears it on a houseCARL patch. `housecarl_esl_flag` reaches only what
+  `into=` reaches (a folder with the ownership marker); any other plugin is refused, pointing at xEdit's file header.
+  It opens and writes the patch the way an `into=` write does (`WritePatch`, the same master re-derivation, after the
+  same round-trip check), so no FormID moves. The window is the engine's (BEES `LoaderHooks.cpp`): 0x800–0xFFF, or 0x001–0xFFF for a 1.71 header that declares a master, which is why a 1.71 patch with a master and an
   own id of 0x001 flags. `LightFlag.Assess` takes Mutagen's `GetSmallMasterRange` and raises its floor: on Mutagen 0.54.4
   it gives 0x000–0xFFF for any 1.71 header, master or not, and its serializer checks only that, so Mutagen's own check
   is the looser one and never refuses a file the window admits. Setting it refuses when an own id is outside
