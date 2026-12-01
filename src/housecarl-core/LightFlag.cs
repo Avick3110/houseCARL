@@ -69,7 +69,7 @@ public static class LightFlag
         return fit.Own > size
             ? $"Its {fit.Own} own records are more than the {size} ids the window holds, so keep it a normal plugin."
             : $"Its {fit.Own} own record{(fit.Own == 1 ? "" : "s")} would fit the window's {size} ids, but houseCARL does not "
-              + "renumber FormIDs: xEdit's Compact FormIDs for ESL can renumber them, at the usual risk to saves and to the "
+              + $"renumber FormIDs: xEdit's Compact FormIDs for ESL can renumber {(fit.Own == 1 ? "it" : "them")}, at the usual risk to saves and to the "
               + "face and voice files named by FormID.";
     }
 

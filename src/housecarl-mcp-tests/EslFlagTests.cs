@@ -106,7 +106,7 @@ public sealed class EslFlagTests
         Assert.Contains("refused: the 1 record 'HcLfSolo.esp' defines sits outside the light window 0x800–0xFFF (the first at 0x001)", r);
         // a count that fits, numbered outside the window: the refusal names xEdit's renumber as the next step
         Assert.Contains("Its 1 own record would fit the window's 2048 ids, but houseCARL does not renumber FormIDs: "
-                        + "xEdit's Compact FormIDs for ESL can renumber them", r);
+                        + "xEdit's Compact FormIDs for ESL can renumber it,", r);
         Assert.DoesNotContain("keep it a normal plugin", r);
     }
 
