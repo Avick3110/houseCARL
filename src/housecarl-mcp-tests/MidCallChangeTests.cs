@@ -228,6 +228,22 @@ public sealed class MidCallChangeTests : IDisposable
         Assert.Equal("HcMcHeld.esm", ex.Plugin);
     }
 
+    /// <summary>An active plugin a write opens by path (esl_flag's target) is checked against the call's build, not
+    /// pinned at first sight: a save between the call's door and that open refuses, naming it, and writes nothing.</summary>
+    [Fact]
+    public void AnInOrderPluginOpenedByPathAndSavedBeforeItsOpenRefuses()
+    {
+        using var resolver = LoadOrderResolver.Build(new[] { _master, _a, _b });
+        bool saved = false;
+        using var mark = MidCallChange.Begin();         // the tool guard's call mark
+        var r = During(name => { if (!saved && name == AName) { Save(_aNew, _a); saved = true; } },
+                       () => LightFlag.Set(resolver, _a, light: true));
+        Assert.True(saved);
+        Assert.False(r.Success);
+        Assert.Equal(File.ReadAllBytes(_aNew), File.ReadAllBytes(_a));   // the other program's save stands
+        Assert.Contains($"'{AName}' changed on disk during this call", mark.Settle());
+    }
+
     /// <summary>A call opens the master's losing copy under one build; the master is saved and a refresh swaps the
     /// build, so a later open under the new build passes. The call's last check re-stats what it opened under the
     /// first build and refuses, naming the master.</summary>
