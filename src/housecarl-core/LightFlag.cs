@@ -112,10 +112,10 @@ public static class LightFlag
                 $"refused: {fit.Outside} of the {fit.Own} records '{fileName}' defines sit outside the light window "
                 + $"{Hex(fit.Low)}–{Hex(fit.High)} (the first at {Hex(fit.FirstOutside!.Value)}), and flagging it would mean "
                 + "renumbering them, which houseCARL does not do, so it stays a full plugin; nothing was written.");
-        // The flag re-serializes the whole patch, so it runs the round-trip check an into= write runs.
+        mod.IsSmallMaster = light;
+        // The flag re-serializes the whole patch, so it runs the round-trip check an into= write runs, on the flag as it will be written.
         if (WritePatchBuilder.ExtendRoundTripRefusal(mod, outPath, session) is { } lost) return SetOutcome.Fail(lost);
 
-        mod.IsSmallMaster = light;
         session.ReleaseOverlay(fileName);
         try { WriteEngine.WritePatch(mod, session.AllMastersExcept(fileName), outPath, isFaction: null); }
         catch (Exception ex)
