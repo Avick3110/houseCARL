@@ -281,6 +281,15 @@ worse.
 - *The two write gates*: `NifSetBlockOrderTests.SetPathWritesOnAMeshWhoseStoredBlockOrderIsNotTheSaveOrder` — block
   ids are resolved after the save's re-sort; `TheFixtureMeshStoresItsTextureSetAtADifferentIdThanASaveGivesIt` in the
   same class — the fixture really is out of save order.
+- *The two write gates*, string-blind: `NifSetVerifyGateTests.BlockContentGateRefusesACollateralStringValueChange` —
+  a string value changed in an undeclared block is refused though its blinded bytes match.
+- *Refusals, and what a green verify proves*, the merge: `NifSetHeaderStringTests` — a replacement already in the table
+  writes (`AReplacementAlreadyInTheTableWrites`, `ASwapOntoAStringAlreadyInTheTableWritesAndVerifies`), every other
+  block keeps its values and fields (`ASwapOntoAStringAlreadyInTheTableKeepsEveryOtherBlock`), the swap declares every
+  block holding the moved ref (`ASwapReportsTheBlockHoldingTheMovedRef`, `ASwapDeclaresEveryBlockHoldingTheMovedRef`)
+  and the report line lists it (`ASwapReportLineListsTheOwnerBlock`), and a path equal to a node's NAME writes
+  (`ASwapOntoANodeNameWrites`); `NifSetRefusalTests.ARenameShapeOntoANodeNameRefuses` and
+  `ARenameNodeOntoAShapeNameRefuses` — a rename refuses onto a name of the other kind.
 - *Refusals, and what a green verify proves*: `NifSetHeaderStringTests.AShapeNameIsSentToRenameShape` — a shape's NAME is
   refused and sent to `rename_shape`. No arm sends `set_path` onto a node's name, so that half is not pinned.
 
