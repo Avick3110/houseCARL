@@ -11,20 +11,17 @@ namespace HousecarlMcpTests;
 [Trait("tier", "integration")]
 public sealed class ExcludedMasterWriteTests :
     IClassFixture<ExcludedMasterMainOrder>, IClassFixture<ExcludedMasterRealOrder>, IClassFixture<ExcludedMasterBaselineOrder>,
-    IClassFixture<ExcludedMasterCompactOutcome>, IClassFixture<ExcludedMasterRepointOutcome>, IClassFixture<ExcludedMasterInPlaceOrder>
+    IClassFixture<ExcludedMasterInPlaceOrder>
 {
     const string Unopenable = "cannot be opened by houseCARL";
 
     readonly ExcludedMasterMainOrder _main;
     readonly ExcludedMasterRealOrder _real;
     readonly ExcludedMasterBaselineOrder _base;
-    readonly ExcludedMasterCompactOutcome _compact;
-    readonly ExcludedMasterRepointOutcome _repoint;
     readonly ExcludedMasterInPlaceOrder _ip;
 
-    public ExcludedMasterWriteTests(ExcludedMasterMainOrder main, ExcludedMasterRealOrder real, ExcludedMasterBaselineOrder baseline,
-        ExcludedMasterCompactOutcome compact, ExcludedMasterRepointOutcome repoint, ExcludedMasterInPlaceOrder ip)
-    { _main = main; _real = real; _base = baseline; _compact = compact; _repoint = repoint; _ip = ip; }
+    public ExcludedMasterWriteTests(ExcludedMasterMainOrder main, ExcludedMasterRealOrder real, ExcludedMasterBaselineOrder baseline, ExcludedMasterInPlaceOrder ip)
+    { _main = main; _real = real; _base = baseline; _ip = ip; }
 
     static JsonElement Json(string s) => JsonDocument.Parse(s).RootElement.Clone();
     static JsonElement NameOp(string fid, string value) => Json($$"""[{"formid":"{{fid}}","field_path":"Name","value":"{{value}}"}]""");
@@ -202,54 +199,6 @@ public sealed class ExcludedMasterWriteTests :
         Assert.DoesNotContain("Nothing usable was written", r);
         Assert.DoesNotContain("..", r);
         Assert.DoesNotContain("serialize failed", r);
-    }
-
-    // ---- compact and repoint ----
-
-    // probe: "compact: an unopenable DECLARED master is a named Fail (not an escaping engine throw), naming the plugin and the remedy"
-    [Fact]
-    public void ACompactOverAnUnopenableDeclaredMasterIsANamedFail()
-    {
-        Assert.Null(_compact.Escaped);
-        Assert.False(_compact.Outcome!.Success);
-        var e = _compact.Outcome.Error ?? "";
-        Assert.Contains(ExcludedMasterCompactOutcome.BrokenName, e, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("could not be opened for the serialize", e);
-        Assert.Contains("Nothing was written", e);
-    }
-
-    // probe: "…and the fresh mod folder it cut is REMOVED — the cleanup an escaping throw would have skipped"
-    [Fact]
-    public void ACompactThatFailsOnAnUnopenableMasterLeavesNoModFolderBehind()
-    {
-        Assert.Equal(_compact.FoldersBefore, _compact.FoldersAfter);
-    }
-
-    // probe: "repoint: the per-plugin failure is NAMED — the unopenable master, the remedy, and the file left UNTOUCHED"
-    [Fact]
-    public void ARepointOverAnUnopenableMasterNamesThePluginAndLeavesItUntouched()
-    {
-        var r = _repoint.Render;
-        Assert.Contains(ExcludedMasterRepointOutcome.ExternalName, r, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(ExcludedMasterRepointOutcome.BrokenName, r, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(Unopenable, r);
-        Assert.Contains("UNTOUCHED", r);
-    }
-
-    // probe: "…and it is a REPORTED result, not Guard.Tool's internal-failure wrapper (the throw would land after P′ is on disk)"
-    [Fact]
-    public void ARepointFailureIsAReportedResultNotAnInternalFailure()
-    {
-        Assert.Contains("external referencers repointed in place: 0/1 succeeded", _repoint.Render, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("internal houseCARL failure", _repoint.Render, StringComparison.OrdinalIgnoreCase);
-    }
-
-    // probe: "…and the compaction itself is still REPORTED — the failing repoint is one plugin's result, not the call's"
-    [Fact]
-    public void TheCompactionIsStillReportedWhenOneRepointFails()
-    {
-        Assert.True(_repoint.TargetRewritten);
-        Assert.Contains("compacted", _repoint.Render, StringComparison.OrdinalIgnoreCase);
     }
 
     // ---- the in-place lane's single-master threshold ----

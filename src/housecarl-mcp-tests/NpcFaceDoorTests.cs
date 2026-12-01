@@ -6,6 +6,7 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Assets;
 using Mutagen.Bethesda.Skyrim;
 using Xunit;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
@@ -113,7 +114,7 @@ public sealed class NpcFaceDoorTests : IClassFixture<NpcFaceDoorWorld>
     readonly NpcFaceDoorWorld _w;
     public NpcFaceDoorTests(NpcFaceDoorWorld w) => _w = w;
 
-    static string Mesh(FormKey fk) => FaceGenPath.For(fk, FaceGenSlot.Mesh);
+    static string Mesh(FormKey fk) => FaceGenFixturePath.For(fk, FaceGenSlot.Mesh);
     static string Id(FormKey fk) => NpcFaceDoorWorld.Id(fk);
 
     List<JsonElement> FormidsRows(FormKey npc)
@@ -186,7 +187,7 @@ public sealed class NpcFaceDoorTests : IClassFixture<NpcFaceDoorWorld>
         Assert.DoesNotContain(Mesh(npc), placed, StringComparison.OrdinalIgnoreCase);
     }
 
-    static string Tint(FormKey fk) => FaceGenPath.For(fk, FaceGenSlot.Tint);
+    static string Tint(FormKey fk) => FaceGenFixturePath.For(fk, FaceGenSlot.Tint);
 
     /// <summary>A templated NPC's formids= rows are both halves of its root's pair, and the walk's and place's paths
     /// are spelled as Mutagen's link, compared ordinally.</summary>

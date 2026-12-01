@@ -55,8 +55,8 @@ public static class LocalizedShapeSweep
 
         // Broken out, not summed: a plugin houseCARL could not OPEN is not evidence that it is localized, so it gets
         // its own number instead of padding the localized count.
-        int localized = counts.Where(kv => LocalizedStrings.ConfirmedLocalized(kv.Key)).Sum(kv => kv.Value.Count);
-        int unreadable = counts.Where(kv => !LocalizedStrings.ConfirmedLocalized(kv.Key)).Sum(kv => kv.Value.Count);
+        int localized = counts.Where(kv => Confirmed(kv.Key)).Sum(kv => kv.Value.Count);
+        int unreadable = counts.Where(kv => !Confirmed(kv.Key)).Sum(kv => kv.Value.Count);
         Console.WriteLine($"instance : {instance}");
         Console.WriteLine($"dataDir  : {dataDir ?? "<none>"}");
         Console.WriteLine($"plugins  : {scanned} scanned, {failed} not scanned (absent or errored), "
@@ -68,7 +68,7 @@ public static class LocalizedShapeSweep
             var l = counts.TryGetValue(shape, out var x) ? x : new List<string>();
             // Not a verdict column: the in-place write is refused for every shape here, so the column names which
             // refusal applies, never whether one does.
-            var family = LocalizedStrings.ConfirmedLocalized(shape) ? "REFUSE localized " : "REFUSE unreadable";
+            var family = Confirmed(shape) ? "REFUSE localized " : "REFUSE unreadable";
             Console.WriteLine($"  {family} {shape,-27} {l.Count}");
         }
         Console.WriteLine();
@@ -83,6 +83,9 @@ public static class LocalizedShapeSweep
         }
         return 0;
     }
+
+    /// <summary>Flagged localized, as against a plugin houseCARL could not open to tell.</summary>
+    static bool Confirmed(LocalizedShape shape) => shape is not (LocalizedShape.NotLocalized or LocalizedShape.Unreadable);
 
     static string Detail(LocalizedAssessment a) => a.Shape switch
     {

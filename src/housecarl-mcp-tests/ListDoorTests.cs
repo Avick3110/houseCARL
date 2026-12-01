@@ -254,13 +254,10 @@ public sealed class ListDoorTests : IClassFixture<AssetWalkWorld>
         Assert.Contains("severity='bogus'", copyInline);
         Same(copyInline, CopyTools.Copy(_w.Svc, _w.Id("HcWalkHero"), seed_paths: new[] { Lines("HeadParts") }, exclusions: Walks.Excl("Npc:bogus"), new_editorid: "HcDoorClone"));
 
-        // copy from_source= and merge_plugins plugins=, each refused naming a plugin the order does not hold.
+        // copy from_source=, refused naming a plugin the order does not hold.
         var sourceInline = CopyTools.Copy(_w.Svc, _w.Id("HcWalkHero"), from_source: new[] { "HcDoorNoSuch.esp" }, seed_paths: new[] { "HeadParts" }, new_editorid: "HcDoorClone");
         Assert.Contains("HcDoorNoSuch.esp", sourceInline);
         Same(sourceInline, CopyTools.Copy(_w.Svc, _w.Id("HcWalkHero"), from_source: new[] { Lines("HcDoorNoSuch.esp") }, seed_paths: new[] { "HeadParts" }, new_editorid: "HcDoorClone"));
-        var mergeInline = WriteTools.MergePlugins(_w.Svc, new[] { "HcDoorNoSuch.esp" }, "HcDoorMerge");
-        Assert.Contains("HcDoorNoSuch.esp", mergeInline);
-        Same(mergeInline, WriteTools.MergePlugins(_w.Svc, new[] { Lines("HcDoorNoSuch.esp") }, "HcDoorMerge"));
     }
 
     /// <summary>'@@x' is the literal '@x' on every list: a name, not a file.</summary>

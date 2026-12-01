@@ -67,7 +67,7 @@ public sealed class AssetSelectWorld : IDisposable
 
     /// <summary>The Data-relative FaceGen path for one of the FormIDs above, computed by the very transform the tool
     /// uses — so the world and the tool cannot disagree about where a bake lives.</summary>
-    public static string Face(string formid, FaceGenSlot slot) => FaceGenPath.For(FormKey.Factory(formid), slot);
+    public static string Face(string formid, FaceGenSlot slot) => FaceGenFixturePath.For(FormKey.Factory(formid), slot);
 
     /// <summary>An NPC whose two halves come from TWO ARCHIVES OF ONE MOD — the vanilla shape, where every head is in
     /// "Skyrim - Meshes0.bsa" and every tint in "Skyrim - Textures0.bsa". Two provider names, one product, and NOT a
@@ -127,8 +127,8 @@ public sealed class AssetSelectWorld : IDisposable
         Loose(faceBase, Face(MatchedFormId, FaceGenSlot.Tint));
         Loose(faceBase, Face(TintAbsentFormId, FaceGenSlot.Mesh));
 
-        var pairGeomDir = FaceGenPath.Root(FaceGenSlot.Mesh).TrimEnd('\\') + "\\" + PairMaster;
-        var pairTintDir = FaceGenPath.Root(FaceGenSlot.Tint).TrimEnd('\\') + "\\" + PairMaster;
+        var pairGeomDir = FaceGenFixturePath.Root(FaceGenSlot.Mesh).TrimEnd('\\') + "\\" + PairMaster;
+        var pairTintDir = FaceGenFixturePath.Root(FaceGenSlot.Tint).TrimEnd('\\') + "\\" + PairMaster;
         File.WriteAllBytes(Path.Combine(archiveMod, "HcArch.bsa"),
             BsaBuilder.Build(105, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames,
                 new[]

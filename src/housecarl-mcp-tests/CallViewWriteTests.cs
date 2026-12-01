@@ -4,25 +4,23 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using Xunit;
-using Xunit.Abstractions;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
 /// <summary>A write finishes on the view its in-gate pin took: a mod switched off, or a profile switch, after the pin and
-/// before the post-write file reads changes neither the carries nor the checks (#992). Each case runs cold (no file
+/// before the post-write file reads changes none of its checks (#992). Each case runs cold (no file
 /// view built before the call) and warm (an earlier call built one).</summary>
 [Trait("tier", "integration")]
 public sealed class CallViewWriteTests : IDisposable
 {
-    readonly ITestOutputHelper _out;
     readonly ScratchMo2 _mo2 = new("hc-call-view-");
     readonly ModKey _a = new("HcCvA", ModType.Plugin), _b = new("HcCvB", ModType.Plugin);
     readonly FormKey _npcA, _npcB, _topic;
     LoadOrderService? _svc;
 
-    public CallViewWriteTests(ITestOutputHelper output)
+    public CallViewWriteTests()
     {
-        _out = output;
         var a = new SkyrimMod(_a, SkyrimRelease.SkyrimSE);
         var npcA = a.Npcs.AddNew("HcCvNpcA");
         _npcA = npcA.FormKey;
@@ -57,7 +55,7 @@ public sealed class CallViewWriteTests : IDisposable
 
     void Loose(string mod, FormKey npc)
     {
-        foreach (var (_, rel) in FaceGenPath.Both(npc))
+        foreach (var (_, rel) in FaceGenFixturePath.Both(npc))
         {
             var p = Path.Combine(_mo2.ModsDir, mod, rel);
             Directory.CreateDirectory(Path.GetDirectoryName(p)!);
@@ -67,25 +65,16 @@ public sealed class CallViewWriteTests : IDisposable
 
     string Order() => _a.FileName + "\r\n" + _b.FileName + "\r\n";
     string Plugins() => "*" + _a.FileName + "\r\n*" + _b.FileName + "\r\n";
-    static string Modlist(bool aFace = true, bool bMod = true, bool aMod = true, bool vFace = true) =>
-        (vFace ? "+" : "-") + "VFace\r\n" + (aFace ? "+" : "-") + "AFace\r\n" + (bMod ? "+" : "-") + "BMod\r\n" + (aMod ? "+" : "-") + "AMod\r\n";
+    static string Modlist(bool aFace = true, bool vFace = true) =>
+        (vFace ? "+" : "-") + "VFace\r\n" + (aFace ? "+" : "-") + "AFace\r\n" + "+BMod\r\n+AMod\r\n";
 
     public void Dispose() { _svc?.Dispose(); _mo2.Delete(); }
-
-    int CarriedFaceFiles(string patch)
-    {
-        var dir = Path.Combine(_mo2.ModsDir, "houseCARL - " + patch);
-        return Directory.Exists(dir) ? Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
-            .Count(f => f.Contains("FaceGen", StringComparison.OrdinalIgnoreCase)) : -1;
-    }
 
     /// <summary>The change each case lands after the in-gate pin and before the post-write file reads.</summary>
     Action? Change(string kind) => kind switch
     {
         "none" => null,
         "loose-mod-off" => () => _mo2.Profile(Order(), Plugins(), Modlist(aFace: false)),
-        "donor-folder-off" => () => _mo2.Profile(Order(), Plugins(), Modlist(bMod: false)),
-        "source-folder-off" => () => _mo2.Profile(Order(), Plugins(), Modlist(aMod: false)),
         "voice-mod-off" => () => _mo2.Profile(Order(), Plugins(), Modlist(vFace: false)),
         _ => () => _mo2.SelectProfile("Other"),
     };
@@ -95,70 +84,6 @@ public sealed class CallViewWriteTests : IDisposable
         _svc = _mo2.Open();
         if (warm) _svc.AssetStatus(new[] { "meshes/x.nif" });   // a previous call built the file view
         return _svc;
-    }
-
-    string Merge(string kind, bool warm)
-    {
-        var svc = Open(warm);
-        var patch = "CvMerge";
-        svc.WriteArea.AfterCommitForGuard = Change(kind);
-        var answer = WriteTools.MergePlugins(svc, new[] { _a.FileName.String, _b.FileName.String }, patch);
-        svc.WriteArea.AfterCommitForGuard = null;
-        _out.WriteLine($"--- merge {kind} (warm={warm}) carried face files on disk: {CarriedFaceFiles(patch)}");
-        _out.WriteLine(answer);
-        Assert.Equal(4, CarriedFaceFiles(patch));
-        return answer;
-    }
-
-    // The merge answers in full off its in-gate pin whatever lands after it: the loose-only case would carry 2 files
-    // with no part 2 (cold) or no part 1 (warm), and the plugin-set and profile cases refuse after the commit with Q1 flipped.
-    [Theory]
-    [InlineData("none", false)]
-    [InlineData("none", true)]
-    [InlineData("loose-mod-off", false)]
-    [InlineData("loose-mod-off", true)]
-    [InlineData("donor-folder-off", false)]
-    [InlineData("donor-folder-off", true)]
-    [InlineData("switch", false)]
-    [InlineData("switch", true)]
-    public void AMergeCarriesTheControlsFilesWhateverMovesAfterItsPin(string kind, bool warm)
-    {
-        var answer = Merge(kind, warm);
-        Assert.Contains("facegen: copied 4 files for 2 NPCs", answer);
-        Assert.Contains("SEQ: regenerated", answer);
-        Assert.DoesNotContain("SEQ WARN", answer);
-        Assert.DoesNotContain("load order changed", answer);
-    }
-
-    string Compact(string kind, bool warm)
-    {
-        var svc = Open(warm);
-        var patch = "CvCompact";
-        svc.WriteArea.AfterCommitForGuard = Change(kind);
-        var answer = WriteTools.CompactPlugin(svc, _a.FileName.String, patch: patch);
-        svc.WriteArea.AfterCommitForGuard = null;
-        _out.WriteLine($"--- compact {kind} (warm={warm}) carried face files on disk: {CarriedFaceFiles(patch)}");
-        _out.WriteLine(answer);
-        Assert.Equal(2, CarriedFaceFiles(patch));
-        return answer;
-    }
-
-    [Theory]
-    [InlineData("none", false)]
-    [InlineData("none", true)]
-    [InlineData("loose-mod-off", false)]
-    [InlineData("loose-mod-off", true)]
-    [InlineData("source-folder-off", false)]
-    [InlineData("source-folder-off", true)]
-    [InlineData("switch", false)]
-    [InlineData("switch", true)]
-    public void ACompactCarriesTheControlsFilesWhateverMovesAfterItsPin(string kind, bool warm)
-    {
-        var answer = Compact(kind, warm);
-        Assert.Contains("facegen: copied 2 files for 1 NPC", answer);
-        Assert.Contains("SEQ: regenerated", answer);
-        Assert.DoesNotContain("SEQ WARN", answer);
-        Assert.DoesNotContain("load order changed", answer);
     }
 
     /// <summary>Run <paramref name="body"/> as one tool call, which must be served, and return what it produced.</summary>

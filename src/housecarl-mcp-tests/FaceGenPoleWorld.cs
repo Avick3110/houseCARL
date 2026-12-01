@@ -5,6 +5,7 @@ using Mutagen.Bethesda.Skyrim;
 using HousecarlCore;
 using HousecarlMcp;
 using Xunit;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
@@ -51,7 +52,7 @@ sealed class FaceGenPoleWorld : IDisposable
     {
         foreach (var slot in new[] { FaceGenSlot.Mesh, FaceGenSlot.Tint })
         {
-            var p = Path.Combine(ModDir(modFolder), FaceGenPath.For(npc, slot));
+            var p = Path.Combine(ModDir(modFolder), FaceGenFixturePath.For(npc, slot));
             Directory.CreateDirectory(Path.GetDirectoryName(p)!);
             File.WriteAllText(p, "x");
         }

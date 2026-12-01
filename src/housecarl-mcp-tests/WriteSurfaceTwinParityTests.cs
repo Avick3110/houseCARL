@@ -12,7 +12,7 @@ namespace HousecarlMcpTests;
 /// <summary>
 /// Renders every write outcome the old write-surface-guard twin arm rendered, on both transports, and records which
 /// shared sentences each lane emitted. Real outcomes off the service for the four write verbs; built outcomes handed to
-/// the real renderers for the report blocks, the in-place and dry-run lanes, write_seq's states, copy, merge and compact;
+/// the real renderers for the report blocks, the in-place and dry-run lanes, write_seq's states and copy;
 /// place_asset's refusals off a throwaway instance of their own.
 /// </summary>
 public sealed class TwinRenderSweep : IDisposable
@@ -143,7 +143,6 @@ public sealed class TwinRenderSweep : IDisposable
         // One-transport renders: their sentences only have to reach a render.
         foreach (var render in PlaceSourceRefusalRenders(fx.Root)) Observe(render, "{}");
         foreach (var render in CopyOutcomeRenders()) Observe(render, "{}");
-        foreach (var render in MergeCompactOutcomeRenders()) Observe(render, "{}");
     }
 
     void Observe(string text, string json)
@@ -246,25 +245,6 @@ public sealed class TwinRenderSweep : IDisposable
             Render(new PlaceRequest(rel, rel, "W2Offline")),
             Render(new PlaceRequest(rel, rel, "W2Broken")),
             Render(new PlaceRequest(rel, rel, "W2Hidden")),
-        };
-    }
-
-    /// <summary>One successful merge and one successful compact outcome, for the runtime-config reminder both carry.</summary>
-    static List<string> MergeCompactOutcomeRenders()
-    {
-        var merge = new WritePatchBuilder.MergeOutcome(
-            true, null, Path.Combine(Path.GetTempPath(), "MergeFolder", "Merged.esp"), "Merged.esp",
-            new[] { "DonorA.esp" }, new[] { "Skyrim.esm" }, 1, 1,
-            Array.Empty<RemapEngine.MergeDonorRemap>(), Array.Empty<RemapEngine.MergeConflict>(),
-            Array.Empty<string>(), Array.Empty<string>(), 3, 0, Array.Empty<string>(), 1024);
-        var compact = new WritePatchBuilder.CompactOutcome(
-            true, null, false, Path.Combine(Path.GetTempPath(), "CompactFolder", "Compacted.esp"), "Compacted.esp", false, true,
-            new[] { "Skyrim.esm" }, 1, 1, 1, 1024,
-            Array.Empty<string>(), Array.Empty<WritePatchBuilder.RepointReport>(), 3, 0, Array.Empty<string>());
-        return new List<string>
-        {
-            WriteTools.RenderMerge(merge), WriteTools.RenderCompact(compact),
-            WriteTools.RenderCompact(compact with { RecordsMoved = 0 }),
         };
     }
 

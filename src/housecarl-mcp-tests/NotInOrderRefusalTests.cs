@@ -108,17 +108,4 @@ public sealed class NotInOrderRefusalTests : IClassFixture<AbsenceCauseWorld>
         Assert.Contains("does not open disabled", e);
         Assert.Contains("readback=true", e);
     }
-
-    // probe: #271 refusal: merge_plugins explains an UNTICKED donor rather than a flat not-active
-    // probe: #271 refusal: and the merge refusal reads as whole words (no lost space at the splice)
-    [Fact]
-    public void AMergeWithAnUntickedDonorExplainsItInWholeWords()
-    {
-        var o = _w.Svc.MergePlugins(new[] { _w.UntickedName, _w.ReplacerName }, "HcW3MergeOut.esp");
-        Assert.False(o.Success);
-        Assert.Contains("UNTICKED", o.Error);
-        Assert.Contains("plugins.txt", o.Error);
-        Assert.Contains("records and conflict position from the ACTIVE order", o.Error);
-        Assert.DoesNotContain("conflictposition", o.Error);
-    }
 }

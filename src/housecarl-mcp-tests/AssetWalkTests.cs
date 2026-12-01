@@ -7,6 +7,7 @@ using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Assets;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
@@ -154,7 +155,7 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
     public void AFaceGenHeadWalksOnThroughItsLinks()
     {
         var d = Walk(records: new[] { "HcWalkHero" });
-        var head = FaceGenPath.For(_w.Keys["HcWalkHero"], FaceGenSlot.Mesh);
+        var head = FaceGenFixturePath.For(_w.Keys["HcWalkHero"], FaceGenSlot.Mesh);
         foreach (var (path, edge) in new[] { (AssetWalkWorld.FaceTex, "texture"), (AssetWalkWorld.FaceXml, "smp") })
         {
             var n = Node(d, path);
@@ -187,7 +188,7 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
         Assert.Equal(3, walk.RootElement.GetProperty("place_set").GetArrayLength());
     }
 
-    /// <summary>An NPC with a FaceGenHead race reaches its pair at FaceGenPath.For's paths, keyed; one whose race has no
+    /// <summary>An NPC with a FaceGenHead race reaches its pair at FaceGenFixturePath.For's paths, keyed; one whose race has no
     /// FaceGenHead reaches none.</summary>
     [Fact]
     public void FaceGenIsTheRaceGatedPairAndKeyed()
@@ -195,7 +196,7 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
         var d = Walk(records: new[] { "HcWalkHero" });
         foreach (var slot in new[] { FaceGenSlot.Mesh, FaceGenSlot.Tint })
         {
-            var n = Node(d, FaceGenPath.For(_w.Keys["HcWalkHero"], slot));
+            var n = Node(d, FaceGenFixturePath.For(_w.Keys["HcWalkHero"], slot));
             Assert.Equal("facegen", n.Edge);
             Assert.True(n.Keyed);
             Assert.Equal(WalkStanding.Present, n.Standing);
@@ -212,11 +213,11 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
         var d = Walk(records: new[] { "HcWalkTemplated" });
         var face = d.Nodes.Where(n => n.Edge == "facegen").Select(n => n.Path).ToList();
         // Pulled by the templated NPC itself, not reached later through its form links to the root.
-        var root = Node(d, FaceGenPath.For(_w.Keys["HcWalkHero"], FaceGenSlot.Mesh));
+        var root = Node(d, FaceGenFixturePath.For(_w.Keys["HcWalkHero"], FaceGenSlot.Mesh));
         Assert.Contains("HcWalkTemplated", root.PulledBy);
         Assert.Contains("template root " + _w.Id("HcWalkHero"), root.Note);
         foreach (var slot in new[] { FaceGenSlot.Mesh, FaceGenSlot.Tint })
-            Assert.DoesNotContain(FaceGenPath.For(_w.Keys["HcWalkTemplated"], slot), face, StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain(FaceGenFixturePath.For(_w.Keys["HcWalkTemplated"], slot), face, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>A leveled-list template reaches every member's root, each one of 2; a looping chain is a note naming it.</summary>
@@ -340,7 +341,7 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
             var d = Walk(records: new[] { npc });
             foreach (var member in new[] { "HcWalkHero", "HcWalkBeast2" })
             {
-                var n = Node(d, FaceGenPath.For(_w.Keys[member], FaceGenSlot.Mesh));
+                var n = Node(d, FaceGenFixturePath.For(_w.Keys[member], FaceGenSlot.Mesh));
                 Assert.Contains("one of 2", n.Note);
                 Assert.Contains(npc, n.PulledBy);
             }
@@ -433,7 +434,7 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
     {
         var d = Walk(records: new[] { "HcWalkBeast2" }, fromSource: new[] { AssetWalkWorld.OverridePlugin });
         foreach (var slot in new[] { FaceGenSlot.Mesh, FaceGenSlot.Tint })
-            Assert.Equal("facegen", Node(d, FaceGenPath.For(_w.Keys["HcWalkBeast2"], slot)).Edge);
+            Assert.Equal("facegen", Node(d, FaceGenFixturePath.For(_w.Keys["HcWalkBeast2"], slot)).Edge);
 
         var none = Walk(records: new[] { "HcWalkNoRace" });
         Assert.DoesNotContain(none.Nodes, n => n.Edge == "facegen");
@@ -481,7 +482,7 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
     {
         var text = AssetTools.AssetStatus(_w.Svc, formids: new[] { _w.Id("HcWalkHero") }, walk: Walks.On, source_provider: AssetWalkWorld.BaseMod);
         foreach (var slot in new[] { FaceGenSlot.Mesh, FaceGenSlot.Tint })
-            Assert.Contains(FaceGenPath.For(_w.Keys["HcWalkHero"], slot) + "\n  seed of the selection   [keyed]", text, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(FaceGenFixturePath.For(_w.Keys["HcWalkHero"], slot) + "\n  seed of the selection   [keyed]", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("keyed nodes keep their FormID-named path", text);
     }
 

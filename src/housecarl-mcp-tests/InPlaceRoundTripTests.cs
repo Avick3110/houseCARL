@@ -574,18 +574,6 @@ public sealed class InPlaceRoundTripTests
         Assert.DoesNotContain("serialize or commit", refusal);
     }
 
-    [Fact]
-    public void AFileThatDoesNotParseIsRefusedRatherThanPassed()
-    {
-        var path = Path.Combine(_w.NewDir(), PluginName);
-        File.WriteAllBytes(path, Encoding.ASCII.GetBytes("TES4 not a plugin"));
-        using var r = LoadOrderResolver.Build(new[] { _w.MasterPath });
-        var refusal = WritePatchBuilder.RoundTripRefusalAt(r.Capture(), path, SubrecordInventory.Remedy.CompactTarget);
-        Assert.NotNull(refusal);
-        Assert.Contains("round-trip check could not run", refusal);
-        Assert.Contains("does not parse", refusal);
-    }
-
     // A target whose own record links a plugin the order lacks still gets the lane's own sentence, not a serialize one.
     [Fact]
     public void ATargetLinkingAnInactivePluginStillGetsTheNotActiveSentence()
@@ -610,22 +598,21 @@ public sealed class InPlaceRoundTripTests
     }
 }
 
-/// <summary>The same check on the compact and copy lanes, each test on its own MO2 instance.</summary>
+/// <summary>The same check on the copy lane, on its own MO2 instance.</summary>
 [Trait("tier", "integration")]
-public sealed class CompactRoundTripTests
+public sealed class CopyRoundTripTests
 {
     sealed class World : IDisposable
     {
         public string Root { get; }
-        public string TargetPath { get; }
         public string ReferencerPath { get; }
         public const string TargetName = "HcRtCompactTarget.esp";
         public const string ReferencerName = "HcRtCompactRef.esp";
         public LoadOrderService Svc { get; }
 
-        public World(bool lossyTarget)
+        public World()
         {
-            Root = Path.Combine(Path.GetTempPath(), "hc-compact-roundtrip-" + Guid.NewGuid().ToString("N"));
+            Root = Path.Combine(Path.GetTempPath(), "hc-copy-roundtrip-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path.Combine(Root, "game", "Data"));
             var inst = Path.Combine(Root, "inst");
             var modsDir = Path.Combine(inst, "mods");
@@ -639,24 +626,22 @@ public sealed class CompactRoundTripTests
             target.Keywords.Add(keyword);
             target.Weapons.Add(new Weapon(weaponKey, SkyrimRelease.SkyrimSE)
                 { EditorID = "HcRtWeapon", Keywords = new() { keyword.ToLink() } });
-            if (lossyTarget) InPlaceRoundTripTests.AddArma(target);
             target.ModHeader.Stats.NextFormID = 0x902;
-            TargetPath = Path.Combine(modsDir, "TargetMod", TargetName);
-            target.BeginWrite.ToPath(TargetPath).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).NoNextFormIDProcessing().Write();
-            if (lossyTarget) InPlaceRoundTripTests.ToIssueOrder(TargetPath);
+            var targetPath = Path.Combine(modsDir, "TargetMod", TargetName);
+            target.BeginWrite.ToPath(targetPath).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).NoNextFormIDProcessing().Write();
 
-            using (var targetOverlay = SkyrimMod.CreateFromBinaryOverlay(TargetPath, SkyrimRelease.SkyrimSE))
+            using (var targetOverlay = SkyrimMod.CreateFromBinaryOverlay(targetPath, SkyrimRelease.SkyrimSE))
             {
                 var refKey = ModKey.FromFileName(ReferencerName);
                 var referencer = new SkyrimMod(refKey, SkyrimRelease.SkyrimSE);
                 var list = new FormList(new FormKey(refKey, 0x900), SkyrimRelease.SkyrimSE) { EditorID = "HcRtList" };
                 list.Items.Add(new FormLink<ISkyrimMajorRecordGetter>(weaponKey));
                 referencer.FormLists.Add(list);
-                if (!lossyTarget) InPlaceRoundTripTests.AddArma(referencer);
+                InPlaceRoundTripTests.AddArma(referencer);
                 ReferencerPath = Path.Combine(modsDir, "RefMod", ReferencerName);
                 referencer.BeginWrite.ToPath(ReferencerPath).WithLoadOrder(new[] { targetOverlay }).Write();
             }
-            if (!lossyTarget) InPlaceRoundTripTests.ToIssueOrder(ReferencerPath);
+            InPlaceRoundTripTests.ToIssueOrder(ReferencerPath);
 
             File.WriteAllText(Path.Combine(inst, "ModOrganizer.ini"),
                 "[General]\r\ngameName=Skyrim Special Edition\r\nselected_profile=@ByteArray(Default)\r\ngamePath=@ByteArray("
@@ -678,53 +663,17 @@ public sealed class CompactRoundTripTests
         }
     }
 
-    [Fact]
-    public void AnInPlaceCompactOfAPluginThatWouldLoseSubrecordsIsRefusedBeforeAnythingIsWritten()
-    {
-        using var w = new World(lossyTarget: true);
-        var target = File.ReadAllBytes(w.TargetPath);
-        var o = w.Svc.CompactPlugin(World.TargetName, esl: true, inPlace: true, repointExternals: true, acknowledge: true);
-        Assert.False(o.Success);
-        Assert.Contains("MOD2, MO2T, MOD4, MO4T", o.Error);
-        Assert.Contains(World.TargetName, o.Error);
-        Assert.Equal(target, File.ReadAllBytes(w.TargetPath));
-    }
-
-    // The check runs once, on the acknowledged call; the consent prompt comes first and costs no round trip.
-    [Fact]
-    public void TheUnacknowledgedCompactAsksForConsentWithoutRunningTheCheck()
-    {
-        using var w = new World(lossyTarget: true);
-        var o = w.Svc.CompactPlugin(World.TargetName, esl: true, inPlace: true, repointExternals: true, acknowledge: false);
-        Assert.True(o.NeedsAcknowledge, o.Error);
-        Assert.DoesNotContain("MOD2", o.Error);
-    }
-
     // copy into= re-serializes the whole existing patch, so it is checked like the other into= lanes.
     [Fact]
     public void ACopyIntoAPatchThatWouldLoseSubrecordsIsRefusedWithTheFileUntouched()
     {
-        using var w = new World(lossyTarget: false);
+        using var w = new World();
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(w.ReferencerPath)!, "meta.ini"),
             HousecarlOwnerMeta.Section + "\r\ngenerated=true\r\nplugin=" + World.ReferencerName + "\r\n");
         var referencer = File.ReadAllBytes(w.ReferencerPath);
         var r = CopyTools.Copy(w.Svc, "000900:" + World.TargetName, null, new[] { "Keywords" }, null, null,
             "HcRtClone", null, World.ReferencerName);
         Assert.Contains("MOD2, MO2T, MOD4, MO4T", r);
-        Assert.Equal(referencer, File.ReadAllBytes(w.ReferencerPath));
-    }
-
-    [Fact]
-    public void ARepointOfAReferencerThatWouldLoseSubrecordsIsRefusedBeforeTheCompactIsWritten()
-    {
-        using var w = new World(lossyTarget: false);
-        var target = File.ReadAllBytes(w.TargetPath);
-        var referencer = File.ReadAllBytes(w.ReferencerPath);
-        var o = w.Svc.CompactPlugin(World.TargetName, esl: true, inPlace: true, repointExternals: true, acknowledge: true);
-        Assert.False(o.Success);
-        Assert.Contains("MOD2, MO2T, MOD4, MO4T", o.Error);
-        Assert.Contains(World.ReferencerName, o.Error);
-        Assert.Equal(target, File.ReadAllBytes(w.TargetPath));
         Assert.Equal(referencer, File.ReadAllBytes(w.ReferencerPath));
     }
 }

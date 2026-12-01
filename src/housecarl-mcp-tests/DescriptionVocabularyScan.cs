@@ -938,8 +938,8 @@ static class DescriptionVocabularyScan
     /// wrote apart, because a phrase the merge invented would be a false RED on correct prose.
     /// <para><b>The Append half was added 2026-08-25</b>, amending settled decision 10 on measured ground. That
     /// decision's reason was "how everything here is written", and it had measurably missed a shipped surface:
-    /// <c>compact_plugin</c>'s in-place consent prompt is a run of <c>c.Append(…)</c> calls
-    /// (<c>LoadOrderService.cs:6316-6325</c>), so <c>c.Append("This is shown "); c.Append("once.")</c> put the
+    /// an in-place consent prompt was a run of <c>c.Append(…)</c> calls
+    /// (<c>LoadOrderService.cs:6316-6325</c> at the time), so <c>c.Append("This is shown "); c.Append("once.")</c> put the
     /// phrase in front of a modder with INV1 green and no fragment carrying it.</para>
     /// <para><b>The FLUENT form was added 2026-08-26</b>, and it was the majority shape: this file printed, and
     /// settled decision 10 said, that an unbroken run of <c>Append</c> calls on one receiver is one sentence,
@@ -1643,7 +1643,7 @@ static class DescriptionVocabularyScan
     /// different facts, and collapsing them is how the arm went green over a slot that did declare one.
     /// <para>It read <c>p.DefaultValue as string</c> until 2026-08-25, so every non-string default came back null
     /// and the census printed "whose slot declares none" about a slot that declares one.
-    /// <c>WriteTools.CompactPlugin(esl=)</c> is <c>bool esl = true</c> behind a description reading "When true
+    /// A tool slot then declared <c>bool esl = true</c> behind a description reading "When true
     /// (default)"; flipping it to <c>false</c> left the guard 54 passed, 0 failed. The cast was the whole defect
     /// for every default the renderer can spell — strings, bools, numbers, chars and named enum members, which is
     /// what the surface declares. It is not "all of them": <see cref="Render"/> still refuses a null, an enum
@@ -2125,7 +2125,7 @@ static class DescriptionVocabularyScan
                 && Carries(commentAppendSrc),
             new() { "the merge does not read an unbroken Append run as one sentence in one of its two written forms, or "
                   + "loses one because an earlier link took a value or the receiver is spelled with an indexer — so a "
-                  + "phrase split across two calls ships to a modder with INV1 green, which is what compact_plugin's prompt "
+                  + "phrase split across two calls ships to a modder with INV1 green, which is what an in-place consent prompt "
                   + "made possible and what the fluent chain, the commoner shape, went on doing — or it joins across an "
                   + "intervening statement, across two different builders, past a second argument, out of a run that a "
                   + "Line call already closed, into a different verb, off the head of a chain onto a DIFFERENT "

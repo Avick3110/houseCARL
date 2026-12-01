@@ -59,31 +59,6 @@ internal static class WriteSentences
     [MustState("no houseCARL backup or undo")]
     internal const string NoBackupOrUndo = "no houseCARL backup or undo";
 
-    // ---- the runtime-config reminder (merge + compact) -----------------------------------------------
-    // Each states only what THIS operation did, and never another runtime system's addressing grammar.
-
-    [MustState("Nothing here rewrites those files", "no longer describes those records", "stops loading at the swap")]
-    internal const string MergeRuntimeConfigs =
-        "Nothing here rewrites those files. After the swap a donor's records live under the merged plugin's name, so a " +
-        "line that names a donor — whether to address a record in it or to filter on it — no longer describes those " +
-        "records. Separately, a SkyPatcher config file whose NAME is a donor's filename (Plugin.esp.ini) is read only " +
-        "while that plugin is active, so it stops loading at the swap: every line in it, including the lines that never " +
-        "name a donor.\n";
-
-    [MustState("does not read", "nothing here rewrites them", "no longer reaches that record")]
-    internal const string CompactRuntimeConfigs =
-        "That pass reads plugins; it does not read runtime config files (SPID, KID, SkyPatcher, Open Animation " +
-        "Replacer), and nothing here rewrites them. The plugin name is unchanged, but a line in one of them that " +
-        "addresses a record by an object id this compaction moved no longer reaches that record once the compacted " +
-        "plugin is the one loading.\n";
-
-    /// <summary>A compaction whose map moved no id (#1205): it renumbers nothing, and repairs no earlier run.</summary>
-    [MustState("no object id moved", "does not repair")]
-    internal const string CompactMovedNothing =
-        "no object id moved: every originating record already sits at its compacted id, so this run changed no FormIDs. " +
-        "If an earlier compaction's referencer repoint failed, this run does not repair it: a link that run left on an " +
-        "old id is not detected here, and it may now resolve to a different record of this plugin.\n";
-
     /// <summary>What the in-place round-trip check proved before the write (#961), on every in-place render that ran it.</summary>
     [MustState("kept every subrecord at its length", "values not compared")]
     internal const string RoundTripChecked =
@@ -94,18 +69,6 @@ internal static class WriteSentences
 
     internal static string InPlaceModFolder(string modFolder) =>
         $"mod folder: {modFolder}  — already active in your load order; re-sort only if a winner changed\n";
-
-    /// <summary>The in-place header line for a plugin rewritten where it sits, from where it stood with MO2; only an active one is "already active".</summary>
-    internal static string InPlaceTargetFolder(string modFolder, string file, PluginStanding standing) => standing switch
-    {
-        PluginStanding.FolderUnlisted =>
-            $"mod folder: {modFolder}  — MO2 has not registered this folder yet: enable it in MO2 to use the plugin (MO2 registers a folder it has not seen at the highest priority)\n",
-        PluginStanding.FolderDisabled =>
-            $"mod folder: {modFolder}  — switched OFF in MO2: enable it to use the plugin\n",
-        PluginStanding.Unticked =>
-            $"mod folder: {modFolder}  — '{file}' is not active in your load order: tick it in MO2's right pane to use it (refresh MO2 first if the pane does not list it yet)\n",
-        _ => InPlaceModFolder(modFolder),
-    };
 
     /// <summary>A rider folder's "enable it in MO2 to use {what}" clause, from its modlist.txt standing; an enabled folder owes no enable.</summary>
     internal static string EnableToUse(ModFolderState state, string what) => ModListStanding.EnableFor(state) switch
@@ -122,13 +85,6 @@ internal static class WriteSentences
     /// <summary>The enable step a folder not known to be enabled still owes; conditional when its standing was not read.</summary>
     internal static string EnableFolder(StepNeed need, string folder) =>
         need == StepNeed.Maybe ? $"enable {folder} in MO2 if it is not enabled already" : $"enable {folder} in MO2";
-
-    internal static string UnscannablePlugin(RemapEngine.UnscannablePlugin p) => p.Cause switch
-    {
-        RemapEngine.UnscannableCause.Unopenable =>
-            $"{p.Plugin} — could not be OPENED, probably held open by another program; close xEdit, MO2 or Skyrim and run this again ({p.Reason})",
-        _ => $"could not fully read {p.Plugin}: {p.Reason}",
-    };
 
     internal static string NewOrExtendedArtifact(bool extended, string file, long bytes, string modFolder) =>
         (extended ? $"extended {file} (existing patch grown; {bytes} bytes)\n"

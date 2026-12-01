@@ -88,7 +88,6 @@ public sealed class TypedAnswerTests : IDisposable
         "remove" => RemoveTools.Remove(W.Svc, formids: new[] { W.SubjectFid }, in_place: target),
         "create" => CreateTools.Create(W.Svc, in_place: target, records: Je(
             """[{"record_type":"Faction","editorid":"TaNewFaction","ops":[{"field_path":"Name","value":"N"}]}]""")),
-        "compact" => WriteTools.CompactPlugin(W.Svc, source: target, in_place: true),
         _ => throw new ArgumentOutOfRangeException(nameof(site)),
     };
 
@@ -97,7 +96,6 @@ public sealed class TypedAnswerTests : IDisposable
     [InlineData("forward", "first-time confirmation")]
     [InlineData("remove", "first-time confirmation")]
     [InlineData("create", "first-time confirmation")]
-    [InlineData("compact", "CONFIRM in-place rewrite")]
     public void EachInPlaceSitesConsentPromptIsServed(string site, string prompt)
     {
         var (text, refused) = Answer(() => InPlace(site, W.ReplacerName));
@@ -110,7 +108,6 @@ public sealed class TypedAnswerTests : IDisposable
     [InlineData("forward")]
     [InlineData("remove")]
     [InlineData("create")]
-    [InlineData("compact")]
     public void EachInPlaceSitesFailureIsRefused(string site)
     {
         var (text, refused) = Answer(() => InPlace(site, "NotInTheOrder.esp"));

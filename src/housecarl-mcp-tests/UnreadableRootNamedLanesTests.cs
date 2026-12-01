@@ -5,6 +5,7 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using Xunit;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
@@ -147,23 +148,6 @@ public sealed class UnreadableRootNamedLanesTests : IDisposable
         Assert.Contains("is not on disk", text, StringComparison.Ordinal);
         Assert.Contains("the loose root that would not read: " + BlockedSweepWorld.BlockedMod, text,
                         StringComparison.Ordinal);
-    }
-
-    /// <summary>The write lane's carry notes, off a real compact over a blocked tree. Both passes read one build, so
-    /// the root is named once — under the facegen note, with the voice note's hedge above it.</summary>
-    [Fact]
-    public void TheCarryNotesNameTheRootTheyCouldNotRead()
-    {
-        using var w = new BlockedCarryWorld();
-        Assert.True(w.Blocked, BlockedSweepWorld.NotStaged);
-
-        var outcome = w.Svc.CompactPlugin(BlockedCarryWorld.PluginName);
-        var text = WriteTools.RenderCompact(outcome);
-
-        Assert.Contains("'no facegen' result may be incomplete", text, StringComparison.Ordinal);
-        Assert.Contains("'no voice' result may be incomplete", text, StringComparison.Ordinal);
-        // Both passes read one build, so the voice note repeats no root the facegen note above already named.
-        AssertEachRootNamedOnce(text);
     }
 
     /// <summary>The create lane's two coverage reports. The checks run over a mods tree with one denied folder, so the
@@ -461,11 +445,11 @@ sealed class BlockedSweepWorld : IDisposable
 
         // A readable mod provides each layer too, so no lane answers "nothing here" instead of scanning.
         Write(assetMod, @"Scripts\readable.pex", "not a real pex");
-        Write(assetMod, FaceGenPath.For(npc.FormKey, FaceGenSlot.Mesh), "mesh");
+        Write(assetMod, FaceGenFixturePath.For(npc.FormKey, FaceGenSlot.Mesh), "mesh");
 
         // The blocked mod's content is written FIRST: from the deny on, the folder cannot be touched.
         Write(_blockedDir, @"Scripts\blocked.pex", "x");
-        Write(_blockedDir, FaceGenPath.For(npc.FormKey, FaceGenSlot.Tint), "tint");
+        Write(_blockedDir, FaceGenFixturePath.For(npc.FormKey, FaceGenSlot.Tint), "tint");
 
         // From the deny on, anything that throws would leave the ACE behind and block the temp tree's own cleanup.
         try
@@ -499,70 +483,6 @@ sealed class BlockedSweepWorld : IDisposable
         File.WriteAllText(Path.Combine(profile, "Skyrim.ini"), "[Archive]\r\nsResourceArchiveList=\r\n");
 
         return LoadOrderService.WithInstance(instance, 0, new UserConfigStore(Path.Combine(Root, "houseCARL.user.json")));
-    }
-
-    public void Dispose()
-    {
-        Svc.Dispose();
-        DenyAce.Undeny(_blockedDir);
-        try { Directory.Delete(Root, true); } catch { /* temp cleanup best-effort */ }
-    }
-}
-
-/// <summary>The compact lane's world: one ESP with an NPC to renumber, so the facegen and voice carry passes both run
-/// and both hedge, plus one denied mod folder for them to name.</summary>
-sealed class BlockedCarryWorld : IDisposable
-{
-    public const string BlockedMod = "RootBlockedCarryMod";
-    public const string PluginName = "HcRootCarry.esp";
-
-    public string Root { get; }
-    public LoadOrderService Svc { get; }
-    public bool Blocked { get; }
-
-    readonly string _blockedDir;
-
-    public BlockedCarryWorld()
-    {
-        Root = Path.Combine(Path.GetTempPath(), "hc-rootcarry-" + Guid.NewGuid().ToString("N"));
-        var instance = Path.Combine(Root, "instance");
-        var profile = Path.Combine(instance, "profiles", "Default");
-        var mods = Path.Combine(instance, "mods");
-        var faceMod = Path.Combine(mods, "CarryFaceMod");
-        _blockedDir = Path.Combine(mods, BlockedMod);
-        foreach (var d in new[] { profile, Path.Combine(Root, "game", "Data"), faceMod })
-            Directory.CreateDirectory(d);
-
-        // An id above the ESL ceiling, so the compact really renumbers it and the carry passes have work to consider.
-        var key = ModKey.FromFileName(PluginName);
-        var mod = new SkyrimMod(key, SkyrimRelease.SkyrimSE);
-        mod.Npcs.Add(new Npc(new FormKey(key, 0xA10), SkyrimRelease.SkyrimSE) { EditorID = "HcRootCarryNpc" });
-        mod.BeginWrite.ToPath(Path.Combine(faceMod, PluginName))
-           .WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
-
-        var blockedFile = Path.Combine(_blockedDir, "Scripts", "blocked.pex");
-        Directory.CreateDirectory(Path.GetDirectoryName(blockedFile)!);
-        File.WriteAllText(blockedFile, "x");
-
-        try
-        {
-            Blocked = DenyAce.TryDeny(_blockedDir);
-            File.WriteAllText(Path.Combine(instance, "ModOrganizer.ini"),
-                "[General]\r\ngameName=Skyrim Special Edition\r\nselected_profile=@ByteArray(Default)\r\ngamePath=@ByteArray("
-                + Path.Combine(Root, "game").Replace(@"\", @"\\") + ")\r\n");
-            File.WriteAllText(Path.Combine(profile, "loadorder.txt"), "# header\r\n" + PluginName + "\r\n");
-            File.WriteAllText(Path.Combine(profile, "plugins.txt"), "*" + PluginName + "\r\n");
-            File.WriteAllText(Path.Combine(profile, "modlist.txt"),
-                "# header\r\n+" + BlockedMod + "\r\n+CarryFaceMod\r\n");
-            File.WriteAllText(Path.Combine(profile, "Skyrim.ini"), "[Archive]\r\nsResourceArchiveList=\r\n");
-            Svc = LoadOrderService.WithInstance(instance, 0, new UserConfigStore(Path.Combine(Root, "houseCARL.user.json")));
-            Svc.Stats();
-        }
-        catch
-        {
-            DenyAce.Undeny(_blockedDir);
-            throw;
-        }
     }
 
     public void Dispose()

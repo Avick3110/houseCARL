@@ -11,7 +11,6 @@ public static class ToolNames
     public const string BsaList = "housecarl_bsa_list";
     public const string BsaRepack = "housecarl_bsa_repack";
     public const string Check = "housecarl_check";
-    public const string CompactPlugin = "housecarl_compact_plugin";
     public const string CompileScript = "housecarl_compile_script";
     public const string Copy = "housecarl_copy";
     public const string Create = "housecarl_create";
@@ -21,7 +20,6 @@ public static class ToolNames
     public const string Forward = "housecarl_forward";
     public const string Layer = "housecarl_layer";
     public const string LoadOrderStatus = "housecarl_load_order_status";
-    public const string MergePlugins = "housecarl_merge_plugins";
     public const string NexusCheckUpdates = "housecarl_nexus_check_updates";
     public const string NexusGraphql = "housecarl_nexus_graphql";
     public const string NexusIdentify = "housecarl_nexus_identify";

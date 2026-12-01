@@ -57,7 +57,6 @@ public sealed class ExcludedPluginTouchTests : IDisposable
         plainCell.Temporary.Add(refC);
         sub.Cells.Add(cell); sub.Cells.Add(plainCell); block.SubBlocks.Add(sub); master.Cells.Records.Add(block);
         _cell = cell.FormKey; _badRef = refA.FormKey; _cleanRef = refB.FormKey; _plainCell = plainCell.FormKey;
-        master.Keywords.Add(new Keyword(new FormKey(master.ModKey, 0x1A00), SkyrimRelease.SkyrimSE) { EditorID = "HcExMasterFarKeyword" });   // so a compaction of the master renumbers
 
         var bad = new SkyrimMod(ModKey.FromNameAndExtension(BadName), SkyrimRelease.SkyrimSE);
         ((IWeapon)WriteEngine.GenericGetOrAddAsOverride(bad, weapon)).BasicStats = new WeaponBasicStats { Damage = 99, Weight = 1 };
@@ -75,7 +74,6 @@ public sealed class ExcludedPluginTouchTests : IDisposable
         var cw = clean.Weapons.AddNew(); cw.EditorID = "HcExCleanWeapon";
         _cleanWeapon = cw.FormKey;
         cw.Keywords = new Noggog.ExtendedList<IFormLinkGetter<IKeywordGetter>> { badKw.ToLink() };
-        clean.Keywords.Add(new Keyword(new FormKey(clean.ModKey, 0x1A00), SkyrimRelease.SkyrimSE) { EditorID = "HcExFarKeyword" });   // past the light range, so a compaction renumbers
 
         var late = new SkyrimMod(ModKey.FromNameAndExtension(LateName), SkyrimRelease.SkyrimSE);
         ((IWeapon)WriteEngine.GenericGetOrAddAsOverride(late, weapon2)).BasicStats = new WeaponBasicStats { Damage = 50, Weight = 1 };
@@ -165,8 +163,7 @@ public sealed class ExcludedPluginTouchTests : IDisposable
         var status = Status(BadName);
         Assert.Contains("EXCLUDED this session", status);
         Assert.Contains("a record it overrides after that record's winner is read without its version, marked on summary, fields, tree, delta, dense and to_file reads, " +
-                        "default-lane apply and forward on either lane refuse to write it, CopyFrom refuses it as a source, " +
-                        "and an in-place compaction or merge of a plugin it masters is refused", status);
+                        "default-lane apply and forward on either lane refuse to write it, and CopyFrom refuses it as a source", status);
         Assert.Contains("houseCARL does NOT read this plugin, so any record it overrides is answered without its version.", status);
         Assert.DoesNotContain("every other plugin is unaffected", status);
 
@@ -326,50 +323,6 @@ public sealed class ExcludedPluginTouchTests : IDisposable
 
         var inPlace = ForwardTools.Forward(_svc, formids: new[] { Fid(_overridden) }, source: "HcExMaster.esm", in_place: CleanName, acknowledge: true, dry_run: true);
         Assert.Contains("also touched by " + BadName + ", excluded this session as unreadable", inPlace);
-    }
-
-    [Fact]
-    public void AnInPlaceCompactionOfAPluginTheExcludedPluginMastersNamesItAsUnreadAndRefuses()
-    {
-        var r = WriteTools.CompactPlugin(_svc, source: "HcExMaster.esm", esl: true, in_place: true, acknowledge: true);
-        Assert.Contains("could not fully read " + BadName, r);
-        Assert.Contains("refused — this is an IN-PLACE rewrite", r);
-    }
-
-    [Fact]
-    public void AnInPlaceCompactionOfAPluginTheExcludedPluginDoesNotMasterIsNotBlockedByIt()
-    {
-        var r = WriteTools.CompactPlugin(_svc, source: CleanName, esl: true, in_place: true, acknowledge: true);
-        Assert.DoesNotContain("could not fully read", r);
-        Assert.DoesNotContain("refused", r);
-        Assert.Contains("compacted " + CleanName + " IN PLACE", r);
-    }
-
-    [Fact]
-    public void TheReferencerPassNamesAnExcludedPluginThatMastersTheSetAsUnreadWithoutCountingRecords()
-    {
-        var mods = Path.Combine(_root, "inst", "mods");
-        using var resolver = LoadOrderResolver.Build(new[]
-        {
-            Path.Combine(mods, "MasterMod", "HcExMaster.esm"), Path.Combine(mods, "BadMod", BadName), Path.Combine(mods, "CleanMod", CleanName),
-        });
-        var id = RemapEngine.IdentifyExternalReferencers(resolver, new HashSet<FormKey> { _overridden },
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "HcExMaster.esm" }, readDeclaredMasters: true);
-        Assert.Contains(id.UnscannablePlugins!, p => p.Plugin == BadName);
-        Assert.Equal(0, id.UnscannableRecords);   // the plugin is named, not counted as records
-    }
-
-    [Fact]
-    public void AnExcludedPluginWhoseHeaderNoLongerReadsIsNamedAsUnread()
-    {
-        bool thrown = false;
-        MidCallChange.BeforeCheck.Value = name => { if (!thrown && name == BadName) { thrown = true; throw new InvalidDataException("master table unreadable"); } };
-        string r;
-        try { r = WriteTools.CompactPlugin(_svc, source: CleanName, esl: true, in_place: true, acknowledge: true); }
-        finally { MidCallChange.BeforeCheck.Value = null; }
-        Assert.True(thrown);
-        Assert.Contains("could not fully read " + BadName, r);
-        Assert.DoesNotContain("record(s) couldn't be scanned", r);
     }
 
     string Excluded => $"FormID {Fid(_badOwn)} is not resolvable: its plugin '{BadName}' was excluded from this session";

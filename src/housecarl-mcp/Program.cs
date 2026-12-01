@@ -133,7 +133,7 @@ static void AddMcp(IServiceCollection services, int? maxSchemaDepth)
             "conditions, new plugins/records/scripts, removals, forward or revert to vanilla, dialogue + validation. " +
             "FIX: dangling refs, missing masters, SKSE DLLs/configs, which file wins, placing a winner, NIF " +
             "internals, dark faces. " +
-            "Also: ESL compact, merge, NPC appearance copy, Papyrus (de)compile, BSAs. " +
+            "Also: ESL flag, NPC appearance copy, Papyrus (de)compile, BSAs. " +
             "NEXUS, keyless, no browser: search, files, requirements, changelogs, MD5 identify, update " +
             "checks (start with " + ToolNames.UpdateStatus + ", offline).";
     });

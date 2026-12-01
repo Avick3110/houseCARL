@@ -6,6 +6,7 @@ using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NiflySharp;
 using NiflySharp.Blocks;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
@@ -283,9 +284,9 @@ public sealed class AssetWalkWorld : IDisposable
         Write(donor, Voice("HcWalkLineCond", VoiceFile.Fuz)[..^4] + ".xwm", new byte[] { 1 });
         foreach (var npc in new[] { "HcWalkHero", "HcWalkBeast2", "HcWalkTraitsAlone" })
             foreach (var slot in new[] { FaceGenSlot.Mesh, FaceGenSlot.Tint })
-                Write(baseMod, FaceGenPath.For(Keys[npc], slot), new byte[] { 1 });
+                Write(baseMod, FaceGenFixturePath.For(Keys[npc], slot), new byte[] { 1 });
         // The hero's head mesh is a real one: its slot and its root SMP string walk on, both absent.
-        Write(baseMod, FaceGenPath.For(Keys["HcWalkHero"], FaceGenSlot.Mesh), Mesh(new[] { FaceTex }, FaceXml));
+        Write(baseMod, FaceGenFixturePath.For(Keys["HcWalkHero"], FaceGenSlot.Mesh), Mesh(new[] { FaceTex }, FaceXml));
         Write(cape, CapeNif, Mesh(new[] { @"data\textures\hcwalk\cape.dds" }, CapeXml));
         Write(cape, CapeXml, new byte[] { 1 });
         Write(cape, @"textures\hcwalk\cape.dds", new byte[] { 1 });

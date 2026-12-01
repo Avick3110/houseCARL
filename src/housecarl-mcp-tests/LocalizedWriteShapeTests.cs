@@ -4,9 +4,8 @@ using F = HousecarlMcpTests.LocalizedWriteGuardFixture;
 
 namespace HousecarlMcpTests;
 
-/// <summary>Which shape the classifier puts a localized plugin in, for each arrangement of its .STRINGS tables, and
-/// the two predicates read off a shape. Moved from the <c>localized-write-guard</c> probe (shape classification and
-/// its ConfirmedLocalized walk).</summary>
+/// <summary>Which shape the classifier puts a localized plugin in, for each arrangement of its .STRINGS tables.
+/// Moved from the <c>localized-write-guard</c> probe (shape classification).</summary>
 [Trait("tier", "integration")]
 public sealed class LocalizedWriteShapeTests
 {
@@ -121,29 +120,5 @@ public sealed class LocalizedWriteShapeTests
         var a = LocalizedStrings.Assess(f.Plugin, f.DataDir);
         Assert.Equal(LocalizedShape.BsaEmbedded, a.Shape);
         Assert.True(a.BsaInGameData);
-    }
-
-    // Probe: "houseCARL read the flag and it is set" is narrower than "refuse this" — ConfirmedLocalized per shape.
-    [Theory]
-    [InlineData(LocalizedShape.NotLocalized, false)]
-    [InlineData(LocalizedShape.Unreadable, false)]
-    [InlineData(LocalizedShape.LooseComplete, true)]
-    [InlineData(LocalizedShape.LoosePartial, true)]
-    [InlineData(LocalizedShape.LooseWithGameDataDuplicate, true)]
-    [InlineData(LocalizedShape.BsaEmbedded, true)]
-    [InlineData(LocalizedShape.GameDataOnly, true)]
-    [InlineData(LocalizedShape.StringsFolderUnreadable, true)]
-    [InlineData(LocalizedShape.ModFolderUnreadable, true)]
-    [InlineData(LocalizedShape.Nowhere, true)]
-    public void ConfirmedLocalizedIsTrueOnlyWhereTheFlagWasReadSet(LocalizedShape shape, bool confirmed)
-        => Assert.Equal(confirmed, LocalizedStrings.ConfirmedLocalized(shape));
-
-    // Probe: …and they disagree on exactly the shape this exists for (Unreadable).
-    [Fact]
-    public void ConfirmedLocalizedAndTheRefusalDisagreeOnlyOnUnreadable()
-    {
-        var disagree = Enum.GetValues<LocalizedShape>()
-                           .Where(s => (s != LocalizedShape.NotLocalized) != LocalizedStrings.ConfirmedLocalized(s));
-        Assert.Equal(new[] { LocalizedShape.Unreadable }, disagree);
     }
 }

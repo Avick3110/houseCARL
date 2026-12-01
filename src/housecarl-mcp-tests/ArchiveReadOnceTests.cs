@@ -160,27 +160,6 @@ public sealed class ArchiveReadOnceTests : IDisposable
         Assert.Equal(BsaBuilder.Bytes("bare", 32), assets.Capture().ReadEntry(bsa, "a.nif"));
     }
 
-    [Fact]
-    public void AVoiceCarryReadsOneArchiveOnceForEveryLine()
-    {
-        var lines = new[] { 0x801u, 0x802u, 0x803u };
-        var voice = lines.Select(id => $@"sound\voice\hcrosrc.esp\malenord\hcro_{id:X8}_1.fuz").ToArray();
-        var bsa = Path.Combine(_p.Root, "Voice.bsa");
-        File.WriteAllBytes(bsa, BsaBuilder.Build(105, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames, new[]
-            { (Path.GetDirectoryName(voice[0])!, voice.Select(v => (Path.GetFileName(v), BsaBuilder.Bytes(v, 24))).ToArray()) }));
-        using var assets = AssetResolver.Build("", "", _p.Data, Array.Empty<string>(),
-            new[] { new ActiveArchive(bsa, "HcroSrc.esp", 0) });
-        var map = lines.ToDictionary(id => new FormKey(ModKey.FromFileName("HcroSrc.esp"), id),
-                                     id => new FormKey(ModKey.FromFileName("HcroOut.esp"), id + 0x100));
-        var view = assets.Capture();
-
-        var outcome = AssetRenameService.CarryVoice(Path.Combine(_p.Root, "HcroOut.esp"), map, view,
-                                                    Path.Combine(_p.Root, "out"), sourcePlugin: "HcroSrc.esp");
-
-        Assert.Equal(3, outcome.FilesCarried);
-        Assert.Equal(1, view.ArchiveTablesRead);
-    }
-
     /// <summary>An archive holding two folder records equal ignoring case reads every entry of both, as main did: bytes
     /// through the view, the off-order probe, the walk's script read and the scripts sweep, one table for the view.</summary>
     [Fact]
@@ -237,59 +216,6 @@ public sealed class ArchiveReadOnceTests : IDisposable
         Assert.Equal(BsaBuilder.Bytes(X, 32), view.ReadEntry(bsa, X));
         Assert.Equal(BsaBuilder.Bytes(Y, 32), view.ReadEntry(bsa, Y));
         Assert.Equal(1, view.ArchiveTablesRead);
-    }
-
-    /// <summary>A plugin with FaceGen and voice packed in its one archive, and its instance.</summary>
-    static CompactCarryInstance PackedCarry(string stem)
-    {
-        var inst = new CompactCarryInstance(stem, m =>
-        {
-            m.Npcs.Add(new Npc(new FormKey(m.ModKey, 0xA10), SkyrimRelease.SkyrimSE) { EditorID = "HcroNpc" });
-            var topic = new DialogTopic(new FormKey(m.ModKey, 0x810), SkyrimRelease.SkyrimSE) { EditorID = "HcroTopic" };
-            topic.Responses.Add(new DialogResponses(new FormKey(m.ModKey, 0x811), SkyrimRelease.SkyrimSE));
-            m.DialogTopics.Add(topic);
-        });
-        var npc = new FormKey(inst.Key, 0xA10);
-        string[] paths = [FaceGenPath.For(npc, FaceGenSlot.Mesh), FaceGenPath.For(npc, FaceGenSlot.Tint),
-                          VoicePath.For(new FormKey(inst.Key, 0x811), "FemaleEventoned", "", "HcroTopic", 1, VoiceFile.Fuz)];
-        File.WriteAllBytes(Path.Combine(inst.ModDir, stem + ".bsa"), BsaBuilder.Build(105, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames,
-            paths.Select(p => (Path.GetDirectoryName(p)!, new[] { (Path.GetFileName(p), BsaBuilder.Bytes(p, 24)) })).ToArray()));
-        inst.Service.Stats();
-        return inst;
-    }
-
-    /// <summary>A merge carrying FaceGen and voice packed in its donor's one archive reads it once: both carries read
-    /// through the lane's one view.</summary>
-    [Fact]
-    public void AMergeCarriesFaceGenAndVoiceOutOfOneArchiveOnce()
-    {
-        using var inst = PackedCarry("HcroMgd");
-        var assets = ((ILoadOrderHost)inst.Service).Assets;
-        var before = assets.ArchiveTableReadCount;
-
-        var o = inst.Service.MergePlugins(new[] { inst.PluginName }, "HcroMgdOut.esp");
-
-        Assert.True(o.Success, o.Error);
-        Assert.Equal(2, o.AssetRename?.FacegenFilesCarried);
-        Assert.Equal(1, o.VoiceRename?.FilesCarried);
-        Assert.Equal(1, ((ILoadOrderHost)inst.Service).Assets.ArchiveTableReadCount - before);
-    }
-
-    /// <summary>A compaction carrying FaceGen and voice packed in the plugin's one archive reads it once: both carries
-    /// read through the lane's one view.</summary>
-    [Fact]
-    public void ACompactionCarriesFaceGenAndVoiceOutOfOneArchiveOnce()
-    {
-        using var inst = PackedCarry("HcroCmp");
-        var assets = ((ILoadOrderHost)inst.Service).Assets;
-        var before = assets.ArchiveTableReadCount;
-
-        var o = inst.Compact();
-
-        Assert.True(o.Success, o.Error);
-        Assert.Equal(2, o.AssetRename?.FacegenFilesCarried);
-        Assert.Equal(1, o.VoiceRename?.FilesCarried);
-        Assert.Equal(1, ((ILoadOrderHost)inst.Service).Assets.ArchiveTableReadCount - before);
     }
 
     /// <summary>An archive that will not open is tried once for the view and answers every read with the same sentence.</summary>

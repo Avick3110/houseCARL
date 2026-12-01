@@ -26,7 +26,7 @@ public sealed class OwnerRankWriteTests : IDisposable
     readonly string _root = Path.Combine(Path.GetTempPath(), "hc-owner-rank-write-" + Guid.NewGuid().ToString("N"));
     readonly string _extraPath, _basePath, _injPath, _overPath;
     readonly FormKey _minusOne, _minusTwo, _rankThree, _ownFaction, _npcOwned, _injectedOwned, _npcInventory, _leveled;
-    readonly FormKey _faction, _npc, _global, _ownFactionDef, _extraUser;
+    readonly FormKey _faction, _npc, _global, _ownFactionDef;
 
     public OwnerRankWriteTests()
     {
@@ -89,7 +89,6 @@ public sealed class OwnerRankWriteTests : IDisposable
         var user = new Container(o) { EditorID = "HcOrExtraUser" };
         user.Items = new() { Entry(At(_faction, 5), misc) };
         o.Containers.Add(user);
-        _extraUser = user.FormKey;
         _overPath = Path.Combine(_root, OverName);
         using (var extraOv = SkyrimMod.CreateFromBinaryOverlay(_extraPath, SkyrimRelease.SkyrimSE))
         using (var baseOv = SkyrimMod.CreateFromBinaryOverlay(_basePath, SkyrimRelease.SkyrimSE))
@@ -385,79 +384,5 @@ public sealed class OwnerRankWriteTests : IDisposable
         var chest = bad.Containers.Single(c => c.FormKey == _minusOne);
         var fault = Assert.IsAssignableFrom<Exception>(Record.Exception(() => chest.DeepCopy()));
         Assert.Equal(fault.Message, FetchFault(bad, chest.FormKey));
-    }
-
-    [Fact]
-    public void AMergeOfADonorWithCrossPluginFactionOwnersKeepsTheirRanks()
-    {
-        var outKey = ModKey.FromNameAndExtension("HcOrMerged.esp");
-        var outPath = Path.Combine(_root, outKey.FileName.String);
-        var dict = new Dictionary<FormKey, FormKey> { [_ownFactionDef] = new(outKey, 0x800), [_extraUser] = new(outKey, 0x801) };
-        var paths = new Dictionary<string, string> { [ExtraName] = _extraPath, [BaseName] = _basePath };
-        using (var r = LoadOrderResolver.Build(Order))
-        {
-            var m = WritePatchBuilder.MergeBuild(new[] { (OverName, _overPath, ModKey.FromNameAndExtension(OverName)) }, outKey, dict,
-                new[] { ExtraName, BaseName }, n => paths.GetValueOrDefault(n), outPath, dataDir: null, OwnerRanks.FactionIn(r.Capture()));
-            Assert.True(m.Success, m.Error);
-        }
-        var (owners, masters) = ReadBack(outPath);
-        AssertCrossPluginRanks(owners);
-        Assert.Equal(new[] { ExtraName, BaseName }, masters);
-    }
-
-    [Fact]
-    public void AMergeWhoseSecondDonorOwnsViaTheFirstDonorsFactionKeepsTheRankAndMovesTheOwner()
-    {
-        var d1 = new SkyrimMod(ModKey.FromNameAndExtension("HcOrDonorA.esp"), SkyrimRelease.SkyrimSE);
-        var faction = d1.Factions.AddNew("HcOrDonorFaction").FormKey;
-        var d1Path = Path.Combine(_root, d1.ModKey.FileName.String);
-        d1.BeginWrite.ToPath(d1Path).WithNoLoadOrder().Write();
-        var d2 = new SkyrimMod(ModKey.FromNameAndExtension("HcOrDonorB.esp"), SkyrimRelease.SkyrimSE);
-        var chest = new Container(d2) { EditorID = "HcOrDonorChest" };
-        chest.Items = new() { new ContainerEntry
-        {
-            Item = new ContainerItem { Count = 1, Item = new FormLink<IItemGetter>(FormKey.Null) },
-            Data = new ExtraData { ItemCondition = 1f, Owner = new FactionOwner { Faction = new FormLink<IFactionGetter>(faction), RequiredRank = -1 } },
-        } };
-        d2.Containers.Add(chest);
-        var d2Path = Path.Combine(_root, d2.ModKey.FileName.String);
-        using (var d1Ov = SkyrimMod.CreateFromBinaryOverlay(d1Path, SkyrimRelease.SkyrimSE))
-            d2.BeginWrite.ToPath(d2Path).WithLoadOrder(new ISkyrimModGetter[] { d1Ov }).Write();
-
-        var outKey = ModKey.FromNameAndExtension("HcOrDonorMerged.esp");
-        var outPath = Path.Combine(_root, outKey.FileName.String);
-        var dict = new Dictionary<FormKey, FormKey> { [faction] = new(outKey, 0x800), [chest.FormKey] = new(outKey, 0x801) };
-        using (var r = LoadOrderResolver.Build(new[] { d1Path, d2Path }))
-        {
-            var m = WritePatchBuilder.MergeBuild(new[] { (d1.ModKey.FileName.String, d1Path, d1.ModKey), (d2.ModKey.FileName.String, d2Path, d2.ModKey) },
-                outKey, dict, Array.Empty<string>(), _ => null, outPath, dataDir: null, OwnerRanks.FactionIn(r.Capture()));
-            Assert.True(m.Success, m.Error);
-        }
-        using var plain = SkyrimMod.CreateFromBinaryOverlay(outPath, SkyrimRelease.SkyrimSE);
-        using var typed = SkyrimMod.CreateFromBinaryOverlay(outPath, SkyrimRelease.SkyrimSE, new() { LinkCache = plain.ToImmutableLinkCache() });
-        var owner = Assert.IsAssignableFrom<IFactionOwnerGetter>(typed.Containers.Single().Items![0].Data!.Owner);
-        Assert.Equal(-1, owner.RequiredRank);
-        Assert.Equal(new FormKey(outKey, 0x800), owner.Faction.FormKey);
-        Assert.Empty(typed.ModHeader.MasterReferences);
-    }
-
-    [Fact]
-    public void ACompactIntoANewFolderRepointsAReferencerAndKeepsItsRanks()
-    {
-        var newBase = Path.Combine(_root, "compacted", BaseName);
-        Directory.CreateDirectory(Path.GetDirectoryName(newBase)!);
-        var dict = new Dictionary<FormKey, FormKey> { [_faction] = new(_faction.ModKey, 0x900) };
-        using (var r = LoadOrderResolver.Build(Order))
-        {
-            var c = WritePatchBuilder.CompactBuild(_basePath, _faction.ModKey, dict, _ => null, newBase, esl: false, floor: 0x900,
-                dataDir: null, OwnerRanks.FactionIn(r.Capture()));
-            Assert.True(c.Success, c.Error);
-            var rep = RemapEngine.RepointInPlace(r, OverName, dict);   // the view still resolves the base to its original file
-            Assert.True(rep.Success, rep.Error);
-        }
-        var (owners, masters) = ReadBack(_overPath, newBase);
-        AssertCrossPluginRanks(owners);
-        Assert.Equal(new FormKey(_faction.ModKey, 0x900), Assert.IsAssignableFrom<IFactionOwnerGetter>(owners[_minusOne]).Faction.FormKey);
-        Assert.Equal(new[] { ExtraName, BaseName }, masters);
     }
 }

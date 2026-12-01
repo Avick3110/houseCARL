@@ -13,10 +13,8 @@ using Xunit;
 namespace HousecarlMcpTests;
 
 /// <summary>
-/// PR #1254's report: a merge or rename of a UTF-8 plugin took the encoding recorded under the OUTPUT's never-read name,
-/// so under English a Japanese donor was refused and an accented one silently went Windows-1252, and under Japanese a
-/// Japanese-only donor went Shift-JIS. The same name-for-provenance stand-in reached a copy clone and a patch over a UTF-8
-/// override. A new file now goes UTF-8 when a copy decoded UTF-8 text into it; a file rewritten in place keeps its own.
+/// PR #1254's report: a new file took the encoding recorded under the OUTPUT's never-read name, and the same
+/// name-for-provenance stand-in reached a copy clone and a patch over a UTF-8 override. A new file now goes UTF-8 when a copy decoded UTF-8 text into it; a file rewritten in place keeps its own.
 /// </summary>
 [Trait("tier", "integration")]
 [Collection(MyGamesIsolation.Serial)]
@@ -26,7 +24,7 @@ public sealed class NewFileTextEncodingTests : IDisposable
     const string LatinName = "Épée d'acier";
     const string OverName = "Hache élevée";
 
-    const string Legacy = "HcMuLegacy.esp", Jp = "HcMuJp.esp", Accent = "HcMuAccent.esp", JpOnly = "HcMuJpOnly.esp",
+    const string Legacy = "HcMuLegacy.esp", Accent = "HcMuAccent.esp",
                  Over = "HcMuOver.esp", Back = "HcMuBack.esp", Owned = "HcMuOwned.esp", Ascii = "HcMuAscii.esp",
                  CellPlugin = "HcMuCell.esp", Localized = "HcMuLoc.esp", LocFr = "HcMuLocFr.esp", Loc1252 = "HcMuLoc1252.esp";
     const string FrenchName = "Épée de fer";
@@ -38,7 +36,7 @@ public sealed class NewFileTextEncodingTests : IDisposable
 
     readonly string _root = Path.Combine(Path.GetTempPath(), "hc-newfile-text-" + Guid.NewGuid().ToString("N"));
     readonly List<LoadOrderService> _services = new();
-    FormKey _legacyWeap, _legacyPlain, _jpWeap, _accentWeap, _jpOnlyWeap, _ownedDrop, _asciiWeap, _cell, _locWeap, _locFrWeap;
+    FormKey _legacyWeap, _legacyPlain, _accentWeap, _ownedDrop, _asciiWeap, _cell, _locWeap, _locFrWeap;
 
     public void Dispose()
     {
@@ -82,21 +80,12 @@ public sealed class NewFileTextEncodingTests : IDisposable
         _legacyPlain = AddWeapon(legacy, "HcMuLegacyPlain", "Iron Axe").FormKey;
         Write(legacy, Path.Combine(ModDir("LegacyMod"), Legacy), Cp1252Bundle);
 
-        var jp = NewMod(Jp);
-        _jpWeap = AddWeapon(jp, "HcMuJpWeap", JapaneseName).FormKey;
-        AddWeapon(jp, "HcMuJpLatin", LatinName);
-        Write(jp, Path.Combine(ModDir("JpMod"), Jp), Utf8Bundle);
-
         var accent = NewMod(Accent);
         var accentWeap = AddWeapon(accent, "HcMuAccentWeap", LatinName);
         var kw = accent.Keywords.AddNew("HcMuAccentKw");
         accentWeap.Keywords = new() { kw };
         _accentWeap = accentWeap.FormKey;
         Write(accent, Path.Combine(ModDir("AccentMod"), Accent), Utf8Bundle);
-
-        var jpOnly = NewMod(JpOnly);
-        _jpOnlyWeap = AddWeapon(jpOnly, "HcMuJpOnlyWeap", JapaneseName).FormKey;
-        Write(jpOnly, Path.Combine(ModDir("JpOnlyMod"), JpOnly), Utf8Bundle);
 
         var over = NewMod(Over);
         var ov = (Weapon)legacy.Weapons[_legacyWeap].DeepCopy();
@@ -135,7 +124,7 @@ public sealed class NewFileTextEncodingTests : IDisposable
         _locFrWeap = WriteLocalized(LocFr, "LocFrMod", "Iron Sword", new Utf8Tables(), FrenchName);
         WriteLocalized(Loc1252, "Loc1252Mod", LatinName, new EnglishTables1252(), FrenchName);
 
-        var plugins = new[] { Legacy, Jp, Accent, JpOnly, Over, Back, Owned, Ascii, CellPlugin, Localized, LocFr, Loc1252 };
+        var plugins = new[] { Legacy, Accent, Over, Back, Owned, Ascii, CellPlugin, Localized, LocFr, Loc1252 };
         File.WriteAllText(Path.Combine(Instance, "ModOrganizer.ini"),
             "[General]\r\ngameName=Skyrim Special Edition\r\nselected_profile=@ByteArray(Default)\r\ngamePath=@ByteArray("
             + Path.Combine(_root, "game").Replace(@"\", @"\\") + ")\r\n");
@@ -144,7 +133,7 @@ public sealed class NewFileTextEncodingTests : IDisposable
         File.WriteAllText(Path.Combine(prof, "loadorder.txt"), "# header\r\n" + string.Concat(plugins.Select(n => n + "\r\n")));
         File.WriteAllText(Path.Combine(prof, "plugins.txt"), string.Concat(plugins.Select(n => "*" + n + "\r\n")));
         File.WriteAllText(Path.Combine(prof, "modlist.txt"),
-            "# header\r\n+Loc1252Mod\r\n+LocFrMod\r\n+LocMod\r\n+CellMod\r\n+AsciiMod\r\n+OwnedMod\r\n+BackMod\r\n+OverMod\r\n+JpOnlyMod\r\n+AccentMod\r\n+JpMod\r\n+LegacyMod\r\n");
+            "# header\r\n+Loc1252Mod\r\n+LocFrMod\r\n+LocMod\r\n+CellMod\r\n+AsciiMod\r\n+OwnedMod\r\n+BackMod\r\n+OverMod\r\n+AccentMod\r\n+LegacyMod\r\n");
         File.WriteAllText(Path.Combine(prof, "Skyrim.ini"), $"[General]\r\nsLanguage={sLanguage}\r\n");
         var svc = LoadOrderService.WithInstance(Instance, 0, new UserConfigStore(Path.Combine(_root, "user.json")));
         _services.Add(svc);
@@ -176,188 +165,9 @@ public sealed class NewFileTextEncodingTests : IDisposable
     static bool HoldsUtf8(string path, string text) => Holds(path, Encoding.UTF8.GetBytes(text));
     static bool Holds1252(string path, string text) => Holds(path, Cp1252.GetBytes(text));
 
-    static string Merge(LoadOrderService svc, string patch, params string[] donors)
-    {
-        var r = WriteTools.MergePlugins(svc, donors, patch);
-        Assert.DoesNotContain("error:", r);
-        return r;
-    }
-
     static string DamageOps(FormKey fk) => $@"{{""formid"":""{Fid(fk)}"",""field_path"":""BasicStats.Damage"",""op"":""Set"",""value"":""20""}}";
 
     static string Damage(LoadOrderService svc, FormKey fk, string patch) => ApplyTools.Apply(svc, ops: Je("[" + DamageOps(fk) + "]"), patch: patch);
-
-    // ---- merge and rename ---------------------------------------------------------------------------
-
-    [Fact]
-    public void AnEnglishRenameOfAUtf8JapanesePluginKeepsItsBytes()
-    {
-        var svc = Open("ENGLISH");
-        Merge(svc, "HcMuR1", Jp);
-        Assert.True(HoldsUtf8(Output("HcMuR1.esp"), JapaneseName), "the Japanese name is not the donor's UTF-8");
-        Assert.True(HoldsUtf8(Output("HcMuR1.esp"), LatinName), "the Latin name left UTF-8");
-    }
-
-    [Fact]
-    public void AnEnglishRenameOfAUtf8AccentedPluginStaysUtf8()
-    {
-        var svc = Open("ENGLISH");
-        Merge(svc, "HcMuR2", Accent);
-        Assert.True(HoldsUtf8(Output("HcMuR2.esp"), LatinName), "the accented name is not UTF-8");
-        Assert.False(Holds1252(Output("HcMuR2.esp"), LatinName), "the accented name went Windows-1252");
-    }
-
-    [Fact]
-    public void AnEnglishMergeOfAUtf8AndAWindows1252DonorIsUtf8Throughout()
-    {
-        var svc = Open("ENGLISH");
-        Merge(svc, "HcMuR4", Accent, Legacy);
-        Assert.True(HoldsUtf8(Output("HcMuR4.esp"), LatinName), "the merge is not UTF-8");
-        Assert.False(Holds1252(Output("HcMuR4.esp"), LatinName), "a name stayed Windows-1252 in a UTF-8 merge");
-
-        Merge(svc, "HcMuR5", Jp, Legacy);
-        Assert.True(HoldsUtf8(Output("HcMuR5.esp"), JapaneseName), "the Japanese name did not land");
-    }
-
-    /// <summary>DECISIONS 2026-10-25 (6): a merge of UTF-8 donors under Japanese goes UTF-8, not Shift-JIS.</summary>
-    [Fact]
-    public void AJapaneseRenameOfAUtf8JapaneseOnlyPluginStaysUtf8()
-    {
-        var svc = Open("JAPANESE");
-        Merge(svc, "HcMuR11", JpOnly);
-        Assert.True(HoldsUtf8(Output("HcMuR11.esp"), JapaneseName), "the Japanese name is not UTF-8");
-        Assert.False(Holds(Output("HcMuR11.esp"), Cp932.GetBytes(JapaneseName)), "the Japanese name went Shift-JIS");
-    }
-
-    [Fact]
-    public void AJapaneseRenameOfAUtf8AccentedPluginIsWrittenUtf8()
-    {
-        var svc = Open("JAPANESE");
-        Merge(svc, "HcMuJaAccent", Accent);
-        Assert.True(HoldsUtf8(Output("HcMuJaAccent.esp"), LatinName), "the accented name is not UTF-8");
-    }
-
-    /// <summary>Unchanged: a Windows-1252 plugin renamed keeps its bytes, in English and in Japanese.</summary>
-    [Theory]
-    [InlineData("ENGLISH")]
-    [InlineData("JAPANESE")]
-    public void ARenameOfAWindows1252PluginKeepsItsBytes(string language)
-    {
-        var svc = Open(language);
-        Merge(svc, "HcMuR3", Legacy);
-        Assert.True(Holds1252(Output("HcMuR3.esp"), LatinName), "the 1252 name changed bytes");
-    }
-
-    /// <summary>Unchanged (#1241): in a language with no code page a merge is UTF-8, as xEdit's is, legacy donors included.</summary>
-    [Fact]
-    public void AKoreanRenameOfAWindows1252PluginIsUtf8()
-    {
-        var svc = Open("KOREAN");
-        Merge(svc, "HcMuKo", Legacy);
-        Assert.True(HoldsUtf8(Output("HcMuKo.esp"), LatinName), "the Korean merge is not UTF-8");
-    }
-
-    /// <summary>A merge that cannot write says so naming the merge, in its own words: no exception type, no phase guess,
-    /// and no in_place= remedy for a call that has none.</summary>
-    [Fact]
-    public void AMergeThatCannotWriteSaysSoNamingTheMerge()
-    {
-        Open("ENGLISH");
-        var donor = Output(Accent);
-        var outKey = ModKey.FromFileName("HcMuFail.esp");
-        var dict = new Dictionary<FormKey, FormKey>();
-        using (var ov = SkyrimMod.CreateFromBinaryOverlay(donor, SkyrimRelease.SkyrimSE))
-            foreach (var rec in ov.EnumerateMajorRecords()) dict[rec.FormKey] = new FormKey(outKey, rec.FormKey.ID);
-        var blocker = Path.Combine(_root, "blocker");
-        File.WriteAllText(blocker, "a file where the output folder would go");
-
-        var r = WritePatchBuilder.MergeBuild(new[] { (Accent, donor, _accentWeap.ModKey) }, outKey, dict, Array.Empty<string>(),
-            _ => null, Path.Combine(blocker, "HcMuFail.esp"), dataDir: null, isFaction: _ => false);
-
-        Assert.False(r.Success);
-        Assert.StartsWith("houseCARL did not write the merged plugin 'HcMuFail.esp'", r.Error);
-        Assert.DoesNotContain("Exception", r.Error);
-        Assert.DoesNotContain("serialize or commit", r.Error);
-        Assert.DoesNotContain("in_place", r.Error);
-        Assert.EndsWith("then run the merge again.", r.Error);
-    }
-
-    /// <summary>The same sentence reaches the merge tool's reply: what failed and what to try, ending in a period.</summary>
-    [Fact]
-    public void AMergeThatCannotWriteSaysWhatToTryThroughTheTool()
-    {
-        var svc = Open("ENGLISH");
-        // The merge's own folder is made, its staging folder is not.
-        Assert.True(DenyAce.TryDenyNewSubfolders(Mods), "the fixture did not build: the deny did not bite on this host");
-        string r;
-        try { r = WriteTools.MergePlugins(svc, new[] { Accent }, "HcMuFail"); }
-        finally { DenyAce.UndenyNewSubfolders(Mods); }
-
-        Assert.StartsWith("error: houseCARL did not write the merged plugin 'HcMuFail.esp' and left nothing behind (", r);
-        Assert.EndsWith("check that the mods folder is writable and has free space, then run the merge again.", r);
-        Assert.DoesNotContain("Exception", r);
-        // "left nothing behind": no folder or plugin of the merge's name remains under the mods folder.
-        Assert.Empty(Directory.GetFileSystemEntries(Mods, "*HcMuFail*", SearchOption.AllDirectories));
-    }
-
-    /// <summary>A merge whose serialize fails after it staged its file leaves nothing behind: no staged file, no staging folder.</summary>
-    [Fact]
-    public void AMergeThatFailsAfterStagingLeavesNothingBehind()
-    {
-        var outDir = Path.Combine(_root, "out");
-        Directory.CreateDirectory(outDir);
-        var merged = NewMod("HcMuFail.esp");
-        // A condition composed without its Data arm: Mutagen throws partway through the staged write.
-        WriteEngine.ApplyVerb(merged.ConstructibleObjects.AddNew(), new WriteRequest
-        {
-            RecordType = "ConstructibleObject", Path = new[] { "Conditions" }, Verb = "Add",
-            Struct = RecordWrites.MapStruct(new StructInput { Type = "ConditionFloat" }, "test", out _),
-        });
-
-        Assert.Throws<NullArmSerializeException>(() =>
-            WriteEngine.WriteMerged(merged, Array.Empty<ISkyrimModGetter>(), Path.Combine(outDir, "HcMuFail.esp"), dataDir: null));
-        Assert.Empty(Directory.GetFileSystemEntries(outDir, "*", SearchOption.AllDirectories));
-    }
-
-    /// <summary>An aggregate throw names each cause once, not the wrapper's copy of it and then the cause again.</summary>
-    [Fact]
-    public void AMergeWriteFailureNamesAnAggregatesCauseOnce()
-    {
-        var s = WritePatchBuilder.MergeWriteFailure("HcMuFail.esp", new AggregateException(new IOException("The disk is full.")));
-        Assert.Equal("houseCARL did not write the merged plugin 'HcMuFail.esp' and left nothing behind (The disk is full); "
-                     + "check that the mods folder is writable and has free space, then run the merge again.", s);
-    }
-
-    /// <summary>A null required arm gives one sentence whose remedy fits it: no folder remedy, and not the cause's own text.</summary>
-    [Fact]
-    public void AMergeWriteFailureOnAnEmptyRequiredPartSaysWhatFitsIt()
-    {
-        var s = WritePatchBuilder.MergeWriteFailure("HcMuFail.esp", new NullArmSerializeException(new NullReferenceException()));
-        Assert.StartsWith("houseCARL did not write the merged plugin 'HcMuFail.esp' and left nothing behind", s);
-        Assert.DoesNotContain("writable", s);
-        Assert.DoesNotContain("free space", s);
-        Assert.DoesNotContain("Exception", s);
-        Assert.DoesNotContain("in_place", s);
-        Assert.DoesNotContain(". ", s);                 // one sentence
-        Assert.EndsWith("then run the merge again.", s);
-    }
-
-    // ---- compaction ---------------------------------------------------------------------------------
-
-    /// <summary>Unchanged: a compacted copy keeps its source's encoding.</summary>
-    [Theory]
-    [InlineData("ENGLISH")]
-    [InlineData("JAPANESE")]
-    public void ACompactedCopyKeepsItsSourcesEncoding(string language)
-    {
-        var svc = Open(language);
-        Assert.DoesNotContain("error:", WriteTools.CompactPlugin(svc, Jp));
-        Assert.DoesNotContain("error:", WriteTools.CompactPlugin(svc, Legacy));
-        var jp = Directory.GetFiles(Mods, Jp, SearchOption.AllDirectories).Single(p => !p.Contains("JpMod"));
-        var legacy = Directory.GetFiles(Mods, Legacy, SearchOption.AllDirectories).Single(p => !p.Contains("LegacyMod"));
-        Assert.True(HoldsUtf8(jp, JapaneseName) && HoldsUtf8(jp, LatinName), "the UTF-8 source's copy left UTF-8");
-        Assert.True(Holds1252(legacy, LatinName), "the 1252 source's copy left Windows-1252");
-    }
 
     // ---- copy clone and patches ---------------------------------------------------------------------
 
@@ -553,24 +363,6 @@ public sealed class NewFileTextEncodingTests : IDisposable
             $@"[{{""formid"":""{Fid(_legacyPlain)}"",""field_path"":""Name"",""op"":""CopyFrom"",""from"":""{Fid(_locFrWeap)}"",""from_source"":""{LocFr}""}}]"),
             into: "HcMuLocCopyFrom.esp"));
         AssertStays1252(path, "a Name copied from the localized record");
-    }
-
-    [Fact]
-    public void AMergeOfALocalizedDonorAndAWindows1252DonorKeepsItsBytes()
-    {
-        var svc = Open("ENGLISH");
-        Merge(svc, "HcMuLocMerge", LocFr, Legacy);
-        AssertStays1252(Output("HcMuLocMerge.esp"), "the localized donor");
-    }
-
-    /// <summary>A compacted copy of a localized plugin carries only its English text, so its Windows-1252 English tables
-    /// decide, not its UTF-8 French ones.</summary>
-    [Fact]
-    public void ACompactedCopyOfALocalizedPluginWithWindows1252EnglishTablesIsWindows1252()
-    {
-        var svc = Open("ENGLISH");
-        Assert.DoesNotContain("error:", WriteTools.CompactPlugin(svc, Loc1252));
-        AssertStays1252(Directory.GetFiles(Mods, Loc1252, SearchOption.AllDirectories).Single(p => !p.Contains("Loc1252Mod")), "the compaction");
     }
 
     /// <summary>Under English a localized plugin's lane is its English tables', though its other languages decode as

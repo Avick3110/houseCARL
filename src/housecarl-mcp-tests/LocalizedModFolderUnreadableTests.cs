@@ -1,7 +1,6 @@
 using System.Security.AccessControl;
 using System.Security.Principal;
 using HousecarlGenerator;
-using HousecarlMcp;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Strings;
@@ -104,13 +103,6 @@ public sealed class LocalizedModFolderUnreadableTests : IDisposable
             Assert.DoesNotContain("no archive beside it", msg);
             Assert.DoesNotContain("cannot find its text", msg);
             Assert.DoesNotContain("no .STRINGS files beside it", msg);
-
-            // The remedy points at the folder that is actually stuck, named — not at filling a Strings folder the
-            // modder does not have, and not at the Strings folder, which is not the one that would not read.
-            var refusal = RecordWrites.UnresolvableStringsRefusal("ZRef.esp", a, "merge");
-            Assert.Contains("the folder 'ZRef.esp' sits in", refusal);
-            Assert.Contains("fix its permissions", refusal);
-            Assert.DoesNotContain("place them in a Strings folder beside the plugin", refusal);
 
             // THE TWO SIDES AGREE: the read gate keeps the folder-adjacent open because a source may be in there, and
             // the classifier must not answer with the shape that says one is not.

@@ -1,6 +1,7 @@
 using Mutagen.Bethesda.Plugins;
 using Xunit;
 using Xunit.Abstractions;
+using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
@@ -22,8 +23,8 @@ public sealed class PlaceCoreTests : IDisposable
     {
         var fk = FormKey.Factory(PlaceInstance.FacegenFormId);
 
-        Assert.Equal(@"meshes\actors\character\facegendata\facegeom\Dawnguard.esm\0001A51A.nif", FaceGenPath.For(fk, FaceGenSlot.Mesh));
-        Assert.Equal(@"textures\actors\character\facegendata\facetint\Dawnguard.esm\0001A51A.dds", FaceGenPath.For(fk, FaceGenSlot.Tint));
+        Assert.Equal(@"meshes\actors\character\facegendata\facegeom\Dawnguard.esm\0001A51A.nif", FaceGenFixturePath.For(fk, FaceGenSlot.Mesh));
+        Assert.Equal(@"textures\actors\character\facegendata\facetint\Dawnguard.esm\0001A51A.dds", FaceGenFixturePath.For(fk, FaceGenSlot.Tint));
     }
 
     // Probe A: "the folder is the FormKey's defining master and the id is masked to 8 hex ('00'+6) — Skyrim.esm/00000ABC.nif".
@@ -31,14 +32,14 @@ public sealed class PlaceCoreTests : IDisposable
     public void ADifferentMasterIsADifferentFolder()
     {
         Assert.Equal(@"meshes\actors\character\facegendata\facegeom\Skyrim.esm\00000ABC.nif",
-                     FaceGenPath.For(FormKey.Factory("000ABC:Skyrim.esm"), FaceGenSlot.Mesh));
+                     FaceGenFixturePath.For(FormKey.Factory("000ABC:Skyrim.esm"), FaceGenSlot.Mesh));
     }
 
     // Probe A: "Both() returns mesh first, then tint".
     [Fact]
     public void BothReturnsTheMeshThenTheTint()
     {
-        var both = FaceGenPath.Both(FormKey.Factory(PlaceInstance.FacegenFormId));
+        var both = FaceGenFixturePath.Both(FormKey.Factory(PlaceInstance.FacegenFormId));
 
         Assert.Equal(new[] { FaceGenSlot.Mesh, FaceGenSlot.Tint }, both.Select(b => b.Slot));
     }
