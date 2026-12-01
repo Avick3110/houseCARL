@@ -5,7 +5,7 @@ internal sealed partial class RecordWrites
     /// <summary>Create brand-new records in one patch — the sibling of <see cref="ApplyEdits"/>, and the one-shot route for
     /// a nested unit whose child names a same-call sibling by editorid. Each new record's FormID is auto-allocated at 0x800
     /// and above and reported. All-or-nothing, one serialize for the lot, and originals are never touched.</summary>
-    public WritePatchBuilder.CreateOutcome CreateRecordsBatch(IReadOnlyList<CreateOp> records, string? patchName, string? into, bool fullReadback,
+    WritePatchBuilder.CreateOutcome CreateRecordsBatchUnoffered(IReadOnlyList<CreateOp> records, string? patchName, string? into, bool fullReadback,
         string? target, bool inPlace, bool acknowledge, bool replace)
     {
         if (records is null || records.Count == 0)

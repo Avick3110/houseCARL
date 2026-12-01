@@ -38,7 +38,7 @@ internal sealed partial class RecordWrites
 
     /// <summary>Apply one or more edits as a single patch: map each op to a core PatchEdit, resolve the output, then
     /// drive <see cref="WritePatchBuilder.Apply"/>. All-or-nothing, and a new patch unless <paramref name="into"/> extends one.</summary>
-    public WritePatchBuilder.PatchOutcome ApplyEdits(IReadOnlyList<BulkOp> ops, string? patchName, string? into,
+    WritePatchBuilder.PatchOutcome ApplyEditsUnoffered(IReadOnlyList<BulkOp> ops, string? patchName, string? into,
         bool fullReadback, string? target, bool inPlace, bool acknowledge,
         bool dryRun, IReadOnlyList<string?>? fromRecords, IReadOnlyList<string?>? opOrigins)
     {
@@ -467,7 +467,7 @@ internal sealed partial class RecordWrites
 
     /// <summary>Remove whole records a houseCARL patch carries, the companion to <see cref="ApplyEdits"/>: <paramref
     /// name="patch"/> is required and ownership-gated, or <paramref name="inPlace"/> drops from an existing plugin.</summary>
-    public WritePatchBuilder.RemovalOutcome RemoveRecords(IReadOnlyList<string> formids, string? patch,
+    WritePatchBuilder.RemovalOutcome RemoveRecordsUnoffered(IReadOnlyList<string> formids, string? patch,
         string? target, bool inPlace, bool acknowledge)
     {
         if (formids is null || formids.Count == 0)
@@ -574,7 +574,7 @@ internal sealed partial class RecordWrites
 
     /// <summary>Forward a named plugin's version of one or more records into a patch as an override — xEdit's "copy as
     /// override into". The SOURCE plugin decides the content, so forwarding the origin master reverts a record to vanilla.</summary>
-    public WritePatchBuilder.ForwardOutcome ForwardRecords(IReadOnlyList<string> formids, string fromPlugin, string? patchName, string? into,
+    WritePatchBuilder.ForwardOutcome ForwardRecordsUnoffered(IReadOnlyList<string> formids, string fromPlugin, string? patchName, string? into,
         bool fullReadback, string? target, bool inPlace, bool acknowledge,
         bool dryRun)
     {

@@ -349,7 +349,7 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   `SerializeFailure`), before anything is staged, naming `esl=false`: clearing the flag keeps every id, and the next
   write allocates from 0x1000.
 - A successful, non-dry write whose file sits in a houseCARL-owned folder, is not light, and fits, carries the offer
-  to flag it in its note (`RecordWrites.WithLightOffer`, wrapped at the service's write methods; read off the written
+  to flag it in its note (`RecordLightFlag.cs`, around each writes-area entry: apply, remove, forward, create, copy; read off the written
   file, so a read fault drops only the line, never the write).
 - Allocation into an id window refuses LOUD when the source overflows it and never truncates; for an ESL compaction
   that is the light-master ceiling, the usable window being 0x800–0xFFF INCLUSIVE, 2048 ids.
