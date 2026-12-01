@@ -6,7 +6,7 @@ using static HousecarlMcpTests.NifInspectFixtures;
 namespace HousecarlMcpTests;
 
 /// <summary>NifWire.Render, the housecarl_nif_inspect response: alarms before errors, the provider chain on the error
-/// path, cut counts that name the remainder, unknown and unrecognized input stated, and the shader section, slot names
+/// path, a mesh whole or not at all, unknown and unrecognized input stated, and the shader section, slot names
 /// and every decline reaching the wire rather than only the data model.</summary>
 [Trait("tier", "unit")]
 public sealed class NifInspectRenderTests
@@ -54,24 +54,69 @@ public sealed class NifInspectRenderTests
     public void AmbiguityIsSurfacedAsANote()
         => Assert.Contains("more than one source", Render(FakeData(FakeInspect(1, 0, false), null, ambiguous: true), SummaryOnly));
 
-    // probe: "a filtered-section cut counts the FILTERED remainder, not the total shape count"
-    [Fact]
-    public void AFilteredSectionCutCountsTheFilteredRemainder()
+    static readonly string[] Bones = { "NPC Pelvis [Pelv]", "NPC Spine [Spn0]", "NPC L Thigh [LThg]" };
+
+    /// <summary>Every shape skinned to <see cref="Bones"/>.</summary>
+    static NifInspect Skinned(int shapes)
     {
-        var text = Render(FakeData(FakeInspect(4, 2, false, partsPerShape: 30), null), new[] { "partitions" }, cap: 1_500);
-        Assert.Contains("more omitted", text);
-        Assert.DoesNotContain("3 more omitted", text);
-        Assert.DoesNotContain("4 more omitted", text);
+        var m = FakeInspect(shapes, 0, false);
+        return m with { Shapes = m.Shapes.Select(s => s with { Bones = Bones }).ToList() };
     }
 
-    // probe: "a shapes-detail cut counts the REMAINDER, not the total shape count"
+    /// <summary>A mesh far wider than the cap: the page carries it whole or not at all, never a section or a shape
+    /// cut inside it, and the sections that did not start are not counted inside it either. Swept over caps so a
+    /// change in what the response reserves cannot move the case out from under the test.</summary>
     [Fact]
-    public void AShapesDetailCutCountsTheRemainder()
+    public void AMeshIsOnThePageWholeOrNotAtAll()
     {
-        var text = Render(FakeData(FakeInspect(6, 0, false), null), new[] { "shapes" }, cap: 1_100);
-        Assert.Contains("more omitted", text);
-        Assert.DoesNotContain("6 more omitted", text);
+        var data = FakeData(FakeInspect(40, 40, false, partsPerShape: 6), null);
+        string[] sections = { "shapes", "partitions", "nodes", "strings" };
+        var whole = Render(data, sections);
+        for (int cap = 400; cap <= whole.Length + 600; cap += 100)
+        {
+            var text = Render(data, sections, cap: cap);
+            Assert.DoesNotContain(" more omitted at max_chars", text);
+            Assert.DoesNotContain("requested section(s) omitted", text);
+            if (text.Contains("read from:")) Assert.Equal(whole, text);
+            else Assert.DoesNotContain("--- ", text);
+        }
     }
+
+    /// <summary>The summary-only block's lists are part of the mesh too: a block-type list wider than the cap is not
+    /// clamped inside the line, the mesh goes over whole with the max_chars that shows it.</summary>
+    [Fact]
+    public void ASummaryWhoseListsDoNotFitIsOversizeNotClamped()
+    {
+        var m = FakeInspect(200, 0, false);
+        m = m with { BlockTypes = Enumerable.Range(0, 200).Select(i => new NifBlockTypeCount("BSSomeLongBlockTypeName" + i, 1)).ToList() };
+        var text = Render(FakeData(m, null), SummaryOnly, cap: 2_000);
+
+        Assert.DoesNotContain("more omitted at max_chars", text);
+        Assert.DoesNotContain("blocks:", text);
+        var needed = int.Parse(Regex.Match(text, @"whole budget; raise max_chars to at least (\d+)").Groups[1].Value);
+        Assert.Contains("BSSomeLongBlockTypeName199 x1", Render(FakeData(m, null), SummaryOnly, cap: needed));
+    }
+
+    /// <summary>Aaron's pick (Q1, 2026-12-01): shapes carries each skinned shape's bone COUNT, not the names, which were
+    /// half of every skinned mesh's shapes text; sections=bones still lists the names, and the file's sections text
+    /// is the text answer's.</summary>
+    [Fact]
+    public void ShapesCarriesTheBoneCountAndTheBonesSectionTheNames()
+    {
+        var data = FakeData(Skinned(2), null);
+        var shapes = Render(data, new[] { "shapes" });
+        var bones = Render(data, new[] { "bones" });
+
+        Assert.Equal(2, Regex.Matches(shapes, "^    bones: 3$", RegexOptions.Multiline).Count);
+        Assert.DoesNotContain("NPC Spine [Spn0]", shapes);
+        Assert.Contains("'Shape0': NPC Pelvis [Pelv], NPC Spine [Spn0], NPC L Thigh [LThg]", bones);
+        Assert.Contains(HousecarlMcp.NifWire.SectionsText(data.Results[0], new HashSet<string> { "shapes" })!.TrimEnd('\n'), shapes);
+    }
+
+    /// <summary>A shape with no skin has no bone line, not a zero count (unchanged behaviour, pinned beside the count).</summary>
+    [Fact]
+    public void AnUnskinnedShapeHasNoBoneLine()
+        => Assert.DoesNotContain("bones:", Render(FakeData(FakeInspect(2, 0, false), null), new[] { "shapes" }));
 
     // probe: "HasUnknownBlocks with no named types renders 'present', not '0 type(s)'"
     [Fact]

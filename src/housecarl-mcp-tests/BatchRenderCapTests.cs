@@ -107,9 +107,9 @@ public class BatchRenderCapTests
     static string RenderNif(NifInspectBatchData d, int cap, params string[] sections) =>
         NifWire.Render(d, new HashSet<string>(sections, StringComparer.OrdinalIgnoreCase), Array.Empty<string>(), cap);
 
-    /// <summary>One readable mesh with enough in every section to outgrow a modest budget: the section the budget
-    /// starts cuts, and the sections after it cannot start at all.</summary>
-    static NifInspectBatchData OneFullMesh(int shapes = 40, int nodes = 40, int strings = 40)
+    /// <summary>One readable mesh with enough in every section to outgrow a modest budget, each shape skinned to
+    /// <paramref name="bones"/> bones.</summary>
+    static NifInspectBatchData OneFullMesh(int shapes = 40, int nodes = 40, int strings = 40, int bones = 0)
     {
         var prov = new NifProvider("A Mod Whose Folder Name Is Long Enough To Matter", "loose");
         var mesh = new HousecarlCore.NifInspect(
@@ -118,7 +118,7 @@ public class BatchRenderCapTests
             Enumerable.Range(0, shapes).Select(i => new HousecarlCore.NifShape(
                 $"ShapeNumber{i:D3}", 14u, 1f, "BSTriShape", 14u, "NiAVObject",
                 Array.Empty<HousecarlCore.NifPartition>(), null, Array.Empty<HousecarlCore.NifTexture>(),
-                Array.Empty<string>())).ToList(),
+                Enumerable.Range(0, bones).Select(b => $"NPC Bone Number {b:D2}").ToList())).ToList(),
             Enumerable.Range(0, nodes).Select(i => new HousecarlCore.NifNode(1, $"NodeNumber{i:D3}", 14u, "NiNode", 14u, "NiAVObject")).ToList(),
             Enumerable.Range(0, strings).Select(i => $"string table entry number {i:D3}").ToList());
         return new NifInspectBatchData(
@@ -346,20 +346,36 @@ public class BatchRenderCapTests
             Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), "TestProfile");
     }
 
-    /// <summary>A mesh whose sections cut still reaches the page: the marker a cut section writes is charged with the
-    /// missed-sections line, so the mesh does not end one marker past the budget and get taken back out entire —
-    /// which answered with the path line and nothing else, no version, no providers, no resolution.</summary>
+    /// <summary>Aaron's pick (Q2, 2026-12-01): a mesh wider than the whole budget shows NOTHING inline, not a prefix of
+    /// its sections — no path line, no version, no shape — only the notice naming the max_chars that shows it whole.</summary>
     [Theory]
     [InlineData(2_000)]
     [InlineData(3_000)]
     [InlineData(4_500)]
-    public void AMeshWhoseSectionsCutIsStillRendered(int cap)
+    public void AMeshWiderThanTheBudgetShowsNothingInline(int cap)
     {
         var text = RenderNif(OneFullMesh(), cap, "shapes", "nodes", "strings");
 
         Assert.True(text.Length <= cap, $"nif_inspect returned {text.Length} chars at max_chars={cap}");
-        Assert.Contains("meshes/full/mesh.nif", text);
-        Assert.Contains("version: 20.2.0.7", text);
+        Assert.DoesNotContain("meshes/full/mesh.nif", text);
+        Assert.DoesNotContain("version: 20.2.0.7", text);
+        Assert.DoesNotContain("ShapeNumber000", text);
+        Assert.Contains("the next one alone is wider than this response's whole budget", text);
+    }
+
+    /// <summary>The oversize remedy on a skinned mesh carrying sections: following the number once puts the whole
+    /// mesh on the page, every shape and its bone count.</summary>
+    [Fact]
+    public void FollowingTheRemedyOnceRendersAWholeSkinnedMesh()
+    {
+        var data = OneFullMesh(bones: 30);
+        var first = RenderNif(data, 2_000, "shapes", "nodes", "strings");
+        var needed = int.Parse(System.Text.RegularExpressions.Regex.Match(first, @"raise max_chars to at least (\d+)").Groups[1].Value);
+
+        var second = RenderNif(data, needed, "shapes", "nodes", "strings");
+
+        Assert.Equal(RenderNif(data, 400_000, "shapes", "nodes", "strings"), second);
+        Assert.Contains("    bones: 30\n", second);
     }
 
     /// <summary>The caveat that says how the slot lines below it must be read is never dropped to meet the ceiling: a
@@ -377,23 +393,20 @@ public class BatchRenderCapTests
             Assert.Contains("slot names are NOT DERIVED", text);
     }
 
-    /// <summary>A paths section past its budget cuts at a link and counts the links it did not print, swept over caps
-    /// so a change in what the response reserves cannot move the cut out from under the test.</summary>
+    /// <summary>A paths section past the budget is not cut at a link: the mesh carrying it goes over whole, and the
+    /// remedy shows every link.</summary>
     [Fact]
-    public void APathsSectionPastItsBudgetCountsTheLinksItHeldBack()
+    public void APathsSectionPastTheBudgetIsNotCutAtALink()
     {
         const int total = 60;
-        int cuts = 0;   // cuts after at least one link printed
+        var data = WithLinks(MeshWithForeignShader(1), Links(total));
         for (int cap = 1_200; cap <= 6_000; cap += 50)
         {
-            var text = RenderNif(WithLinks(MeshWithForeignShader(1), Links(total)), cap, "paths");
-            var m = System.Text.RegularExpressions.Regex.Match(text, @"\[(\d+) more omitted at max_chars=");
-            if (!m.Success) continue;
+            var text = RenderNif(data, cap, "paths");
+            Assert.DoesNotContain(" more omitted at max_chars=", text);
             int shown = System.Text.RegularExpressions.Regex.Matches(text, "    texture — ").Count;
-            if (shown > 0) cuts++;
-            Assert.Equal(total - shown, int.Parse(m.Groups[1].Value));
+            Assert.True(shown == 0 || shown == total, $"{shown} of {total} links at max_chars={cap}");
         }
-        Assert.True(cuts > 0, "no cap in the sweep cut the paths section at a link");
     }
 
     /// <summary>A mesh whose links could not be read says so in the paths section rather than printing nothing.</summary>
@@ -435,9 +448,8 @@ public class BatchRenderCapTests
         Assert.True(named > 0, "no cap in the sweep put a narrow item on the page and named the wide one");
     }
 
-    /// <summary>The remedy holds where the rendered width itself GROWS with the budget: a mesh whose detail sections
-    /// fill whatever room they are given. The number is measured against the widest form rather than the cut one, so
-    /// following it once puts the item on the page instead of returning the same sentence with a larger number.</summary>
+    /// <summary>The remedy holds over a sweep of caps on a mesh carrying several detail sections: following it once
+    /// puts the item on the page instead of returning the same sentence with a larger number.</summary>
     [Fact]
     public void TheRemedyHoldsWhereTheRenderedWidthGrowsWithTheBudget()
     {

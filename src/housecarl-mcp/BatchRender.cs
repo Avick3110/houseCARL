@@ -9,14 +9,15 @@ static class BatchRender
 {
     /// <summary>Renders one batch. <paramref name="reserve"/> is room the caller will write AFTER this body, held
     /// back out of <paramref name="cap"/>; <paramref name="shown"/> is how many items reached the page. The alarms
-    /// and the item renderer are handed the budget, not the cap, while the cut marker still names the cap.</summary>
+    /// are handed the budget, not the cap, while the cut marker still names the cap. The item renderer is handed no
+    /// room at all, so an item cannot cut inside itself: it is on the page whole or not at all.</summary>
     public static string Render<T>(
         string header,
         IReadOnlyList<T> items,
         string itemNoun,
         int cap,
         Action<StringBuilder, RenderCap> appendAlarms,
-        Action<StringBuilder, T, RenderCap> appendItem,
+        Action<StringBuilder, T> appendItem,
         out int shown,
         int reserve = 0)
     {
@@ -32,7 +33,7 @@ static class BatchRender
         {
             int mark = sb.Length;
             bool roomBefore = mark <= budget.Budget;
-            if (roomBefore) appendItem(sb, items[i], budget);
+            if (roomBefore) appendItem(sb, items[i]);
             if (roomBefore && sb.Length <= budget.Budget) { shown++; continue; }
 
             // Whole items only: the one that crossed is taken back out.
@@ -49,18 +50,18 @@ static class BatchRender
         return sb.ToString().TrimEnd('\n');
     }
 
-    /// <summary>What this response costs with nothing cut down to <paramref name="upTo"/>, each part rendered
-    /// against a budget none of them can exhaust — a render that grows to fill its room is WIDER at a wider cap,
-    /// so a remedy measured against the cut form would come back short.</summary>
+    /// <summary>What this response costs with nothing cut down to <paramref name="upTo"/>, the alarms rendered
+    /// against a budget they cannot exhaust — an alarm list grows to fill its room, so it is WIDER at a wider cap,
+    /// and a remedy measured against the cut form would come back short.</summary>
     static int Widest<T>(string header, IReadOnlyList<T> items, int upTo,
-                         Action<StringBuilder, RenderCap> appendAlarms, Action<StringBuilder, T, RenderCap> appendItem)
+                         Action<StringBuilder, RenderCap> appendAlarms, Action<StringBuilder, T> appendItem)
     {
         // Half of int.MaxValue: a budget no render can reach, with room for the reserves each one subtracts.
         var room = new RenderCap(int.MaxValue / 2, int.MaxValue / 2);
         var sb = new StringBuilder();
         sb.Append(header).Append('\n');
         appendAlarms(sb, room);
-        for (int i = 0; i <= upTo; i++) appendItem(sb, items[i], room);
+        for (int i = 0; i <= upTo; i++) appendItem(sb, items[i]);
         return sb.Length;
     }
 
@@ -80,9 +81,6 @@ static class BatchRender
     /// <summary>The chars held back for whichever notice this render may end on, at its widest spelling.</summary>
     static int NoticeReserve(int count, string itemNoun, int cap) =>
         1 + Math.Max(Cut(count, itemNoun, cap).Length, Oversize(count, itemNoun, cap, int.MaxValue).Length);
-
-    /// <summary>The widest this cut marker can be spelled at <paramref name="cap"/>.</summary>
-    public static int CutReserve(string itemNoun, int cap) => Cut(int.MaxValue, itemNoun, cap).Length;
 
     /// <summary>The one cut marker: how many items were left out, and the max_chars that left them out.</summary>
     public static void AppendCut(StringBuilder sb, int remaining, string itemNoun, int cap) =>
