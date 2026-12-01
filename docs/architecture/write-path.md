@@ -345,9 +345,10 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   it gives 0x000–0xFFF for any 1.71 header, master or not, and its serializer checks only that, so Mutagen's own check
   is the looser one and never refuses a file the window admits. Setting it refuses when an own id is outside
   the window or the patch defines a worldspace; an own interior cell flags with the Engine Fixes 7.0.13 note.
-- `WritePatch` refuses a light patch whose own ids no longer fit (`LightWindowExceededException`, rendered whole by
-  `SerializeFailure`), before anything is staged, naming `esl=false`: clearing the flag keeps every id, and the next
-  write allocates from 0x1000.
+- `WritePatch` refuses a light patch that, after the write, would hold an own id outside the window, on either side,
+  already in the file or new (`LightWindowExceededException`, rendered whole by `SerializeFailure`), before anything is
+  staged, naming `esl=false`: clearing the flag keeps every id, and the next write allocates from 0x1000. That is the
+  new-patch and `into=` door only; an `in_place=` write goes through `WriteInPlace`, which has no such check.
 - A successful, non-dry write whose file sits in a houseCARL-owned folder, is not light, and fits, carries the offer
   to flag it in its note (`RecordLightFlag.cs`, around each writes-area entry: apply, remove, forward, create, copy; read off the written
   file, so a read fault drops only the line, never the write).

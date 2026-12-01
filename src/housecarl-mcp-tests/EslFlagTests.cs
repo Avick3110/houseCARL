@@ -72,6 +72,7 @@ public sealed class EslFlagTests
         var r = WriteTools.EslFlag(w.Svc, source: "HcLfHand.esp");
 
         Assert.Contains("flagged HcLfHand.esp light", r);
+        Assert.Contains("a later into= write that would leave one of its own records outside 0x001–0xFFF is refused", r);
         var back = Read(path);
         Assert.True(back.Light);
         Assert.Equal(new uint[] { 0x001 }, back.Own.Order());
@@ -240,6 +241,7 @@ public sealed class EslFlagTests
 
         Assert.False(over.Success);
         Assert.StartsWith("houseCARL did not write 'HcLfGrow.esp'", over.Error);   // the whole sentence, no serialize lead before it
+        Assert.Contains("after this write 1 of its 2049 own records would sit outside that window (the lowest at 0x1000)", over.Error);
         Assert.Contains($"{ToolNames.EslFlag} source=\"HcLfGrow.esp\" esl=false", over.Error);
         Assert.Equal(before, File.ReadAllBytes(path));
 
