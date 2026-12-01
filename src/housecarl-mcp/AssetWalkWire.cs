@@ -35,8 +35,8 @@ static class AssetWalkWire
     /// <summary>How the walk's file carries each of the walk's notes in its manifest.</summary>
     internal const string NotePrefix = "walk note: ";
 
-    /// <summary>The columns of the walk's spilled file, one row per node.</summary>
-    static readonly string[] RowSchema = { "path", "edge", "pulled_by", "standing", "provider", "provider_kind", "keyed", "note", "error" };
+    /// <summary>The columns of the walk's spilled file, one row per node; hidden only on a hidden node.</summary>
+    static readonly string[] RowSchema = { "path", "edge", "pulled_by", "standing", "provider", "provider_kind", "keyed", "note", "error", "hidden" };
 
     /// <summary>Write every node to <paramref name="target"/>, one row each, <paramref name="reason"/> naming why
     /// (<c>to_file</c> or <c>ceiling</c>), <paramref name="seeds"/> the seed parameters the call gave; the spill to render, or why it failed.</summary>
@@ -59,9 +59,7 @@ static class AssetWalkWire
         query.AddRange(seeds);
         query.Add(new("source_provider", d.SourceProvider ?? "<none>"));
         query.Add(new("record_sources", d.RecordSources.Count > 0 ? string.Join(" > ", d.RecordSources) : "<none>"));
-        // A hidden node adds its hidden member, so the schema names it only then and a plain walk's artifact is unchanged.
-        var schema = d.Nodes.Any(n => n.Hidden is not null) ? RowSchema.Append("hidden").ToArray() : RowSchema;
-        var (manifest, err) = writer.Save(target, ToolNames.AssetStatus, query, identity: "path", schema,
+        var (manifest, err) = writer.Save(target, ToolNames.AssetStatus, query, identity: "path", RowSchema,
                                           sort: "walk order", total: d.Nodes.Count, epoch: order?.Epoch ?? "", notes: notes,
                                           excludedPlugins: order?.ExcludedPlugins);
         return err is not null ? (null, err) : (new SpillInfo(target.Path, manifest!, reason) { EpochUnavailable = noEpochBecause }, null);

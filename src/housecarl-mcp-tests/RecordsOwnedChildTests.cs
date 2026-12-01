@@ -1571,17 +1571,17 @@ public sealed class RecordsOwnedChildTests : IClassFixture<OwnedChildFixture>
         Assert.False(doc.RootElement.TryGetProperty("child_declarers_note", out _));
     }
 
-    /// <summary>Marked optional ("child_declarers?"), like every other column most rows don't carry
-    /// ("matches?", "note?", "cycles?" …) — a record type that owns no children writes a tree row with no such
-    /// key at all.</summary>
+    /// <summary>Named in the row schema when the row writes it ("child_declarers?" only where some row of the file
+    /// lacks it: a record type that owns no children writes a tree row with no such key at all).</summary>
     [Fact]
-    public void Artifact_ThePreciseTiersRowSchemaNamesTheChildDeclarersColumnAsOptional()
+    public void Artifact_ThePreciseTiersRowSchemaNamesTheChildDeclarersColumn()
     {
         var art = _w.Scratch("tree-schema.jsonl");
         Tree(_w.CellF, toFile: art);
         using var doc = JsonDocument.Parse(File.ReadAllLines(art)[0]);
         Assert.Contains(doc.RootElement.GetProperty("row_schema").EnumerateArray().Select(e => e.GetString()),
-                        s => s == "child_declarers?");
+                        s => s == "child_declarers");   // one row, so plain
+        RowSchemaAgreement.AssertAgrees(art);
     }
 
     [Fact]

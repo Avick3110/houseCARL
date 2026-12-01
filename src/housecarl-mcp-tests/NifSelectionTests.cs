@@ -361,6 +361,25 @@ public sealed class NifSelectionTests : IDisposable
         Assert.Contains("[accounting] total=3 rendered=3", NifTools.NifInspect(_svc, paths: new[] { "@" + file }));
     }
 
+    /// <summary>#1476: a file whose meshes all read lists no error; one with an unread mesh lists error?, and the rows
+    /// stay as they were: a mesh that read has no error key, the unread one null-fills the mesh columns.</summary>
+    [Fact]
+    public void ToFileSchemaMarksErrorOnlyWhereAMeshDidNotRead()
+    {
+        var ok = Path.Combine(_p.Root, "hcns-schema-ok.jsonl");
+        NifTools.NifInspect(_svc, provider: "Arch", to_file: ok);
+        Assert.DoesNotContain(RowSchemaAgreement.Schema(ok), c => c.TrimEnd('?') == "error");
+        RowSchemaAgreement.AssertAgrees(ok);
+
+        var mixed = Path.Combine(_p.Root, "hcns-schema-mixed.jsonl");
+        NifTools.NifInspect(_svc, paths: new[] { Arch1, Path.Combine(_p.Root, "hcns-schema-gone.nif") }, to_file: mixed);
+        Assert.Equal("error?", RowSchemaAgreement.Schema(mixed)[^1]);
+        RowSchemaAgreement.AssertAgrees(mixed);
+        var rows = File.ReadAllLines(mixed).Skip(1).Select(Json).ToList();
+        Assert.False(rows[0].TryGetProperty("error", out _));
+        Assert.Equal(JsonValueKind.Null, rows[1].GetProperty("version").ValueKind);
+    }
+
     [Fact]
     public void AnAnswerPastTheCeilingIsSpilledWholeAndTheFileIsNamed()
     {

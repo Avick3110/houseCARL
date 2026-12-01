@@ -45,6 +45,12 @@ result artifact file. These are the contracts those three share, cited from the 
 - **Two dispositions write one:** `to_file=`, because the caller asked, which renders only the manifest inline; and
   the `ceiling` auto-spill, because the inline render hit `max_chars`, which renders the prefix it managed and claims
   the complete result only when the file holds every match, naming where the missing matches are when it cannot.
+- **`row_schema` is what the rows carry:** a key without `?` is on every row of the file, `key?` on some (a key
+  written as JSON `null` counts as present). `Writer.WriteRow` reads each row's top-level keys back off its own bytes
+  and `Save` builds the list from them, so no lane writes it by hand (#1476). The list a lane passes is the column
+  ORDER only: a declared key no row wrote is left out, a `?` on it is ignored, and a key a row writes that the lane
+  did not declare follows the key it was first written after. A file with no rows carries the declared list as
+  given. Nested keys are not columns. The rows themselves are untouched: an ok row still leaves out `error`.
 - **A cut row is counted on line 1:** the writer counts each row whose deep read was cut at its line budget
   (`Writer.Cuts`, beside `type_counts`; a delta or tree row counts a comparison whose side was cut), and the manifest
   carries `records_cut`, `cut_budget`, `cut_records` (every cut FormID) and a `notes` clause naming the first ten.
@@ -174,6 +180,15 @@ prefix so a throwing lane and a returning lane can both use it.
   with `RecordsArtifactTests.ToFileJson_TheRowsAreOmittedWhileTheTrueTotalStaysIntact` for the json twin; and
   `RecordsArtifactTests.AnAutoSpillAnnouncesTheCompleteResultWithItsRowCountNotTheRenderedPrefix` and
   `…AWindowedAutoSpillSaysWindowAndNeverClaimsTheCompleteResult` for the `ceiling` auto-spill.
+- *`row_schema` is what the rows carry*: `ResultArtifactRowSchemaTests` pins the writer (a key on some rows marked, a
+  declared mark ignored, a declared key no row wrote left out, an undeclared key's place, the empty file, the row
+  bytes); `RowSchemaAgreement.AssertAgrees` checks a lane's file, run on every records form by
+  `RecordsArtifactTests.EveryFormThatSpillsToAFile_StampsTheToolThatWroteIt`, on an error row by
+  `…ABadFormidsRowMarksErrorAndEveryKeyItLacks`, and on nif_inspect, asset_status, the asset walk and check by
+  `NifSelectionTests.ToFileSchemaMarksErrorOnlyWhereAMeshDidNotRead`,
+  `NpcFaceDoorTests.AToFileSchemaListsFaceNoteAndMarksErrorOnlyBesideABadFormid`,
+  `AssetWalkTests.LinksReachTheFileOrAreRefused` and `FaceGenFamilyTests.ToFileWritesEveryFindingAsAJsonlArtifactAndRendersTheManifest`.
+  *No test drives a chain, effect-chain or info_order file with an error row; the writer test stands for them.*
 - *The reservation is the file*: the claims and their pins, three in `RecordsArtifactResultsStoreTests` and two in
   `RecordsArtifactTests`:
 
