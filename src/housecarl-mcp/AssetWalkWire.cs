@@ -125,7 +125,7 @@ static class AssetWalkWire
 
         var place = PlaceSet(d);
         var keyedNote = d.Nodes.Any(n => n.Standing == WalkStanding.FromSource && n.Keyed)
-            ? "  keyed nodes keep their FormID-named path: place them as they are only for a copy that keeps the FormKeys; a copy that changes a FormKey leaves them at the old id, and nothing renames them.\n"
+            ? "  keyed nodes keep their FormID-named path: place them as they are only for a copy that keeps the FormKeys; a copy that changes a FormKey leaves them at the old id and does not carry them; to follow the new id, place each with a member source= naming the old file and a destination on the new FormID's path, which renames it.\n"
             : "";
         var tail = place.Count == 0 ? ""
             : $"\nplace set ({place.Count}): {ToolNames.Place} source_provider=\"{d.SourceProvider}\" assets={PlaceArray(place)}\n" + keyedNote;
