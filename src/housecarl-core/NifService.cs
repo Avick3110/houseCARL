@@ -740,7 +740,7 @@ public static class NifService
         // The compared header carries the blinded table; which of its changes pass is in docs/architecture/nif.md.
         bool expectedBlockResized = expectedBlocks.Any(i => i >= 0 && i < a.Value.blocks.Length && a.Value.blocks[i].Length != c.Value.blocks[i].Length);
         if (c.Value.header.AsSpan().SequenceEqual(a.Value.header) == false && !expectHeader && !expectedBlockResized)
-            return "the edit changed the header (its string table or a non-touched block's size entry), which no in-place same-size op should. Refusing, nothing written.";
+            return "the edit changed the header (a block-size or block-type entry), which no in-place same-size op should. Refusing, nothing written.";
         if (c.Value.footer.AsSpan().SequenceEqual(a.Value.footer) == false)
             return "the edit changed the file footer (root references) — a structural change no whitelist op should make. Refusing, nothing written.";
         return null;
