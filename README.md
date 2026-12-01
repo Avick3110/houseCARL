@@ -8,7 +8,7 @@ A write produces a new plugin in a new MO2 mod folder. Editing an existing plugi
 |---|---|
 | Process | One C#/.NET 10 executable, MCP over stdio |
 | Substrate | Mutagen.Bethesda.Skyrim 0.54.4 |
-| Tools | 31 |
+| Tools | 30 |
 | Skills | 7 |
 | Record coverage | 133 record types, 242 sub-structures, 497 polymorphic arms, 280 enums, generated at build time |
 | Licence | GPL-3.0-only |
