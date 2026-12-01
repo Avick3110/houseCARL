@@ -224,6 +224,17 @@ public sealed class HiddenReasonTests : IDisposable
     }
 
     [Fact]
+    public void AWalkFileWithAHiddenAndAPresentNodeMarksHidden()
+    {
+        var text = AssetTools.AssetStatus(_p.Open(), paths: new[] { "meta.ini", @"textures\shown.dds" }, walk: Walks.On, max_chars: 300);
+        var file = System.Text.RegularExpressions.Regex.Match(text, @"[A-Za-z]:\\[^\s']+\.jsonl").Value;
+        Assert.True(File.Exists(file), text);
+
+        Assert.Contains("hidden?", RowSchemaAgreement.Schema(file));
+        RowSchemaAgreement.AssertAgrees(file);
+    }
+
+    [Fact]
     public void AnArchiveWinningOverAHiddenLooseCopyNotesTheHiddenCopy()
     {
         using var p = new PlaceInstance();
