@@ -17,8 +17,10 @@ parameters are covered without per-tool wiring.
 ### Pass order, and why it is an order
 
 1. **Retired tool name.** `MatchedPrimitive` is resolved by the SDK before filters run, so this check
-   only ever sees a name the server does not register; `AliasTable` answers it with its successor call
-   shape.
+   only ever sees a name the server does not register; `AliasTable` answers it with its row: the
+   successor call shape, or, for `housecarl_merge_plugins`, the one row with no successor tool, where
+   the job is done now (zMerge or xEdit). `RetiredNameRedirectTests` holds every other row to a
+   published successor tool.
 2. **`ResolveAliases`** renames an argument keyed by an underscore/case variant of a declared parameter
    onto the canonical spelling, on exactly one declared match. Only a key the schema does **not** declare
    is considered, and an explicitly supplied canonical is never clobbered, so a well-formed call is
