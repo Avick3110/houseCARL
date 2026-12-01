@@ -1,1 +1,2 @@
 - **`housecarl_compact_plugin` and `housecarl_merge_plugins` are removed: a call to either is refused in one sentence naming `housecarl_esl_flag` and xEdit for compacting, or zMerge and xEdit for merging.** Check: call either name; nothing runs.
+- **`housecarl_esl_flag`'s refusal for records outside the light window now says what to do: keep a patch with too many records a normal plugin, or renumber one numbered outside the window with xEdit's Compact FormIDs for ESL.** Check: flag a patch with an own record at 0x001 under a 1.70 header.

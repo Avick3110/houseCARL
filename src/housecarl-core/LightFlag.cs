@@ -62,6 +62,17 @@ public static class LightFlag
          + $"with {ToolNames.EslFlag} source=\"{fileName}\" esl=false (every FormID stays as it is; it then "
          + "takes a full load-order slot), then run this write again.";
 
+    /// <summary>What to try when own ids sit outside the window: too many records for it, or a count that fits numbered outside it.</summary>
+    static string OutsideRemedy(Fit fit)
+    {
+        uint size = fit.High - fit.Low + 1;
+        return fit.Own > size
+            ? $"Its {fit.Own} own records are more than the {size} ids the window holds, so keep it a normal plugin."
+            : $"Its {fit.Own} own record{(fit.Own == 1 ? "" : "s")} would fit the window's {size} ids, but houseCARL does not "
+              + "renumber FormIDs: xEdit's Compact FormIDs for ESL can renumber them, at the usual risk to saves and to the "
+              + "face and voice files named by FormID.";
+    }
+
     /// <summary>The line a write into a houseCARL patch that is not light, and fits, ends with; null when it does not fit.</summary>
     static string? Offer(string fileName, Fit fit)
         => fit.Fits
@@ -111,8 +122,8 @@ public static class LightFlag
             return SetOutcome.Fail(
                 $"refused: {(fit.Own == 1 ? "the 1 record" : $"{fit.Outside} of the {fit.Own} records")} '{fileName}' defines "
                 + $"{(fit.Outside == 1 ? "sits" : "sit")} outside the light window "
-                + $"{Hex(fit.Low)}–{Hex(fit.High)} (the first at {Hex(fit.FirstOutside!.Value)}), and flagging it would mean "
-                + "renumbering them, which houseCARL does not do, so it stays a full plugin; nothing was written.");
+                + $"{Hex(fit.Low)}–{Hex(fit.High)} (the first at {Hex(fit.FirstOutside!.Value)}), so it stays a full plugin; "
+                + "nothing was written. " + OutsideRemedy(fit));
         mod.IsSmallMaster = light;
         // The flag re-serializes the whole patch, so it runs the round-trip check an into= write runs, on the flag as it will be written.
         if (WritePatchBuilder.ExtendRoundTripRefusal(mod, outPath, session) is { } lost) return SetOutcome.Fail(lost);
