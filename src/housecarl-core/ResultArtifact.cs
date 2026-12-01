@@ -50,14 +50,12 @@ public static class ResultArtifact
         {
             var reader = new Utf8JsonReader(row);
             reader.Read();   // the row's StartObject
-            var seen = new HashSet<string>(StringComparer.Ordinal);
             string? after = null;
             while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
             {
                 var key = reader.GetString()!;
                 reader.Read();
                 reader.Skip();   // a nested value; a no-op on a scalar
-                if (!seen.Add(key)) continue;
                 if (_keyCounts.TryGetValue(key, out var n)) _keyCounts[key] = n + 1;
                 else { _keyCounts[key] = 1; _keysSeen.Add((key, after)); }
                 after = key;
@@ -70,9 +68,9 @@ public static class ResultArtifact
         IReadOnlyList<string> SchemaOfRows(IReadOnlyList<string> declared)
         {
             if (_rowCount == 0) return declared;
-            var keys = declared.Select(k => k.TrimEnd('?')).Where(_keyCounts.ContainsKey).Distinct().ToList();
+            var keys = declared.Select(k => k.TrimEnd('?')).Where(_keyCounts.ContainsKey).ToList();
             foreach (var (key, after) in _keysSeen)
-                if (!keys.Contains(key)) keys.Insert(after is null ? 0 : keys.IndexOf(after) + 1, key);
+                if (!keys.Contains(key)) keys.Insert(keys.IndexOf(after!) + 1, key);   // a row's first key: IndexOf(null) is -1, so the front
             return keys.Select(k => _keyCounts[k] == _rowCount ? k : k + "?").ToList();
         }
 
