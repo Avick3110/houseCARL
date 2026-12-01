@@ -1,0 +1,1 @@
+- **`nif_inspect` shows each mesh whole or not at all, and `sections=shapes` gives a skinned shape's bone count; the names are under `sections=bones`.** Check three skinned meshes at `sections=shapes max_chars=5000`: `rendered` counts only whole meshes and `offset=` names the next.
