@@ -315,6 +315,29 @@ public sealed class GameLanguageTests : IDisposable
         Assert.DoesNotContain("error:", read);
         Assert.Contains("HcEnWeap", read);
         Assert.DoesNotContain("Big Iron Sword", read);
+
+        // The census agrees: no German text found, so an in-place edit refuses, naming the language it looked for.
+        var r = InPlace(svc, weapon, "BasicStats.Damage", "20", "HcEn.esp");
+        Assert.Contains(".STRINGS files beside it in English only, none in German, the game's language", r);
+        Assert.Contains("houseCARL did not write 'HcEn.esp'", r);
+    }
+
+    /// <summary>A German order whose plugin's tables come only from a translation mod's loose Strings: the census finds
+    /// them where the read does, so the in-place refusal names that folder, not tables missing in German.</summary>
+    [Fact]
+    public void AGermanOrderWithTablesOnlyInATranslationModPassesTheCensus()
+    {
+        var staging = Path.Combine(_root, "staging");
+        Directory.CreateDirectory(staging);
+        var weapon = WriteLocalized(Path.Combine(staging, "HcTm.esp"), Language.German, GermanName);
+        File.Copy(Path.Combine(staging, "HcTm.esp"), Path.Combine(ModDir("SwordMod"), "HcTm.esp"));
+        CopyTables(staging, Path.Combine(ModDir("SwordMod German"), "Strings"));
+        var svc = Open("GERMAN", new[] { "SwordMod German", "SwordMod" }, new[] { "HcTm.esp" });
+
+        var r = InPlace(svc, weapon, "BasicStats.Damage", "20", "HcTm.esp");
+        Assert.Contains("it resolves from the Strings folder in the mod folder 'SwordMod German'", r);
+        Assert.DoesNotContain("the game's language", r);
+        Assert.DoesNotContain("no .STRINGS files", r);
     }
 
     /// <summary>sLanguage that names no game language, or a number, refuses in one sentence naming the INI and the value.</summary>
