@@ -57,7 +57,7 @@ public static class LightFlag
     /// <summary>The refusal a write into a light patch gets when it would leave an own id outside the window: nothing is written.</summary>
     public static string GrowthRefusal(string fileName, Fit fit)
         => $"houseCARL did not write '{fileName}', which is unchanged: it is flagged light (ESL), which holds its own records "
-         + $"only at {Hex(fit.Low)}–{Hex(fit.High)}, and after this write {fit.Outside} of its {fit.Own} own records would sit "
+         + $"only at {Hex(fit.Low)}–{Hex(fit.High)}, and after this write {(fit.Own == 1 ? "its 1 own record" : $"{fit.Outside} of its {fit.Own} own records")} would sit "
          + $"outside that window (the lowest at {Hex(fit.FirstOutside ?? 0)}); to keep building it, rebuild it as a full plugin "
          + $"with {ToolNames.EslFlag} source=\"{fileName}\" esl=false (every FormID stays as it is; it then "
          + "takes a full load-order slot), then run this write again.";
