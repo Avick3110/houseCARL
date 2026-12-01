@@ -413,7 +413,8 @@ static partial class WriteTools
         sb.Append(WriteSentences.Masters(o.Masters));
         if (o.Light)
         {
-            sb.Append($"it now takes no full load-order slot; a later write into it that would pass {high} is refused with the way to rebuild it full.");
+            sb.Append($"it now takes no full load-order slot; a later into= write that would leave one of its own records outside "
+                      + $"{LightFlag.Hex(fit.Low)}–{high} is refused with the way to rebuild it full (an in_place= write is not checked).");
             if (LightFlag.InteriorCellNote(fit) is { } cell) sb.Append("\nnote: ").Append(cell);
         }
         else sb.Append($"it now takes a full load-order slot, and writes into it can go past {high}.");
