@@ -378,19 +378,21 @@ public class BatchRenderCapTests
         Assert.Contains("    bones: 30\n", second);
     }
 
-    /// <summary>The caveat that says how the slot lines below it must be read is never dropped to meet the ceiling: a
-    /// section renders its rows with it or does not start. Without it a bare tex[2] reads as "this Skyrim shader does
-    /// not determine slot 2" rather than "this layout is not modelled at all".</summary>
-    [Theory]
-    [InlineData(930)]
-    [InlineData(1_000)]
-    [InlineData(1_100)]
-    public void ASlotSectionRendersItsCaveatOrDoesNotStart(int cap)
+    /// <summary>A mesh on a capped page carries the caveat under its shapes heading, at every cap that shows it. Without
+    /// it a bare tex[2] reads as "this Skyrim shader does not determine slot 2" rather than "this layout is not
+    /// modelled at all".</summary>
+    [Fact]
+    public void AShapesSectionOnACappedPageCarriesItsCaveat()
     {
-        var text = RenderNif(MeshWithForeignShader(), cap, "shapes", "paths");
-
-        if (text.Contains("--- shapes (") || text.Contains("--- paths ("))
-            Assert.Contains("slot names are NOT DERIVED", text);
+        int shownAt = 0;
+        for (int cap = 900; cap <= 8_000; cap += 100)
+        {
+            var text = RenderNif(MeshWithForeignShader(), cap, "shapes");
+            if (!text.Contains("--- shapes (")) continue;
+            shownAt++;
+            Assert.Contains("--- shapes (12) ---\n  [!] slot names are NOT DERIVED", text);
+        }
+        Assert.True(shownAt > 0, "the 12-shape mesh was on no page up to max_chars=8000");
     }
 
     /// <summary>A paths section past the budget is not cut at a link: the mesh carrying it goes over whole, and the
