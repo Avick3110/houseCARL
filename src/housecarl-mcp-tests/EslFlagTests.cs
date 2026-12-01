@@ -30,7 +30,8 @@ public sealed class EslFlagTests
 
     /// <summary>A houseCARL patch written by hand: header <paramref name="version"/>, the world's master unless
     /// <paramref name="withMaster"/> is false, one own keyword at <paramref name="ownId"/>.</summary>
-    static string HandMadePatch(RecordsWorld w, string stem, float version, uint ownId, bool withMaster = true)
+    static string HandMadePatch(RecordsWorld w, string stem, float version, uint ownId, bool withMaster = true,
+                                Action<SkyrimMod>? extra = null)
     {
         var folder = Path.Combine(w.ModsDir, "houseCARL - " + stem);
         Directory.CreateDirectory(folder);
@@ -40,6 +41,7 @@ public sealed class EslFlagTests
         mod.ModHeader.Stats.Version = version;
         mod.Keywords.Add(new Keyword(new FormKey(key, ownId), SkyrimRelease.SkyrimSE) { EditorID = stem + "_Kw" });
         if (withMaster) mod.Weapons.GetOrAddAsOverride(w.Master.Weapons.First()).EditorID = stem + "_W";
+        extra?.Invoke(mod);
         var path = Path.Combine(folder, stem + ".esp");
         mod.BeginWrite.ToPath(path).WithLoadOrder(new ISkyrimModGetter[] { w.Master })
             .NoCheckIfLowerRangeDisallowed().NoFormIDCompactnessCheck().NoNextFormIDProcessing().Write();
@@ -114,6 +116,21 @@ public sealed class EslFlagTests
         var r = WriteTools.EslFlag(w.Svc, source: "HcLfZero.esp");
 
         Assert.Contains("outside the light window 0x001–0xFFF", r);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    // a patch that would lose subrecords on a rewrite refuses the flag the way an into= write refuses, writing nothing
+    [Fact]
+    public void APatchThatDoesNotRoundTripRefusesTheFlagUntouched()
+    {
+        using var w = new RecordsWorld();
+        var path = HandMadePatch(w, "HcLfLossy", 1.71f, 0x001, extra: m => InPlaceRoundTripTests.AddArma(m));
+        InPlaceRoundTripTests.ToIssueOrder(path);
+        var before = File.ReadAllBytes(path);
+
+        var r = WriteTools.EslFlag(w.Svc, source: "HcLfLossy.esp");
+
+        Assert.Contains("drop into=", r);
         Assert.Equal(before, File.ReadAllBytes(path));
     }
 
