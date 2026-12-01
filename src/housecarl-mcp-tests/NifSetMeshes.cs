@@ -58,8 +58,8 @@ static class NifSetMeshes
 
     /// <summary>Shaped like a BodySlide amulet (#1471): TwoTriShape carries two BODYTRI extra-data strings, stale then
     /// right, and a TwoTriTail node's name follows both in the table, so pointing the stale ref at the right string
-    /// renumbers every later index.</summary>
-    public static byte[] TwoTri()
+    /// renumbers every later index. <paramref name="staleCopies"/> extra-data blocks hold the stale value.</summary>
+    public static byte[] TwoTri(int staleCopies = 1)
     {
         var f = new NifFile();
         f.Create(Se, withRootNode: true);
@@ -70,7 +70,7 @@ static class NifSetMeshes
         var shape = new BSTriShape { Name = new NiStringRef("TwoTriShape"), Flags_ui = 0x400000E, Scale = 1.5f };
         root.Children.AddBlockRef(f.AddBlock(shape));
         shape.ExtraDataList ??= new NiBlockRefArray<NiExtraData>();
-        foreach (var p in new[] { StaleTriPath, RightTriPath })
+        foreach (var p in Enumerable.Repeat(StaleTriPath, staleCopies).Append(RightTriPath))
             shape.ExtraDataList.AddBlockRef(f.AddBlock(new NiStringExtraData { Name = new NiStringRef("BODYTRI"), StringData = new NiStringRef(p) }));
         shape.NumExtraDataList = (uint)shape.ExtraDataList.Count;
 
