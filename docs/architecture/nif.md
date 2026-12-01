@@ -166,9 +166,9 @@ returned:
    shifts every later index. Each side's exposed non-empty refs are set to one sentinel and saved again before the
    bytes are compared, and each block's ordered string VALUES are compared apart. Only the block(s) or header the op
    declares may differ, in bytes or in values; a stray block, geometry, string value or footer change aborts. A rename
-   or swap declares the block(s) holding the refs it moved. A header change is legitimate in exactly two cases — a
-   rename or swap (which authors the string table) or an expected block that changed SIZE, which mechanically updates
-   the header's derived block-size table. A ref nifly does not expose is neither blinded nor re-indexed: nifly's
+   or swap declares the block(s) holding the refs it moved. The compared header carries the blinded table, so a
+   legitimate change there is an expected block that changed SIZE, which mechanically updates the header's derived
+   block-size table, plus whatever a rename or swap, which declares the header, still excuses. A ref nifly does not expose is neither blinded nor re-indexed: nifly's
    save rebuilds the table from exposed refs only, so that ref keeps its raw index on both sides and the gate sees no
    change in it, as on every `nif_set` save.
 2. **semantic read-back** (`VerifyReadBack`) — reload the written bytes, re-inspect, and assert each op's target now
