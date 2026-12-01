@@ -15,8 +15,8 @@ namespace HousecarlMcpTests;
 public sealed class CallViewWriteTests : IDisposable
 {
     readonly ScratchMo2 _mo2 = new("hc-call-view-");
-    readonly ModKey _a = new("HcCvA", ModType.Plugin), _b = new("HcCvB", ModType.Plugin);
-    readonly FormKey _npcA, _npcB, _topic;
+    readonly ModKey _a = new("HcCvA", ModType.Plugin);
+    readonly FormKey _npcA, _topic;
     LoadOrderService? _svc;
 
     public CallViewWriteTests()
@@ -32,12 +32,8 @@ public sealed class CallViewWriteTests : IDisposable
         topic.Quest.SetTo(questA.FormKey);
         _topic = topic.FormKey;
         a.BeginWrite.ToPath(_mo2.InMod("AMod", _a)).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
-        var b = new SkyrimMod(_b, SkyrimRelease.SkyrimSE);
-        _npcB = b.Npcs.AddNew("HcCvNpcB").FormKey;
-        b.BeginWrite.ToPath(_mo2.InMod("BMod", _b)).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
-        // A's face files and .seq ship in a separate loose mod, as "X - Faces" mods do; B's sit beside its plugin.
+        // A's face files and .seq ship in a separate loose mod, as "X - Faces" mods do.
         Loose("AFace", _npcA);
-        Loose("BMod", _npcB);
         Directory.CreateDirectory(Path.Combine(_mo2.ModsDir, "AFace", "SEQ"));
         File.WriteAllBytes(Path.Combine(_mo2.ModsDir, "AFace", "SEQ", "HcCvA.seq"), new byte[] { 0x00, 0x08, 0x00, 0x00 });
         // The voice file the line the create test makes would speak, shipped in a loose mod of its own.
@@ -63,10 +59,10 @@ public sealed class CallViewWriteTests : IDisposable
         }
     }
 
-    string Order() => _a.FileName + "\r\n" + _b.FileName + "\r\n";
-    string Plugins() => "*" + _a.FileName + "\r\n*" + _b.FileName + "\r\n";
+    string Order() => _a.FileName + "\r\n";
+    string Plugins() => "*" + _a.FileName + "\r\n";
     static string Modlist(bool aFace = true, bool vFace = true) =>
-        (vFace ? "+" : "-") + "VFace\r\n" + (aFace ? "+" : "-") + "AFace\r\n" + "+BMod\r\n+AMod\r\n";
+        (vFace ? "+" : "-") + "VFace\r\n" + (aFace ? "+" : "-") + "AFace\r\n+AMod\r\n";
 
     public void Dispose() { _svc?.Dispose(); _mo2.Delete(); }
 
