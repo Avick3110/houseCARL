@@ -28,8 +28,9 @@ public sealed class EslFlagTests
         return o.OutputPath;
     }
 
-    /// <summary>A houseCARL patch written by hand: header <paramref name="version"/>, the world's master, one own keyword at <paramref name="ownId"/>.</summary>
-    static string HandMadePatch(RecordsWorld w, string stem, float version, uint ownId)
+    /// <summary>A houseCARL patch written by hand: header <paramref name="version"/>, the world's master unless
+    /// <paramref name="withMaster"/> is false, one own keyword at <paramref name="ownId"/>.</summary>
+    static string HandMadePatch(RecordsWorld w, string stem, float version, uint ownId, bool withMaster = true)
     {
         var folder = Path.Combine(w.ModsDir, "houseCARL - " + stem);
         Directory.CreateDirectory(folder);
@@ -38,7 +39,7 @@ public sealed class EslFlagTests
         var mod = new SkyrimMod(key, SkyrimRelease.SkyrimSE);
         mod.ModHeader.Stats.Version = version;
         mod.Keywords.Add(new Keyword(new FormKey(key, ownId), SkyrimRelease.SkyrimSE) { EditorID = stem + "_Kw" });
-        mod.Weapons.GetOrAddAsOverride(w.Master.Weapons.First()).EditorID = stem + "_W";
+        if (withMaster) mod.Weapons.GetOrAddAsOverride(w.Master.Weapons.First()).EditorID = stem + "_W";
         var path = Path.Combine(folder, stem + ".esp");
         mod.BeginWrite.ToPath(path).WithLoadOrder(new ISkyrimModGetter[] { w.Master })
             .NoCheckIfLowerRangeDisallowed().NoFormIDCompactnessCheck().NoNextFormIDProcessing().Write();
@@ -59,7 +60,7 @@ public sealed class EslFlagTests
         Assert.True(Read(o.OutputPath).Light);
     }
 
-    // the held shape: header 1.71 with a master and an own id of 001 fits only under Mutagen's rule, not a fixed 800-FFF
+    // the held shape: header 1.71 with a master and an own id of 001 fits only under the 1.71 rule, not a fixed 800-FFF
     [Fact]
     public void A171PatchWithAMasterAndOwnId001Flags()
     {
@@ -85,6 +86,34 @@ public sealed class EslFlagTests
         var r = WriteTools.EslFlag(w.Svc, source: "HcLfOld.esp");
 
         Assert.Contains("outside the light window 0x800–0xFFF", r);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    // a 1.71 header with no master keeps the 800 floor (the engine lowers it only with a master; Mutagen 0.54.4 gives 000 either way)
+    [Fact]
+    public void A171PatchWithNoMasterAndOwnId001IsRefused()
+    {
+        using var w = new RecordsWorld();
+        var path = HandMadePatch(w, "HcLfLone", 1.71f, 0x001, withMaster: false);
+        var before = File.ReadAllBytes(path);
+
+        var r = WriteTools.EslFlag(w.Svc, source: "HcLfLone.esp");
+
+        Assert.Contains("outside the light window 0x800–0xFFF", r);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    // own id 000 is never in the window, even under 1.71 with a master (Mutagen 0.54.4 allows it)
+    [Fact]
+    public void AnOwnId000IsRefusedUnder171WithAMaster()
+    {
+        using var w = new RecordsWorld();
+        var path = HandMadePatch(w, "HcLfZero", 1.71f, 0x000);
+        var before = File.ReadAllBytes(path);
+
+        var r = WriteTools.EslFlag(w.Svc, source: "HcLfZero.esp");
+
+        Assert.Contains("outside the light window 0x001–0xFFF", r);
         Assert.Equal(before, File.ReadAllBytes(path));
     }
 
