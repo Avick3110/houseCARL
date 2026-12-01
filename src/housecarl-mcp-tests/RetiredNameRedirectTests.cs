@@ -71,8 +71,10 @@ public sealed class RetiredNameRedirectTests
                                 .Where(t => !string.Equals(t, old, StringComparison.Ordinal))
                                 .Distinct(StringComparer.Ordinal).ToArray();
 
-        // A job houseCARL no longer does (merging) has no successor tool; its row names where the job is done, and
-        // the live response has to say that row.
+        // Merging alone is a job houseCARL no longer does, so its row alone names no successor tool; it names where the
+        // job is done, and the live response has to say that row. Every other row must promise a tool.
+        Assert.True(promises.Length > 0 || old == "housecarl_merge_plugins",
+            $"{old}'s row names no successor tool: {row.Successor}");
         if (promises.Length == 0)
         {
             var spoken = _s.Call(old, "{}");
