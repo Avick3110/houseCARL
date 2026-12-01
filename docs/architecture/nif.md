@@ -168,8 +168,9 @@ returned:
    declares may differ, in bytes or in values; a stray block, geometry, string value or footer change aborts. A rename
    or swap declares the block(s) holding the refs it moved. A header change is legitimate in exactly two cases — a
    rename or swap (which authors the string table) or an expected block that changed SIZE, which mechanically updates
-   the header's derived block-size table. A ref nifly does not expose cannot be blinded: if a merge renumbers it, its
-   bytes differ and the gate refuses, which is right, since the save would leave it pointing at the wrong string.
+   the header's derived block-size table. A ref nifly does not expose is neither blinded nor re-indexed: nifly's
+   save rebuilds the table from exposed refs only, so that ref keeps its raw index on both sides and the gate sees no
+   change in it, as on every `nif_set` save.
 2. **semantic read-back** (`VerifyReadBack`) — reload the written bytes, re-inspect, and assert each op's target now
    reads as REQUESTED, the block census and unknown-block count are unchanged, and the SE stream is intact. This is
    what catches a silent no-op, and for `set_shader_value` it re-reads the CONCRETE property rather than the interface,
