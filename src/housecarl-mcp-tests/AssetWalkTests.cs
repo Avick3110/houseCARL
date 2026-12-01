@@ -477,7 +477,7 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
     }
 
     /// <summary>A formids= walk seed with a source: both FaceGen nodes keyed, and the place set carries the keyed warning,
-    /// which promises no carry: no product path renames a FormID-keyed file after a renumber.</summary>
+    /// which promises no automatic carry and names housecarl_place's member source= rename onto the new FormID path.</summary>
     [Fact]
     public void AFormidsSeedIsKeyed()
     {
@@ -485,7 +485,9 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
         foreach (var slot in new[] { FaceGenSlot.Mesh, FaceGenSlot.Tint })
             Assert.Contains(FaceGenFixturePath.For(_w.Keys["HcWalkHero"], slot) + "\n  seed of the selection   [keyed]", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("keyed nodes keep their FormID-named path", text);
-        Assert.Contains("a copy that changes a FormKey leaves them at the old id, and nothing renames them", text);
+        Assert.Contains("a copy that changes a FormKey leaves them at the old id and does not carry them; to follow the new id, "
+                        + "place each with a member source= naming the old file and a destination on the new FormID's path, which renames it", text);
+        Assert.DoesNotContain("nothing renames them", text);
         Assert.DoesNotContain("carries them", text);
     }
 
