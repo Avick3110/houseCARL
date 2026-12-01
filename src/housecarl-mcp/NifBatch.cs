@@ -18,7 +18,7 @@ internal static class NifBatch
 
     const string Noun = "mesh(es)";
 
-    /// <summary>The columns every row carries, in order, in the manifest and on each format=json row.</summary>
+    /// <summary>The columns in order, on each format=json row and in the manifest, where a key only some rows carry (error) is marked.</summary>
     internal static readonly string[] RowSchema =
     {
         "path", "on_disk", "disk_note", "formid", "face_note", "status", "read_from", "providers", "ambiguous", "absent",
