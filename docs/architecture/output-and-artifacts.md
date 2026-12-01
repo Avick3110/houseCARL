@@ -26,7 +26,7 @@ result artifact file. These are the contracts those three share, cited from the 
   named `<stem>.esp`. Two departures from suffixing:
   - a stem that would shadow a plugin the active order is NOT loading REFUSES (#561);
   - a lane whose artifact's exact basename is load-bearing (the `.bsa` the game auto-loads under its plugin's
-    basename, the merged plugin) refuses a TAKEN stem **the caller named**; a defaulted stem is suffixed like any
+    basename, written by `bsa_repack`) refuses a TAKEN stem **the caller named**; a defaulted stem is suffixed like any
     other.
 - **`out_path=` is the escape hatch:** the caller names a mod-folder ROOT and houseCARL appends the artifact's
   subfolder (`Scripts\`, `SEQ\`), never doubling a segment already there. The folder is the user's, so
@@ -175,8 +175,9 @@ prefix so a throwing lane and a returning lane can both use it.
   to create it fresh, the patch's own `.esp` name extends it, and a refusal after a fresh folder was cut leaves no folder.
 - *Where output lands*, the shadowing stem: `PatchStemShadowTests.AStemThatWouldShadowAnInactivePluginInAForeignModFolderIsRefused`,
   with `…AForeignEsmOfTheSameStemIsNoShadowForTheEspTheLaneWrites` for the boundary.
-- *Where output lands*, a caller-named taken stem: `PatchArtifactCollisionTests.Merge_folder_collision_refuses_by_name_and_writes_nothing`
-  and `…Repack_folder_collision_refuses_by_name_rather_than_renaming_the_archive`, both of which name the stem.
+- *Where output lands*, a caller-named taken stem: `PatchArtifactCollisionTests.Repack_folder_collision_refuses_by_name_rather_than_renaming_the_archive`,
+  which names the stem, with `…Repack_refuses_an_archive_already_in_the_into_folder_instead_of_replacing_it` and
+  `…Repack_refuses_patch_and_into_together_naming_both`.
 - *Where output lands*, result artifacts: `RecordsArtifactTests.ToFileIntoTheServersResultsDirectoryIsRefusedNamingThePruneHazard`.
 - *Where output lands*, the two dispositions: `RecordsTransportTests.ToFile_TheArtifactIsWrittenAndTheResponseIsManifestOnlyInline`,
   with `RecordsArtifactTests.ToFileJson_TheRowsAreOmittedWhileTheTrueTotalStaysIntact` for the json twin; and
