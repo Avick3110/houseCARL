@@ -1060,7 +1060,8 @@ internal readonly record struct NifShaderWritability(bool Writable, int Componen
     public static NifShaderWritability UnknownType(string typeName) => new(false, 0, typeName);
 }
 
-/// <summary>The whitelisted write op kinds. Renames edit the header string table; the others edit one block.</summary>
+/// <summary>The whitelisted write op kinds. Renames and set_path's header-string form edit the string table and declare
+/// the block(s) holding the refs they move; the others edit one block.</summary>
 public enum NifSetOpKind { RenameShape, RenameNode, SetFlags, SetScale, SetPartition, SetAlpha, SetPath, SetShaderValue }
 
 /// <summary>One write op. <see cref="Target"/> is the shape/node name it addresses, the CURRENT name for a rename, and
