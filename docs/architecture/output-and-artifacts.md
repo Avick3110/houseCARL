@@ -182,13 +182,22 @@ prefix so a throwing lane and a returning lane can both use it.
   `…AWindowedAutoSpillSaysWindowAndNeverClaimsTheCompleteResult` for the `ceiling` auto-spill.
 - *`row_schema` is what the rows carry*: `ResultArtifactRowSchemaTests` pins the writer (a key on some rows marked, a
   declared mark ignored, a declared key no row wrote left out, an undeclared key's place, the empty file, the row
-  bytes); `RowSchemaAgreement.AssertAgrees` checks a lane's file, run on every records form by
-  `RecordsArtifactTests.EveryFormThatSpillsToAFile_StampsTheToolThatWroteIt`, on an error row by
-  `…ABadFormidsRowMarksErrorAndEveryKeyItLacks`, and on nif_inspect, asset_status, the asset walk and check by
-  `NifSelectionTests.ToFileSchemaMarksErrorOnlyWhereAMeshDidNotRead`,
-  `NpcFaceDoorTests.AToFileSchemaListsFaceNoteAndMarksErrorOnlyBesideABadFormid`,
-  `AssetWalkTests.LinksReachTheFileOrAreRefused` and `FaceGenFamilyTests.ToFileWritesEveryFindingAsAJsonlArtifactAndRendersTheManifest`.
-  *No test drives a chain, effect-chain or info_order file with an error row; the writer test stands for them.*
+  bytes); `RowSchemaAgreement.AssertAgrees` checks a lane's file:
+  - records scan, every form but delta, tree, chain and info_order:
+    `RecordsArtifactTests.EveryFormThatSpillsToAFile_StampsTheToolThatWroteIt`; a rows file with `matches`:
+    `RecordsScanProjectionTests.ASpilledBodyLaneArtifactCarriesTheMatchesColumn`;
+  - records list, summary and fields with an error row: `RecordsArtifactTests.ABadFormidsRowMarksErrorAndEveryKeyItLacks`;
+  - delta: `PartialFormWinnerTests.TheDeltaArtifactsManifestDeclaresTheWinnerItWrites`; tree:
+    `PartialFormWinnerTests.TheTreeArtifactsManifestDeclaresTheWinnerItWrites` and
+    `RecordsOwnedChildTests.Artifact_ThePreciseTiersRowSchemaNamesTheChildDeclarersColumn`;
+  - nif_inspect: `NifSelectionTests.ToFileSchemaMarksErrorOnlyWhereAMeshDidNotRead`;
+  - asset_status: `NpcFaceDoorTests.AToFileSchemaListsFaceNoteAndMarksErrorOnlyBesideABadFormid`,
+    `HiddenReasonTests.AToFileRowCarriesTheHiddenRule`, and with `links=` `AssetWalkTests.LinksReachTheFileOrAreRefused`;
+  - the asset walk: `HiddenReasonTests.AWalkFileWithAHiddenAndAPresentNodeMarksHidden`;
+  - check: `FaceGenFamilyTests.ToFileWritesEveryFindingAsAJsonlArtifactAndRendersTheManifest`.
+
+  *Unchecked at file level: a scan error row, a `source=` pole row, and any chain, effect-chain or info_order file;
+  the writer test stands for them.*
 - *The reservation is the file*: the claims and their pins, three in `RecordsArtifactResultsStoreTests` and two in
   `RecordsArtifactTests`:
 
