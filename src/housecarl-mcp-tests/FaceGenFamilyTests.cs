@@ -207,6 +207,9 @@ public sealed class FaceGenFamilyTests : IClassFixture<FaceGenClassFixture>
         Assert.Equal(1, manifest.RootElement.GetProperty("housecarl_artifact").GetInt32());
         Assert.Contains("mesh_winner", manifest.RootElement.GetProperty("row_schema").EnumerateArray()
                                                .Select(e => e.GetString()));
+        // Pins unchanged behaviour (#1476): every check row carries every column, so the schema is the declared list.
+        Assert.Equal(16, RowSchemaAgreement.Schema(path).Count(c => !c.EndsWith('?')));
+        RowSchemaAgreement.AssertAgrees(path);
         var rows = lines.Skip(1).Where(l => l.Length > 0)
                         .Select(l => JsonDocument.Parse(l).RootElement).ToList();
         Assert.All(rows, r => Assert.Equal("facegen", r.GetProperty("family").GetString()));

@@ -294,10 +294,11 @@ public sealed class PartialFormWinnerTests : IDisposable
         {
             var art = Path.Combine(_root, name + ".jsonl");
             RecordsTools.Records(_svc, formids: new[] { Fid(fk) }, to_file: art, project: new RecordsTools.RecordsProject { form = "tree" });
+            RowSchemaAgreement.AssertAgrees(art);
             using var doc = JsonDocument.Parse(File.ReadLines(art).First());
             return string.Join(",", doc.RootElement.GetProperty("row_schema").EnumerateArray().Select(e => e.GetString()));
         }
-        Assert.Contains("touchers,winner?,", Schema(_cell, "partial"));
+        Assert.Contains("touchers,winner,", Schema(_cell, "partial"));   // one row, so plain
         // Pins unchanged behaviour: with no partial form the schema is as before.
         Assert.DoesNotContain("winner", Schema(_plainCell, "plain"));
     }
@@ -310,10 +311,11 @@ public sealed class PartialFormWinnerTests : IDisposable
             var art = Path.Combine(_root, name + ".jsonl");
             RecordsTools.Records(_svc, formids: new[] { Fid(fk) }, source: Pole(subject), versus: Pole("previous_provider"), to_file: art,
                                  project: new RecordsTools.RecordsProject { form = "delta" });
+            RowSchemaAgreement.AssertAgrees(art);
             using var doc = JsonDocument.Parse(File.ReadLines(art).First());
             return string.Join(",", doc.RootElement.GetProperty("row_schema").EnumerateArray().Select(e => e.GetString()));
         }
-        Assert.Contains("stack_above?,winner?,", Schema(_deepCell, MasterPartialName, "delta-partial"));
+        Assert.Contains("stack_above,winner,", Schema(_deepCell, MasterPartialName, "delta-partial"));   // one row, so plain
         // Pins unchanged behaviour: with no partial form the schema is as before.
         Assert.DoesNotContain("winner", Schema(_plainCell, PartialName, "delta-plain"));
     }

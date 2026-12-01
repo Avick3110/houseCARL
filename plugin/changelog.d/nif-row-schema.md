@@ -1,0 +1,1 @@
+- **A `to_file=` result's `row_schema` now says which keys every row carries: a key only some rows have is marked `key?` (`error?` on `nif_inspect`, `asset_status` and `records`), and keys rows write but went unlisted, such as `face_note`, are listed.** Check: `nif_inspect` with one missing path lists `error?`.

@@ -61,7 +61,8 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
         static JsonElement CapeRow(string file)
         {
             var lines = File.ReadAllLines(file);
-            Assert.Contains("\"links\"", lines[0]);   // the manifest's row_schema names it
+            Assert.Matches("\"links\\??\"", lines[0]);   // the manifest's row_schema names it (links? where a texture row has none)
+            RowSchemaAgreement.AssertAgrees(file);
             return lines.Skip(1).Select(l => JsonDocument.Parse(l).RootElement)
                         .Single(r => string.Equals(r.GetProperty("path").GetString(), AssetWalkWorld.CapeNif, StringComparison.OrdinalIgnoreCase));
         }

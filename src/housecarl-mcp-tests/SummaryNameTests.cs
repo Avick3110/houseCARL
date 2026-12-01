@@ -230,7 +230,7 @@ public sealed class SummaryNameTests : IClassFixture<SummaryNameTests.World>
         Assert.Equal(WinnerSword, row.GetProperty("name").GetString());
         Assert.Equal("hcSnSword", row.GetProperty("editorid").GetString());
         Assert.Contains("\"name?\"", text);
-        Assert.Contains(list ? "\"winner?\"" : "\"winner\"", text);
+        Assert.Contains("\"winner\"", text);   // every row of this file carries it
     }
 
     [Fact]

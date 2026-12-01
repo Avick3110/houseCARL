@@ -172,7 +172,8 @@ public sealed class RecordsScanProjectionTests : BulkRecordsTestBase
                              project: Rows("Keywords"), to_file: art);
         var lines = File.ReadAllLines(art);
         Assert.Contains(Doc(lines[0]).GetProperty("row_schema").EnumerateArray().Select(e => e.GetString()),
-                        s => s == "matches?");
+                        s => s == "matches");   // every row here matched a target
+        RowSchemaAgreement.AssertAgrees(art);
         var w3 = lines.Skip(1).Select(Doc).Single(d => d.GetProperty("formid").GetString() == Fid(W.W3));
         Assert.Equal($"{Fid(W.KwA)}, {Fid(W.KwB)}", w3.GetProperty("matches").GetString());
     }

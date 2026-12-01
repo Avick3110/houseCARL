@@ -193,7 +193,8 @@ public sealed class HiddenReasonTests : IDisposable
         var rows = lines.Where(l => l.TrimStart().StartsWith("{\"path\"")).ToList();
         Assert.Contains(rows, r => r.Contains("\"hidden\":{\"rule\":\"skip_directory\""));
         Assert.Contains(rows, r => r.Contains("shown.dds") && !r.Contains("\"hidden\""));
-        Assert.Contains(lines, l => l.Contains("\"provider_standing\",\"error\",\"hidden\""));   // the manifest's schema names it
+        Assert.Contains(lines, l => l.Contains("\"ambiguous\",\"hidden?\",\"pair_path\""));   // the manifest's schema names it, on some rows
+        RowSchemaAgreement.AssertAgrees(target);
     }
 
     [Fact]

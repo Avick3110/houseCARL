@@ -9,12 +9,12 @@ namespace HousecarlMcp;
 /// total, while an AUTO-SPILL writes the window the call resolved and the marker says so.</summary>
 internal static class AssetArtifact
 {
-    /// <summary>The columns every row carries, in order, written into the manifest so a consumer has the shape without opening a row.</summary>
+    /// <summary>The columns a row may carry, in row order; the manifest lists those the rows wrote.</summary>
     internal static readonly string[] RowSchema =
     {
-        "path", "formid", "slot", "exists", "winner", "winner_kind", "winner_mod", "provider_count", "providers",
-        "ambiguous", "pair_path", "pair_exists", "pair_winner", "pair_winner_kind", "pair_winner_mod", "pair_differs",
-        "provider_standing", "error",
+        "path", "formid", "slot", "face_note", "exists", "winner", "winner_kind", "winner_mod", "provider_count", "providers",
+        "ambiguous", "hidden", "pair_path", "pair_exists", "pair_winner", "pair_winner_kind", "pair_winner_mod", "pair_differs",
+        "provider_standing", "error", "links_error", "links",
     };
 
     /// <summary>Write the artifact for one resolution: the spill to render, or a named error the caller renders
@@ -62,13 +62,8 @@ internal static class AssetArtifact
 
         // The SELECTION's total, not the rows written: a to_file= call resolved everything, and an auto-spilled
         // limit= window is the case where the two must differ.
-        // A links= row adds its links and links_error members (JsonWire.WriteNifLinks); the schema names links only
-        // then, so a plain artifact is unchanged.
-        var schema = d.Results.Any(r => r.Links is not null || r.LinksError is not null) ? RowSchema.Append("links").ToArray() : RowSchema;
-        // A hidden row adds its hidden member (AbsentWords.Write), named only then for the same reason.
-        if (d.Results.Any(r => r.Hit?.Hidden is not null)) schema = schema.Append("hidden").ToArray();
         var (manifest, err) = writer.Save(target, ToolNames.AssetStatus, query, identity: "path",
-                                          schema, sort: "paths= in the order given, then formids= (mesh then tint per NPC), then under= matches sorted",
+                                          RowSchema, sort: "paths= in the order given, then formids= (mesh then tint per NPC), then under= matches sorted",
                                           total: d.Selected, epoch: order?.Epoch ?? "", notes: notes,
                                           epochUncovered: uncovered, excludedPlugins: order?.ExcludedPlugins);
         return err is not null

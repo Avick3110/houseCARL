@@ -274,6 +274,23 @@ public sealed class NpcFaceDoorTests : IClassFixture<NpcFaceDoorWorld>
         Assert.Contains(Id(_w.Root2.FormKey), placed);
     }
 
+    /// <summary>#1476: an asset_status file lists face_note, which every row carries, and error? only beside a formid that did not resolve.</summary>
+    [Fact]
+    public void AToFileSchemaListsFaceNoteAndMarksErrorOnlyBesideABadFormid()
+    {
+        var npc = _w.Leveled.FormKey;
+        var clean = Path.Combine(_w.W.Root, "schema-clean-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        AssetTools.AssetStatus(_w.Svc, formids: new[] { Id(npc) }, to_file: clean);
+        Assert.Contains("face_note", RowSchemaAgreement.Schema(clean));
+        Assert.DoesNotContain(RowSchemaAgreement.Schema(clean), c => c.TrimEnd('?') == "error");
+        RowSchemaAgreement.AssertAgrees(clean);
+
+        var bad = Path.Combine(_w.W.Root, "schema-bad-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        AssetTools.AssetStatus(_w.Svc, formids: new[] { Id(npc), "zzz:" + npc.ModKey.FileName }, to_file: bad);
+        Assert.Contains("error?", RowSchemaAgreement.Schema(bad));
+        RowSchemaAgreement.AssertAgrees(bad);
+    }
+
     /// <summary>Each NPC Mutagen names no pair for gives one reason on every lane, and the check counts it out by that
     /// reason, though its own pair ships.</summary>
     [Theory]

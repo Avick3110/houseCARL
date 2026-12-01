@@ -19,6 +19,9 @@ public static class ResultArtifact
         // Counts as it writes, so a shared row writer measures characters without rescanning the buffer.
         readonly CharCountedStream _rows = new();
         readonly Dictionary<string, int> _typeCounts = new(StringComparer.Ordinal);
+        // Every top-level key the rows wrote: how many rows carry it, and, first-seen, the key it followed.
+        readonly Dictionary<string, int> _keyCounts = new(StringComparer.Ordinal);
+        readonly List<(string Key, string? After)> _keysSeen = new();
         int _rowCount;
 
         /// <summary>The rows whose read was cut at its line budget; a row writer whose read is not a <see cref="RecordFields"/> counts its own here.</summary>
@@ -28,11 +31,13 @@ public static class ResultArtifact
         public void WriteRow(Action<Utf8JsonWriter, CharCountedStream> write, string? type = null, RecordFields? read = null)
         {
             Cuts.Add(read);
+            var start = (int)_rows.Length;
             using (var w = new Utf8JsonWriter(_rows, JsonTextEncoder.OneLine))   // deliberately NOT indented — one row, one line
             {
                 write(w, _rows);
                 w.Flush();
             }
+            CountKeys(_rows.GetBuffer().AsSpan(start, (int)_rows.Length - start));
             _rows.WriteByte((byte)'\n');
             _rowCount++;
             if (type is not null) _typeCounts[type] = _typeCounts.GetValueOrDefault(type) + 1;
@@ -40,10 +45,42 @@ public static class ResultArtifact
 
         public int RowCount => _rowCount;
 
+        /// <summary>Count the top-level keys of the row just written, read back off its own bytes.</summary>
+        void CountKeys(ReadOnlySpan<byte> row)
+        {
+            var reader = new Utf8JsonReader(row);
+            reader.Read();   // the row's StartObject
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            string? after = null;
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                var key = reader.GetString()!;
+                reader.Read();
+                reader.Skip();   // a nested value; a no-op on a scalar
+                if (!seen.Add(key)) continue;
+                if (_keyCounts.TryGetValue(key, out var n)) _keyCounts[key] = n + 1;
+                else { _keyCounts[key] = 1; _keysSeen.Add((key, after)); }
+                after = key;
+            }
+        }
+
+        /// <summary>The row_schema the rows bear out: <paramref name="declared"/> gives the order only (a <c>?</c> on it is
+        /// ignored), a key no row wrote is left out, a key the caller did not declare follows the key it was first written
+        /// after, and a key only some rows carry is marked <c>key?</c>; with no rows, the declared list as given.</summary>
+        IReadOnlyList<string> SchemaOfRows(IReadOnlyList<string> declared)
+        {
+            if (_rowCount == 0) return declared;
+            var keys = declared.Select(k => k.TrimEnd('?')).Where(_keyCounts.ContainsKey).Distinct().ToList();
+            foreach (var (key, after) in _keysSeen)
+                if (!keys.Contains(key)) keys.Insert(after is null ? 0 : keys.IndexOf(after) + 1, key);
+            return keys.Select(k => _keyCounts[k] == _rowCount ? k : k + "?").ToList();
+        }
+
         /// <summary>How many cut records the manifest's statement names; <c>cut_records</c> lists them all.</summary>
         const int ManifestNames = 10;
 
         /// <summary>Write the finished artifact, returning the manifest it stamped or a named error; never throws for an IO failure. <paramref name="total"/> exceeds <see cref="RowCount"/> only when the producing lane windowed.</summary>
+        /// <param name="rowSchema">The columns' order; the manifest's <c>row_schema</c> is what the rows wrote (<see cref="SchemaOfRows"/>).</param>
         /// <param name="notes">Response-level statements the ROWS depend on for their meaning, stated once here rather than per row.</param>
         /// <param name="epochUncovered">The verdict classes <paramref name="epoch"/> does NOT describe (SPEC §2.1); non-empty stamps <c>epoch_covers_all_inputs: false</c>.</param>
         /// <param name="excludedPlugins">Plugins the build lost to a load failure, from the response's own <c>OrderStamp</c>; non-empty stamps <c>order_degraded: true</c>.</param>
@@ -55,7 +92,7 @@ public static class ResultArtifact
         {
             // The cut rows' statement rides line 1 with the rest, since line 1 is all a caller reads before trusting the file.
             if (Cuts.Sentence(ManifestNames) is { } cut) notes = (notes ?? Array.Empty<string>()).Append(cut).ToList();
-            var manifest = new Manifest(tool, query, identity, rowSchema, sort, _rowCount, total,
+            var manifest = new Manifest(tool, query, identity, SchemaOfRows(rowSchema), sort, _rowCount, total,
                                         _typeCounts.Count > 0 ? _typeCounts : null, epoch,
                                         DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
                                         notes is { Count: > 0 } ? notes : null,

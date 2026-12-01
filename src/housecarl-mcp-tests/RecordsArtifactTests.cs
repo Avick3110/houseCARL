@@ -97,6 +97,8 @@ public sealed class RecordsArtifactTests : ArtifactTestBase, IClassFixture<Artif
                 : RecordsTools.Records(Svc, types: new[] { "SPEL" }, project: project, to_file: art);
             if (r == "skip" || r.StartsWith("error:", StringComparison.Ordinal) || !File.Exists(art)) continue;
             Assert.Equal(ToolNames.Records, ManifestOf(art).Tool);
+            RowSchemaAgreement.AssertAgrees(art);   // #1476: each form's schema says what its rows carry
+            if (form == "aggregate") Assert.Equal(new[] { "key", "count" }, RowSchemaAgreement.Schema(art));   // unchanged
             stamped++;
         }
         Assert.True(stamped >= 3, $"only {stamped} forms produced an artifact — the arm went vacuous");
@@ -732,6 +734,29 @@ public sealed class RecordsArtifactTests : ArtifactTestBase, IClassFixture<Artif
                                         format: "json", counts_only: true));
         Assert.Equal(2, d.GetProperty("count").GetInt32());
         Assert.DoesNotContain("was it edited", RecordsTools.Records(Svc, formids: new[] { "@" + art }, project: SummaryForm));
+    }
+
+    /// <summary>#1476: a bad formid's error row marks error? and every key it lacks; with none, the keys today's schema
+    /// already lists plain stay plain, in order.</summary>
+    [Theory]
+    [InlineData("summary", new[] { "formid", "runtime_formid", "type", "editorid", "source", "override_depth" })]
+    [InlineData("fields", new[] { "formid", "runtime_formid", "type", "editorid", "winner", "override_depth", "source", "fields" })]
+    public void ABadFormidsRowMarksErrorAndEveryKeyItLacks(string form, string[] plainToday)
+    {
+        var project = form == "fields" ? new RecordsTools.RecordsProject { form = "fields", fields = new[] { "Name" } } : SummaryForm;
+        var clean = Art($"schema-clean-{form}.jsonl");
+        RecordsTools.Records(Svc, formids: new[] { Ids[0], Ids[1] }, project: project, to_file: clean);
+        var cleanSchema = RowSchemaAgreement.Schema(clean);
+        Assert.Equal(plainToday, cleanSchema.Where(plainToday.Contains));
+        Assert.DoesNotContain(cleanSchema, c => c.TrimEnd('?') == "error");
+        RowSchemaAgreement.AssertAgrees(clean);
+
+        var bad = Art($"schema-bad-{form}.jsonl");
+        RecordsTools.Records(Svc, formids: new[] { "garbage", Ids[0], Ids[1] }, project: project, to_file: bad);
+        var badSchema = RowSchemaAgreement.Schema(bad);
+        Assert.Contains("error?", badSchema);
+        Assert.Contains("type?", badSchema);
+        RowSchemaAgreement.AssertAgrees(bad);
     }
 
     [Fact]
