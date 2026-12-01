@@ -725,7 +725,7 @@ public static class NifService
 
         var a = BlindSlice(normBaseline);
         var c = BlindSlice(edited);
-        if (a is null || c is null) return "verification could not recover the block layout to compare — refusing to write (nothing changed on disk).";
+        if (a is null || c is null) return "verification could not reload, re-save or slice a mesh into blocks to compare — refusing to write (nothing changed on disk).";
         if (a.Value.blocks.Length != c.Value.blocks.Length)
             return $"the edit changed the block COUNT ({a.Value.blocks.Length} → {c.Value.blocks.Length}) — a structural change no whitelist op should make. Refusing, nothing written.";
 
