@@ -142,4 +142,45 @@ public sealed class CallViewWriteTests : IDisposable
         Assert.True(line.FuzPresent, line.FuzPath);
         Assert.Null(outcome.Voice.CheckError);
     }
+
+    // A create commits its patch, then the voice check opens the speaker's plugin, which another program saved after
+    // the commit: the call refuses the rest, naming the file already written, not "nothing was written".
+    [Fact]
+    public void AChangeAfterACreateCommitsNamesThePatchAlreadyWritten()
+    {
+        var svc = Open(warm: false);
+        var aPath = Path.Combine(_mo2.ModsDir, "AMod", _a.FileName.String);
+        bool committed = false, saved = false;
+        svc.WriteArea.AfterCommitForGuard = () => committed = true;
+        MidCallChange.BeforeCheck.Value = name =>
+        {
+            if (!committed || saved || name != _a.FileName.String) return;
+            File.SetLastWriteTimeUtc(aPath, DateTime.UtcNow.AddSeconds(5)); saved = true;
+        };
+        string answer;
+        try
+        {
+            answer = Guard.Tool("housecarl_probe", _ =>
+            {
+                var o = svc.CreateRecordsBatch(new[]
+                {
+                    new CreateOp
+                    {
+                        RecordType = "DialogResponses", Editorid = "HcCvLine", Parent = ScratchMo2.Fid(_topic),
+                        Operations = new[]
+                        {
+                            new BulkOp { FieldPath = "Speaker", Value = ScratchMo2.Fid(_npcA) },
+                            new BulkOp { FieldPath = "Responses", Verb = "Add", Compose = new StructInput { Type = "DialogResponse", Fields = new() { ["ResponseNumber"] = "1" } } },
+                        },
+                    },
+                }, "CvCreate", null);
+                Assert.True(o.Success, o.Error);
+                return ToolAnswer.Served("ok");
+            });
+        }
+        finally { MidCallChange.BeforeCheck.Value = null; svc.WriteArea.AfterCommitForGuard = null; }
+        Assert.True(saved);
+        Assert.Contains($"'{_a.FileName}' changed on disk during this call, after houseCARL had written CvCreate.esp", answer);
+        Assert.DoesNotContain("nothing was answered or written", answer);
+    }
 }
