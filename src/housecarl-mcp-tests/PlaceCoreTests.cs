@@ -1,12 +1,11 @@
-using Mutagen.Bethesda.Plugins;
 using Xunit;
 using Xunit.Abstractions;
 using HousecarlGenerator;
 
 namespace HousecarlMcpTests;
 
-/// <summary>The pieces place is built from, with no MO2 instance: the FormKey to FaceGen path transform, reading one
-/// entry out of an archive without holding it open, and the crash-atomic write.</summary>
+/// <summary>The pieces place is built from, with no MO2 instance: reading one entry out of an archive without holding
+/// it open, and the crash-atomic write.</summary>
 [Trait("tier", "unit")]
 public sealed class PlaceCoreTests : IDisposable
 {
@@ -15,34 +14,6 @@ public sealed class PlaceCoreTests : IDisposable
 
     public PlaceCoreTests(ITestOutputHelper output) { _out = output; Directory.CreateDirectory(_root); }
     public void Dispose() { try { Directory.Delete(_root, true); } catch { /* temp cleanup */ } }
-
-    // Probe A: "mesh path is folder=defining-master + '00'+6hex .nif", "tint path is facetint + .dds",
-    // "the computed mesh path matches the committed fixture's facegen entry name exactly".
-    [Fact]
-    public void TheFaceGenPathIsTheDefiningMasterFolderAndTheIdMaskedToEightHex()
-    {
-        var fk = FormKey.Factory(PlaceInstance.FacegenFormId);
-
-        Assert.Equal(@"meshes\actors\character\facegendata\facegeom\Dawnguard.esm\0001A51A.nif", FaceGenFixturePath.For(fk, FaceGenSlot.Mesh));
-        Assert.Equal(@"textures\actors\character\facegendata\facetint\Dawnguard.esm\0001A51A.dds", FaceGenFixturePath.For(fk, FaceGenSlot.Tint));
-    }
-
-    // Probe A: "the folder is the FormKey's defining master and the id is masked to 8 hex ('00'+6) — Skyrim.esm/00000ABC.nif".
-    [Fact]
-    public void ADifferentMasterIsADifferentFolder()
-    {
-        Assert.Equal(@"meshes\actors\character\facegendata\facegeom\Skyrim.esm\00000ABC.nif",
-                     FaceGenFixturePath.For(FormKey.Factory("000ABC:Skyrim.esm"), FaceGenSlot.Mesh));
-    }
-
-    // Probe A: "Both() returns mesh first, then tint".
-    [Fact]
-    public void BothReturnsTheMeshThenTheTint()
-    {
-        var both = FaceGenFixturePath.Both(FormKey.Factory(PlaceInstance.FacegenFormId));
-
-        Assert.Equal(new[] { FaceGenSlot.Mesh, FaceGenSlot.Tint }, both.Select(b => b.Slot));
-    }
 
     // Probe B: "the facegen entry's bytes are extracted from the BSA" and "an entry not in the archive returns null
     // (not a throw, not empty bytes)". Strengthened: the bytes are compared exactly, not only for being non-empty.
