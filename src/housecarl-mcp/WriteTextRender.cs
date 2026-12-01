@@ -398,23 +398,25 @@ static partial class WriteTools
     {
         if (!o.Success) return "error: " + o.Error;
         var file = Path.GetFileName(o.OutputPath);
-        var fit = o.Fit!;
-        var span = fit.Highest is { } h ? $", the highest at 0x{h:X3}" : "";
-        var sb = new StringBuilder();
         if (!o.Changed)
             return o.Light
                 ? $"'{file}' is already light (ESL); nothing was written."
                 : $"'{file}' is already a full plugin (not light); nothing was written.";
-        sb.Append(o.Light ? "flagged " : "rebuilt ").Append(file).Append(o.Light ? " light (ESL)" : " as a full plugin (light flag cleared)")
+        var fit = o.Fit!;   // set on every success
+        var high = LightFlag.Hex(fit.High);
+        var sb = new StringBuilder();
+        sb.Append(o.Light ? $"flagged {file} light (ESL)" : $"rebuilt {file} as a full plugin (light flag cleared)")
           .Append(" in its houseCARL folder (").Append(o.Bytes).Append(" bytes); no FormID moved: its ")
-          .Append(fit.Own).Append(fit.Own == 1 ? " own record keeps its id" : " own records keep their ids").Append(span).Append(".\n");
+          .Append(fit.Own).Append(fit.Own == 1 ? " own record keeps its id" : " own records keep their ids")
+          .Append(fit.Highest is { } h ? ", the highest at " + LightFlag.Hex(h) : "").Append(".\n");
         sb.Append("mod folder: ").Append(Path.GetFileName(Path.GetDirectoryName(o.OutputPath) ?? "")).Append('\n');
         sb.Append(WriteSentences.Masters(o.Masters));
-        sb.Append(o.Light
-            ? "it now takes no full load-order slot; a later write into it that would pass 0x"
-              + fit.High.ToString("X3") + " is refused with the way to rebuild it full."
-            : "it now takes a full load-order slot, and writes into it can go past 0x" + fit.High.ToString("X3") + ".");
-        if (o.Light && LightFlag.InteriorCellNote(fit) is { } cell) sb.Append("\nnote: ").Append(cell);
+        if (o.Light)
+        {
+            sb.Append($"it now takes no full load-order slot; a later write into it that would pass {high} is refused with the way to rebuild it full.");
+            if (LightFlag.InteriorCellNote(fit) is { } cell) sb.Append("\nnote: ").Append(cell);
+        }
+        else sb.Append($"it now takes a full load-order slot, and writes into it can go past {high}.");
         return sb.ToString();
     }
 
