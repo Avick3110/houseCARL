@@ -37,5 +37,5 @@ internal sealed partial class RecordWrites
     internal static WritePatchBuilder.RemovalOutcome WithLightOffer(WritePatchBuilder.RemovalOutcome o)
         => LightOfferAfter(o.Success, o.OutputPath) is { } offer ? o with { Note = JoinNotes(o.Note, offer) } : o;
     internal static ClosureCopyOutcome WithLightOffer(ClosureCopyOutcome o)
-        => LightOfferAfter(o.Success, o.OutPath) is { } offer ? o with { Note = offer } : o;
+        => LightOfferAfter(o.Success, o.OutPath) is { } offer ? o with { Note = JoinNotes(o.Note, offer) } : o;
 }

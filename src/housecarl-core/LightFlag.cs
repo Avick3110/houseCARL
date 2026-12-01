@@ -28,7 +28,7 @@ public static class LightFlag
     public static Fit Assess(ISkyrimModGetter mod)
     {
         var range = RecordCompactionCompatibilityDetection.GetSmallMasterRange(mod);
-        uint low = range?.Min ?? 0x800, high = range?.Max ?? FormIdRange.EslWindowCeiling;
+        uint low = range?.Min ?? FormIdRange.EslWindowFloor, high = range?.Max ?? FormIdRange.EslWindowCeiling;
         int own = 0, outside = 0;
         uint? highest = null, firstOutside = null;
         foreach (var r in mod.EnumerateMajorRecords())
@@ -49,7 +49,8 @@ public static class LightFlag
 
     static string Name(ISkyrimMajorRecordGetter r) => r.EditorID is { Length: > 0 } e ? $"{e} ({FormIdToken.Of(r.FormKey)})" : FormIdToken.Of(r.FormKey);
 
-    static string Hex(uint id) => $"0x{id:X3}";
+    /// <summary>An object id as the light-window sentences spell it, e.g. 0x800.</summary>
+    public static string Hex(uint id) => $"0x{id:X3}";
 
     /// <summary>The refusal a write into a light patch gets when it would put an own id past the window: nothing is written.</summary>
     public static string GrowthRefusal(string fileName, Fit fit)
@@ -93,10 +94,12 @@ public static class LightFlag
         try { mod = MidCallChange.Open(outPath, () => SkyrimMod.CreateFromBinary(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath))); }
         catch (Exception ex) { return SetOutcome.Fail($"cannot open '{fileName}': {ex.GetType().Name}: {ex.Message}. Nothing was written."); }
 
+        SetOutcome Done(ISkyrimModGetter m, bool changed, Fit fit)
+            => new(true, null, outPath, m.IsSmallMaster, changed, fit,
+                   m.ModHeader.MasterReferences.Select(r => r.Master.FileName.String).ToList(), new FileInfo(outPath).Length);
+
         var fit = Assess(mod);
-        if (mod.IsSmallMaster == light)
-            return new SetOutcome(true, null, outPath, light, false, fit, mod.ModHeader.MasterReferences.Select(m => m.Master.FileName.String).ToList(),
-                                  new FileInfo(outPath).Length);
+        if (mod.IsSmallMaster == light) return Done(mod, false, fit);
         if (light && fit.NewWorldspaces.Count > 0)
             return SetOutcome.Fail(
                 $"refused: '{fileName}' adds a new worldspace ({string.Join(", ", fit.NewWorldspaces.Take(3))}), and the game loses a "
@@ -113,15 +116,12 @@ public static class LightFlag
         catch (Exception ex)
             { return SetOutcome.Fail(WritePatchBuilder.SerializeFailure($"writing '{fileName}' failed (serialize or commit; the existing file is untouched): ", ex, session)); }
 
-        ISkyrimModGetter? back = null;
         try
         {
-            back = SkyrimMod.CreateFromBinaryOverlay(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath));
-            return new SetOutcome(true, null, outPath, back.IsSmallMaster, true, Assess(back),
-                                  back.ModHeader.MasterReferences.Select(m => m.Master.FileName.String).ToList(), new FileInfo(outPath).Length);
+            using var back = SkyrimMod.CreateFromBinaryOverlay(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath));
+            return Done(back, true, Assess(back));
         }
         catch (Exception ex) { return SetOutcome.Fail($"'{fileName}' was written but could not be re-opened to confirm it: {ex.Message}"); }
-        finally { (back as IDisposable)?.Dispose(); }
     }
 
     /// <summary>The offer for the houseCARL patch at <paramref name="path"/>, read off the file; null when it is light,
