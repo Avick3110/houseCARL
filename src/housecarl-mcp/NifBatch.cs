@@ -313,7 +313,7 @@ internal static class NifBatch
         return Encoding.UTF8.GetString(ms.ToArray());
     }
 
-    static string RowJson(MeshRow row, NifInspectData d, HashSet<string> want)
+    internal static string RowJson(MeshRow row, NifInspectData d, HashSet<string> want)
     {
         using var ms = new MemoryStream();
         using (var w = new Utf8JsonWriter(ms, JsonTextEncoder.OneLine)) Row(w, row, d, want);

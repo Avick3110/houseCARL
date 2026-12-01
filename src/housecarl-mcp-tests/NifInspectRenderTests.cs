@@ -113,6 +113,21 @@ public sealed class NifInspectRenderTests
         Assert.Contains(HousecarlMcp.NifWire.SectionsText(data.Results[0], new HashSet<string> { "shapes" })!.TrimEnd('\n'), shapes);
     }
 
+    /// <summary>The json row of a skinned mesh, the one format=json, the spill and to_file= all write, carries the
+    /// text answer's shapes section: the bone count, not the names.</summary>
+    [Fact]
+    public void AJsonRowOfASkinnedMeshCarriesTheTextAnswersShapes()
+    {
+        var data = FakeData(Skinned(2), null);
+        var want = new HashSet<string>(new[] { "shapes" }, StringComparer.OrdinalIgnoreCase);
+        var row = HousecarlMcp.NifBatch.RowJson(new HousecarlMcp.MeshRow(data.Results[0].RelPath, false), data.Results[0], want);
+        var sections = System.Text.Json.JsonDocument.Parse(row).RootElement.GetProperty("sections").GetString()!;
+
+        Assert.Equal(2, Regex.Matches(sections, "^    bones: 3$", RegexOptions.Multiline).Count);
+        Assert.DoesNotContain("NPC Spine [Spn0]", sections);
+        Assert.Contains(sections.TrimEnd('\n'), Render(data, new[] { "shapes" }));
+    }
+
     /// <summary>A shape with no skin has no bone line, not a zero count (unchanged behaviour, pinned beside the count).</summary>
     [Fact]
     public void AnUnskinnedShapeHasNoBoneLine()
