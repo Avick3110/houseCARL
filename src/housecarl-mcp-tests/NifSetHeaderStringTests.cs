@@ -152,6 +152,18 @@ public sealed class NifSetHeaderStringTests
         Assert.Equal(new[] { owner }, r.ChangedBlocks);
     }
 
+    // #1482: when two blocks hold the stale value, the swap declares both, so both may change and the write verifies.
+    [Fact]
+    public void ASwapDeclaresEveryBlockHoldingTheMovedRef()
+    {
+        var mesh = TwoTri(staleCopies: 2);
+        var owners = StringValues(mesh).Select((v, i) => (v, i)).Where(x => x.v.Contains(StaleTriPath)).Select(x => x.i).ToArray();
+        Assert.Equal(2, owners.Length);
+        var o = MergeStaleTri(mesh);
+        Assert.Null(o.Error);
+        Assert.Equal(owners, o.Report!.ChangedBlocks);
+    }
+
     static string Rendered(NifSetOutcome o) => NifSetWire.Render(new NifSetResult("m.nif", null, Array.Empty<NifProvider>(),
         false, o.Report, o.Error, false, null, false, false, "out", null, null, Array.Empty<string>(), "p"));
 
