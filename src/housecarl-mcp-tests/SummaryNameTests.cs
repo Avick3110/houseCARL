@@ -229,8 +229,9 @@ public sealed class SummaryNameTests : IClassFixture<SummaryNameTests.World>
         var (row, text) = SummaryArtifact(list, _w.Sword, form);
         Assert.Equal(WinnerSword, row.GetProperty("name").GetString());
         Assert.Equal("hcSnSword", row.GetProperty("editorid").GetString());
-        Assert.Contains("\"name?\"", text);
-        Assert.Contains("\"winner\"", text);   // every row of this file carries it
+        var schema = Je(text.Split('\n')[0]).GetProperty("row_schema").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("name?", schema);
+        Assert.Contains("winner", schema);   // every row of this file carries it
     }
 
     [Fact]
