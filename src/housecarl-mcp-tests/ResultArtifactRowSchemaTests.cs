@@ -13,7 +13,7 @@ public static class RowSchemaAgreement
         JsonDocument.Parse(File.ReadLines(file).First()).RootElement.GetProperty("row_schema")
                     .EnumerateArray().Select(e => e.GetString()!).ToList();
 
-    /// <summary>Every plain key on every row, every <c>key?</c> missing from at least one row, every row key listed.</summary>
+    /// <summary>Every plain key on every row, every <c>key?</c> on some rows and missing from others, every row key listed.</summary>
     public static void AssertAgrees(string file)
     {
         var schema = Schema(file);
@@ -23,7 +23,11 @@ public static class RowSchemaAgreement
         foreach (var col in schema)
         {
             var key = col.TrimEnd('?');
-            if (col.EndsWith('?')) Assert.Contains(rows, r => !r.Contains(key));
+            if (col.EndsWith('?'))
+            {
+                Assert.Contains(rows, r => !r.Contains(key));
+                Assert.Contains(rows, r => r.Contains(key));
+            }
             else Assert.All(rows, r => Assert.Contains(key, r));
         }
         var listed = schema.Select(c => c.TrimEnd('?')).ToHashSet();
