@@ -104,6 +104,31 @@ public sealed class EslFlagTests
         var r = WriteTools.EslFlag(w.Svc, source: "HcLfSolo.esp");
 
         Assert.Contains("refused: the 1 record 'HcLfSolo.esp' defines sits outside the light window 0x800–0xFFF (the first at 0x001)", r);
+        // a count that fits, numbered outside the window: the refusal names xEdit's renumber as the next step
+        Assert.Contains("Its 1 own record would fit the window's 2048 ids, but houseCARL does not renumber FormIDs: "
+                        + "xEdit's Compact FormIDs for ESL can renumber them", r);
+        Assert.DoesNotContain("keep it a normal plugin", r);
+    }
+
+    // more own records than the window holds: no renumber can fit them, so the refusal says to keep it a normal plugin
+    [Fact]
+    public void TheFlagRefusalForTooManyRecordsSaysKeepItNormal()
+    {
+        using var w = new RecordsWorld();
+        var path = HandMadePatch(w, "HcLfMany", 1.70f, 0x001, extra: m =>
+        {
+            var key = new ModKey("HcLfMany", ModType.Plugin);
+            for (uint id = 0x800; id <= 0x1000; id++)
+                m.Keywords.Add(new Keyword(new FormKey(key, id), SkyrimRelease.SkyrimSE) { EditorID = $"HcLfMany_{id:X}" });
+        });
+        var before = File.ReadAllBytes(path);
+
+        var r = WriteTools.EslFlag(w.Svc, source: "HcLfMany.esp");
+
+        Assert.Contains("refused: 2 of the 2050 records 'HcLfMany.esp' defines sit outside the light window 0x800–0xFFF", r);
+        Assert.Contains("Its 2050 own records are more than the 2048 ids the window holds, so keep it a normal plugin.", r);
+        Assert.DoesNotContain("Compact FormIDs", r);
+        Assert.Equal(before, File.ReadAllBytes(path));
     }
 
     // one of several own records outside the window: the verb agrees with the one
