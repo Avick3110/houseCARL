@@ -676,7 +676,7 @@ public static class NifService
     /// <summary>Renames refuse onto any shape's or node's name: a duplicate is ambiguous to every op that resolves by name.</summary>
     static string? NameInUse(NifFile nif, NiflySharp.Blocks.NiAVObject self, string name)
         => nif.Blocks.OfType<NiflySharp.Blocks.NiAVObject>().Any(a => !ReferenceEquals(a, self) && (a.Name?.String ?? "") == name)
-            ? $"a shape or node is already named '{name}' — renaming onto it would create an ambiguous duplicate. Refusing, nothing written."
+            ? $"a shape, node or other scene object is already named '{name}' — renaming onto it would create an ambiguous duplicate. Refusing, nothing written."
             : null;
 
     static (NiNode? Node, string? Error) ResolveNode(NifFile nif, string name)
