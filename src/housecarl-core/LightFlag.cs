@@ -109,7 +109,8 @@ public static class LightFlag
                 + "new worldspace's landscape in a light plugin (Engine Fixes does not fix that), so it stays a full plugin; nothing was written.");
         if (light && fit.Outside > 0)
             return SetOutcome.Fail(
-                $"refused: {fit.Outside} of the {fit.Own} records '{fileName}' defines sit outside the light window "
+                $"refused: {(fit.Own == 1 ? "the 1 record" : $"{fit.Outside} of the {fit.Own} records")} '{fileName}' defines "
+                + $"{(fit.Outside == 1 ? "sits" : "sit")} outside the light window "
                 + $"{Hex(fit.Low)}–{Hex(fit.High)} (the first at {Hex(fit.FirstOutside!.Value)}), and flagging it would mean "
                 + "renumbering them, which houseCARL does not do, so it stays a full plugin; nothing was written.");
         mod.IsSmallMaster = light;
