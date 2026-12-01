@@ -27,8 +27,8 @@ public sealed class NifSetVerifyGateTests
         Assert.Null(NifService.VerifyBlockContent(_guard, edited, new HashSet<int> { shapeIdx, childIdx }, expectHeader: false));
     }
 
-    // #1471: gate 1 compares string VALUES apart from the bytes, so a same-length rename of an undeclared node, which
-    // leaves every block's bytes alone, is still caught.
+    // #1471: gate 1 compares string VALUES apart from the blinded bytes, so a rename of an undeclared node, whose
+    // blinded bytes do not change whatever the new name, is still caught.
     [Fact]
     public void BlockContentGateRefusesACollateralStringValueChange()
     {
