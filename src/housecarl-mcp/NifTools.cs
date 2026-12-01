@@ -886,7 +886,7 @@ static class NifSetWire
         foreach (var o in report.Ops)
             sb.Append("    ").Append(o.Op).Append(" on '").Append(o.Target).Append("': ").Append(o.Before).Append("  ->  ").Append(o.After).Append('\n');
         sb.Append("  verification: ")
-          .Append(report.HeaderChanged ? "header string table" : "no header change")
+          .Append(report.HeaderChanged ? "string table rebuilt, new string read back" : "no header change")
           .Append(report.ChangedBlocks.Count > 0 ? $" + block(s) [{string.Join(", ", report.ChangedBlocks)}]" : " + 0 blocks")
           .Append("; net size vs source ").Append(report.SizeDelta >= 0 ? "+" : "").Append(report.SizeDelta)
           .Append(" byte(s) (includes nifly's canonical re-serialization, not just the edit)\n");

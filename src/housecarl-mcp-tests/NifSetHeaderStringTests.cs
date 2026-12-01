@@ -1,3 +1,4 @@
+using HousecarlMcp;
 using Xunit;
 using static HousecarlMcpTests.NifSetMeshes;
 
@@ -149,5 +150,17 @@ public sealed class NifSetHeaderStringTests
         var r = MergeStaleTri(mesh).Report!;
         Assert.True(r.HeaderChanged);
         Assert.Equal(new[] { owner }, r.ChangedBlocks);
+    }
+
+    static string Rendered(NifSetOutcome o) => NifSetWire.Render(new NifSetResult("m.nif", null, Array.Empty<NifProvider>(),
+        false, o.Report, o.Error, false, null, false, false, "out", null, null, Array.Empty<string>(), "p"));
+
+    // #1482: the success line says the table was rebuilt and the new string read back, not that the table was verified.
+    [Fact]
+    public void ASwapReportSaysTheTableWasRebuiltAndReadBack()
+    {
+        var text = Rendered(MergeStaleTri(TwoTri()));
+        Assert.Contains("verification: string table rebuilt, new string read back + ", text);
+        Assert.DoesNotContain("header string table", text);
     }
 }
