@@ -402,13 +402,22 @@ public class BatchRenderCapTests
     {
         const int total = 60;
         var data = WithLinks(MeshWithForeignShader(1), Links(total));
+        int followed = 0;
         for (int cap = 1_200; cap <= 6_000; cap += 50)
         {
             var text = RenderNif(data, cap, "paths");
             Assert.DoesNotContain(" more omitted at max_chars=", text);
-            int shown = System.Text.RegularExpressions.Regex.Matches(text, "    texture — ").Count;
+            int shown = LinkCount(text);
             Assert.True(shown == 0 || shown == total, $"{shown} of {total} links at max_chars={cap}");
+
+            var remedy = System.Text.RegularExpressions.Regex.Match(text, @"raise max_chars to at least (\d+)");
+            if (!remedy.Success) continue;
+            followed++;
+            Assert.Equal(total, LinkCount(RenderNif(data, int.Parse(remedy.Groups[1].Value), "paths")));
         }
+        Assert.True(followed > 0, "no cap from 1200 to 6000 named a remedy");
+
+        static int LinkCount(string text) => System.Text.RegularExpressions.Regex.Matches(text, "    texture — ").Count;
     }
 
     /// <summary>A mesh whose links could not be read says so in the paths section rather than printing nothing.</summary>
