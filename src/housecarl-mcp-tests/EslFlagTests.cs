@@ -308,6 +308,16 @@ public sealed class EslFlagTests
     }
 
     [Fact]
+    public void ADryRunForwardMakesNoOffer()
+    {
+        using var w = new RecordsWorld();
+        NewPatch(w, "HcLfFwdDry", Kw("HcLfFwdDryKw"));
+        var o = w.Svc.ForwardRecords(new[] { RecordsWorld.Fid(w.Weapons[0]) }, w.MasterName, null, "HcLfFwdDry.esp", dryRun: true);
+        Assert.True(o.Success, o.Error);
+        Assert.DoesNotContain(ToolNames.EslFlag, o.Note ?? "");
+    }
+
+    [Fact]
     public void ARemoveFromAPatchOffersTheFlag()
     {
         using var w = new RecordsWorld();
