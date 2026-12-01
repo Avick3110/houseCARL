@@ -276,6 +276,17 @@ public sealed class EslFlagTests
         Assert.DoesNotContain(ToolNames.EslFlag, next.Note ?? "");   // past the window: no offer
     }
 
+    // a light patch whose one own record would sit outside the window: the refusal counts it as one record, not "1 of its 1"
+    [Fact]
+    public void TheGrowthRefusalSaysOneOwnRecordInTheSingular()
+    {
+        var fit = new LightFlag.Fit(0x800, 0xFFF, 1, 0x1000, 1, 0x1000, Array.Empty<string>(), Array.Empty<string>());
+
+        var r = LightFlag.GrowthRefusal("HcLfOne.esp", fit);
+
+        Assert.Contains("after this write its 1 own record would sit outside that window (the lowest at 0x1000)", r);
+    }
+
     // copy's own write path reaches the same refusal, whole, with the patch unchanged
     [Fact]
     public void ACopyIntoAFullLightPatchGetsTheWholeRefusal()
