@@ -1,0 +1,1 @@
+- **`nif_set op=set_path` now points a header string at one already in the mesh, such as a stale BODYTRI .tri onto the right one, instead of refusing.** Check: `nif_inspect sections=strings` on the written mesh lists the new path and not the old.

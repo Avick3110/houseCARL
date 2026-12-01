@@ -87,6 +87,16 @@ public sealed class NifSetRefusalTests
     public void ARenameOntoAnExistingShapeNameRefuses() =>
         Assert.Contains("already named", Refusal(new NifSetOp(NifSetOpKind.RenameShape, "GuardShape", NewName: "BareShape")));
 
+    // #1471: a shape renamed onto a node's name is refused by name, not left to the block gate.
+    [Fact]
+    public void ARenameShapeOntoANodeNameRefuses() =>
+        Assert.Contains("already named", Refusal(new NifSetOp(NifSetOpKind.RenameShape, "GuardShape", NewName: "GuardChildA")));
+
+    // #1471: a node renamed onto a shape's name is refused by name, not left to the block gate.
+    [Fact]
+    public void ARenameNodeOntoAShapeNameRefuses() =>
+        Assert.Contains("already named", Refusal(new NifSetOp(NifSetOpKind.RenameNode, "GuardChildA", NewName: "BareShape")));
+
     // probe: "ambiguous shape name → named refusal (never a silent first-match write)"
     [Fact]
     public void AnAmbiguousShapeNameRefuses() =>

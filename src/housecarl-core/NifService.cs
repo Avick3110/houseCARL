@@ -427,7 +427,7 @@ public static class NifService
             var r = ApplyOp(nif, op);
             if (r.Error is not null) return NifSetOutcome.Fail(r.Error);   // target-not-found / ambiguous / not-applicable → nothing written
             applied.Add(new NifOpResult(op.Kind.ToString(), r.Target!, r.Before!, r.After!));
-            if (r.TouchedBlock is { } b) touched.Add(b);
+            if (r.TouchedBlocks is { } bs) touched.AddRange(bs);
             if (r.TouchedHeader) expectHeader = true;
         }
 
@@ -474,7 +474,7 @@ public static class NifService
 
     /// <summary>Apply one op, returning before/after plus the single block it may change, or a named error that
     /// aborts the call; the two NiflySharp mutation rules are in docs/architecture/nif.md.</summary>
-    static (string? Error, string? Target, string? Before, string? After, NiflySharp.INiObject? TouchedBlock, bool TouchedHeader) ApplyOp(NifFile nif, NifSetOp op)
+    static (string? Error, string? Target, string? Before, string? After, NiflySharp.INiObject[]? TouchedBlocks, bool TouchedHeader) ApplyOp(NifFile nif, NifSetOp op)
     {
         switch (op.Kind)
         {
@@ -483,24 +483,21 @@ public static class NifService
                 if (string.IsNullOrEmpty(op.NewName)) return ("rename_shape needs a new_name.", null, null, null, null, false);
                 var (shape, err) = ResolveShape(nif, op.Target);
                 if (err is not null) return (err, null, null, null, null, false);
-                // Refuse renaming ONTO an existing name: it manufactures ambiguity, and gate 2 would false-pass.
-                if (nif.GetShapes().Any(s => !ReferenceEquals(s, shape) && (s.Name?.String ?? "") == op.NewName))
-                    return ($"a shape is already named '{op.NewName}' — renaming onto it would create an ambiguous duplicate. Refusing, nothing written.", null, null, null, null, false);
                 var av = (NiflySharp.Blocks.NiAVObject)shape!;
+                if (NameInUse(nif, av, op.NewName) is { } inUse) return (inUse, null, null, null, null, false);
                 string before = av.Name?.String ?? "";
                 av.Name = new NiStringRef(op.NewName);
-                return (null, op.Target, before, op.NewName, null, true);   // a Name lives ONLY in the header string table
+                return (null, op.Target, before, op.NewName, [av], true);
             }
             case NifSetOpKind.RenameNode:
             {
                 if (string.IsNullOrEmpty(op.NewName)) return ("rename_node needs a new_name.", null, null, null, null, false);
                 var (node, err) = ResolveNode(nif, op.Target);
                 if (err is not null) return (err, null, null, null, null, false);
-                if (nif.Blocks.OfType<NiNode>().Any(n => !ReferenceEquals(n, node) && (n.Name?.String ?? "") == op.NewName))
-                    return ($"a node is already named '{op.NewName}' — renaming onto it would create an ambiguous duplicate. Refusing, nothing written.", null, null, null, null, false);
+                if (NameInUse(nif, node!, op.NewName) is { } inUse) return (inUse, null, null, null, null, false);
                 string before = node!.Name?.String ?? "";
                 node.Name = new NiStringRef(op.NewName);
-                return (null, op.Target, before, op.NewName, null, true);
+                return (null, op.Target, before, op.NewName, [node], true);
             }
             case NifSetOpKind.SetFlags:
             {
@@ -509,7 +506,7 @@ public static class NifService
                 if (err is not null) return (err, null, null, null, null, false);
                 string before = $"0x{av!.Flags_ui:X}";
                 av.Flags_ui = flags;
-                return (null, op.Target, before, $"0x{flags:X}", av, false);
+                return (null, op.Target, before, $"0x{flags:X}", [av], false);
             }
             case NifSetOpKind.SetScale:
             {
@@ -518,7 +515,7 @@ public static class NifService
                 if (err is not null) return (err, null, null, null, null, false);
                 string before = av!.Scale.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 av.Scale = scale;
-                return (null, op.Target, before, scale.ToString(System.Globalization.CultureInfo.InvariantCulture), av, false);
+                return (null, op.Target, before, scale.ToString(System.Globalization.CultureInfo.InvariantCulture), [av], false);
             }
             case NifSetOpKind.SetAlpha:
             {
@@ -530,7 +527,7 @@ public static class NifService
                 string before = $"0x{ap.Flags.Value:X4}/thr{ap.Threshold}";
                 if (op.AlphaFlags is { } fw) { var fl = ap.Flags; fl.Value = fw; ap.Flags = fl; }   // AlphaFlags is a STRUCT — reassign
                 if (op.AlphaThreshold is { } th) ap.Threshold = th;
-                return (null, op.Target, before, $"0x{ap.Flags.Value:X4}/thr{ap.Threshold}", ap, false);
+                return (null, op.Target, before, $"0x{ap.Flags.Value:X4}/thr{ap.Threshold}", [ap], false);
             }
             case NifSetOpKind.SetPartition:
             {
@@ -547,7 +544,7 @@ public static class NifService
                 else return ($"shape '{op.Target}' has {list.Count} partitions — pass partition_index to say which. Nothing was written.", null, null, null, null, false);
                 string before = $"[{idx}]={(int)list[idx].BodyPart}";
                 var p = list[idx]; p.BodyPart = (NiflySharp.Enums.BSDismemberBodyPartType)bp; list[idx] = p; dis.Partitions = list;   // list of STRUCT — reassign
-                return (null, op.Target, before, $"[{idx}]={bp}", dis, false);
+                return (null, op.Target, before, $"[{idx}]={bp}", [dis], false);
             }
             case NifSetOpKind.SetPath:
             {
@@ -565,7 +562,7 @@ public static class NifService
                 var tex = ts.Textures[slot] ?? new NiflySharp.NiString4();
                 string before = tex.Content ?? "";
                 tex.Content = op.Path; ts.Textures[slot] = tex;
-                return (null, op.Target, $"tex[{slot}]={before}", $"tex[{slot}]={op.Path}", ts, false);
+                return (null, op.Target, $"tex[{slot}]={before}", $"tex[{slot}]={op.Path}", [ts], false);
             }
             case NifSetOpKind.SetShaderValue:
             {
@@ -616,7 +613,7 @@ public static class NifService
                 }
                 pi.SetValue(shader, boxed);
                 return (null, op.Target, $"{WireName(prop)}={before}",
-                        $"{WireName(prop)}={DescribeShaderValue(pi.GetValue(shader), components)}", shader, false);
+                        $"{WireName(prop)}={DescribeShaderValue(pi.GetValue(shader), components)}", [shader], false);
             }
             default:
                 return ($"unsupported op '{op.Kind}'.", null, null, null, null, false);
@@ -634,9 +631,9 @@ public static class NifService
     }
 
     /// <summary>set_path's HEADER-STRING form: swap the header string equal to <c>op.Target</c>, addressed by its own
-    /// current VALUE, so every reference to it moves together. Touches the header only; the three refusals that keep
-    /// the whitelist a whitelist are in docs/architecture/nif.md.</summary>
-    static (string? Error, string? Target, string? Before, string? After, NiflySharp.INiObject? TouchedBlock, bool TouchedHeader)
+    /// current VALUE, so every reference to it moves together. Touches the header and the blocks holding those refs;
+    /// the two refusals that keep the whitelist a whitelist are in docs/architecture/nif.md.</summary>
+    static (string? Error, string? Target, string? Before, string? After, NiflySharp.INiObject[]? TouchedBlocks, bool TouchedHeader)
         SetHeaderString(NifFile nif, NifSetOp op)
     {
         var target = op.Target;
@@ -664,27 +661,24 @@ public static class NifService
                 return ($"'{target}' is the KEY an extra-data block is looked up by, not an asset reference — swapping "
                       + "it would hide the block from the engine. Pass the block's VALUE instead. Nothing was written.", null, null, null, null, false);
 
-        // Renumbering is indistinguishable from a collateral write at gate 1, so it is refused by name.
-        if (all.Any(r => (r.String ?? "") == op.Path))
-            return ($"'{op.Path}' is already a header string in this mesh, and pointing a second reference at it would "
-                  + "renumber the string table — a change the write verification cannot tell from a collateral edit. "
-                  + "Nothing was written.", null, null, null, null, false);
-
+        // The blocks that hold a moved ref are the ones whose string values change.
+        var owners = nif.Blocks.Where(b => BlockStringRefs(b).Any(s => refs.Any(r => ReferenceEquals(r, s)))).ToArray();
         foreach (var r in refs) r.String = op.Path;
-        return (null, target, target, op.Path, null, true);
+        return (null, target, target, op.Path, owners, true);
     }
 
     /// <summary>Every <see cref="NiStringRef"/> a block carries — the authored half, since the table is regenerated on save.</summary>
-    static IEnumerable<NiStringRef> HeaderStringRefs(NifFile nif)
-    {
-        foreach (var b in nif.Blocks)
-        {
-            if (b is null) continue;
-            var refs = b.StringRefs;
-            if (refs is null) continue;
-            foreach (var r in refs) if (r is not null) yield return r;
-        }
-    }
+    static IEnumerable<NiStringRef> HeaderStringRefs(NifFile nif) => nif.Blocks.SelectMany(BlockStringRefs);
+
+    /// <summary>The non-null string refs one block exposes, in its own order.</summary>
+    static IEnumerable<NiStringRef> BlockStringRefs(NiflySharp.INiObject? block)
+        => block?.StringRefs?.Where(r => r is not null) ?? Enumerable.Empty<NiStringRef>();
+
+    /// <summary>Renames refuse onto any shape's or node's name: a duplicate is ambiguous to every op that resolves by name.</summary>
+    static string? NameInUse(NifFile nif, NiflySharp.Blocks.NiAVObject self, string name)
+        => nif.Blocks.OfType<NiflySharp.Blocks.NiAVObject>().Any(a => !ReferenceEquals(a, self) && (a.Name?.String ?? "") == name)
+            ? $"a shape or node is already named '{name}' — renaming onto it would create an ambiguous duplicate. Refusing, nothing written."
+            : null;
 
     static (NiNode? Node, string? Error) ResolveNode(NifFile nif, string name)
     {
@@ -714,7 +708,8 @@ public static class NifService
     }
 
     /// <summary>GATE 1 — block-content diff (docs/architecture/nif.md): null when only the expected block(s)/header
-    /// changed, else a named refusal. Internal so NifSetGuardProbe can feed it a collateral change directly.</summary>
+    /// changed, string-blind bytes and string values alike, else a named refusal. Internal so NifSetGuardProbe can feed
+    /// it a collateral change directly.</summary>
     internal static string? VerifyBlockContent(byte[] original, byte[] edited, HashSet<int> expectedBlocks, bool expectHeader)
     {
         byte[] normBaseline;
@@ -729,15 +724,15 @@ public static class NifService
         }
         catch (Exception ex) { return $"verification threw while normalizing the original mesh ({ex.GetType().Name}) — refusing to write."; }
 
-        var a = SliceBlocks(normBaseline);
-        var c = SliceBlocks(edited);
+        var a = BlindSlice(normBaseline);
+        var c = BlindSlice(edited);
         if (a is null || c is null) return "verification could not recover the block layout to compare — refusing to write (nothing changed on disk).";
         if (a.Value.blocks.Length != c.Value.blocks.Length)
             return $"the edit changed the block COUNT ({a.Value.blocks.Length} → {c.Value.blocks.Length}) — a structural change no whitelist op should make. Refusing, nothing written.";
 
         var changed = new List<int>();
         for (int i = 0; i < c.Value.blocks.Length; i++)
-            if (!a.Value.blocks[i].AsSpan().SequenceEqual(c.Value.blocks[i])) changed.Add(i);
+            if (!a.Value.blocks[i].AsSpan().SequenceEqual(c.Value.blocks[i]) || !a.Value.values[i].SequenceEqual(c.Value.values[i])) changed.Add(i);
 
         var unexpected = changed.Where(i => !expectedBlocks.Contains(i)).ToList();
         if (unexpected.Count > 0)
@@ -750,6 +745,30 @@ public static class NifService
         if (c.Value.footer.AsSpan().SequenceEqual(a.Value.footer) == false)
             return "the edit changed the file footer (root references) — a structural change no whitelist op should make. Refusing, nothing written.";
         return null;
+    }
+
+    /// <summary>One string every exposed ref is set to before the blind compare; any value works, as both sides get it.</summary>
+    const string BlindSentinel = "\u0001";
+
+    /// <summary>Slice a NIF buffer STRING-BLIND, with each block's string values beside it: a ref's bytes are a table
+    /// index the save renumbers, so the bytes compare with every ref set to one sentinel and the values compare apart.</summary>
+    static (byte[] header, byte[][] blocks, string[] types, byte[] footer, string[][] values)? BlindSlice(byte[] buf)
+    {
+        byte[] blind; string[][] values;
+        try
+        {
+            var nif = new NifFile();
+            using var ms = new MemoryStream(buf, writable: false);
+            if (nif.Load(ms) != 0) return null;
+            values = nif.Blocks.Select(b => BlockStringRefs(b).Select(r => r.String ?? "").ToArray()).ToArray();
+            foreach (var r in HeaderStringRefs(nif)) if (!string.IsNullOrEmpty(r.String)) r.String = BlindSentinel;
+            using var outMs = new MemoryStream();
+            if (nif.Save(outMs) != 0) return null;
+            blind = outMs.ToArray();
+        }
+        catch { return null; }
+        if (SliceBlocks(blind) is not { } s || s.blocks.Length != values.Length) return null;
+        return (s.header, s.blocks, s.types, s.footer, values);
     }
 
     /// <summary>Slice a normalized NIF buffer into header, per-block content and footer bytes; null if the layout cannot be recovered.</summary>

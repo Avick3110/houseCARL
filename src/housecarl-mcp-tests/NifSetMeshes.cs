@@ -50,6 +50,50 @@ static class NifSetMeshes
         return Save(f);
     }
 
+    /// <summary>TwoTri's first BODYTRI value: a stale path, first in the string table.</summary>
+    public const string StaleTriPath = @"armor\amuletsandrings\akatosh\ancientnordamulet.tri";
+
+    /// <summary>TwoTri's second BODYTRI value: the right path, after the stale one in the table.</summary>
+    public const string RightTriPath = @"armor\amuletsandrings\ancientnord\ancientnordamulet.tri";
+
+    /// <summary>Shaped like a BodySlide amulet (#1471): TwoTriShape carries two BODYTRI extra-data strings, stale then
+    /// right, and a TwoTriTail node's name follows both in the table, so pointing the stale ref at the right string
+    /// renumbers every later index.</summary>
+    public static byte[] TwoTri()
+    {
+        var f = new NifFile();
+        f.Create(Se, withRootNode: true);
+        var root = f.GetRootNodes().First();
+        root.Name = new NiStringRef("TwoTriRoot"); root.Flags_ui = 0xE;
+        root.Children.AddBlockRef(f.AddBlock(new NiNode { Name = new NiStringRef("TwoTriBone"), Flags_ui = 0xE }));
+
+        var shape = new BSTriShape { Name = new NiStringRef("TwoTriShape"), Flags_ui = 0x400000E, Scale = 1.5f };
+        root.Children.AddBlockRef(f.AddBlock(shape));
+        shape.ExtraDataList ??= new NiBlockRefArray<NiExtraData>();
+        foreach (var p in new[] { StaleTriPath, RightTriPath })
+            shape.ExtraDataList.AddBlockRef(f.AddBlock(new NiStringExtraData { Name = new NiStringRef("BODYTRI"), StringData = new NiStringRef(p) }));
+        shape.NumExtraDataList = (uint)shape.ExtraDataList.Count;
+
+        root.Children.AddBlockRef(f.AddBlock(new NiNode { Name = new NiStringRef("TwoTriTail"), Flags_ui = 0x2E }));
+        return Save(f);
+    }
+
+    /// <summary>Each block's string values, in block order.</summary>
+    public static List<string[]> StringValues(byte[] bytes)
+    {
+        var nif = new NifFile();
+        using (var ms = new MemoryStream(bytes)) Assert.Equal(0, nif.Load(ms));
+        return nif.Blocks.Select(b => b?.StringRefs?.Select(r => r?.String ?? "").ToArray() ?? Array.Empty<string>()).ToList();
+    }
+
+    /// <summary>The block id of the first block satisfying <paramref name="match"/>.</summary>
+    public static int BlockIndex(byte[] bytes, Func<NiflySharp.INiObject, bool> match)
+    {
+        var nif = new NifFile();
+        using (var ms = new MemoryStream(bytes)) Assert.Equal(0, nif.Load(ms));
+        return nif.Blocks.ToList().FindIndex(b => b is not null && match(b));
+    }
+
     static BSDismemberSkinInstance Dismember(params int[] parts)
     {
         var skin = new BSDismemberSkinInstance

@@ -88,12 +88,66 @@ public sealed class NifSetHeaderStringTests
         Assert.Null(o.WrittenBytes);
     }
 
-    // probe: "a replacement already in the table is refused by name"
+    // #1471: a replacement already in the table is a merge, not a refusal, even one that reads like an extra-data key.
     [Fact]
-    public void AReplacementAlreadyInTheTableIsRefused()
+    public void AReplacementAlreadyInTheTableWrites()
     {
+        var before = NifService.Inspect(_guard).Inspect!.HeaderStrings;
         var o = SetPath(GuardTriPath, "BODYTRI");
-        Assert.Contains("renumber", o.Error);
-        Assert.Null(o.WrittenBytes);
+        Assert.Null(o.Error);
+        var after = NifService.Inspect(o.WrittenBytes!).Inspect!.HeaderStrings;
+        Assert.Contains("BODYTRI", after);
+        Assert.DoesNotContain(GuardTriPath, after);
+        Assert.Equal(before.Count - 1, after.Count);
+    }
+
+    NifSetOutcome MergeStaleTri(byte[] mesh) =>
+        NifService.Set(mesh, new[] { new NifSetOp(NifSetOpKind.SetPath, StaleTriPath, Path: RightTriPath) });
+
+    // #1471: pointing the stale BODYTRI at the right one, already later in the table, writes; the reloaded table has the
+    // right string, not the stale one, and the census is unchanged.
+    [Fact]
+    public void ASwapOntoAStringAlreadyInTheTableWritesAndVerifies()
+    {
+        var mesh = TwoTri();
+        var pre = NifService.Inspect(mesh).Inspect!;
+        Assert.True(pre.HeaderStrings.ToList().IndexOf(StaleTriPath) < pre.HeaderStrings.ToList().IndexOf(RightTriPath),
+            "the fixture must hold the stale string before the right one, or the merge renumbers nothing");
+        var o = MergeStaleTri(mesh);
+        Assert.Null(o.Error);
+        var post = NifService.Inspect(o.WrittenBytes!).Inspect!;
+        Assert.Contains(RightTriPath, post.HeaderStrings);
+        Assert.DoesNotContain(StaleTriPath, post.HeaderStrings);
+        Assert.Equal(pre.BlockTypes.Select(t => (t.Type, t.Count)), post.BlockTypes.Select(t => (t.Type, t.Count)));
+    }
+
+    // #1471: the merge shifts every later index, but every other block keeps its string values and its fields.
+    [Fact]
+    public void ASwapOntoAStringAlreadyInTheTableKeepsEveryOtherBlock()
+    {
+        var mesh = TwoTri();
+        int owner = BlockIndex(mesh, b => b is NiflySharp.Blocks.NiStringExtraData sd && sd.StringData?.String == StaleTriPath);
+        var o = MergeStaleTri(mesh);
+        var before = StringValues(mesh);
+        var after = StringValues(o.WrittenBytes!);
+        Assert.Equal(before.Count, after.Count);
+        for (int i = 0; i < before.Count; i++)
+            if (i == owner) Assert.Equal(new[] { "BODYTRI", RightTriPath }, after[i]);
+            else Assert.Equal(before[i], after[i]);
+        var shape = ShapeOf(o.WrittenBytes, "TwoTriShape")!;
+        Assert.Equal(0x400000Eu, shape.Flags);
+        Assert.Equal(1.5f, shape.Scale);
+        Assert.Contains(NifService.Inspect(o.WrittenBytes!).Inspect!.Nodes, n => n.Name == "TwoTriTail");
+    }
+
+    // #1471: the write report names the block whose ref moved, not "+ 0 blocks".
+    [Fact]
+    public void ASwapReportsTheBlockHoldingTheMovedRef()
+    {
+        var mesh = TwoTri();
+        int owner = BlockIndex(mesh, b => b is NiflySharp.Blocks.NiStringExtraData sd && sd.StringData?.String == StaleTriPath);
+        var r = MergeStaleTri(mesh).Report!;
+        Assert.True(r.HeaderChanged);
+        Assert.Equal(new[] { owner }, r.ChangedBlocks);
     }
 }
