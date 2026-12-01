@@ -17,7 +17,8 @@ The service half of every write verb: from a call's parsed ops to a plugin on di
 resulting prose is rendered from. Every lane writes a new plugin by default: apply, create, remove and forward also
 take the `in_place=true` opt-in described below; closure copy and create_plugin have no in-place route at all; and
 `esl_flag` rewrites only a houseCARL patch's header flag, moving no FormID. Compacting and merging plugins are not
-houseCARL's: a call to either removed tool is refused in one sentence naming xEdit or zMerge (`AliasTable`).
+houseCARL's: a call to either removed tool is refused in one sentence (`AliasTable`): compact names
+`housecarl_esl_flag` for a houseCARL patch, then xEdit's Compact FormIDs for ESL; merge names zMerge or xEdit.
 Pre-flight belongs to [`corpus-rulebook.md`](corpus-rulebook.md); where a write lands belongs to
 [`output-and-artifacts.md`](output-and-artifacts.md). Neither is repeated here.
 
