@@ -94,6 +94,35 @@ public sealed class EslFlagTests
         Assert.Equal(before, File.ReadAllBytes(path));
     }
 
+    // one own record outside the window: the refusal counts it as one record, not "1 of the 1"
+    [Fact]
+    public void TheFlagRefusalSaysOneOwnRecordInTheSingular()
+    {
+        using var w = new RecordsWorld();
+        HandMadePatch(w, "HcLfSolo", 1.70f, 0x001);
+
+        var r = WriteTools.EslFlag(w.Svc, source: "HcLfSolo.esp");
+
+        Assert.Contains("refused: the 1 record 'HcLfSolo.esp' defines sits outside the light window 0x800–0xFFF (the first at 0x001)", r);
+    }
+
+    // one of several own records outside the window: the verb agrees with the one
+    [Fact]
+    public void TheFlagRefusalSaysOneOfSeveralOwnRecordsSits()
+    {
+        using var w = new RecordsWorld();
+        HandMadePatch(w, "HcLfOneOf", 1.70f, 0x001, extra: m =>
+        {
+            var key = new ModKey("HcLfOneOf", ModType.Plugin);
+            m.Keywords.Add(new Keyword(new FormKey(key, 0x800), SkyrimRelease.SkyrimSE) { EditorID = "HcLfOneOf_Kw2" });
+            m.Keywords.Add(new Keyword(new FormKey(key, 0x801), SkyrimRelease.SkyrimSE) { EditorID = "HcLfOneOf_Kw3" });
+        });
+
+        var r = WriteTools.EslFlag(w.Svc, source: "HcLfOneOf.esp");
+
+        Assert.Contains("refused: 1 of the 3 records 'HcLfOneOf.esp' defines sits outside the light window", r);
+    }
+
     // a 1.71 header with no master keeps the 800 floor (the engine lowers it only with a master; Mutagen 0.54.4 gives 000 either way)
     [Fact]
     public void A171PatchWithNoMasterAndOwnId001IsRefused()
