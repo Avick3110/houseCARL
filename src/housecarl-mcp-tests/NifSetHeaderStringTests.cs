@@ -164,6 +164,19 @@ public sealed class NifSetHeaderStringTests
         Assert.Equal(owners, o.Report!.ChangedBlocks);
     }
 
+    // #1482, pins as-built behaviour: a path equal to a node's NAME is a merge like any other and writes; only a TARGET
+    // equal to a NAME is refused (AShapeNameIsSentToRenameShape).
+    [Fact]
+    public void ASwapOntoANodeNameWrites()
+    {
+        var mesh = TwoTri();
+        int owner = BlockIndex(mesh, b => b is NiflySharp.Blocks.NiStringExtraData sd && sd.StringData?.String == StaleTriPath);
+        var o = NifService.Set(mesh, new[] { new NifSetOp(NifSetOpKind.SetPath, StaleTriPath, Path: "TwoTriTail") });
+        Assert.Null(o.Error);
+        Assert.Equal(new[] { "BODYTRI", "TwoTriTail" }, StringValues(o.WrittenBytes!)[owner]);
+        Assert.Contains(NifService.Inspect(o.WrittenBytes!).Inspect!.Nodes, n => n.Name == "TwoTriTail");
+    }
+
     static string Rendered(NifSetOutcome o) => NifSetWire.Render(new NifSetResult("m.nif", null, Array.Empty<NifProvider>(),
         false, o.Report, o.Error, false, null, false, false, "out", null, null, Array.Empty<string>(), "p"));
 
