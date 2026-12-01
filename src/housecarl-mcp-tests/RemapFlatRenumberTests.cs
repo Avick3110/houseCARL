@@ -17,12 +17,11 @@ public sealed class RemapFlatRenumberTests : IDisposable
     static readonly FormKey FlOld = new(DonorKey, 0xCCC);
 
     readonly string _dir = Path.Combine(Path.GetTempPath(), "hc-remap-flat-" + Guid.NewGuid().ToString("N"));
-    readonly string _donorPath;
 
-    public RemapFlatRenumberTests()
+    string WriteDonor()
     {
         Directory.CreateDirectory(_dir);
-        _donorPath = Path.Combine(_dir, DonorKey.FileName.String);
+        var donorPath = Path.Combine(_dir, DonorKey.FileName.String);
 
         var d = new SkyrimMod(DonorKey, SkyrimRelease.SkyrimSE);
         d.Weapons.Add(new Weapon(WaOld, SkyrimRelease.SkyrimSE) { EditorID = "HcWeapA", BasicStats = new WeaponBasicStats { Damage = 10 } });
@@ -30,7 +29,8 @@ public sealed class RemapFlatRenumberTests : IDisposable
         fl.Items.Add(new FormLink<ISkyrimMajorRecordGetter>(WaOld));
         d.FormLists.Add(fl);
         d.ModHeader.Stats.NextFormID = 0xCCD;
-        d.BeginWrite.ToPath(_donorPath).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).NoNextFormIDProcessing().Write();
+        d.BeginWrite.ToPath(donorPath).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).NoNextFormIDProcessing().Write();
+        return donorPath;
     }
 
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { /* temp cleanup best-effort */ } }
@@ -42,7 +42,7 @@ public sealed class RemapFlatRenumberTests : IDisposable
         var dict = new Dictionary<FormKey, FormKey> { [WaOld] = new(DonorKey, 0x800), [FlOld] = new(DonorKey, 0x801) };
         var pPrimePath = Path.Combine(_dir, "pprime", DonorKey.FileName.String);
         Directory.CreateDirectory(Path.GetDirectoryName(pPrimePath)!);
-        using (var donorOv = SkyrimMod.CreateFromBinaryOverlay(_donorPath, SkyrimRelease.SkyrimSE))
+        using (var donorOv = SkyrimMod.CreateFromBinaryOverlay(WriteDonor(), SkyrimRelease.SkyrimSE))
         {
             var pPrime = new SkyrimMod(DonorKey, SkyrimRelease.SkyrimSE);
             var ren = RemapEngine.RenumberRecordsInto(pPrime, donorOv.EnumerateMajorRecords().Where(r => r.FormKey.ModKey == DonorKey), dict, _ => false);

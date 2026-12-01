@@ -26,10 +26,7 @@ internal static class LocalizedStringsFixture
 
     /// <param name="Instance">The MO2 instance dir to hand <c>LoadOrderService.WithInstance</c>.</param>
     /// <param name="Mods">The instance's mods dir.</param>
-    /// <param name="Data">The game-Data dir — what the resolver's DataDir must resolve to.</param>
-    internal sealed record Built(string Instance, string Mods, string Data);
-
-    static Mutagen.Bethesda.Strings.TranslatedString Loc(string en) => new(Mutagen.Bethesda.Strings.Language.English, en);
+    internal sealed record Built(string Instance, string Mods);
 
     /// <summary>Build the instance under <paramref name="root"/>. The specs are listed in load order, after Skyrim.esm.</summary>
     internal static Built Build(string root, IReadOnlyList<Spec> specs)
@@ -59,8 +56,8 @@ internal static class LocalizedStringsFixture
             m.Weapons.Add(new Weapon(new FormKey(spec.Key, 0xA01), SkyrimRelease.SkyrimSE)
             {
                 EditorID = spec.Key.Name + "Weap",
-                Name = Loc(spec.Name),
-                Description = Loc(spec.Desc),
+                Name = spec.Name,
+                Description = spec.Desc,
                 BasicStats = new WeaponBasicStats { Damage = 7 },
             });
             m.ModHeader.Stats.NextFormID = 0xA02;
@@ -88,6 +85,6 @@ internal static class LocalizedStringsFixture
         File.WriteAllText(Path.Combine(profiles, "modlist.txt"),
             "# header\r\n" + string.Join("\r\n", specs.Reverse().Select(s => "+" + s.ModFolder)) + "\r\n");
 
-        return new Built(instance, mods, data);
+        return new Built(instance, mods);
     }
 }

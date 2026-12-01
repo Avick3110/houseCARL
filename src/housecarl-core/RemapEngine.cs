@@ -10,10 +10,10 @@ namespace HousecarlCore;
 /// <summary>Copy records into a mod under new keys and repoint their links; copy's closure builds on it.</summary>
 public static class RemapEngine
 {
-    /// <summary>The result of building a renumbered mod: records copied and renumbered, or a named refusal.</summary>
-    public sealed record RenumberResult(bool Success, string? Error, int RecordsCopied, int RecordsRenumbered)
+    /// <summary>The result of building a renumbered mod: the records renumbered, or a named refusal.</summary>
+    public sealed record RenumberResult(bool Success, string? Error, int RecordsRenumbered)
     {
-        public static RenumberResult Fail(string error) => new(false, error, 0, 0);
+        public static RenumberResult Fail(string error) => new(false, error, 0);
     }
 
     /// <summary>Copy <paramref name="sources"/> into the (typically fresh) mod <paramref name="target"/> under their new
@@ -22,7 +22,7 @@ public static class RemapEngine
         SkyrimMod target, IEnumerable<IMajorRecordGetter> sources, IReadOnlyDictionary<FormKey, FormKey> dict,
         Func<FormKey, bool> isFaction)
     {
-        int copied = 0, renumbered = 0;
+        int renumbered = 0;
         foreach (var rec in sources)
         {
             bool isRenumber = dict.TryGetValue(rec.FormKey, out var newKey);
@@ -43,14 +43,13 @@ public static class RemapEngine
                     "ref / INFO / navmesh / landscape), which has no flat top-level group to place the duplicate into. The nested " +
                     "duplicate-into placement is a later wave — refusing rather than silently dropping the record (Q3).");
 
-            copied++;
             if (isRenumber) renumbered++;
         }
 
         // Repoint every internal reference, flat AND nested; the nested limit above is about PLACING, not repointing.
         OwnerRanks.Settle(target, isFaction);   // while each owner still names its real plugin
         target.RemapLinks(dict);
-        return new RenumberResult(true, null, copied, renumbered);
+        return new RenumberResult(true, null, renumbered);
     }
 
     /// <summary>Place a record into the target's matching flat top-level group; false when no flat group fits.</summary>
