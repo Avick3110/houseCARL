@@ -189,11 +189,15 @@ public sealed class EslFlagTests
         var o = w.Svc.CreateRecordsBatch(new[] { new CreateOp { RecordType = "Worldspace", Editorid = "HcLfWorld" } }, "HcLfWrld", null);
         Assert.True(o.Success, o.Error);
         Assert.DoesNotContain(ToolNames.EslFlag, o.Note ?? "");
+        var before = File.ReadAllBytes(o.OutputPath);
+        var stamp = File.GetLastWriteTimeUtc(o.OutputPath);   // a rewrite of this file comes out byte-identical; its stamp does not
 
         var r = WriteTools.EslFlag(w.Svc, source: "HcLfWrld.esp");
 
         Assert.Contains("adds a new worldspace", r);
         Assert.False(Read(o.OutputPath).Light);
+        Assert.Equal(before, File.ReadAllBytes(o.OutputPath));
+        Assert.Equal(stamp, File.GetLastWriteTimeUtc(o.OutputPath));
     }
 
     // a new interior cell flags, saying what Engine Fixes version holds it
