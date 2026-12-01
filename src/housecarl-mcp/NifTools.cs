@@ -597,13 +597,9 @@ static class NifWire
     static void RenderPerShape(StringBuilder sb, NifInspect nif, string title, Func<NifShape, bool> has, Func<NifShape, string> line)
     {
         sb.Append("\n--- ").Append(title).Append(" ---\n");
-        int shown = 0;
         foreach (var s in nif.Shapes.Where(has))
-        {
             sb.Append("  '").Append(s.Name).Append("': ").Append(line(s)).Append('\n');
-            shown++;
-        }
-        if (shown == 0) sb.Append("  (none)\n");
+        if (!nif.Shapes.Any(has)) sb.Append("  (none)\n");
     }
 
     /// <summary>The paths section: each site NifLinks reads in the copy read, in the line asset_status links= prints, with the slot's name where the shader gives one.</summary>
@@ -632,7 +628,6 @@ static class NifWire
     static void RenderShader(StringBuilder sb, NifInspect nif)
     {
         sb.Append("\n--- shader (per shape; slot names above come from these type+flags) ---\n");
-        int shown = 0;
         foreach (var s in nif.Shapes.Where(s => s.Shader is not null))
         {
             var sh = s.Shader!;
@@ -652,9 +647,8 @@ static class NifWire
                 sb.Append("    flags: none decoded — this library models no named flag word for the ")
                   .Append(sh.GameType).Append(" layout (the raw block is intact; nothing is being hidden)\n");
             AppendShaderValues(sb, sh);
-            shown++;
         }
-        if (shown == 0) sb.Append("  (no shape carries a shader property)\n");
+        if (nif.Shapes.All(s => s.Shader is null)) sb.Append("  (no shape carries a shader property)\n");
     }
 
     /// <summary>One decoded flag word; an unnamed bit is stated as its <c>bitN</c> token, as records does, never dropped.</summary>

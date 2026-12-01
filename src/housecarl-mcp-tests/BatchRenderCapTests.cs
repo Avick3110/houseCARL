@@ -451,7 +451,7 @@ public class BatchRenderCapTests
     /// <summary>The remedy holds over a sweep of caps on a mesh carrying several detail sections: following it once
     /// puts the item on the page instead of returning the same sentence with a larger number.</summary>
     [Fact]
-    public void TheRemedyHoldsWhereTheRenderedWidthGrowsWithTheBudget()
+    public void TheRemedyHoldsOverASweepOfCaps()
     {
         var data = OneFullMesh();
         int named = 0;

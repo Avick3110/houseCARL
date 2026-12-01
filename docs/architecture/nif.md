@@ -64,11 +64,11 @@ is laid whole or not at all: `BatchRender` hands its item renderer no room, so n
 is cut inside a mesh, `rendered` counts only meshes on the page whole, and the next page starts at the first mesh not
 shown. A mesh wider than the whole budget shows nothing inline but the oversize notice, whose `max_chars` shows it in
 one call (#1475). When the capped render differs from the uncapped one (a mesh cut), the window is written whole to
-the results directory, and the answer names the file (§2.1.1). It is no longer only cut.
+the results directory, and the answer names the file (§2.1.1). It is no longer only cut. The json lane spills when its
+rows do not all fit. One view is captured per call, so each archive's table is read once.
 
 `sections=shapes` carries each skinned shape's bone COUNT (`bones: 46`); the names are under `sections=bones` (and
-`all`). The names were about half of a skinned mesh's shapes text, and readers asked for them only as `bones`. The json lane spills when its rows do not all fit. One view is
-captured per call, so each archive's table is read once.
+`all`). The names were about half of a skinned mesh's shapes text, and readers asked for them only as `bones`.
 
 `nif_set` takes its mesh as `paths=`, a one-entry list. A second entry is refused in one sentence, and the retired
 `mesh_path=` is refused naming `paths=`. Its `target=` is unchanged (SPEC §5.2), and it does not take a selection

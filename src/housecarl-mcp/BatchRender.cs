@@ -27,6 +27,7 @@ static class BatchRender
         sb.Append(header).Append('\n');
         int headerEnd = sb.Length;
         appendAlarms(sb, budget);
+        int alarmsEnd = sb.Length;
 
         shown = 0;
         for (int i = 0; i < items.Count; i++)
@@ -41,27 +42,27 @@ static class BatchRender
             sb.Length = mark;
             sb.Append('\n');
             // "Wider than the whole budget" is claimed only when the item would not have fitted an empty page.
+            // Items do not depend on the cap, so the ones laid and this one are counted as written; only the alarms grow.
             if (roomBefore && headerEnd + itemLength > budget.Budget)
                 sb.Append(Oversize(items.Count - shown, itemNoun, cap,
-                                   Needed(Widest(header, items, i, appendAlarms, appendItem) + reserve, items.Count, itemNoun, cap)));
+                                   Needed(WidestLead(header, appendAlarms) + (mark - alarmsEnd) + itemLength + reserve,
+                                          items.Count, itemNoun, cap)));
             else AppendCut(sb, items.Count - shown, itemNoun, cap);
             break;
         }
         return sb.ToString().TrimEnd('\n');
     }
 
-    /// <summary>What this response costs with nothing cut down to <paramref name="upTo"/>, the alarms rendered
-    /// against a budget they cannot exhaust — an alarm list grows to fill its room, so it is WIDER at a wider cap,
-    /// and a remedy measured against the cut form would come back short.</summary>
-    static int Widest<T>(string header, IReadOnlyList<T> items, int upTo,
-                         Action<StringBuilder, RenderCap> appendAlarms, Action<StringBuilder, T> appendItem)
+    /// <summary>The header and alarms with nothing cut, rendered against a budget they cannot exhaust — an alarm
+    /// list grows to fill its room, so it is WIDER at a wider cap, and a remedy measured against the cut form would
+    /// come back short.</summary>
+    static int WidestLead(string header, Action<StringBuilder, RenderCap> appendAlarms)
     {
         // Half of int.MaxValue: a budget no render can reach, with room for the reserves each one subtracts.
         var room = new RenderCap(int.MaxValue / 2, int.MaxValue / 2);
         var sb = new StringBuilder();
         sb.Append(header).Append('\n');
         appendAlarms(sb, room);
-        for (int i = 0; i <= upTo; i++) appendItem(sb, items[i]);
         return sb.Length;
     }
 
@@ -83,7 +84,7 @@ static class BatchRender
         1 + Math.Max(Cut(count, itemNoun, cap).Length, Oversize(count, itemNoun, cap, int.MaxValue).Length);
 
     /// <summary>The one cut marker: how many items were left out, and the max_chars that left them out.</summary>
-    public static void AppendCut(StringBuilder sb, int remaining, string itemNoun, int cap) =>
+    static void AppendCut(StringBuilder sb, int remaining, string itemNoun, int cap) =>
         sb.Append(Cut(remaining, itemNoun, cap));
 
     static string Cut(int remaining, string itemNoun, int cap)
