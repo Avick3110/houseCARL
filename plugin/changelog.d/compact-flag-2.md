@@ -1,0 +1,1 @@
+- **A write that would leave a light (ESL) houseCARL patch with an own record outside its window is now refused, the file unchanged, naming `housecarl_esl_flag source=... esl=false` to rebuild it as a full plugin first.**
