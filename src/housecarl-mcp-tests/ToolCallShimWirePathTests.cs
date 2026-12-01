@@ -149,6 +149,21 @@ public sealed class ToolCallShimWirePathTests
         Assert.DoesNotContain("could not be bound", r.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>A stray top-level <c>target=</c> on a tool that has <c>in_place</c> is the named unknown — never a
+    /// rewrite onto <c>in_place</c>, which would engage the opt-in overwrite lane from a call that never spelled it.</summary>
+    [Theory]
+    [InlineData(ToolNames.Apply, """{"ops":[],"target":"X.esp"}""")]
+    [InlineData(ToolNames.Remove, """{"formids":["000800:X.esp"],"target":"X.esp"}""")]
+    public void AStrayTargetOnAToolWithInPlaceIsANamedUnknown_NotInPlace(string tool, string args)
+    {
+        var r = _s.Call(tool, args);
+
+        Assert.True(r.IsError, r.Describe());
+        Assert.False(r.BodyRan, r.Describe());
+        Assert.Contains("unknown parameter: target", r.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("in_place (expects", r.Text, StringComparison.Ordinal);
+    }
+
     /// <summary>1.x's <c>plugin_name=</c> is not mapped onto <c>esl_flag</c>'s own <c>source=</c>: the one
     /// refusal names BOTH the required parameter it did not supply and the spelling it did — an old name standing
     /// in for a required parameter is exactly the caller who needs the accepted list, and the missing-parameter
