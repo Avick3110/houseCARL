@@ -24,11 +24,11 @@ Four rules. The surface follows from them.
 
 ## The tool surface
 
-All 31 tools carry the `housecarl_` prefix.
+All 32 tools carry the `housecarl_` prefix.
 
 | Substrate | Tools |
 |---|---|
-| Records | `records` `check` `apply` `create` `remove` `forward` `copy` `write_seq` `create_plugin` `compact_plugin` `merge_plugins` |
+| Records | `records` `check` `apply` `create` `remove` `forward` `copy` `write_seq` `create_plugin` `esl_flag` `compact_plugin` `merge_plugins` |
 | Assets | `asset_status` `place` |
 | NIF | `nif_inspect` `nif_set` |
 | Papyrus | `compile_script` `decompile_script` |
