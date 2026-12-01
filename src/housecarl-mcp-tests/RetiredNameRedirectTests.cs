@@ -71,7 +71,15 @@ public sealed class RetiredNameRedirectTests
                                 .Where(t => !string.Equals(t, old, StringComparison.Ordinal))
                                 .Distinct(StringComparer.Ordinal).ToArray();
 
-        Assert.True(promises.Length > 0, $"{old}'s row names no successor tool at all: {row.Successor}");
+        // A job houseCARL no longer does (merging) has no successor tool; its row names where the job is done, and
+        // the live response has to say that row.
+        if (promises.Length == 0)
+        {
+            var spoken = _s.Call(old, "{}");
+            Assert.True(spoken.Text.Contains(row.Successor, StringComparison.Ordinal),
+                $"{old}'s row names no successor tool, and the response does not say the row: {spoken.Describe()}");
+            return;
+        }
 
         var unregistered = promises.Where(t => !_s.PublishedNames.Contains(t)).ToArray();
         Assert.True(unregistered.Length == 0,
@@ -98,6 +106,31 @@ public sealed class RetiredNameRedirectTests
         Assert.StartsWith("error: housecarl_read_record is not on this surface — absorbed into housecarl_records",
                           r.Text, StringComparison.Ordinal);
         Assert.DoesNotContain(ServerFixture.GenericError, r.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>compact_plugin is refused in one sentence naming esl_flag for a houseCARL patch and xEdit for any
+    /// other plugin; nothing runs.</summary>
+    [Fact]
+    public void CompactPluginIsRefusedInOneSentenceNamingEslFlagAndXEdit()
+    {
+        var r = _s.Call("housecarl_compact_plugin", """{"source":"MyPatch.esp","in_place":true,"acknowledge":true}""");
+
+        Assert.True(r.IsError, r.Describe());
+        Assert.False(r.BodyRan, r.Describe());
+        Assert.Equal("error: housecarl_compact_plugin is not on this surface — removed: to flag a houseCARL patch light (ESL) "
+                     + "without moving a FormID call housecarl_esl_flag, and to compact any other plugin's FormIDs use xEdit's "
+                     + "Compact FormIDs for ESL.", r.Text);
+    }
+
+    /// <summary>merge_plugins is refused in one sentence naming zMerge and xEdit; nothing runs.</summary>
+    [Fact]
+    public void MergePluginsIsRefusedInOneSentenceNamingZMergeAndXEdit()
+    {
+        var r = _s.Call("housecarl_merge_plugins", """{"plugins":["A.esp","B.esp"],"patch":"Merged"}""");
+
+        Assert.True(r.IsError, r.Describe());
+        Assert.False(r.BodyRan, r.Describe());
+        Assert.Equal("error: housecarl_merge_plugins is not on this surface — removed: merge plugins with zMerge or xEdit.", r.Text);
     }
 
     /// <summary>

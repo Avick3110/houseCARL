@@ -71,6 +71,12 @@ internal static class AliasTable
 
         ("housecarl_forward_record",
          "absorbed into " + ToolNames.Forward + ": from_plugin= is source= (an ACTIVE plugin — whose version to copy). patch_name= is patch=, full_readback= is readback=, and the target=+in_place=true pair is in_place=\"X.esp\". formids=, dry_run= and the into= replace-on-collision semantics are unchanged."),
+
+        // Removed with no houseCARL successor for the whole job: each row names where that job is done now.
+        ("housecarl_compact_plugin",
+         "removed: to flag a houseCARL patch light (ESL) without moving a FormID call " + ToolNames.EslFlag + ", and to compact any other plugin's FormIDs use xEdit's Compact FormIDs for ESL."),
+        ("housecarl_merge_plugins",
+         "removed: merge plugins with zMerge or xEdit."),
     };
 
     /// <summary>The retired-name rows, for the test that holds them against the surface they redirect into.</summary>
