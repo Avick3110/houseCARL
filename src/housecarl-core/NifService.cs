@@ -481,10 +481,14 @@ public static class NifService
         var touched = new List<NiflySharp.INiObject>();
         bool expectHeader = false;
         Dictionary<NiflySharp.INiObject, List<INiShape>>? reach = null;
+        var alreadySo = new List<string>(ops.Count);
         foreach (var op in ops)
         {
+            // Gate 2's own question, put before the edit: one meaning of "reads as asked", before and after.
+            bool already = ReadBackMatches(nif, op).ok;
             var r = ApplyOp(nif, op);
             if (r.Error is not null) return NifSetOutcome.Fail(r.Error);   // target-not-found / ambiguous / not-applicable → nothing written
+            if (already) alreadySo.Add($"{op.Kind} on '{r.Target}' already reads {r.Before}");
             // A shape-addressed op edits a block other shapes may link; a header-string op addresses the string, not a shape.
             // The target is matched by name: ResolveShape refuses a name two shapes carry.
             List<NifSharedBlock> shared = r.TouchedHeader ? [] : (r.TouchedBlocks ?? [])
@@ -494,6 +498,8 @@ public static class NifService
             if (r.TouchedBlocks is { } bs) touched.AddRange(bs);
             if (r.TouchedHeader) expectHeader = true;
         }
+        if (alreadySo.Count == ops.Count)
+            return NifSetOutcome.Fail(string.Join("; ", alreadySo) + " — nothing to change. Nothing was written.") with { Unchanged = true };
 
         // ---- save the edited mesh to memory ----
         byte[] edited;
@@ -927,7 +933,8 @@ public static class NifService
         return true;
     }
 
-    /// <summary>Re-resolve an op's target in the RELOADED mesh and confirm the written value; a false is a write that did not persist.</summary>
+    /// <summary>Whether an op's target reads as the op asks: before the edit, a true is a value already there; on the
+    /// RELOADED mesh, a false is a write that did not persist.</summary>
     static (bool ok, string actual) ReadBackMatches(NifFile nif, NifSetOp op)
     {
         switch (op.Kind)
@@ -1162,6 +1169,9 @@ public sealed record NifSetOp(
 /// <summary>The outcome of <see cref="NifService.Set"/>: exactly one of the VERIFIED bytes plus report, or a named refusal.</summary>
 public sealed record NifSetOutcome(byte[]? WrittenBytes, NifSetReport? Report, string? Error)
 {
+    /// <summary>The refusal is that every op's target already reads as asked: nothing to change, so nothing was saved.</summary>
+    public bool Unchanged { get; init; }
+
     public static NifSetOutcome Fail(string error) => new(null, null, error);
 }
 

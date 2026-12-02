@@ -235,7 +235,8 @@ public static class NifTools
          "one, use " + ToolNames.Place + ".\n\n" +
          "It resolves the paths= mesh through Mod Organizer 2's VFS to the winning copy, or to the copy source_provider= " +
          "names, applies the op, and checks that only the op's blocks/header changed (sharers: see op=), that a reload reads the new " +
-         "value, and that the census and SE stream are intact. A failed check writes nothing and says why. A " +
+         "value, and that the census and SE stream are intact. A failed check writes nothing and says why. A value " +
+         "the target already reads is answered as already there, naming the copy read, and nothing is written. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
          "By default the verified mesh is written at the same path into a new houseCARL MO2 mod folder, originals " +

@@ -69,8 +69,14 @@ public sealed class NifSetSharedBlockTests
     }
 
     [Fact]
-    public void AValueAlreadyEqualIsStillNamed()
-        => Assert.Equal(HairSharers, SharedOnly(Op(new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 128))).Shapes);
+    public void AValueAlreadyEqualWritesNothingAndNamesNoSharer()
+    {
+        // #1451: nothing changed, so no shape changed with it.
+        var o = NifService.Set(Mesh, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 128) });
+        Assert.True(o.Unchanged, o.Error);
+        Assert.Null(o.WrittenBytes);
+        Assert.DoesNotContain("Hairline", o.Error);
+    }
 
     [Theory]
     [InlineData("alpha")]

@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-01
+updated: 2026-12-02
 covers: [src/housecarl-core/NifService.cs, src/housecarl-core/NifLinks.cs, src/housecarl-mcp/NifTools.cs, src/housecarl-mcp/NifBatch.cs, src/housecarl-mcp/MeshSelection.cs]
 ---
 # The NIF layer: reading mesh values, and the two write gates
@@ -167,8 +167,16 @@ synthetic A would fail every colour write).
 
 `NifService.Set` is bytes-in / VERIFIED-bytes-out. It refuses, with nothing written, when: the mesh will not parse; it
 is not a Skyrim SE stream (user 12 / stream 100 — a normalized cross-game write is untested); a target is not found or
-is ambiguous; or an op cannot apply. Every successful write passes two OFFSET-IMMUNE gates before its bytes are
-returned:
+is ambiguous; or an op cannot apply. It also refuses when every op's target already reads as asked: before each op it
+puts gate 2's own question (`ReadBackMatches`) to the unedited mesh, then applies the op as usual, so the op's own
+refusals answer first. When every op was already there, it stops before the save with the header-string form's words
+(`<op> on '<target>' already reads <value> — nothing to change. Nothing was written.`) and marks the outcome
+`Unchanged`. One meaning of "reads as asked" serves before and after, so the same 1e-6 tolerance applies: a value given
+back as `nif_inspect` prints it is already there. With two ops, one already there and one not, the call writes. Both
+lanes come after `Set`, so the answer cuts no folder, overwrites no file, and neither asks for nor spends in-place
+consent. `AssetLayers` adds the copy it compared against, and, when that copy is not the winner, `housecarl_place` as
+the way to make it win. Nothing changed, so a shared block names no other shapes. Every successful write passes two
+OFFSET-IMMUNE gates before its bytes are returned:
 
 1. **block-content diff** (`VerifyBlockContent`) — normalize the unedited and the edited mesh through nifly's
    canonical writer, slice BOTH by their own block-size tables, and compare block CONTENT by index. Content, not byte
@@ -185,7 +193,8 @@ returned:
    change in it, as on every `nif_set` save.
 2. **semantic read-back** (`VerifyReadBack`) — reload the written bytes, re-inspect, and assert each op's target now
    reads as REQUESTED, the block census and unknown-block count are unchanged, and the SE stream is intact. This is
-   what catches a silent no-op, and for `set_shader_value` it re-reads the CONCRETE property rather than the interface,
+   what catches a write that did not take (a value that was already there is caught before the save, above), and for
+   `set_shader_value` it re-reads the CONCRETE property rather than the interface,
    so a value accepted in memory and never serialized is caught even if the write gate ever mis-answers.
 
 Cannot verify means will not write: a layout the diff cannot recover REFUSES rather than passing silently. Both gates
@@ -321,8 +330,14 @@ worse.
   names every other shape (three or more, an unnamed one, two of one name, a particle system), an unshared block and
   a header-string swap or rename name none, a link of another type, past the last block or below -1 is not a sharer,
   a block no op edits and a skin's pointers back to nodes are never listed, a texture set under two shaders is, a value
-  already equal is still named, the bytes match the same edit made directly, `nif_inspect`'s shapes section prints
+  already equal writes nothing and names no sharer, the bytes match the same edit made directly, `nif_inspect`'s shapes section prints
   the shared blocks and says nothing on a mesh that shares none, and the description and consent text say so.
+- *The two write gates*, a value already there: `NifSetAlreadyThereTests` — each of the eight ops and a scalar and a
+  colour shader value to its own value says so and returns no bytes, a value given back as printed is already there,
+  one of two alpha values differing or a path differing in case writes, two ops write unless both are already there,
+  and an op's refusal and the header-string form's sentence are unchanged; `NifSetAlreadyThereLaneTests` — no folder
+  is cut, an in-place file is left byte-identical with no prompt and no consent spent, an `into=` folder and an
+  archive winner get no file, a losing copy is named with `housecarl_place`, and the tool text says so.
 - *Refusals, and what a green verify proves*: `NifSetHeaderStringTests.AShapeNameIsSentToRenameShape` — a shape's NAME is
   refused and sent to `rename_shape`. No arm sends `set_path` onto a node's name, so that half is not pinned.
 
