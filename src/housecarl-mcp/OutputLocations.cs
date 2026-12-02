@@ -384,16 +384,7 @@ internal sealed class OutputLocations
     }
 
     /// <summary>Does <paramref name="path"/> already hold exactly <paramref name="bytes"/>? Any IO problem answers false, because a wrong true here leaves a stale .seq reported as current.</summary>
-    static bool SameBytesOnDisk(string path, byte[] bytes)
-    {
-        try
-        {
-            var fi = new FileInfo(path);
-            if (!fi.Exists || fi.Length != bytes.Length) return false;
-            return File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
-        }
-        catch { return false; }
-    }
+    static bool SameBytesOnDisk(string path, byte[] bytes) => AtomicFile.HoldsBytes(path, bytes);
 
     /// <summary>The MO2 mod-folder name for a patch stem; the prefix is the human-visible ownership signal, while the meta.ini marker is the structural one.</summary>
     internal static string ModFolderName(string stem) => "houseCARL - " + stem;

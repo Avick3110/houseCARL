@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
@@ -85,7 +87,7 @@ public sealed class PlaceReplaceTests
     {
         var p = new PlaceInstance();
         var folder = p.Mod("houseCARL - Pl");
-        File.WriteAllText(Path.Combine(folder, "meta.ini"), "[General]\r\n[houseCARL]\r\ngenerated=true\r\n");
+        File.WriteAllText(Path.Combine(folder, "meta.ini"), $"[General]\r\n{HousecarlOwnerMeta.Section}\r\ngenerated=true\r\n");
         if (held is not null) Loose(folder, Rel, held);
         p.Profile(Array.Empty<string>(), Array.Empty<string>(), modlist);
         return (p, p.Open(), p.Scratch("new.nif", New));
@@ -188,7 +190,7 @@ public sealed class PlaceReplaceTests
     [Fact]
     public void TheToolTextNoLongerSaysOriginalsAreNeverTouched()
     {
-        var d = Descriptions.Of(typeof(PlaceTools), nameof(PlaceTools.Place));
+        var d = typeof(PlaceTools).GetMethod(nameof(PlaceTools.Place))!.GetCustomAttribute<DescriptionAttribute>()!.Description;
         Assert.DoesNotContain("originals are never touched", d);
         Assert.Contains("is replaced", d);
     }
@@ -296,7 +298,7 @@ public sealed class CompileReplaceTests : IDisposable
         Assert.False(r.Success);
         Assert.NotNull(r.WriteError);
         Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Pex));
-        Assert.Contains(r.WriteError!, CompileTools.Render(r, Plan(), userChoseOutputDir: true, ModFolderState.Enabled));
+        Assert.Contains(r.WriteError!, CompileRenderFixtures.Render(r, CompileRenderFixtures.Plan(), true));
     }
 
     [Fact]
@@ -317,21 +319,19 @@ public sealed class CompileReplaceTests : IDisposable
         Assert.Empty(Private().Except(before));
     }
 
-    static CompileTools.ImportPlan Plan() => new(new[] { ("C:\\own", CompileTools.ImportPlan.OwnFolder) }, false, null, null);
-
     static CompileResult Ok(PriorFile prior) => CompileRenderFixtures.Ok with { Prior = prior };
 
     [Fact]
     public void OutPathOverAPexSaysTheFolderYouNamedForm()
     {
-        var text = CompileTools.Render(Ok(PriorFile.Replaced), Plan(), userChoseOutputDir: true, ModFolderState.Enabled);
+        var text = CompileRenderFixtures.Render(Ok(PriorFile.Replaced), CompileRenderFixtures.Plan(), true);
         Assert.Contains(WriteSentences.FileReplacedUserFolder, text);
     }
 
     [Fact]
     public void IntoOverAPexSaysTheHouseCarlFolderForm()
     {
-        var text = CompileTools.Render(Ok(PriorFile.Replaced), Plan(), userChoseOutputDir: false, ModFolderState.Enabled);
+        var text = CompileRenderFixtures.Render(Ok(PriorFile.Replaced), CompileRenderFixtures.Plan(), false);
         Assert.Contains(WriteSentences.Twins.FileReplacedOwnFolder, text);
         Assert.DoesNotContain(WriteSentences.FileReplacedUserFolder, text);
     }
@@ -339,25 +339,15 @@ public sealed class CompileReplaceTests : IDisposable
     [Fact]
     public void NoPexThereSaysNoReplace()
     {
-        var text = CompileTools.Render(Ok(PriorFile.None), Plan(), userChoseOutputDir: true, ModFolderState.Enabled);
+        var text = CompileRenderFixtures.Render(Ok(PriorFile.None), CompileRenderFixtures.Plan(), true);
         Assert.DoesNotContain("REPLACED", text);
     }
 
     [Fact]
     public void TheToolTextNoLongerSaysOriginalsAreUntouched()
     {
-        var d = Descriptions.Of(typeof(CompileTools), nameof(CompileTools.CompileScript));
+        var d = typeof(CompileTools).GetMethod(nameof(CompileTools.CompileScript))!.GetCustomAttribute<DescriptionAttribute>()!.Description;
         Assert.DoesNotContain("originals are", d);
         Assert.Contains("is replaced", d);
     }
-}
-
-/// <summary>A tool method's [Description] text.</summary>
-static class Descriptions
-{
-    public static string Of(Type t, string method) =>
-        t.GetMethods().Where(m => m.Name == method)
-         .Select(m => m.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
-                       .Cast<System.ComponentModel.DescriptionAttribute>().FirstOrDefault()?.Description)
-         .First(d => d is not null)!;
 }
