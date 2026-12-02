@@ -337,6 +337,19 @@ public sealed class CompileReplaceTests : IDisposable
     }
 
     [Fact]
+    public void APexHeldOpenWithoutDeleteSharingIsRefusedUnharmed()
+    {
+        File.WriteAllBytes(Pex, new byte[] { 1 });
+        CompileResult r;
+        // Read and write sharing, so a plain overwrite would get through; only the swap needs delete sharing.
+        using (new FileStream(Pex, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            r = Compile();
+        Assert.False(r.Success);
+        Assert.NotNull(r.WriteError);
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Pex));
+    }
+
+    [Fact]
     public void ABuiltPexThatCannotBeReadIsNotCalledAFailedWriteToTheDestination()
     {
         File.WriteAllBytes(Pex, new byte[] { 1 });
