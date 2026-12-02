@@ -140,7 +140,7 @@ public static class PapyrusCompile
         catch (Exception ex)
         {
             return new CompileResult(false, objectName, null, diags, stdout, stderr, proc.ExitCode, null)
-                { WriteError = $"the .pex compiled but its private build file '{built}' could not be read: {ex.Message}; the destination was not touched." };
+                { WriteError = $"the .pex compiled but its private build file '{built}' (now deleted with its build folder) could not be read: {ex.Message} Re-run the compile." };
         }
         try
         {
