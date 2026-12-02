@@ -107,6 +107,7 @@ Grouped to match the "Where things live" table in [CLAUDE.md](../CLAUDE.md), so 
 | Note | What it covers |
 |---|---|
 | [`architecture/setup-host-config.md`](architecture/setup-host-config.md) | How houseCARL-Setup edits a host's config: the keys that are its own, when it writes nothing, the copies it keeps, and what it replaces whole. |
+| [`architecture/setup-folders.md`](architecture/setup-folders.md) | The folders houseCARL-Setup installs: each is houseCARL's whole, replaced on install and removed on uninstall, keeping only the server's own files; links and the shared Codex skills folder. |
 
 ### Tests and fixtures
 
