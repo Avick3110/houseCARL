@@ -482,6 +482,12 @@ internal static class WriteSentences
     internal const string RemoveNoFreshPatch =
         "houseCARL will not create a patch here, since a removal only drops a record the patch ITSELF already carries";
 
+    // ---- compile_script out_path= over a file (text only; the houseCARL-folder form is a twin below) --
+    [MustState("was already at that path", "REPLACED", "keeps no backup", "mod's own")]
+    internal const string FileReplacedUserFolder =
+        "a file was already at that path and has been REPLACED; houseCARL keeps no backup, and in a folder you "
+      + "named that file may have been the mod's own shipped one.";
+
 
     /// <summary>Sentences the SAME outcome must carry on BOTH transports, as whole invariant strings.</summary>
     internal static class Twins
@@ -536,12 +542,7 @@ internal static class WriteSentences
             "the previous .seq in that houseCARL folder was overwritten (houseCARL's own earlier output — the "
           + "ordinary regenerate case).";
 
-        // ---- a file already at a write's path (compile_script, place), beside the .seq forms above ----------
-        [MustState("was already at that path", "REPLACED", "keeps no backup", "mod's own")]
-        internal const string FileReplacedUserFolder =
-            "a file was already at that path and has been REPLACED; houseCARL keeps no backup, and in a folder you "
-          + "named that file may have been the mod's own shipped one.";
-
+        // ---- a file already at a write's path (place, compile_script into=), beside the .seq forms above ----
         [MustState("was already at that path", "REPLACED", "keeps no backup")]
         internal const string FileReplacedOwnFolder =
             "a different file was already at that path in this houseCARL folder and has been REPLACED (an earlier "
