@@ -379,8 +379,10 @@ public sealed class SetupRunTextTests
         Ran ran = Setup(box, "--both");
 
         Assert.Equal(0, ran.ExitCode);
-        Assert.Contains("replaces the whole folder, keeping the saved MO2 instance and saved results", ran.Plan);
-        Assert.Contains("replaced the whole folder, keeping the saved MO2 instance and saved results", ran.Summary);
+        const string kept = "your saved settings (houseCARL.user.json and its copies) and the results folder beside the server";
+        Assert.Contains("replaces the whole folder; " + kept + " stay, if there", ran.Plan);
+        Assert.Contains("replaced the whole folder; " + kept + " stayed, if there", ran.Summary);
+        Assert.DoesNotContain("keeping the saved MO2 instance", ran.Out);
         Assert.Contains("replaces each houseCARL skill folder whole", ran.Plan);
         Assert.Contains("Each houseCARL folder above is replaced with this package's copy", ran.Plan);
         Assert.DoesNotContain("Under the skills paths above", ran.Out);

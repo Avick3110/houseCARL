@@ -23,7 +23,8 @@ public static class Plan
     {
         List<HostPlan> plans = new();
         string replaces = done is null ? "replaces" : "replaced";
-        string keeping  = replaces + " the whole folder, keeping the saved MO2 instance and saved results";
+        string keeping  = replaces + " the whole folder; your saved settings (houseCARL.user.json and its copies) and"
+                        + " the results folder beside the server " + (done is null ? "stay" : "stayed") + ", if there";
 
         if (target is Program.Target.Claude or Program.Target.Both)
             plans.Add(new HostPlan(claude, new List<Line>
