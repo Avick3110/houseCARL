@@ -73,9 +73,9 @@ public static class CompileTools
             string? save_import_set = null,
         [Description("Optional. Base name for the new patch-mod folder the .pex lands in (default 'houseCARL_Scripts'); auto-suffixed if taken.")]
             string? patch = null,
-        [Description("Optional. An existing houseCARL patch mod to add the .pex into instead of a fresh folder: its plugin filename (found even if you renamed its MO2 mod folder), or its mod-folder name, which also picks between two patches sharing a filename. A script folder holds no plugin: pass its base name (into='houseCARL_Scripts' for the default) or its mod-folder name.")]
+        [Description("Optional. An existing houseCARL patch mod to add the .pex into instead of a fresh folder: its plugin filename (found even if you renamed its MO2 mod folder), or its mod-folder name, which also picks between two patches sharing a filename. A script folder holds no plugin: pass its base name (into='houseCARL_Scripts' for the default) or its mod-folder name. A .pex already there is replaced and the reply says so.")]
             string? into = null,
-        [Description("Optional. Absolute path to a mod-folder root of your choosing; houseCARL appends Scripts\\ unless the path already ends in it. patch= and into= are then ignored. Scripts load only from <mods>\\<YourMod>\\Scripts, the MO2 overwrite folder or <Data>\\Scripts; anywhere else, including a nested folder under a mod, the .pex still compiles with a warning that it will not deploy.")]
+        [Description("Optional. Absolute path to a mod-folder root of your choosing; houseCARL appends Scripts\\ unless the path already ends in it. patch= and into= are then ignored. Scripts load only from <mods>\\<YourMod>\\Scripts, the MO2 overwrite folder or <Data>\\Scripts; anywhere else, including a nested folder under a mod, the .pex still compiles with a warning that it will not deploy. A .pex already there is replaced (no backup; it may be the mod's own) and the reply says so.")]
             string? out_path = null) => Guard.Tool(ToolNames.CompileScript, call =>
     {
         // 1) MO2 must be configured — the .pex lands under the instance's mods folder.
