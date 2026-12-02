@@ -66,7 +66,7 @@ public sealed class SetupSkillPruneTests
     }
 
     // T5: a read-only leftover cannot be deleted; the install still finishes and registers both hosts, the run
-    // names the folder, and the Codex record keeps it so the next upgrade tries again.
+    // names the file that stayed, and the Codex record keeps it so the next upgrade tries again.
     [Fact]
     public void AReadOnlyLeftoverDoesNotStopMcpRegistration()
     {
@@ -94,7 +94,8 @@ public sealed class SetupSkillPruneTests
         Assert.Contains("housecarl", File.ReadAllText(codexToml));
         Assert.True(Directory.Exists(Path.Combine(ClaudeSkills(box), "stuck-skill")));
         Assert.Contains("could not be deleted", said);
-        Assert.Contains(Path.Combine(ClaudeSkills(box), "stuck-skill"), said);
+        foreach (string skillRoot in new[] { ClaudeSkills(box), CodexSkills(box) })
+            Assert.Contains(said.Split('\n'), l => l.Trim() == "- " + Path.Combine(skillRoot, "stuck-skill", "SKILL.md"));
         Assert.Contains("stuck-skill", File.ReadAllLines(record));
         Assert.True(Directory.Exists(Path.Combine(ClaudeSkills(box), "kept-one")));
     }
