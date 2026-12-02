@@ -123,7 +123,8 @@ Int Function CountRefs() global native
 ```
 
 Then compile the consumer `.psc` with `housecarl_compile_script`, never a hand-rolled
-`PapyrusCompiler.exe` call — it quotes spaced paths and will not touch originals.
+`PapyrusCompiler.exe` call — it quotes spaced paths and leaves the source untouched; a `.pex` already at the
+destination is replaced (no backup) and the reply says so.
 
 ## The references — nine files, read the ones your job touches
 
