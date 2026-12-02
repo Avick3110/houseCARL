@@ -797,7 +797,8 @@ provided either; the generic lane does not, because it legitimately answers for 
   the destination; `ASecondUnpackIntoTheSameFolderWritesNothing` in the same class — it skips a byte-identical file.
 - *Archives*: `BsaExtractExistingFileTests` — a different, unreadable or byte-range-locked file at an entry's path
   refuses the extract with nothing written and every such file named, the list cut with its count; the header check
-  counts them; a failed write leaves nothing at its path.
+  counts them, and an extract where every file differs says so, not that the archive was empty; a file spelled in
+  another case is the same file on Windows; a failed write leaves nothing at its path.
 - *Archives*: `BsaPackContractTests` locks both halves of the pack contract — a stuck stale scratch refuses up front
   and a failing pack leaves the prior archive untouched — and the unknown format token refusal.
 - *Archives*: `BsaPackReadBackTests.PackRefusesAScratchFromANonZeroExit` — a non-zero exit is a failed pack whatever it
