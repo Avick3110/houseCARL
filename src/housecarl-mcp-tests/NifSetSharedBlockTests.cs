@@ -228,7 +228,7 @@ public sealed class NifSetSharedBlockTests
         var text = NifSetWire.Render(w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 200) },
                                                   null, "Shared", null, inPlace: false, acknowledge: false));
         Assert.Contains("also changed: 'Hairline', (unnamed), 'Dup' (2 shapes), 'Sparks' (they share this NiAlphaProperty, so each now reads 0x12ED/thr200)", text);
-        Assert.Contains("only the op's block/header changed, and other shapes link that block, so they changed with it", text);
+        Assert.Contains("only the op's block(s) changed, and other shapes link that block, so they changed with it", text);
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public sealed class NifSetSharedBlockTests
         using var w = new NifSetInstance(Mesh);
         var text = NifSetWire.Render(w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Solo", AlphaThreshold: 9) },
                                                   null, "Solo", null, inPlace: false, acknowledge: false));
-        Assert.Contains("applied + VERIFIED (two gates: only the op's block/header changed; reload re-reads the value; census intact):", text);
+        Assert.Contains("applied + VERIFIED (two gates: only the op's block(s) changed; reload re-reads the value; census intact):", text);
         Assert.DoesNotContain("also changed", text);
     }
 
