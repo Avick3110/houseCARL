@@ -52,6 +52,12 @@ UPDATING  (installing a newer houseCARL over an older one)
   .houseCARL.bak , numbered ( .houseCARL.2.bak ) when that name already
   holds an earlier, different copy.
 
+  Setup replaces each houseCARL folder whole, so anything else in it
+  goes, your own files too. Only the MO2 folder and tool paths you set
+  and the saved results, which sit beside the server, are kept. Put a
+  skill of your own beside the houseCARL folder, in
+  ~/.claude/skills/<name>/ , not inside it.
+
 
 REMOVING HOUSECARL
 ------------------------------------------------------------------------
@@ -59,8 +65,9 @@ REMOVING HOUSECARL
   to remove it from. FULLY QUIT Claude (and Codex) first, same as an
   update. It shows the removal plan and waits for the same Enter.
 
-  It removes the skills it recorded installing, the server, the rest of
-  the files a houseCARL package ships, and the houseCARL entry in
+  It removes the houseCARL folders whole (the Claude skills folder, the
+  Codex server folder, and the skills setup recorded installing for
+  Codex), and the houseCARL entry in
   Claude's and Codex's config files -- a config that holds the entry is
   copied beside it first, to a  .houseCARL.uninstall.bak , numbered
   ( .houseCARL.uninstall.2.bak ) when that name already holds an
@@ -68,9 +75,9 @@ REMOVING HOUSECARL
   the  mcpServers  list in Claude's: the servers that stay in it keep
   the same values but may be spaced or escaped differently, and the
   list goes too when houseCARL was the only one.
-  Anything you put in those folders yourself stays, and the run names
-  it. The MO2 folder you set is stored beside the server, so it goes
-  too. The patches houseCARL wrote live in your MO2 mods folder and are
+  Anything you put in those folders yourself goes with them. The MO2
+  folder you set and the saved results are stored beside the server,
+  so they go too. The patches houseCARL wrote live in your MO2 mods folder and are
   left alone.
 
 
