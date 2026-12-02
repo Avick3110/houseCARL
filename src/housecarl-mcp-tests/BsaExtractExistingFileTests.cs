@@ -150,6 +150,17 @@ public sealed class BsaExtractExistingFileTests : IDisposable
 
         Assert.StartsWith("extract FAILED:", r);
         Assert.False(File.Exists(At("scripts/main.pex")));
+    }
+
+    // A write that fails after its temp is written leaves no temp: the commit is blocked by a folder at the entry's own path.
+    [Fact]
+    public void AWriteThatFailsAfterItsTempIsWrittenLeavesNoTemp()
+    {
+        Directory.CreateDirectory(At("scripts/main.pex"));
+
+        var r = Extract();
+
+        Assert.StartsWith("extract FAILED:", r);
         Assert.False(File.Exists(At("scripts/main.pex") + ".houseCARL-tmp"));
     }
 
