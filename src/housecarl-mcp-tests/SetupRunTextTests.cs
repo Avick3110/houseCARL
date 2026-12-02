@@ -384,7 +384,9 @@ public sealed class SetupRunTextTests
         Assert.Equal(2, ran.Plan.Split("replaces the whole folder; " + kept + " stay, if there").Length - 1);
         Assert.Equal(2, ran.Summary.Split("replaced the whole folder; " + kept + " stayed, if there").Length - 1);
         Assert.DoesNotContain("keeping the saved MO2 instance", ran.Out);
-        Assert.Contains("replaces each houseCARL skill folder whole", ran.Plan);
+        Assert.Contains("replaces each houseCARL skill folder whole and removes the recorded ones this version no longer "
+                        + "ships; no other folder", ran.Plan);
+        Assert.Contains("replaced each houseCARL skill folder whole and removed the recorded ones", ran.Summary);
         Assert.Contains("Each houseCARL folder above is replaced with this package's copy", ran.Plan);
         Assert.DoesNotContain("Under the skills paths above", ran.Out);
     }
