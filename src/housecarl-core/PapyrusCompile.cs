@@ -15,6 +15,12 @@ public sealed record CompileResult(
     string Stdout, string Stderr, int ExitCode, string? RunError)
 {
     public bool Ran => RunError is null;
+
+    /// <summary>What the write of the built .pex found at <see cref="PexPath"/>; a .pex never compares equal, so read anything but None as replaced.</summary>
+    public PriorFile Prior { get; init; }
+
+    /// <summary>Set when the compiler built the .pex but it could not be written to the destination, which is left as it was.</summary>
+    public string? WriteError { get; init; }
 }
 
 /// <summary>Drives the Creation Kit's PapyrusCompiler.exe as a subprocess to compile a .psc to a .pex; the invocation
@@ -63,15 +69,26 @@ public static class PapyrusCompile
     }
 
     /// <summary>Compile ONE object to a .pex in <paramref name="outputDir"/>, non-destructively and without throwing;
-    /// the success signal and the stream handling are in docs/architecture/papyrus.md.</summary>
+    /// the success signal, the private build folder and the stream handling are in docs/architecture/papyrus.md.</summary>
     public static CompileResult CompileObject(
         string compilerExe, string objectName, IReadOnlyList<string> importDirs, string outputDir,
         string flagsFile = "TESV_Papyrus_Flags.flg", int timeoutMs = 120_000)
     {
-        var pexPath = LooseListings.OnDisk(outputDir, objectName + ".pex");
-        // The prior .pex's write-time (null means none): the baseline "this run wrote it" is decided against.
-        DateTime? pexBeforeUtc = File.Exists(pexPath) ? File.GetLastWriteTimeUtc(pexPath) : null;
+        // The compiler builds into a fresh folder of houseCARL's own, so its .pas and a failed run never reach outputDir.
+        var work = Path.Combine(Path.GetTempPath(), "houseCARL-compile-" + Guid.NewGuid().ToString("N"));
+        try { Directory.CreateDirectory(work); }
+        catch (Exception ex)
+        {
+            return new CompileResult(false, objectName, null, Array.Empty<PapyrusDiagnostic>(), "", "", -1,
+                $"could not create the compiler's private build folder '{work}': {ex.Message}");
+        }
+        try { return Run(compilerExe, objectName, importDirs, outputDir, work, flagsFile, timeoutMs); }
+        finally { try { Directory.Delete(work, recursive: true); } catch { /* a temp folder; never mask the answer */ } }
+    }
 
+    static CompileResult Run(string compilerExe, string objectName, IReadOnlyList<string> importDirs, string outputDir,
+                             string work, string flagsFile, int timeoutMs)
+    {
         var psi = new ProcessStartInfo
         {
             FileName = compilerExe,
@@ -85,7 +102,7 @@ public static class PapyrusCompile
         psi.ArgumentList.Add($"-f={flagsFile}");
         // One arg: ';' is the compiler's import-dir list separator, and .NET quotes the whole value.
         psi.ArgumentList.Add($"-i={string.Join(";", importDirs)}");
-        psi.ArgumentList.Add($"-o={outputDir}");
+        psi.ArgumentList.Add($"-o={work}");
 
         Process proc;
         try { proc = Process.Start(psi)!; }
@@ -111,9 +128,23 @@ public static class PapyrusCompile
         var stderr = errTask.IsCompletedSuccessfully ? errTask.Result : "";
 
         var diags = ParseDiagnostics(stderr);
-        // Success = THIS run WROTE the .pex; warnings ride along.
-        bool producedNow = File.Exists(pexPath)
-            && (pexBeforeUtc is null || File.GetLastWriteTimeUtc(pexPath) > pexBeforeUtc.Value);
-        return new CompileResult(producedNow, objectName, producedNow ? pexPath : null, diags, stdout, stderr, proc.ExitCode, null);
+        // Success = THIS run WROTE the .pex: the build folder was empty before it ran. Warnings ride along.
+        var built = LooseListings.OnDisk(work, objectName + ".pex");
+        if (!File.Exists(built))
+            return new CompileResult(false, objectName, null, diags, stdout, stderr, proc.ExitCode, null);
+
+        // The one write into the modder's folder, through the door that says what was there.
+        var pexPath = LooseListings.OnDisk(outputDir, objectName + ".pex");
+        try
+        {
+            Directory.CreateDirectory(outputDir);
+            var prior = AtomicFile.WriteAllBytes(pexPath, File.ReadAllBytes(built));
+            return new CompileResult(true, objectName, pexPath, diags, stdout, stderr, proc.ExitCode, null) { Prior = prior };
+        }
+        catch (Exception ex)
+        {
+            return new CompileResult(false, objectName, null, diags, stdout, stderr, proc.ExitCode, null)
+                { WriteError = $"the .pex compiled but could not be written to '{pexPath}': {ex.Message}" };
+        }
     }
 }

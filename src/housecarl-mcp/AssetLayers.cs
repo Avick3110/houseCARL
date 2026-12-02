@@ -1139,9 +1139,13 @@ internal sealed partial class AssetLayers
             var view = captured.View;
             var results = new List<PlaceResult>(requests.Count);
             int placed = 0;
+            // Paths this call has already written, so a later row naming one says whose file it replaced.
+            var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var req in requests)
             {
                 var r = PlaceOne(req, view, captured.ModsRootOrNull, rf.OutputDir, rf.Standing);
+                if (r.Placed && !written.Add(r.AssetPath) && r.Prior == PriorFile.Replaced)
+                    r = r with { ReplacedEarlierRow = true };
                 results.Add(r);
                 if (r.Placed) placed++;
             }
@@ -1283,12 +1287,13 @@ internal sealed partial class AssetLayers
             sourceDesc = sourceNamed && !SameAssetPath(srcRel, rel) ? $"{srcRel} — {desc}" : desc!;
         }
 
-        // ---- crash-atomic place under the owned folder (originals untouched; same-volume staging done in the core) ----
+        // ---- crash-atomic place under the owned folder (sources untouched; same-volume staging done in the core) ----
         var dest = LooseListings.OnDisk(outDir, rel);
+        PriorFile prior;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            AtomicFile.WriteAllBytes(dest, bytes);
+            prior = AtomicFile.WriteAllBytes(dest, bytes);
         }
         catch (Exception ex) { return PlaceResult.Fail(rel, $"could not write '{rel}' into the patch folder: {ex.Message}", winner); }
 
@@ -1301,7 +1306,7 @@ internal sealed partial class AssetLayers
             { SourceOffOrderProvider = offOrderProvider, SourceOffOrderOwnerEnabled = offOrderOwnerEnabled, SourceOffOrderKind = offOrderKind,
               WinnerIsOverwrite = winnerIsOverwrite, WinnerIsDestination = winnerIsDestination,
               WinnerLosesOnEnable = winnerLosesOnEnable,
-              FolderState = standing.State, SortNeed = standing.SortAbove(winnerSrc?.ProviderName) };
+              FolderState = standing.State, SortNeed = standing.SortAbove(winnerSrc?.ProviderName), Prior = prior };
     }
 
     /// <summary>Read an ON-DISK source= the caller named exactly: an archive-plus-entry pair, a '.bsa' path (the entry

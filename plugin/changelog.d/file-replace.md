@@ -1,0 +1,1 @@
+- **`compile_script` and `place` now say when they replace a file already there (no backup kept), and `compile_script` no longer leaves a `.pas` in your folder.** Check with `compile_script out_path=` a mod that has the `.pex`.

@@ -48,8 +48,15 @@ The decompiler itself is [`papyrus-decompile.md`](papyrus-decompile.md).
   print to stderr, one per line, as `<fullpath>(line,col): message`, and unmatched lines are noise.
 - Success is THIS run WRITING the `.pex` — not the exit code, which is 0 even on a usage error, and
   not the absence of diagnostics, which would fail a compiled-with-warnings build.
-- The compile is non-destructive: a prior `.pex` is left in place and success is decided on its
-  write-time advancing, so a failed recompile never destroys the last good build.
+- The compiler builds into a fresh private folder of houseCARL's own (under the temp folder, deleted
+  after the call), so success is a `.pex` existing there, and its `.pas` and a failed run never reach
+  the destination. A failed recompile never touches the last good build.
+- The one `.pex` is then written to the destination through `AtomicFile`, which says what was there.
+  A `.pex` already there is REPLACED and the reply says so, in the `out_path=` form (no backup; may
+  be the mod's own) or the houseCARL-folder form; a `.pex` never compares equal, so it is never
+  called the same file. Not a refusal: rebuilding onto your own `.pex` is the ordinary loop. A
+  destination that refuses the write (read-only, or held open without delete sharing) fails the
+  call with the file there unchanged.
 - A `RunError` means the compiler could not be run at all (bad path, timeout) and is distinct from a
   compile that ran and produced nothing. Both output streams are read asynchronously, with a bounded
   post-exit drain so a grandchild holding the pipe cannot hang the call.
@@ -105,7 +112,10 @@ The decompiler itself is [`papyrus-decompile.md`](papyrus-decompile.md).
   provenance labels, the caller-outranks-scan rule, and the vanilla-missing claim agreeing with the
   assembled path.
 - `PapyrusCompileParseTests` and `PapyrusCompileEndToEndTests` (the second skips without the compiler) — diagnostic parsing, and that a failed recompile leaves the prior
-  `.pex` intact while a successful one advances its write-time.
+  `.pex` intact while a successful one advances its write-time and says it replaced it.
+- `CompileReplaceTests` — through a stand-in compiler, so on CI: the replace said in both forms, none
+  said where nothing was, a `.pas` beside it untouched and none left behind, a read-only `.pex` refused
+  unharmed.
 
 ## Where
 - Core: `PapyrusSourceRoots` (discovery, `SplitGameData`), `PapyrusDependencyFilter` (`Relevant`,

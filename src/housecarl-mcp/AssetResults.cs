@@ -544,6 +544,12 @@ public sealed record PlaceResult(string AssetPath, bool Placed, long Bytes, stri
     /// <summary>Whether the destination folder has to be sorted above <see cref="CurrentWinner"/>, a loose winner in another mod, read from both slots in modlist.txt.</summary>
     public StepNeed SortNeed { get; init; } = StepNeed.Yes;
 
+    /// <summary>What the write found at the destination file, from the swap itself, not from who wins the order.</summary>
+    public PriorFile Prior { get; init; }
+
+    /// <summary>Whether the file this row replaced was placed by an earlier row of the same call.</summary>
+    public bool ReplacedEarlierRow { get; init; }
+
     public static PlaceResult Fail(string assetPath, string error, string? currentWinner = null)
         => new(assetPath, false, 0, null, currentWinner, error);
 }

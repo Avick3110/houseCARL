@@ -131,6 +131,17 @@ public sealed class PapyrusCompileEndToEndTests : IDisposable
         Assert.True(File.GetLastWriteTimeUtc(pex) > firstWriteUtc);
     }
 
+    // The real compiler builds in houseCARL's private folder: the .pex it lands over is said, and no .pas reaches the output.
+    [PapyrusCompilerFact]
+    public void RecompileOverAPex_SaysReplaced_AndLeavesNoPas()
+    {
+        Assert.Equal(PriorFile.None, Compile("HCGood").Prior);
+        var again = Compile("HCGood");
+        Assert.True(again.Success, again.Stderr + again.WriteError);
+        Assert.Equal(PriorFile.Replaced, again.Prior);
+        Assert.Empty(Directory.GetFiles(_out, "*.pas"));
+    }
+
     // probe: "recompile (now broken): reports failure, no new .pex", "the PRIOR .pex is LEFT INTACT (non-destructive)"
     [PapyrusCompilerFact]
     public void RecompileNowBroken_ReportsFailure_AndLeavesThePriorPex()

@@ -1,17 +1,22 @@
 namespace HousecarlCore;
 
+/// <summary>What a write found at its path, from the swap it made: nothing, the same bytes, or another file it replaced.</summary>
+public enum PriorFile { None, SameBytes, Replaced }
+
 /// <summary>Atomic file commit — the <c>File.Replace</c> swap every houseCARL write's FINAL step funnels through; contract in docs/architecture/output-and-artifacts.md.</summary>
 public static class AtomicFile
 {
-    /// <summary>Atomically write <paramref name="bytes"/> to <paramref name="finalPath"/> via a sibling temp; throws on any failure, leaving the prior file byte-intact.</summary>
-    public static void WriteAllBytes(string finalPath, byte[] bytes)
+    /// <summary>Atomically write <paramref name="bytes"/> to <paramref name="finalPath"/> via a sibling temp and say what was there; throws on any failure, leaving the prior file byte-intact.</summary>
+    public static PriorFile WriteAllBytes(string finalPath, byte[] bytes)
     {
         var staged = finalPath + ".houseCARL-tmp";                 // sibling of the target ⇒ same volume ⇒ Commit's invariant holds
         try { if (File.Exists(staged)) File.Delete(staged); } catch { /* a stuck temp surfaces on the write below */ }
         try
         {
             File.WriteAllBytes(staged, bytes);
-            Commit(staged, finalPath);
+            bool same = HoldsBytes(finalPath, bytes);
+            var prior = Commit(staged, finalPath);
+            return prior == PriorFile.Replaced && same ? PriorFile.SameBytes : prior;
         }
         catch
         {
@@ -20,18 +25,31 @@ public static class AtomicFile
         }
     }
 
-    /// <summary>Commit a fully-written <paramref name="stagedPath"/> onto <paramref name="finalPath"/>, which must be on the same volume; throws rather than degrading.</summary>
-    public static void Commit(string stagedPath, string finalPath)
+    /// <summary>Commit a fully-written <paramref name="stagedPath"/> onto <paramref name="finalPath"/>, which must be on the same volume, and say whether a file was there; throws rather than degrading.</summary>
+    public static PriorFile Commit(string stagedPath, string finalPath)
     {
         try
         {
             File.Replace(stagedPath, finalPath, destinationBackupFileName: null);
+            return PriorFile.Replaced;
         }
         // FileNotFoundException ONLY: every other failure must stay loud — see the note.
         catch (FileNotFoundException)
         {
             // File.Replace cannot create, so the fresh-file case is served by a rename; a missing source still throws.
             File.Move(stagedPath, finalPath, overwrite: true);
+            return PriorFile.None;
         }
+    }
+
+    /// <summary>Whether the file at <paramref name="path"/> holds exactly <paramref name="bytes"/>; a file that cannot be read is not the same.</summary>
+    static bool HoldsBytes(string path, byte[] bytes)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists && info.Length == bytes.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
+        }
+        catch { return false; }
     }
 }
