@@ -171,12 +171,13 @@ public static class BsaTools
             var refusal = new StringBuilder("error: ").Append(r.Raw).Append(residue);
             refusal.Append("\n[!] already there (").Append(differing.Count).Append("):");
             // bsa_extract takes no max_chars, so the cut names the count and no parameter to raise.
-            var room = RenderCap.For(Wire.DefaultMaxChars, 64);
+            static string Cut(int n) => "\n  … [" + n + " more file(s) not shown]";
+            var room = RenderCap.For(Wire.DefaultMaxChars, Cut(differing.Count).Length);
             int shown = 0;
             while (shown < differing.Count
                    && room.TryAppend(refusal, "\n  - " + differing[shown].Path + (differing[shown].Unreadable ? " (could not be read)" : "")))
                 shown++;
-            if (shown < differing.Count) refusal.Append("\n  … [").Append(differing.Count - shown).Append(" more file(s) not shown]");
+            if (shown < differing.Count) refusal.Append(Cut(differing.Count - shown));
             return ToolAnswer.Refusal(refusal.ToString());
         }
         if (!r.Success)                                          // path-traversal refusal or a mid-extract error

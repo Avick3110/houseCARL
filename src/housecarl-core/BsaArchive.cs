@@ -104,12 +104,11 @@ public static class BsaArchive
                 if (!IsUnder(destFull, outPath))
                     return new BsaResult(false,
                         $"archive entry '{f.Path}' resolves outside the destination folder (path traversal) — refusing before any file was written.", null);
-                if (!File.Exists(outPath)) { pending.Add((f, outPath)); continue; }
-                switch (CompareOnDisk(outPath, f.GetBytes()))
-                {
-                    case OnDisk.Same: already++; break;
-                    case var other: differing.Add(new BsaExistingFile(Path.GetRelativePath(destFull, outPath), other == OnDisk.Unreadable)); break;
-                }
+                var there = new FileInfo(outPath);
+                if (!there.Exists) { pending.Add((f, outPath)); continue; }
+                var same = SameOnDisk(there, f.GetBytes());
+                if (same == true) already++;
+                else differing.Add(new BsaExistingFile(Path.GetRelativePath(destFull, outPath), Unreadable: same is null));
             }
 
             int total = pending.Count + already + differing.Count;
@@ -182,17 +181,14 @@ public static class BsaArchive
         return candidate.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
-    enum OnDisk { Same, Different, Unreadable }
-
-    /// <summary>Whether the existing file at <paramref name="path"/> holds exactly <paramref name="body"/>; one that cannot be read is never taken as absent.</summary>
-    static OnDisk CompareOnDisk(string path, byte[] body)
+    /// <summary>Whether the existing <paramref name="file"/> holds exactly <paramref name="body"/>; null when it cannot be read, which is never taken as absent.</summary>
+    static bool? SameOnDisk(FileInfo file, byte[] body)
     {
         try
         {
-            if (new FileInfo(path).Length != body.Length) return OnDisk.Different;
-            return File.ReadAllBytes(path).AsSpan().SequenceEqual(body) ? OnDisk.Same : OnDisk.Different;
+            return file.Length == body.Length && File.ReadAllBytes(file.FullName).AsSpan().SequenceEqual(body);
         }
-        catch { return OnDisk.Unreadable; }
+        catch { return null; }
     }
 
     /// <summary>Pack <paramref name="srcFolder"/> into a .bsa at <paramref name="archive"/> via BSArch. NON-DESTRUCTIVE:
