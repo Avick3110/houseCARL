@@ -1,0 +1,1 @@
+- **Setup replaces each houseCARL folder whole: an upgrade leaves no old pages in a skill, only `houseCARL.user.json` and the saved results survive, and uninstall removes the folders whole.** Check: add a file to an installed skill folder and re-run setup; it is gone.
