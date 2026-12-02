@@ -247,7 +247,7 @@ public sealed class NifSetSharedBlockTests
         var m = typeof(NifTools).GetMethod(nameof(NifTools.NifSet))!;
         var tool = m.GetCustomAttribute<DescriptionAttribute>()!.Description;
         Assert.DoesNotContain("only the block and value the op targets changed", tool);
-        Assert.Contains("only the op's block changed (op= says who shares it)", tool);
+        Assert.Contains("only the op's blocks/header changed (sharers: see op=)", tool);
         var op = m.GetParameters().Single(p => p.Name == "op").GetCustomAttribute<DescriptionAttribute>()!.Description;
         Assert.Contains("each of them changes too", op);
 

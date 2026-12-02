@@ -232,7 +232,7 @@ public static class NifTools
          "the facegen head-mesh repairs are its main use. To make a different existing copy win instead of editing " +
          "one, use " + ToolNames.Place + ".\n\n" +
          "It resolves the paths= mesh through Mod Organizer 2's VFS to the winning copy, or to the copy source_provider= " +
-         "names, applies the op, and checks that only the op's block changed (op= says who shares it), that a reload reads the new " +
+         "names, applies the op, and checks that only the op's blocks/header changed (sharers: see op=), that a reload reads the new " +
          "value, and that the census and SE stream are intact. A failed check writes nothing and says why. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
