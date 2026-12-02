@@ -794,7 +794,9 @@ provided either; the generic lane does not, because it legitimately answers for 
 - *Archives*: the reader's byte parity with BSArch, and its reading of archives BSArch rejects, are pinned by the
   manual `bsa-probe` command (`BsaProbe`; needs a local BSArch and archive, so it is not on CI).
 - *Archives*: `BsaExtractTests.AnEntryResolvingOutsideTheDestinationIsRefused` — unpack refuses an entry resolving outside
-  the destination; `ASecondUnpackIntoTheSameFolderWritesNothing` in the same class — it skips a byte-identical file.
+  the destination; `ASecondUnpackIntoTheSameFolderWritesNothing` in the same class — it skips a byte-identical file;
+  `AnEscapingEntryBehindAGoodOneRefusesWithNothingWritten` and `AnOversizedEntryBehindAGoodOneRefusesWithNothingWritten`
+  — the traversal and 2 GB refusals write nothing, not even a good entry ahead of the bad one.
 - *Archives*: `BsaExtractExistingFileTests` — a different, unreadable or byte-range-locked file at an entry's path
   refuses the extract with nothing written and every such file named, the list cut with its count; the header check
   counts them, and a different file outside `under=` does not refuse; an extract where every file differs says so, not that the archive was empty; a file spelled in

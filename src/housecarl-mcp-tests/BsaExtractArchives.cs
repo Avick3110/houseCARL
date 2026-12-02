@@ -29,6 +29,28 @@ static class BsaExtractArchives
             ("..", new[] { ("escape.txt", BsaBuilder.Bytes("nope", 8)) }),
         });
 
+    /// <summary>A good script, then an entry whose folder is <c>..</c>: the refusal comes after an entry that could be written.</summary>
+    public static byte[] EscapingAfterAGoodEntry() =>
+        BsaBuilder.Build(105, Named, new (string, (string, byte[])[])[]
+        {
+            ("scripts", new[] { ("good.pex", BsaBuilder.Bytes("PEX-good", 16)) }),
+            ("..", new[] { ("escape.txt", BsaBuilder.Bytes("nope", 8)) }),
+        });
+
+    /// <summary>A good script, then one whose size field declares <paramref name="declared"/> bytes (v105, one named folder).</summary>
+    public static byte[] OversizedAfterAGoodEntry(uint declared)
+    {
+        const string folder = "scripts";
+        var archive = BsaBuilder.Build(105, Named, new (string, (string, byte[])[])[]
+        {
+            (folder, new[] { ("good.pex", BsaBuilder.Bytes("PEX-good", 16)), ("huge.pex", BsaBuilder.Bytes("PEX-huge", 16)) }),
+        });
+        // header 36, one 24-byte folder record, the folder's bzstring, then 16-byte file records: hash 8, size 4, offset 4
+        int secondSize = 36 + 24 + (1 + folder.Length + 1) + 16 + 8;
+        BitConverter.GetBytes(declared).CopyTo(archive, secondSize);
+        return archive;
+    }
+
     public static string Write(string dir, string name, byte[] bytes)
     {
         var path = Path.Combine(dir, name);
