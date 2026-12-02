@@ -62,6 +62,30 @@ public sealed class AtomicFilePriorTests : IDisposable
         Assert.Equal(PriorFile.Replaced, AtomicFile.WriteAllBytes(path, new byte[] { 1, 2 }));
     }
 
+    /// <summary>Two 128 KB chunks that differ, so each chunk of the new bytes is compared at its own offset.</summary>
+    static byte[] TwoChunks(byte first, byte second)
+    {
+        const int Chunk = 1 << 17;
+        var b = new byte[2 * Chunk];
+        Array.Fill(b, first, 0, Chunk);
+        Array.Fill(b, second, Chunk, Chunk);
+        return b;
+    }
+
+    [Fact]
+    public void AFileDifferingOnlyPastTheFirstChunkIsReplaced()
+    {
+        File.WriteAllBytes(At("big.bin"), TwoChunks(1, 1));
+        Assert.Equal(PriorFile.Replaced, AtomicFile.WriteAllBytes(At("big.bin"), TwoChunks(1, 2)));
+    }
+
+    [Fact]
+    public void AFileIdenticalAcrossChunksIsSameBytes()
+    {
+        File.WriteAllBytes(At("big.bin"), TwoChunks(1, 2));
+        Assert.Equal(PriorFile.SameBytes, AtomicFile.WriteAllBytes(At("big.bin"), TwoChunks(1, 2)));
+    }
+
     [Fact]
     public void CommitSaysWhetherAFileWasThere()
     {
