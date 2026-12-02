@@ -173,6 +173,15 @@ public sealed class PlaceReplaceTests
     [Fact]
     public void NothingThereSaysNoReplace()
     {
+        var (fresh, freshSvc, freshSrc) = World(null);
+        using (fresh)
+        {
+            var first = JsonDocument.Parse(PlaceText(freshSvc, freshSrc, "json")).RootElement.GetProperty("results")[0];
+            Assert.False(first.GetProperty("replaced").GetBoolean());
+            Assert.False(first.GetProperty("replaced_same_bytes").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, first.GetProperty("replaced_note").ValueKind);
+        }
+
         var (p, svc, src) = World(null);
         using var _ = p;
         var text = PlaceText(svc, src);
