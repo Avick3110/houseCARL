@@ -75,10 +75,7 @@ public static class BsaArchive
         finally { (reader as IDisposable)?.Dispose(); }
     }
 
-    /// <summary>Unpack every file, or only those <paramref name="keep"/> accepts, into <paramref name="destFolder"/>,
-    /// traversal-guarded, skipping a byte-identical file. A different or unreadable file already at any entry's path
-    /// refuses the whole unpack before anything is written, and each such file comes back in
-    /// <see cref="BsaResult.Differing"/>; every write is staged, so a failed one leaves nothing at its path.</summary>
+    /// <summary>Unpack every file, or only those <paramref name="keep"/> accepts, into <paramref name="destFolder"/>, refusing over a file the first pass finds there; contract in docs/architecture/assets.md.</summary>
     public static BsaResult Unpack(string archive, string destFolder, Func<string, bool>? keep = null)
     {
         Directory.CreateDirectory(destFolder);
@@ -134,7 +131,7 @@ public static class BsaArchive
         catch (Exception ex)
         {
             return new BsaResult(false,
-                $"failed while extracting '{Path.GetFileName(archive)}' ({ex.GetType().Name}: {ex.Message}); {written} file(s) written before the error, none of them over an existing file.", null);
+                $"failed while extracting '{Path.GetFileName(archive)}' ({ex.GetType().Name}: {ex.Message}); {written} file(s) written before the error.", null);
         }
         finally { (reader as IDisposable)?.Dispose(); }
 
