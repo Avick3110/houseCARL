@@ -100,15 +100,22 @@ public sealed class SetupSkillPruneTests
         Assert.True(Directory.Exists(Path.Combine(ClaudeSkills(box), "kept-one")));
     }
 
-    // T6: a package with no skills folder is a broken package, so it prunes nothing and keeps the record.
+    // T6: a package with no skills folder is a broken package, so it prunes nothing and keeps the record. The rest of
+    // the Claude tree is still replaced.
     [Fact]
     public void APackageWithNoSkillsFolderPrunesNothing()
     {
         using var box = new SetupInstallerSandbox();
         UpgradeDroppingOne(box);
         Directory.Delete(Path.Combine(box.Src, "skills"), recursive: true);
+        string tree = SetupProgram.ClaudeSkillsDest(box.Home);
+        SetupInstallerSandbox.WriteFile(Path.Combine(tree, "my-notes.txt"), "old");
+        SetupInstallerSandbox.WriteFile(Path.Combine(box.Src, ".claude-plugin", "plugin.json"), "{\"new\":1}");
 
         string said = SetupInstallerSandbox.Capture(() => box.Install(SetupProgram.Target.Both));
+
+        Assert.False(File.Exists(Path.Combine(tree, "my-notes.txt")));
+        Assert.Equal("{\"new\":1}", File.ReadAllText(Path.Combine(tree, ".claude-plugin", "plugin.json")));
 
         Assert.True(Directory.Exists(Path.Combine(ClaudeSkills(box), "kept-one")));
         Assert.True(Directory.Exists(Path.Combine(ClaudeSkills(box), "kept-two")));
