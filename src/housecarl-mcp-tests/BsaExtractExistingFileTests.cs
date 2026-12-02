@@ -94,6 +94,19 @@ public sealed class BsaExtractExistingFileTests : IDisposable
         Assert.DoesNotContain("contained no files", r);
     }
 
+    // under= filters before the compare: a different file at a path the filter leaves out does not refuse the extract.
+    [Fact]
+    public void ADifferentFileOutsideUnderDoesNotRefuse()
+    {
+        var mine = Put("scripts/helper.pex", Theirs);
+
+        var r = BsaTools.BsaExtract(null!, _archive, out_path: _dest, under: new[] { "scripts/main.pex" });
+
+        Assert.StartsWith("extracted", r);
+        Assert.True(File.Exists(At("scripts/main.pex")));
+        Assert.Equal(Theirs, File.ReadAllBytes(mine));
+    }
+
     // An existing file another program holds unshared cannot be compared: it is named as unreadable, never taken as absent.
     [Fact]
     public void AFileThatCannotBeReadIsLeftAndNamed()
