@@ -1012,12 +1012,16 @@ internal sealed partial class AssetLayers
 
         // ---- apply and verify (pure; nothing is written unless this returns verified bytes) ----
         var outcome = NifService.Set(bytes, ops);
-        if (outcome.Error is not null) return NifSetResult.Fail(outcome.Error, providers, profileName);
-        var editedBytes = outcome.WrittenBytes!;
-        var report = outcome.Report!;
         var chosenProv = NifProviderFor(chosen);
         // Whether the edited copy is the VFS winner or a source_provider=-named loser. Drives the "is it live" wording.
         bool editedIsWinner = place.Sources.Count > 0 && ReferenceEquals(chosen, place.Sources[0]);
+        // Already there: answered before either lane, so no folder is cut, no file overwritten, no consent asked or spent.
+        if (outcome.Unchanged)
+            return NifSetResult.Fail(outcome.Error + $" Compared against the copy read: {chosenProv.Text}."
+                + (editedIsWinner ? "" : $" That copy is not the one the game loads; to make it win, use {ToolNames.Place}."), providers, profileName);
+        if (outcome.Error is not null) return NifSetResult.Fail(outcome.Error, providers, profileName);
+        var editedBytes = outcome.WrittenBytes!;
+        var report = outcome.Report!;
 
         // ---- IN-PLACE lane ----
         if (inPlace)
