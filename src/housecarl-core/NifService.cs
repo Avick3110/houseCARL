@@ -185,7 +185,7 @@ public static class NifService
             while (stack.Count > 0)
                 foreach (var r in stack.Pop().References ?? Enumerable.Empty<INiRef>())
                 {
-                    if (r is null || r.Index < 0 || r.Index >= blocks.Count) continue;
+                    if (r is null || r.Index >= blocks.Count) continue;
                     var b = blocks[r.Index];
                     if (!LinkAccepts(r, b) || !seen.Add(b)) continue;
                     if (!map.TryGetValue(b, out var list)) map[b] = list = new List<INiShape>();
