@@ -455,6 +455,9 @@ public static class NifService
 
     // Whitelisted NIF writes (housecarl_nif_set): pure bytes-in / verified-bytes-out.
 
+    /// <summary>The tail of every "already reads as asked" refusal.</summary>
+    const string NothingToChange = " — nothing to change. Nothing was written.";
+
     /// <summary>Apply the whitelisted write op(s) to a mesh's raw bytes and hand back the VERIFIED edited bytes, or a
     /// named refusal with nothing written. The refusal set and the two offset-immune gates are in
     /// docs/architecture/nif.md; the writer never hands back an unverified mesh.</summary>
@@ -484,8 +487,9 @@ public static class NifService
         var alreadySo = new List<string>(ops.Count);
         foreach (var op in ops)
         {
-            // Gate 2's own question, put before the edit: one meaning of "reads as asked", before and after.
-            bool already = ReadBackMatches(nif, op).ok;
+            // Gate 2's own question, put before the edit: one meaning of "reads as asked", before and after. Once one op
+            // needs a change, the call writes, so the rest are not asked.
+            bool already = alreadySo.Count == applied.Count && ReadBackMatches(nif, op).ok;
             var r = ApplyOp(nif, op);
             if (r.Error is not null) return NifSetOutcome.Fail(r.Error);   // target-not-found / ambiguous / not-applicable → nothing written
             if (already) alreadySo.Add($"{op.Kind} on '{r.Target}' already reads {r.Before}");
@@ -499,7 +503,7 @@ public static class NifService
             if (r.TouchedHeader) expectHeader = true;
         }
         if (alreadySo.Count == ops.Count)
-            return NifSetOutcome.Fail(string.Join("; ", alreadySo) + " — nothing to change. Nothing was written.") with { Unchanged = true };
+            return NifSetOutcome.Fail(string.Join("; ", alreadySo) + NothingToChange) with { Unchanged = true };
 
         // ---- save the edited mesh to memory ----
         byte[] edited;
@@ -711,7 +715,7 @@ public static class NifService
             return ("set_path with no texture_slot swaps a HEADER STRING, so target must be the string to replace (from "
                   + "nif_inspect sections=strings). Nothing was written.", null, null, null, null, false);
         if (target == op.Path)
-            return ($"the header string '{target}' already reads that way — nothing to change. Nothing was written.", null, null, null, null, false);
+            return ($"the header string '{target}' already reads that way{NothingToChange}", null, null, null, null, false);
 
         var refs = HeaderStringRefs(nif).Where(r => (r.String ?? "") == target).ToList();
         if (refs.Count == 0)
