@@ -175,9 +175,9 @@ Updating: quit Claude Code and Codex first. Setup cannot replace a server a sess
 
 ### By hand
 
-The package is plain enough to install without the setup utility, which is the way out if the exe will not run on a machine. This produces the same layout setup produces.
+The package is plain enough to install without the setup utility, which is the way out if the exe will not run on a machine. Done as below, it leaves the layout setup leaves.
 
-1. Extract the zip and move the whole `housecarl` folder to `~/.claude/skills/housecarl`, so that folder holds `.claude-plugin/`, `server/` and `skills/`. Claude Code loads the skills out of it.
+1. Extract the zip. On a first install, move the whole `housecarl` folder to `~/.claude/skills/housecarl`. Over an earlier install, first delete everything in that folder except, inside its `server` folder, `houseCARL.user.json`, its `.tmp` and `.corrupt.bak` copies and the `results` folder; then move the contents of the new `housecarl` folder into it. Moving the new folder over the old one as it is merges the two and leaves old files in place. Either way the folder holds `.claude-plugin/`, `server/` and `skills/`, and Claude Code loads the skills out of it.
 2. Register the server in `~/.claude.json`, under the top-level `mcpServers` object, leaving everything else in the file alone:
 
    ```json
