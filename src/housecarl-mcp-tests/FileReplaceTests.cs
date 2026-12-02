@@ -336,6 +336,16 @@ public sealed class CompileReplaceTests : IDisposable
         Assert.DoesNotContain(WriteSentences.FileReplacedUserFolder, text);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheSameBytesThereAreSaidAsTheSameFile(bool userChoseOutputDir)
+    {
+        var text = CompileRenderFixtures.Render(Ok(PriorFile.SameBytes), CompileRenderFixtures.Plan(), userChoseOutputDir);
+        Assert.Contains(WriteSentences.Twins.FileSameBytes, text);
+        Assert.DoesNotContain("REPLACED", text);
+    }
+
     [Fact]
     public void NoPexThereSaysNoReplace()
     {

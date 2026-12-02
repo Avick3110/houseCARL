@@ -16,7 +16,7 @@ public sealed record CompileResult(
 {
     public bool Ran => RunError is null;
 
-    /// <summary>What the write of the built .pex found at <see cref="PexPath"/>; a .pex never compares equal, so read anything but None as replaced.</summary>
+    /// <summary>What the write of the built .pex found at <see cref="PexPath"/>: nothing, the same bytes, or another file it replaced.</summary>
     public PriorFile Prior { get; init; }
 
     /// <summary>Set when the compiler built the .pex but it could not be written to the destination, which is left as it was.</summary>

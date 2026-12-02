@@ -374,8 +374,10 @@ public static class CompileTools
             sb.Append(userChoseOutputDir
                 ? "the .pex is in the output folder you chose (path above)."
                 : "the .pex is in a houseCARL patch-mod folder — " + WriteSentences.EnableToUse(folderState, "it") + ".");
-            // A .pex never compares equal, so any file there is said as replaced.
-            if (r.Prior != PriorFile.None)
+            // What the write found at the destination, said from the swap.
+            if (r.Prior == PriorFile.SameBytes)
+                sb.Append('\n').Append(WriteSentences.Twins.FileSameBytes);
+            else if (r.Prior == PriorFile.Replaced)
                 sb.Append('\n').Append(userChoseOutputDir ? WriteSentences.FileReplacedUserFolder
                                                           : WriteSentences.Twins.FileReplacedOwnFolder);
             sb.Append('\n').Append(ImportSummary(plan));
