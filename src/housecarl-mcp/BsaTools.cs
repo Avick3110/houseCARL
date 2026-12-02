@@ -5,8 +5,8 @@ using ModelContextProtocol.Server;
 namespace HousecarlMcp;
 
 /// <summary>List, extract and repack Bethesda .bsa archives via <see cref="HousecarlCore.BsaArchive"/>. Repack
-/// drives BSArch, whose path comes from <see cref="ToolPathResolver"/>; extract and repack write into a new
-/// houseCARL mod folder and originals are untouched (docs/architecture/assets.md).</summary>
+/// drives BSArch, whose path comes from <see cref="ToolPathResolver"/>; repack writes into a houseCARL mod folder,
+/// extract into a new one or out_path=, never over a file already there (docs/architecture/assets.md).</summary>
 [McpServerToolType]
 public static class BsaTools
 {
@@ -104,8 +104,10 @@ public static class BsaTools
      Description(
          "Extract a Bethesda .bsa archive's contents, or with under= only the matching files, to a folder so you can read the files. Reads the archive " +
          "directly, compressed archives included; no external tool needed. Without out_path= it unpacks into a new mod " +
-         "folder under your mods directory, which needs houseCARL pointed at your MO2 instance. The archive is never " +
-         "modified.")]
+         "folder under your mods directory, which needs houseCARL pointed at your MO2 instance. A file already in the " +
+         "folder is never replaced: a byte-identical one is skipped, and if any file the call would write is already " +
+         "there with different contents, or cannot be read, nothing is extracted and each such file is named. The " +
+         "archive is never modified.")]
     public static string BsaExtract(
         LoadOrderService svc,
         [Description("Full path to the .bsa archive to extract.")]
@@ -164,6 +166,19 @@ public static class BsaTools
         string residue = managed ? $"\nThe freshly created mod folder was left at '{target}' — delete it or retry into it." : "";
         var r = HousecarlCore.BsaArchive.Unpack(archive, target, keep);
         if (!r.Ran) return ToolAnswer.Refusal("error: " + r.RunError + residue);   // archive couldn't be opened/read
+        if (r.Differing is { Count: > 0 } differing)
+        {
+            var refusal = new StringBuilder("error: ").Append(r.Raw).Append(residue);
+            refusal.Append("\n[!] already there (").Append(differing.Count).Append("):");
+            // bsa_extract takes no max_chars, so the cut names the count and no parameter to raise.
+            var room = RenderCap.For(Wire.DefaultMaxChars, 64);
+            int shown = 0;
+            while (shown < differing.Count
+                   && room.TryAppend(refusal, "\n  - " + differing[shown].Path + (differing[shown].Unreadable ? " (could not be read)" : "")))
+                shown++;
+            if (shown < differing.Count) refusal.Append("\n  … [").Append(differing.Count - shown).Append(" more file(s) not shown]");
+            return ToolAnswer.Refusal(refusal.ToString());
+        }
         if (!r.Success)                                          // path-traversal refusal or a mid-extract error
             return ToolAnswer.Refusal("extract FAILED: " + r.Raw + residue);
 
