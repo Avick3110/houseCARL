@@ -358,8 +358,12 @@ public sealed class CompileReplaceTests : IDisposable
         Assert.False(r.Success);
         Assert.NotNull(r.WriteError);
         Assert.Contains("private build file", r.WriteError);
-        Assert.Contains("the destination was not touched", r.WriteError);
         Assert.DoesNotContain(Pex, r.WriteError);
+        // The rendered reply says the destination is unchanged once, says to re-run, and has no stray ".;".
+        var reply = CompileRenderFixtures.Render(r, CompileRenderFixtures.Plan(), true);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(reply, "unchanged|not touched"));
+        Assert.Contains("Re-run the compile.", reply);
+        Assert.DoesNotContain(".;", reply);
         Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Pex));
         Assert.False(Directory.Exists(Path.GetDirectoryName(r.WriteError!.Split('\'')[1])), "the private build folder was left");
     }
