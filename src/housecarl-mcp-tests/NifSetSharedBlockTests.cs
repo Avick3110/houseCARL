@@ -173,8 +173,31 @@ public sealed class NifSetSharedBlockTests
         Assert.Empty(o.Inspect!.Shapes.Single().Shared);
     }
 
-    static string InspectText(byte[] bytes)
-        => NifInspectFixtures.Render(NifInspectFixtures.FakeData(NifService.Inspect(bytes).Inspect!, null), new[] { "shapes" });
+    static string InspectText(byte[] bytes, params string[] sections)
+        => NifInspectFixtures.Render(NifInspectFixtures.FakeData(NifService.Inspect(bytes).Inspect!, null), sections.Length > 0 ? sections : new[] { "shapes" });
+
+    /// <summary>The line of <paramref name="text"/> that starts with <paramref name="start"/>.</summary>
+    static string LineStarting(string text, string start)
+        => Assert.Single(text.Split('\n'), l => l.StartsWith(start, StringComparison.Ordinal));
+
+    [Fact]
+    public void TheAlphaAndShaderSectionsNameTheOtherShapesOnASharedBlock()
+    {
+        var alpha = InspectText(Mesh, "alpha");
+        Assert.EndsWith("  (shared with 'Hairline', (unnamed), 'Dup' (2 shapes), 'Sparks')", LineStarting(alpha, "  'Hair': "));
+        Assert.DoesNotContain("shared", LineStarting(alpha, "  'Solo': "));
+        var shader = InspectText(Mesh, "shader");
+        Assert.EndsWith("  (shared with 'Hair', (unnamed), 'Dup' (2 shapes), 'Sparks')", LineStarting(shader, "  'Hairline': BSLightingShaderProperty"));
+        Assert.DoesNotContain("shared", LineStarting(shader, "  'Solo': "));
+        Assert.DoesNotContain("shared", InspectText(Mesh, "partitions", "bones"));   // pins unchanged sections
+    }
+
+    [Fact]
+    public void TheAlphaAndShaderSectionsSayNothingOfSharingOnAMeshThatSharesNothing()
+    {
+        Assert.DoesNotContain("shared", InspectText(Guard(), "alpha", "shader", "partitions"));
+        Assert.DoesNotContain("shared", InspectText(Textured(), "alpha", "shader", "partitions"));
+    }
 
     [Fact]
     public void TheShapesSectionPrintsEachSharedBlockUnderItsShape()
