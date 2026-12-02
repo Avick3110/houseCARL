@@ -227,8 +227,8 @@ public static class Uninstall
     /// <summary>What a config splice did, and the copy of the file as it was when it changed one.</summary>
     internal readonly record struct Removal(ConfigEdit Edit, string? Copy = null);
 
-    /// <summary>What the Claude tree and the Codex server folder hold, as the plan and the run say it.</summary>
-    internal const string CodexServerHolds = "the server, the saved MO2 instance and the saved results";
+    /// <summary>What the Claude tree and the Codex server folder hold, as the removal plan says it.</summary>
+    internal const string CodexServerHolds = "the server, any saved settings and results, and your own files in it";
     internal const string ClaudeTreeHolds  = "the skills, " + CodexServerHolds;
 
     /// <summary>Remove one houseCARL folder whole, saying it as it goes, and return what happened to it.</summary>

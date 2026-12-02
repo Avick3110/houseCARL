@@ -139,6 +139,8 @@ public static class Plan
         List<string> body = new();
         if (removing)
         {
+            body.Add("Each houseCARL folder above goes whole, with everything in it,");
+            body.Add("your own files too.");
             body.Add("Nothing else in those two config files is touched, and the patches");
             body.Add("houseCARL wrote — which live in your MO2 mods folder — are left alone.");
         }

@@ -391,8 +391,8 @@ public sealed class SetupRunTextTests
         Assert.DoesNotContain("Under the skills paths above", ran.Out);
     }
 
-    // #1436: the removal plan and summary name the saved results at both hosts, and the run says nothing about the
-    // record route or what was left.
+    // #1436: the removal plan names the saved results and the user's own files at both hosts, the summary says each
+    // folder went, and the run says nothing about the record route or what was left.
     [Fact]
     public void ARemovalNamesTheSavedResults()
     {
@@ -402,8 +402,9 @@ public sealed class SetupRunTextTests
         Ran ran = Setup(box, "--uninstall", "--both");
 
         Assert.Equal(0, ran.ExitCode);
-        Assert.Contains("the whole folder: the skills, the server, the saved MO2 instance and the saved results", ran.Plan);
-        Assert.Contains("the whole folder: the server, the saved MO2 instance and the saved results", ran.Plan);
+        Assert.Contains("the whole folder: the skills, the server, any saved settings and results, and your own files in it", ran.Plan);
+        Assert.Contains("the whole folder: the server, any saved settings and results, and your own files in it", ran.Plan);
+        Assert.Contains("Each houseCARL folder above goes whole, with everything in it,", ran.Plan);
         // The step lines say the folder went, not what it held: nothing here was ever saved.
         Assert.Equal("removed", ConfigLine(ran.Summary, SetupProgram.ClaudeSkillsDest(box.Home)));
         Assert.Equal("removed", ConfigLine(ran.Summary, SetupProgram.CodexServerDir(box.Home, box.Home)));
