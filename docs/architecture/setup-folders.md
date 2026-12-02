@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-02
-covers: [src/housecarl-setup/OwnedFolder.cs, src/housecarl-setup/Program.cs, src/housecarl-setup/Uninstall.cs]
+covers: [src/housecarl-setup/OwnedFolder.cs, src/housecarl-setup/Plan.cs, src/housecarl-setup/Program.cs, src/housecarl-setup/Uninstall.cs, README.md, plugin/README.md, packaging/START-HERE.txt]
 ---
 # The folders setup installs
 

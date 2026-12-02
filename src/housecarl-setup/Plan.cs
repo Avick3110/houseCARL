@@ -134,8 +134,8 @@ public static class Plan
         }
 
         // The run deletes as well as writes, and the paths above are the only place that shows. A host with
-        // nothing installed has no record of skills to take back, so that sentence is printed only when one of
-        // the hosts above is being replaced.
+        // nothing installed has no recorded skills to remove, so that sentence is printed only when one of the
+        // hosts above is already installed.
         List<string> body = new();
         if (removing)
         {
