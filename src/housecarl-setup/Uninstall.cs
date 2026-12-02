@@ -115,11 +115,7 @@ public static class Uninstall
         else
         {
             // The tree is houseCARL's whole, so it goes in one delete, whatever installed it.
-            Ui.Step("Claude Code", "removing the folder: " + ClaudeTreeHolds, dest);
-            OwnedFolder.Remove(dest, keptBack);
-            steps.Add(new Step(dest, Directory.Exists(dest)
-                ? "could not be removed - see the note above"
-                : "removed - " + ClaudeTreeHolds));
+            steps.Add(RemoveWhole("Claude Code", dest, ClaudeTreeHolds, keptBack));
             removedSomething = true;
         }
 
@@ -152,11 +148,7 @@ public static class Uninstall
 
         if (Directory.Exists(serverDir))
         {
-            Ui.Step("Codex", "removing the folder: " + CodexServerHolds, serverDir);
-            OwnedFolder.Remove(serverDir, keptBack);
-            steps.Add(new Step(serverDir, Directory.Exists(serverDir)
-                ? "could not be removed - see the note above"
-                : "removed - " + CodexServerHolds));
+            steps.Add(RemoveWhole("Codex", serverDir, CodexServerHolds, keptBack));
             removedSomething = true;
         }
         else steps.Add(new Step(serverDir, "nothing was installed here"));
@@ -236,8 +228,17 @@ public static class Uninstall
     internal readonly record struct Removal(ConfigEdit Edit, string? Copy = null);
 
     /// <summary>What the Claude tree and the Codex server folder hold, as the plan and the run say it.</summary>
-    internal const string ClaudeTreeHolds  = "the skills, the server, the saved MO2 instance and the saved results";
     internal const string CodexServerHolds = "the server, the saved MO2 instance and the saved results";
+    internal const string ClaudeTreeHolds  = "the skills, " + CodexServerHolds;
+
+    /// <summary>Remove one houseCARL folder whole, saying it as it goes, and return what happened to it.</summary>
+    private static Step RemoveWhole(string host, string dir, string holds, List<string> keptBack)
+    {
+        Ui.Step(host, "removing the folder: " + holds, dir);
+        return new Step(dir, OwnedFolder.Remove(dir, keptBack)
+            ? "removed - " + holds
+            : "could not be removed - see the note above");
+    }
 
     /// <summary>"1 item" / "3 items" — a count said as a sentence rather than as "item(s)".</summary>
     private static string Count(int n, string noun) => n + " " + noun + (n == 1 ? "" : "s");
@@ -263,7 +264,7 @@ public static class Uninstall
     private static void ReportKeptBack(List<string> keptBack)
     {
         if (keptBack.Count == 0) return;
-        List<string> detail = new(keptBack.Select(dir => "- " + dir)) { "" };
+        List<string> detail = new(keptBack.Select(path => "- " + path)) { "" };
         detail.Add("Each is read-only or held open. Everything else is removed.");
         Ui.Note(
             "houseCARL is removed, but these could not be deleted — delete them by hand so nothing of "

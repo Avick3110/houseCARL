@@ -31,21 +31,28 @@ internal static class OwnedFolder
             File.Copy(file, Path.Combine(dest, Path.GetRelativePath(source, file)), overwrite: true);
     }
 
-    /// <summary>Remove a file, a link, or a folder and everything in it. A file that will not go is added to
-    /// <paramref name="keptBack"/>, and the folders holding it stay.</summary>
-    internal static void Remove(string path, List<string> keptBack)
+    /// <summary>Remove a file, a link, or a folder and everything in it; true when it is gone. A file that will not
+    /// go is added to <paramref name="keptBack"/>, and the folders holding it stay.</summary>
+    internal static bool Remove(string path, List<string> keptBack)
     {
         try
         {
             if (IsFolderLink(path)) Directory.Delete(path); // the link goes; its target does not
             else if (Directory.Exists(path))
             {
+                int before = keptBack.Count;
                 Empty(path, "", [], keptBack);
-                if (!Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path);
+                if (keptBack.Count > before) return false; // the file that stayed is named; its folders stay too
+                Directory.Delete(path);
             }
             else if (File.Exists(path)) File.Delete(path); // a file link goes as the link
+            return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { keptBack.Add(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            keptBack.Add(path);
+            return false;
+        }
     }
 
     /// <summary>Remove everything in <paramref name="dir"/> except what <paramref name="keep"/> names, walking
