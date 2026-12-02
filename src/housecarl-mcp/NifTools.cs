@@ -81,9 +81,11 @@ public static class NifTools
                      "'paths', 'shader', 'strings', 'nodes', 'bones', or 'all'; comma-, space- or JSON-array-separated " +
                      "(e.g. [\"shapes\",\"shader\"]). Per shape unless noted: 'shapes' the shape name, the NiAVObject " +
                      "flags (hex, decoded by deviation from the type's documented default plus the 0x80000 bit) and " +
-                     "scale, with that shape's partitions, alpha, texture-set paths and bone count inline; 'partitions' " +
+                     "scale, with that shape's partitions, alpha, texture-set paths and bone count inline, and a " +
+                     "'shared:' line naming each alpha, shader, texture-set or skin-instance block other shapes link " +
+                     "too (a " + ToolNames.NifSet + " edit to it changes them all); 'partitions' " +
                      "the BSDismember partitions (decoded to SBP_* names); 'alpha' the alpha property (blend / test / " +
-                     "threshold); 'paths' one line per site, in the line " + ToolNames.AssetStatus +
+                     "threshold), with '(shared with ...)' naming the other shapes on a shared block; 'paths' one line per site, in the line " + ToolNames.AssetStatus +
                      " links=true prints (which lists each file once, at its first site): each texture-set slot " +
                      "holding a non-blank string (with its name where the shader determines it), each effect-shader " +
                      "texture, and the root node's own HDT-SMP physics XML and BODYTRI strings (not a child node's, " +
@@ -91,7 +93,7 @@ public static class NifTools
                      "the Data path it names with the load order's winner or ABSENT (with the reason when MO2 hides the " +
                      "copy), or, when it names none, why; the links are read from the copy read, and each standing is the " +
                      "load order's; " +
-                     "'shader' the shader property (block type, the shader type such as SkinTint / FaceTint / " +
+                     "'shader' the shader property (block type, '(shared with ...)' as for alpha, the shader type such as SkinTint / FaceTint / " +
                      "HairTint / EnvironmentMap / Parallax, the SLSF1+SLSF2 flags by name, and on a Skyrim-layout " +
                      "shader the lighting values: emissive colour and multiple, glossiness, specular strength and " +
                      "colour, alpha; anything not reported is named with its reason, either the library does not " +
