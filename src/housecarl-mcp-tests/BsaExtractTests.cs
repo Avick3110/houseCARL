@@ -76,6 +76,32 @@ public sealed class BsaExtractTests : IDisposable
         Assert.Contains("path traversal", result.Raw, StringComparison.OrdinalIgnoreCase);
     }
 
+    // The traversal refusal runs before any write: a good entry ahead of the escaping one is not written either.
+    [Fact]
+    public void AnEscapingEntryBehindAGoodOneRefusesWithNothingWritten()
+    {
+        var dest = Path.Combine(_work, "evil-dest");
+
+        var result = BsaArchive.Unpack(Write(_work, "evil2.bsa", EscapingAfterAGoodEntry()), dest);
+
+        Assert.False(result.Success);
+        Assert.Contains("path traversal", result.Raw, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(Directory.GetFiles(_work, "*", SearchOption.AllDirectories).Where(p => !p.EndsWith(".bsa")));
+    }
+
+    // The 2 GB refusal runs before any write: a good entry ahead of the oversized one is not written either.
+    [Fact]
+    public void AnOversizedEntryBehindAGoodOneRefusesWithNothingWritten()
+    {
+        var dest = Path.Combine(_work, "huge-dest");
+
+        var result = BsaArchive.Unpack(Write(_work, "huge.bsa", OversizedAfterAGoodEntry(0xBFFF_FFFF)), dest);
+
+        Assert.False(result.Success);
+        Assert.Contains("safety ceiling", result.Raw);
+        Assert.Empty(Directory.GetFiles(dest, "*", SearchOption.AllDirectories));
+    }
+
     // probe: "nothing written outside the destination"
     [Fact]
     public void ARefusedEscapingEntryLeavesNothingOutsideTheDestination()
