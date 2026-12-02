@@ -72,7 +72,9 @@ the cap less 4,096 chars (and its notes) and names no `max_chars`: a mesh wider 
 `next_offset` at it, and the spill, which it writes when its rows do not all fit. One view is captured per call, so each archive's table is read once.
 
 `sections=shapes` carries each skinned shape's bone COUNT (`bones: 46`); the names are under `sections=bones` (and
-`all`). The names were about half of a skinned mesh's shapes text, and readers asked for them only as `bones`.
+`all`). The names were about half of a skinned mesh's shapes text, and readers asked for them only as `bones`. It also
+prints a `shared:` line under a shape whose alpha, shader, texture-set or skin-instance block other shapes link, and
+`sections=alpha` and `sections=shader` end that shape's line with `(shared with ...)`; the rule is under the write gates.
 
 `nif_set` takes its mesh as `paths=`, a one-entry list. A second entry is refused in one sentence, and the retired
 `mesh_path=` is refused naming `paths=`. Its `target=` is unchanged (SPEC §5.2), and it does not take a selection
