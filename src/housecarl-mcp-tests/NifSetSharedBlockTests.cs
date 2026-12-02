@@ -133,6 +133,27 @@ public sealed class NifSetSharedBlockTests
     }
 
     [Fact]
+    public void OnlyTheBlocksAnOpEditsAreListedAsShared()
+    {
+        var mesh = SharedEffect();
+        var nif = Load(mesh);
+        foreach (var t in new[] { typeof(BSEffectShaderPropertyFloatController), typeof(NiFloatInterpolator), typeof(NiFloatData),
+                                  typeof(NiTriShapeData), typeof(NiStringExtraData), typeof(NiSkinData), typeof(NiSkinPartition) })
+            Assert.Single(nif.Blocks, b => b?.GetType() == t);   // one block of each, linked by both Foam shapes
+        Assert.Equal(new[] { nameof(NiAlphaProperty), nameof(BSEffectShaderProperty), nameof(BSDismemberSkinInstance) }.Order(),
+                     ShapeOf(mesh, "Foam")!.Shared.Select(b => b.BlockType).Order());
+        Assert.All(ShapeOf(mesh, "Foam")!.Shared, b => Assert.Equal(new[] { "Foam2" }, b.Shapes));
+    }
+
+    [Fact]
+    public void ATextureSetReachedThroughTwoShadersIsStillNamed()
+    {
+        var b = Assert.Single(ShapeOf(SharedEffect(), "Earring")!.Shared);
+        Assert.Equal(nameof(BSShaderTextureSet), b.BlockType);
+        Assert.Equal(new[] { "Earring2" }, b.Shapes);
+    }
+
+    [Fact]
     public void ASkinsPointersBackToTheSceneGraphAreNotReads()
     {
         var skin = Load(Mesh).Blocks.OfType<BSDismemberSkinInstance>().Single(s => s.Bones?.Count > 0);

@@ -174,35 +174,38 @@ public static class NifService
         return new NifShape(name, flags, scale, shape.GetType().Name, defVal, defType, partitions, alpha, textures, bones, shaderInfo);
     }
 
-    /// <summary>Every block a shape's own links reach, mapped to each shape that reaches it, in shape order: who else an
-    /// edit to that block changes. A link counts only when it lands on a block of the type it declares.</summary>
-    internal static Dictionary<NiflySharp.INiObject, List<INiShape>> ShapesByBlock(NifFile nif)
+    /// <summary>Each block a shape-addressed op edits, mapped to every shape whose op would edit it, in shape order: who
+    /// else an edit to that block changes.</summary>
+    static Dictionary<NiflySharp.INiObject, List<INiShape>> ShapesByBlock(NifFile nif)
     {
         var map = new Dictionary<NiflySharp.INiObject, List<INiShape>>(ReferenceEqualityComparer.Instance);
-        var blocks = nif.Blocks;
         foreach (var shape in nif.GetShapes())
-        {
-            var start = (NiflySharp.INiObject)shape;
-            var seen = new HashSet<NiflySharp.INiObject>(ReferenceEqualityComparer.Instance) { start };
-            var stack = new Stack<NiflySharp.INiObject>();
-            stack.Push(start);
-            while (stack.Count > 0)
-                foreach (var r in stack.Pop().References ?? Enumerable.Empty<INiRef>())
-                {
-                    if (r is null || r.Index < 0 || r.Index >= blocks.Count) continue;
-                    var b = blocks[r.Index];
-                    if (!LinkAccepts(r, b) || !seen.Add(b)) continue;
-                    if (!map.TryGetValue(b, out var list)) map[b] = list = new List<INiShape>();
-                    list.Add(shape);
-                    stack.Push(b);
-                }
-        }
+            foreach (var b in EditableBlocks(nif, shape))
+            {
+                if (!map.TryGetValue(b, out var list)) map[b] = list = new List<INiShape>();
+                list.Add(shape);
+            }
         return map;
     }
 
-    /// <summary>Whether a link's declared block type takes <paramref name="block"/>; a link into another type is not a read of it.</summary>
-    static bool LinkAccepts(INiRef link, NiflySharp.INiObject block)
-        => link.GetType() is not { IsGenericType: true } t || t.GetGenericArguments()[0].IsInstanceOfType(block);
+    /// <summary>The blocks of <paramref name="shape"/> that set_alpha, set_shader_value, set_path with a slot and set_partition edit.</summary>
+    static IEnumerable<NiflySharp.INiObject> EditableBlocks(NifFile nif, INiShape shape)
+    {
+        if (AlphaOf(nif, shape) is { } ap) yield return ap;
+        var shader = nif.GetShader(shape);
+        if (shader is not null) yield return shader;
+        if (TextureSetOf(nif, shader) is { } ts) yield return ts;
+        if (DismemberOf(nif, shape) is { } dis) yield return dis;
+    }
+
+    static NiAlphaProperty? AlphaOf(NifFile nif, INiShape shape)
+        => shape.HasAlphaProperty ? nif.GetBlock<NiAlphaProperty>(shape.AlphaPropertyRef) : null;
+
+    static BSShaderTextureSet? TextureSetOf(NifFile nif, INiShader? shader)
+        => shader?.TextureSetRef is null ? null : nif.GetBlock(shader.TextureSetRef) as BSShaderTextureSet;
+
+    static BSDismemberSkinInstance? DismemberOf(NifFile nif, INiShape shape)
+        => shape.SkinInstanceRef is null ? null : nif.GetBlock(shape.SkinInstanceRef) as BSDismemberSkinInstance;
 
     /// <summary><paramref name="block"/> with the shapes other than <paramref name="self"/> that reach it, or null when none do.</summary>
     static NifSharedBlock? OthersOn(NiflySharp.INiObject block, Func<INiShape, bool> self, Dictionary<NiflySharp.INiObject, List<INiShape>> reach)
@@ -583,7 +586,7 @@ public static class NifService
                 if (op.AlphaFlags is null && op.AlphaThreshold is null) return ("set_alpha needs an alpha_flags word and/or an alpha_threshold.", null, null, null, null, false);
                 var (shape, err) = ResolveShape(nif, op.Target);
                 if (err is not null) return (err, null, null, null, null, false);
-                if (!shape!.HasAlphaProperty || nif.GetBlock<NiAlphaProperty>(shape.AlphaPropertyRef) is not { } ap)
+                if (AlphaOf(nif, shape!) is not { } ap)
                     return ($"shape '{op.Target}' has no alpha property to set. Nothing was written.", null, null, null, null, false);
                 string before = $"0x{ap.Flags.Value:X4}/thr{ap.Threshold}";
                 if (op.AlphaFlags is { } fw) { var fl = ap.Flags; fl.Value = fw; ap.Flags = fl; }   // AlphaFlags is a STRUCT — reassign
@@ -595,7 +598,7 @@ public static class NifService
                 if (op.BodyPartId is not { } bp) return ("set_partition needs a body_part_id.", null, null, null, null, false);
                 var (shape, err) = ResolveShape(nif, op.Target);
                 if (err is not null) return (err, null, null, null, null, false);
-                if (shape!.SkinInstanceRef is null || nif.GetBlock(shape.SkinInstanceRef) is not BSDismemberSkinInstance dis)
+                if (DismemberOf(nif, shape!) is not { } dis)
                     return ($"shape '{op.Target}' has no BSDismember skin instance — no partitions to set. Nothing was written.", null, null, null, null, false);
                 var list = dis.Partitions;
                 if (list is null || list.Count == 0) return ($"shape '{op.Target}' has an empty partition list. Nothing was written.", null, null, null, null, false);
@@ -616,7 +619,7 @@ public static class NifService
                 var (shape, err) = ResolveShape(nif, op.Target);
                 if (err is not null) return (err, null, null, null, null, false);
                 var shader = nif.GetShader(shape!);
-                if (shader?.TextureSetRef is null || nif.GetBlock(shader.TextureSetRef) is not BSShaderTextureSet ts)
+                if (TextureSetOf(nif, shader) is not { } ts)
                     return ($"shape '{op.Target}' has no shader texture set — no path to swap. Nothing was written.", null, null, null, null, false);
                 if (slot < 0 || slot >= ts.Textures.Count)
                     return ($"texture_slot {slot} out of range (shape '{op.Target}' has {ts.Textures.Count} slot(s)). Nothing was written.", null, null, null, null, false);

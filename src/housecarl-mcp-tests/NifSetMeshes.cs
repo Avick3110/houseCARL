@@ -237,6 +237,52 @@ static class NifSetMeshes
         return Save(f);
     }
 
+    /// <summary>Shaped like DynDOLOD's creek LOD (AEFABBF6): Foam and Foam2 share one alpha block, one effect shader
+    /// carrying a float controller (interpolator, float data), one geometry data, one extra-data string and one skin
+    /// instance with its skin data and partition. Earring and Earring2 each have their own shader over one texture set.</summary>
+    public static byte[] SharedEffect()
+    {
+        var f = new NifFile();
+        f.Create(Se, withRootNode: true);
+        var root = f.GetRootNodes().First(); root.Name = new NiStringRef("EffectRoot"); root.Flags_ui = 0xE;
+
+        var interp = new NiFloatInterpolator { Data = new NiBlockRef<NiFloatData>(f.AddBlock(new NiFloatData())) };
+        var ctrl = new BSEffectShaderPropertyFloatController { Interpolator = new NiBlockRef<NiInterpolator>(f.AddBlock(interp)) };
+        var shader = new BSEffectShaderProperty { Controller = new NiBlockRef<NiTimeController>(f.AddBlock(ctrl)) };
+        int sh = f.AddBlock(shader);
+        var alpha = new NiAlphaProperty { Threshold = 128 }; alpha.Flags.Value = 0x12ED;
+        int al = f.AddBlock(alpha);
+        int geo = f.AddBlock(new NiTriShapeData());
+        int ed = f.AddBlock(new NiStringExtraData { Name = new NiStringRef("Note"), StringData = new NiStringRef("foam") });
+        var skin = Dismember(32);
+        skin.Data = new NiBlockRef<NiSkinData>(f.AddBlock(new NiSkinData()));
+        skin.SkinPartition = new NiBlockRef<NiSkinPartition>(f.AddBlock(new NiSkinPartition()));
+        int sk = f.AddBlock(skin);
+        foreach (var name in new[] { "Foam", "Foam2" })
+        {
+            var s = new NiTriShape
+            {
+                Name = new NiStringRef(name), Flags_ui = 0xE, Scale = 1f,
+                DataRef = new NiBlockRef<NiGeometryData>(geo), AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(al),
+                ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(sh), SkinInstanceRef = new NiBlockRef<NiSkinInstance>(sk),
+                ExtraDataList = new NiBlockRefArray<NiExtraData>(), NumExtraDataList = 1,
+            };
+            s.ExtraDataList.AddBlockRef(ed);
+            root.Children.AddBlockRef(f.AddBlock(s));
+        }
+
+        var texSet = new BSShaderTextureSet { Textures = new[] { @"textures\earring.dds", "", "", "", "", "", "", "", "" }.Select(t => new NiString4(t, false)).ToList() };
+        texSet.NumTextures = (uint)texSet.Textures.Count;
+        int ts = f.AddBlock(texSet);
+        foreach (var name in new[] { "Earring", "Earring2" })
+        {
+            var lit = new BSLightingShaderProperty { Type = NiflySharp.Helpers.ShaderHelper.ShaderGameType.SK, TextureSetRef = new NiBlockRef<BSShaderTextureSet>(ts) };
+            var s = new BSTriShape { Name = new NiStringRef(name), Flags_ui = 0x400000E, Scale = 1f, ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(f.AddBlock(lit)) };
+            root.Children.AddBlockRef(f.AddBlock(s));
+        }
+        return Save(f);
+    }
+
     /// <summary>One shape, Neg, whose alpha link reads -2 on disk, below the -1 that means no link. NiflySharp loads it
     /// but will not save it, so the link is saved as a marker index and patched in the bytes.</summary>
     public static byte[] NegativeLink()
