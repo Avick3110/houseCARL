@@ -558,7 +558,7 @@ static class NifWire
         if (want.Contains("shapes")) RenderShapesDetail(sb, nif);
         if (want.Contains("partitions")) RenderPerShape(sb, nif, "partitions", s => s.Partitions.Count > 0,
             s => string.Join(", ", s.Partitions.Select(p => $"{p.BodyPartId} ({p.BodyPartName}, flags {p.PartFlags})")));
-        if (want.Contains("alpha")) RenderPerShape(sb, nif, "alpha", s => s.Alpha is not null, s => AlphaLine(s.Alpha!));
+        if (want.Contains("alpha")) RenderPerShape(sb, nif, "alpha", s => s.Alpha is not null, s => AlphaLine(s.Alpha!) + SharedNote(s, "NiAlphaProperty"));
         if (want.Contains("paths")) RenderPaths(sb, d);
         if (want.Contains("shader")) RenderShader(sb, nif);
         if (want.Contains("bones")) RenderPerShape(sb, nif, "bones", s => s.Bones.Count > 0, s => string.Join(", ", s.Bones));
@@ -603,6 +603,10 @@ static class NifWire
         }
     }
 
+    /// <summary>"  (shared with ...)" naming the other shapes that link this shape's <paramref name="blockType"/> block, or "".</summary>
+    static string SharedNote(NifShape s, string blockType)
+        => s.Shared.FirstOrDefault(b => b.BlockType == blockType) is { } b ? "  (shared with " + b.ShapesText() + ")" : "";
+
     static void RenderPerShape(StringBuilder sb, NifInspect nif, string title, Func<NifShape, bool> has, Func<NifShape, string> line)
     {
         sb.Append("\n--- ").Append(title).Append(" ---\n");
@@ -643,7 +647,7 @@ static class NifWire
             sb.Append("  '").Append(s.Name).Append("': ").Append(sh.BlockType);
             // A block that does not serialize a shader type says so, rather than reporting a default-valued one.
             sb.Append(sh.ShaderType is null ? "  (no shader type on this block)" : "  type " + sh.ShaderType);
-            sb.Append("  [").Append(sh.GameType).Append(" layout]\n");
+            sb.Append("  [").Append(sh.GameType).Append(" layout]").Append(SharedNote(s, sh.BlockType)).Append('\n');
             // The decline is stated, not just performed: on any other layout every slot prints bare.
             // which means something entirely different.
             if (!IsSkyrimLayout(sh))
