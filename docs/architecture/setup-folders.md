@@ -10,9 +10,13 @@ server folder (`%LOCALAPPDATA%\houseCARL\server`), and each skill folder setup p
 (a name the package ships, or one the Codex record names). `OwnedFolder` is the one door for all of them.
 
 ## Contracts
-- An install empties each folder and copies the package's copy in. Afterwards it holds the package's files and the
+- An install first removes from each folder everything the package does not ship there (every link inside it
+  included), then copies the package's files over what is left. Afterwards it holds the package's files and the
   server's own files, nothing else: a skill a newer version dropped, an old page inside a kept skill, an edit to a
   shipped page and a file somebody else put there all go. No record of files is kept or read.
+- A file at a path the package ships is overwritten, never deleted first, so a copy that stops partway leaves the
+  old file there and the folder still loads. A held one stops the run with the "fully quit" refusal; a read-only one
+  is collected and named, and the run goes on.
 - The server's own files are `OwnedFolder.ServerOwnFiles`: `houseCARL.user.json`, its `.tmp` and `.corrupt.bak`, and
   `results/`. An install keeps them; an uninstall takes them with the folder. With `HOUSECARL_DATA_DIR` set the server
   keeps them elsewhere, and none are in the folder.
@@ -21,7 +25,8 @@ server folder (`%LOCALAPPDATA%\houseCARL\server`), and each skill folder setup p
   names are replaced and nothing else is removed. A record line that is not a bare folder name is dropped.
 - A link inside a folder is removed as the link, on install and on uninstall, and what it points at is not touched. A
   folder root that is itself a link is written through.
-- A file that will not delete is collected and named at the end, and the run goes on to the registration.
+- A file that will not delete is collected and named at the end, and the run goes on to the registration. A path
+  the copy rewrote is never named.
 - A package with no skills folder is refused before any write; the install also keeps the installed skills folder in
   that case, so a missing package folder never removes an installed one.
 - The Claude install no longer writes `installed-skills.txt`; nothing reads it.
