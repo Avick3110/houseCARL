@@ -66,6 +66,7 @@ public sealed class PapyrusCompilerFactAttribute : FactAttribute
 /// script, and a recompile over a prior .pex. Migrated from the <c>compile-probe</c> generator probe, layer 2. Skips
 /// where the compiler is absent, which includes CI.</summary>
 [Trait("tier", "integration")]
+[Collection(CompileReplaceTests.Serial)]
 public sealed class PapyrusCompileEndToEndTests : IDisposable
 {
     const string Good = "Scriptname HCGood extends Quest\n\nFunction Foo()\n    Debug.Trace(\"ok from houseCARL\")\nEndFunction\n";
