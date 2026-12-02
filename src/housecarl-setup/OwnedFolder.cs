@@ -5,7 +5,7 @@ namespace HousecarlSetup;
 /// folder in the shared ~/.agents/skills. Each is houseCARL's whole. An install replaces it with the package's copy,
 /// so afterwards it holds the package's files and the server's own files and nothing else; an uninstall removes it
 /// whole. A link inside one is removed as the link, never walked into, so what it points at is not touched. A file
-/// that will not delete (read-only, or held open) is collected for the caller's note and the run goes on.
+/// that will not delete or be overwritten is collected for the caller's note; docs/architecture/setup-folders.md.
 /// </summary>
 internal static class OwnedFolder
 {
@@ -18,17 +18,23 @@ internal static class OwnedFolder
     ];
 
     /// <summary>Make <paramref name="dest"/> hold <paramref name="source"/>'s files plus the entries
-    /// <paramref name="keep"/> names ('/'-separated, relative to <paramref name="dest"/>), and nothing else. The
-    /// folder is emptied first and then copied into, so a link inside it is gone before the copy could write
-    /// through it. A <paramref name="dest"/> that is itself a link is written through.</summary>
+    /// <paramref name="keep"/> names ('/'-separated, relative to <paramref name="dest"/>), and nothing else. What
+    /// the package does not ship there goes first, every link included, and the package's files are then copied
+    /// over the rest, so a file that will not be replaced leaves the old one in place. A read-only file is
+    /// collected; a held one throws to the caller. A <paramref name="dest"/> that is itself a link is written
+    /// through.</summary>
     internal static void Replace(string source, string dest, IReadOnlyCollection<string> keep, List<string> keptBack)
     {
-        if (Directory.Exists(dest)) Empty(dest, "", keep, keptBack);
+        if (Directory.Exists(dest)) Empty(dest, "", source, keep, keptBack);
         Directory.CreateDirectory(dest);
         foreach (string dir in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
             Directory.CreateDirectory(Path.Combine(dest, Path.GetRelativePath(source, dir)));
         foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-            File.Copy(file, Path.Combine(dest, Path.GetRelativePath(source, file)), overwrite: true);
+        {
+            string to = Path.Combine(dest, Path.GetRelativePath(source, file));
+            try { File.Copy(file, to, overwrite: true); }
+            catch (UnauthorizedAccessException) { keptBack.Add(to); }
+        }
     }
 
     /// <summary>Remove a file, a link, or a folder and everything in it; true when it is gone. A file that will not
@@ -41,7 +47,7 @@ internal static class OwnedFolder
             else if (Directory.Exists(path))
             {
                 int before = keptBack.Count;
-                Empty(path, "", [], keptBack);
+                Empty(path, "", null, [], keptBack);
                 if (keptBack.Count > before) return false; // the file that stayed is named; its folders stay too
                 Directory.Delete(path);
             }
@@ -55,18 +61,22 @@ internal static class OwnedFolder
         }
     }
 
-    /// <summary>Remove everything in <paramref name="dir"/> except what <paramref name="keep"/> names, walking
-    /// only into real folders that hold a kept entry.</summary>
-    static void Empty(string dir, string rel, IReadOnlyCollection<string> keep, List<string> keptBack)
+    /// <summary>Remove everything in <paramref name="dir"/> except what <paramref name="keep"/> names and the real
+    /// files <paramref name="source"/> (when given) ships at the same path, walking only into real folders that
+    /// hold a kept entry or that the source also has.</summary>
+    static void Empty(string dir, string rel, string? source, IReadOnlyCollection<string> keep, List<string> keptBack)
     {
         foreach (string entry in Directory.EnumerateFileSystemEntries(dir).ToList())
         {
             string path = rel + Path.GetFileName(entry);
             if (keep.Contains(path, StringComparer.OrdinalIgnoreCase)) continue;
-            if (!IsFolderLink(entry) && Directory.Exists(entry)
-                && keep.Any(k => k.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase)))
-                Empty(entry, path + "/", keep, keptBack);
-            else
+            string? shipped = source is null ? null : Path.Combine(source, path);
+            bool link = File.GetAttributes(entry).HasFlag(FileAttributes.ReparsePoint);
+            bool folder = !link && Directory.Exists(entry);
+            if (folder && (Directory.Exists(shipped)
+                           || keep.Any(k => k.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase))))
+                Empty(entry, path + "/", source, keep, keptBack);
+            else if (link || folder || !File.Exists(shipped))
                 Remove(entry, keptBack);
         }
     }

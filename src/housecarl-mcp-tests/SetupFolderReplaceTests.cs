@@ -190,6 +190,69 @@ public sealed class SetupFolderReplaceTests
         Assert.Equal("mine", File.ReadAllText(Path.Combine(mine, "SKILL.md")));
     }
 
+    /// <summary>A Claude install of a package that also ships server/aaa.dll (copied before the exe), then a fresh
+    /// claude.json, so a later registration shows.</summary>
+    static string InstalledWithASecondServerFile(SetupInstallerSandbox box)
+    {
+        box.WritePackage("kept-one");
+        SetupInstallerSandbox.WriteFile(Path.Combine(box.Src, "server", "aaa.dll"), "new dll");
+        SetupInstallerSandbox.Capture(() => box.Install(SetupProgram.Target.Claude));
+        File.Delete(SetupProgram.ClaudeJson(box.Home));
+        return Path.Combine(Tree(box), "server", "aaa.dll");
+    }
+
+    // r1 #2: a held file at a path the package ships stops the run, and the tree still holds the manifest, the server
+    // and the skills, because a shipped path is overwritten rather than deleted first.
+    [Fact]
+    public void AHeldFileAtAShippedPathLeavesATreeThatStillLoads()
+    {
+        using var box = new SetupInstallerSandbox();
+        string dll = InstalledWithASecondServerFile(box);
+
+        SetupProgram.InstallResult result = null!;
+        using (new FileStream(dll, FileMode.Open, FileAccess.Read, FileShare.Read))
+            SetupInstallerSandbox.Capture(() => result = box.Install(SetupProgram.Target.Claude));
+
+        Assert.Equal(SetupProgram.InstallOutcome.ServerInUse, result.Outcome);
+        foreach (string f in new[] { ".claude-plugin/plugin.json", "server/housecarl-mcp.exe", "skills/kept-one/SKILL.md" })
+            Assert.True(File.Exists(Path.Combine(Tree(box), f)), f + " is gone");
+    }
+
+    // r1 #5: a read-only file at a path the package ships is named at the end, and the run still registers.
+    [Fact]
+    public void AReadOnlyFileAtAShippedPathIsNamedAndTheRunRegisters()
+    {
+        using var box = new SetupInstallerSandbox();
+        string dll = InstalledWithASecondServerFile(box);
+        File.SetAttributes(dll, FileAttributes.ReadOnly);
+
+        SetupProgram.InstallResult result = null!;
+        string said = SetupInstallerSandbox.Capture(() => result = box.Install(SetupProgram.Target.Claude));
+
+        Assert.Equal(SetupProgram.InstallOutcome.Installed, result.Outcome);
+        Assert.Contains("housecarl", File.ReadAllText(SetupProgram.ClaudeJson(box.Home)));
+        Assert.Contains(said.Split('\n'), l => l.Trim() == "- " + dll);
+    }
+
+    // r1 #3: a file that will not delete but takes the overwrite (open elsewhere without delete sharing) is the new
+    // package's file afterwards, and the end note does not name it.
+    [Fact]
+    public void AFileTheCopyRewroteIsNotNamed()
+    {
+        using var box = new SetupInstallerSandbox();
+        string dll = InstalledWithASecondServerFile(box);
+        SetupInstallerSandbox.WriteFile(dll, "old dll");
+
+        SetupProgram.InstallResult result = null!;
+        string said;
+        using (new FileStream(dll, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            said = SetupInstallerSandbox.Capture(() => result = box.Install(SetupProgram.Target.Claude));
+
+        Assert.Equal(SetupProgram.InstallOutcome.Installed, result.Outcome);
+        Assert.Equal("new dll", File.ReadAllText(dll));
+        Assert.DoesNotContain(dll, said);
+    }
+
     // A tree root that is itself a link is written through: the link stays and its target becomes the package's.
     [Fact]
     public void ATreeRootThatIsALinkIsWrittenThrough()

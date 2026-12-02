@@ -301,9 +301,8 @@ public static class Program
     /// sharing violation that slips past the pre-flight (a held sibling DLL, or a session started between the
     /// check and the copy) is caught and surfaced with the same guidance instead of the generic failure.
     ///
-    /// Every houseCARL folder is replaced whole (<see cref="OwnedFolder"/>) before the registration, so an old
-    /// file it cannot delete is collected rather than thrown: cleanup does not fail an install that otherwise
-    /// worked, and the run says at the end which files are still there.
+    /// Every houseCARL folder is replaced whole (<see cref="OwnedFolder"/>) before the registration; a file it
+    /// cannot delete, or a read-only one it cannot overwrite, is collected rather than thrown and named at the end.
     /// </summary>
     public static InstallResult TryInstall(Target target, string pluginSrc, string home, string? homeOverride)
     {
@@ -317,7 +316,7 @@ public static class Program
                         "In use, or locked / read-only:  " + destExe)
                     { RefusedBeforeAnyCopy = true };
 
-        // Leftover skill folders the prune could not delete. Cleanup never fails an otherwise good install, so
+        // Files the replace or the prune could not delete or overwrite. Cleanup never fails an otherwise good install, so
         // the failures are collected and said at the end instead of thrown.
         List<string> keptBack = new();
         List<HostConfig.Registration> registrations = new();
