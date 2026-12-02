@@ -232,9 +232,8 @@ public static class NifTools
          "the facegen head-mesh repairs are its main use. To make a different existing copy win instead of editing " +
          "one, use " + ToolNames.Place + ".\n\n" +
          "It resolves the paths= mesh through Mod Organizer 2's VFS to the winning copy, or to the copy source_provider= " +
-         "names, applies the op, and checks that only the block the op targets changed (every shape that shares that block " +
-         "changes with it, and the answer names each), that a reload reads the new " +
-         "value, and that the block census and SE stream are intact. A failed check writes nothing and says why. A " +
+         "names, applies the op, and checks that only the op's block changed (op= says who shares it), that a reload reads the new " +
+         "value, and that the census and SE stream are intact. A failed check writes nothing and says why. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
          "By default the verified mesh is written at the same path into a new houseCARL MO2 mod folder, originals " +
