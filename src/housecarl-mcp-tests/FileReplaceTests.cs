@@ -440,3 +440,91 @@ public sealed class CompileReplaceTests : IDisposable
         Assert.Contains("is replaced", d);
     }
 }
+
+/// <summary>compile_script itself, out_path= and into= over an existing .pex, each says its own replace form; driven by
+/// a stand-in PapyrusCompiler.exe built here with the .NET Framework's csc, since the tool takes only an .exe.</summary>
+[Trait("tier", "integration")]
+[Collection(CompileReplaceTests.Serial)]
+public sealed class CompileScriptReplaceTests : IDisposable
+{
+    static readonly byte[] Built = { 0xFA, 0x57, 0xC0, 0xDE };
+    readonly PlaceInstance _p = new();
+    readonly string _script, _compiler;
+
+    // Copies built.pex beside the exe to <-o folder>\<object>.pex.
+    const string StandIn = """
+        using System.IO;
+        class P
+        {
+            static void Main(string[] a)
+            {
+                string o = null;
+                foreach (var s in a) if (s.StartsWith("-o=")) o = s.Substring(3).Trim('"');
+                var here = Path.GetDirectoryName(typeof(P).Assembly.Location);
+                File.Copy(Path.Combine(here, "built.pex"), Path.Combine(o, a[0] + ".pex"), true);
+            }
+        }
+        """;
+
+    public CompileScriptReplaceTests()
+    {
+        var bin = Path.Combine(_p.Root, "bin");
+        Directory.CreateDirectory(bin);
+        File.WriteAllText(Path.Combine(bin, "StandIn.cs"), StandIn);
+        File.WriteAllBytes(Path.Combine(bin, "built.pex"), Built);
+        _compiler = Path.Combine(bin, "PapyrusCompiler.exe");
+        var csc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
+        using (var proc = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(csc)
+               { ArgumentList = { "/nologo", "/out:" + _compiler, Path.Combine(bin, "StandIn.cs") }, UseShellExecute = false, CreateNoWindow = true })!)
+            proc.WaitForExit();
+        Assert.True(File.Exists(_compiler), "csc did not build the stand-in compiler");
+
+        var src = Path.Combine(_p.Root, "src");
+        Directory.CreateDirectory(src);
+        _script = Path.Combine(src, "tbscript.psc");
+        File.WriteAllText(_script, "ScriptName tbscript\n");
+
+        var own = _p.Mod("houseCARL - Sc");
+        File.WriteAllText(Path.Combine(own, "meta.ini"), $"[General]\r\n{HousecarlOwnerMeta.Section}\r\ngenerated=true\r\n");
+        _p.Profile(Array.Empty<string>(), Array.Empty<string>(), new[] { "+houseCARL - Sc", "+Mine" });
+    }
+
+    public void Dispose() => _p.Dispose();
+
+    string CompileText(string? into = null, string? out_path = null)
+    {
+        var store = new UserConfigStore(Path.Combine(_p.Root, "user.json"));
+        var bridge = new ToolPathResolver(store);
+        Assert.True(bridge.Save(ToolDependency.PapyrusCompiler, _compiler).ok);
+        return CompileTools.CompileScript(_p.Open(), bridge, store, _script, auto_imports: false, into: into, out_path: out_path);
+    }
+
+    static string OldPexIn(string modFolder)
+    {
+        var scripts = Path.Combine(modFolder, "Scripts");
+        Directory.CreateDirectory(scripts);
+        var pex = Path.Combine(scripts, "tbscript.pex");
+        File.WriteAllBytes(pex, new byte[] { 1 });
+        return pex;
+    }
+
+    [Fact]
+    public void OutPathOverAPexSaysTheFolderYouNamedForm()
+    {
+        var pex = OldPexIn(_p.Mod("Mine"));
+        var text = CompileText(out_path: _p.Mod("Mine"));
+        Assert.Contains(WriteSentences.FileReplacedUserFolder, text);
+        Assert.DoesNotContain(WriteSentences.Twins.FileReplacedOwnFolder, text);
+        Assert.Equal(Built, File.ReadAllBytes(pex));
+    }
+
+    [Fact]
+    public void IntoOverAPexSaysTheHouseCarlFolderForm()
+    {
+        var pex = OldPexIn(_p.Mod("houseCARL - Sc"));
+        var text = CompileText(into: "houseCARL - Sc");
+        Assert.Contains(WriteSentences.Twins.FileReplacedOwnFolder, text);
+        Assert.DoesNotContain(WriteSentences.FileReplacedUserFolder, text);
+        Assert.Equal(Built, File.ReadAllBytes(pex));
+    }
+}
