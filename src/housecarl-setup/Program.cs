@@ -46,6 +46,10 @@ public static class Program
         /// running it), so it could not be overwritten. Nothing usable was changed when the refusal was at
         /// pre-flight (<see cref="InstallResult.RefusedBeforeAnyCopy"/>).</summary>
         ServerInUse,
+        /// <summary>A host would not load its config with houseCARL's entry as setup would write it
+        /// (<see cref="InstallResult.Stopped"/>), so that config was not written. Nothing was changed when the
+        /// refusal was before the copy (<see cref="InstallResult.RefusedBeforeAnyCopy"/>).</summary>
+        ConfigWillNotLoad,
     }
 
     /// <summary>Result of a non-interactive install attempt — the probeable seam under the interactive prompt.</summary>
@@ -59,6 +63,17 @@ public static class Program
 
         /// <summary>What the run did to houseCARL's entry in each host config.</summary>
         internal IReadOnlyList<HostConfig.Registration> Registrations { get; init; } = [];
+
+        /// <summary>For <see cref="InstallOutcome.ConfigWillNotLoad"/>: the registrations that stopped, and the
+        /// host whose config would load, which can be installed alone, or null.</summary>
+        internal IReadOnlyList<HostConfig.Registration> Stopped { get; init; } = [];
+        internal string? AloneHost { get; init; }
+    }
+
+    /// <summary>A registration that stopped at the write, after the copy.</summary>
+    private sealed class StoppedAtWrite(HostConfig.Registration r) : Exception
+    {
+        internal HostConfig.Registration Registration { get; } = r;
     }
 
     private static int Main(string[] args)
@@ -177,6 +192,11 @@ public static class Program
                       + "Claude Code and Codex, then run this setup again."
                     : "A houseCARL file went into use partway through the update, so setup stopped — fully quit "
                       + "Claude Code and Codex, then run this setup again to finish it.");
+                return Finish(1);
+            }
+            if (result.Outcome == InstallOutcome.ConfigWillNotLoad)
+            {
+                ReportConfigStops(result);
                 return Finish(1);
             }
 
@@ -316,6 +336,27 @@ public static class Program
                         "In use, or locked / read-only:  " + destExe)
                     { RefusedBeforeAnyCopy = true };
 
+        // Each config is worked out and read back before anything is copied, so a host that would not load it
+        // stops the run with every file as it was. The write works it out again: a host may have changed it since.
+        List<(string Host, HostConfig.Registration R)> planned = new();
+        try
+        {
+            if (target is Target.Claude or Target.Both) planned.Add(("Claude Code", ClaudeRegistration(home)));
+            if (target is Target.Codex  or Target.Both) planned.Add(("Codex", CodexRegistration(home, homeOverride)));
+        }
+        catch (IOException ex) when (IsSharingViolation(ex))
+        {
+            return new InstallResult(InstallOutcome.ServerInUse, "The file was a config file setup writes.")
+                { RefusedBeforeAnyCopy = true };
+        }
+        if (planned.Any(p => p.R.Stopped is not null))
+            return new InstallResult(InstallOutcome.ConfigWillNotLoad, null)
+            {
+                RefusedBeforeAnyCopy = true,
+                Stopped = planned.Where(p => p.R.Stopped is not null).Select(p => p.R).ToList(),
+                AloneHost = planned.Count > 1 ? planned.Where(p => p.R.Stopped is null).Select(p => p.Host).SingleOrDefault() : null,
+            };
+
         // Files the replace or the prune could not delete or overwrite. Cleanup never fails an otherwise good install, so
         // the failures are collected and said at the end instead of thrown.
         List<string> keptBack = new();
@@ -334,6 +375,10 @@ public static class Program
             // exe/DLL or a config file (e.g. ~/.codex/config.toml open in an editor) — name both honestly.
             return new InstallResult(InstallOutcome.ServerInUse,
                 "The file was the server, or a config file setup writes.");
+        }
+        catch (StoppedAtWrite stop)
+        {
+            return new InstallResult(InstallOutcome.ConfigWillNotLoad, null) { Stopped = [stop.Registration] };
         }
 
         ReportKeptBack(keptBack);
@@ -623,10 +668,14 @@ public static class Program
         OwnedFolder.Replace(pluginSrc, skillsDest, keep, keptBack);
 
         Ui.Step("Claude Code", "making sure the MCP server is registered", claudeJson);
-        HostConfig.Registration registered = HostConfig.Apply(ClaudeRegistration(home));
+        HostConfig.Registration registered = Register(ClaudeRegistration(home));
         Console.WriteLine();
         return registered;
     }
+
+    /// <summary>Write a registration, or stop the run at it when the host would not load the file.</summary>
+    private static HostConfig.Registration Register(HostConfig.Registration r)
+        => r.Stopped is null ? HostConfig.Apply(r) : throw new StoppedAtWrite(r);
 
     // ---- Codex install -----------------------------------------------------
 
@@ -678,9 +727,27 @@ public static class Program
         }
 
         Ui.Step("Codex", "making sure the MCP server is registered", configToml);
-        HostConfig.Registration registered = HostConfig.Apply(CodexRegistration(home, homeOverride));
+        HostConfig.Registration registered = Register(CodexRegistration(home, homeOverride));
         Console.WriteLine();
         return registered;
+    }
+
+    /// <summary>The refusal for a config the host would not load: each file's sentence and what its reader said, then
+    /// what was changed, and the host that can be installed alone.</summary>
+    private static void ReportConfigStops(InstallResult result)
+    {
+        foreach (HostConfig.Registration r in result.Stopped)
+        {
+            List<string> detail = [.. r.Stopped!.Detail];
+            detail.Add(result.RefusedBeforeAnyCopy
+                ? "Nothing was changed."
+                : "Setup wrote nothing to this file. The houseCARL folders above were already replaced; run setup "
+                  + "again once the file is fixed.");
+            if (result.AloneHost is not null)
+                detail.Add("To install houseCARL for " + result.AloneHost + " alone, run setup again and pick only "
+                           + result.AloneHost + ".");
+            Ui.Problem(r.Stopped.Sentence, detail.ToArray());
+        }
     }
 
     /// <summary>The held-file refusal, shared by the install and the removal: the caller's sentence, the path the

@@ -100,6 +100,8 @@ public static class Plan
             try { r = planned(); }
             catch (Exception) { return [new(path, "registers the server, or stops at this file if setup cannot read it or edit what is in it")]; }
         }
+        if (r.Stopped is not null)
+            return [new(path, "stops here: the host would not load this file with the server registered (why is said below)")];
 
         List<Line> lines = [new(path, (r.Did, wrote) switch
         {

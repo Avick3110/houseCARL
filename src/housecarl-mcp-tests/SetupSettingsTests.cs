@@ -241,11 +241,6 @@ public sealed class SetupSettingsTests
                 { "an inline table", "x = { y = 1 }\n" + decoy + table + "\n" + other },
                 { "a quote escaped in a string", "x = \"a\\\"[\"\n" + decoy + table + "\n" + other },
                 { "a backslash ending a literal string", "x = ['a\\', 'b']\n" + decoy + table + "\n" + other },
-                { "an unclosed string above", "x = 'it\n" + decoy + table + "\n" + other },
-                { "an array left open", head + "enabled_tools = [\ncommand = [C]\n\n" + other },
-                { "a triple quote left open", head + "x = '''\ncommand = [C]\n\n" + other },
-                { "a bracket closed once too often", "x = [1]]\n" + table + "enabled = false\n\n" + other },
-                { "a multi-line value in a file left open", "x = [\n" + table + "cert = '''\nc2VjcmV0dG9rZW4=\n'''\n" },
                 { "args of the user's", table + "args = [\"--HouseCarl:MaxPlugins=5\"]\n\n" + other },
                 { "comments in and after the table", head + "# why the timeout\ntool_timeout_sec = 600\ncommand = [C] # mine\n# last\n\n# next\n" + other },
                 { "array of tables", table + "\n[[mcp_servers.housecarl.env_vars]]\nname = \"A\"\n\n" + other },
@@ -493,12 +488,13 @@ public sealed class SetupSettingsTests
         Assert.Equal([".houseCARL.2.bak", ".houseCARL.bak"], Copies(Toml(box)));
     }
 
-    // Pins unchanged behaviour: the copy is the file's bytes, a mark and a byte that is not UTF-8 among them.
+    // Pins unchanged behaviour: the copy is the file's bytes, a mark among them. A byte that is not UTF-8 does not
+    // load in Codex, so that file is not written (SetupConfigReadBackTests).
     [Fact]
     public void ACopyIsTheFileByteForByte()
     {
         using var box = Box();
-        byte[] before = [0xEF, 0xBB, 0xBF, (byte)'#', 0xE9, (byte)'\n'];
+        byte[] before = [0xEF, 0xBB, 0xBF, (byte)'#', 0xC3, 0xA9, (byte)'\n'];
         SetupInstallerSandbox.WriteFile(Toml(box), before);
 
         Install(box, SetupProgram.Target.Codex);
