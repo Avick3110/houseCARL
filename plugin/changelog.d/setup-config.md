@@ -1,0 +1,1 @@
+- **Setup writes `~/.claude.json` and `~/.codex/config.toml` only when the host would load them, so an apostrophe in your Windows user folder works, and a broken config stops setup before it changes anything.** Check by running setup over a `config.toml` holding `model =`.
