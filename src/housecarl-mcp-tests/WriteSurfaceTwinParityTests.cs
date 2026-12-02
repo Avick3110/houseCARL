@@ -140,7 +140,20 @@ public sealed class TwinRenderSweep : IDisposable
             cap => JsonWire.RenderSeqOutcome(seqStates[2], cap),
             "quest_count", $"{quests.Count} start-game-enabled quests");
 
+        // place over a different file, the same bytes, and an earlier row's file; compile over a .pex in either folder.
+        var placeRow = new PlaceResult(@"meshes\w2twin.nif", true, 3, "loose file W2", null, null);
+        var placeOver = new PlaceOutcome(new[]
+            {
+                placeRow with { Prior = PriorFile.Replaced },
+                placeRow with { Prior = PriorFile.SameBytes },
+                placeRow with { Prior = PriorFile.Replaced, ReplacedEarlierRow = true },
+            }, @"C:\mods\houseCARL - W2Twin", Array.Empty<string>(), null, null);
+        Observe(PlaceWire.Render(placeOver, Wire.Cap(0)), JsonWire.RenderPlaceOutcome(placeOver, 0));
+
         // One-transport renders: their sentences only have to reach a render.
+        foreach (var chose in new[] { true, false })
+            Observe(CompileRenderFixtures.Render(CompileRenderFixtures.Ok with { Prior = PriorFile.Replaced },
+                                                 CompileRenderFixtures.Plan(), chose), "{}");
         foreach (var render in PlaceSourceRefusalRenders(fx.Root)) Observe(render, "{}");
         foreach (var render in CopyOutcomeRenders()) Observe(render, "{}");
     }

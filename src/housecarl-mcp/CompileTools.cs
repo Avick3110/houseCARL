@@ -376,7 +376,7 @@ public static class CompileTools
                 : "the .pex is in a houseCARL patch-mod folder — " + WriteSentences.EnableToUse(folderState, "it") + ".");
             // A .pex never compares equal, so any file there is said as replaced.
             if (r.Prior != PriorFile.None)
-                sb.Append('\n').Append(userChoseOutputDir ? WriteSentences.Twins.FileReplacedUserFolder
+                sb.Append('\n').Append(userChoseOutputDir ? WriteSentences.FileReplacedUserFolder
                                                           : WriteSentences.Twins.FileReplacedOwnFolder);
             sb.Append('\n').Append(ImportSummary(plan));
             if (r.Diagnostics.Count > 0)   // a .pex was produced but the compiler emitted notes — surface them as warnings

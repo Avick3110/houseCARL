@@ -303,7 +303,7 @@ public sealed class CompileReplaceTests : IDisposable
     public void OutPathOverAPexSaysTheFolderYouNamedForm()
     {
         var text = CompileTools.Render(Ok(PriorFile.Replaced), Plan(), userChoseOutputDir: true, ModFolderState.Enabled);
-        Assert.Contains(WriteSentences.Twins.FileReplacedUserFolder, text);
+        Assert.Contains(WriteSentences.FileReplacedUserFolder, text);
     }
 
     [Fact]
@@ -311,7 +311,7 @@ public sealed class CompileReplaceTests : IDisposable
     {
         var text = CompileTools.Render(Ok(PriorFile.Replaced), Plan(), userChoseOutputDir: false, ModFolderState.Enabled);
         Assert.Contains(WriteSentences.Twins.FileReplacedOwnFolder, text);
-        Assert.DoesNotContain(WriteSentences.Twins.FileReplacedUserFolder, text);
+        Assert.DoesNotContain(WriteSentences.FileReplacedUserFolder, text);
     }
 
     [Fact]
