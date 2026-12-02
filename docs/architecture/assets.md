@@ -384,8 +384,8 @@ no writer. Reads do not shell BSArch: its unpacker is stricter than its own list
 - **Unpack is path-traversal-guarded and content-aware:** an entry resolving outside the destination refuses loud, a
   byte-identical file is skipped, and a single entry is bounded at 2 GB so a corrupt header cannot OOM the process.
 - **Unpack never replaces a file (#1437).** `out_path=` may be a mod's own folder, whose loose files differ from its
-  archive's. A first pass compares every matched entry with what is already at its path (case-folded through
-  `LooseListings.OnDisk`) before anything is written: a different file, or one that cannot be read, refuses the whole
+  archive's. A first pass compares every matched entry with what is already at its path (a plain join through
+  `LooseListings.OnDisk`, so the volume decides whether case matters) before anything is written: a different file, or one that cannot be read, refuses the whole
   unpack, and every such file comes back as data (`BsaResult.Differing`), named in the answer and cut at its size
   with the full count. The traversal, 2 GB and header-count refusals run in that same pass, so they too write
   nothing; the header check counts those files. Each write is staged (`AtomicFile.WriteAllBytes`), so a failed one
