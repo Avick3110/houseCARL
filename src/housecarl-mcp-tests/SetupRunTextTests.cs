@@ -369,6 +369,61 @@ public sealed class SetupRunTextTests
         Assert.Empty(Directory.GetFiles(box.Home, "*.bak"));
     }
 
+    // #1436: the install plan and summary say each houseCARL folder is replaced and that the saved results stay; the
+    // old line about skill folders a previous houseCARL installed is gone.
+    [Fact]
+    public void AnInstallSaysTheFoldersAreReplacedAndNamesTheSavedResults()
+    {
+        using var box = Box();
+
+        Ran ran = Setup(box, "--both");
+
+        Assert.Equal(0, ran.ExitCode);
+        Assert.Contains("replaces the whole folder, keeping the saved MO2 instance and saved results", ran.Plan);
+        Assert.Contains("replaced the whole folder, keeping the saved MO2 instance and saved results", ran.Summary);
+        Assert.Contains("replaces each houseCARL skill folder whole", ran.Plan);
+        Assert.Contains("Each houseCARL folder above is replaced with this package's copy", ran.Plan);
+        Assert.DoesNotContain("Under the skills paths above", ran.Out);
+    }
+
+    // #1436: the removal plan and summary name the saved results at both hosts, and the run says nothing about the
+    // record route or what was left.
+    [Fact]
+    public void ARemovalNamesTheSavedResults()
+    {
+        using var box = Box();
+        Setup(box, "--both");
+
+        Ran ran = Setup(box, "--uninstall", "--both");
+
+        Assert.Equal(0, ran.ExitCode);
+        Assert.Contains("the whole folder: the skills, the server, the saved MO2 instance and the saved results", ran.Plan);
+        Assert.Contains("the whole folder: the server, the saved MO2 instance and the saved results", ran.Plan);
+        Assert.Contains("removed - the skills, the server, the saved MO2 instance and the saved results", ran.Summary);
+        Assert.Contains("removed - the server, the saved MO2 instance and the saved results", ran.Summary);
+        Assert.DoesNotContain("began recording", ran.Out);
+        Assert.DoesNotContain("still holds these", ran.Out);
+    }
+
+    // #1436: the three pages say the folders are houseCARL's and replaced, not that a file houseCARL did not install
+    // stays.
+    [Theory]
+    [InlineData("README.md")]
+    [InlineData("plugin/README.md")]
+    [InlineData("packaging/START-HERE.txt")]
+    public void ThePagesSayTheFoldersAreReplacedWhole(string page)
+    {
+        string text = File.ReadAllText(Path.Combine(HarnessPaths.RepoRoot, page)).ReplaceLineEndings(" ");
+        while (text.Contains("  ")) text = text.Replace("  ", " ");
+
+        Assert.Contains("replaces each houseCARL folder whole", text);
+        Assert.Contains("your own files too", text);
+        Assert.DoesNotContain("did not install stays", text);
+        Assert.DoesNotContain("overwrites only the files in the package", text);
+        Assert.DoesNotContain("put in those folders yourself stays", text);
+        Assert.DoesNotContain("recorded installing, the server, the rest of", text);
+    }
+
     // Pins unchanged behaviour: a config another program holds open is the "fully quit" refusal, not a stop at the plan.
     [Fact]
     public void AHeldConfigIsReportedByTheRunNotThePlan()

@@ -61,6 +61,24 @@ internal sealed class SetupInstallerSandbox : IDisposable
         File.WriteAllBytes(path, bytes);
     }
 
+    /// <summary>Every file under <paramref name="dir"/>, relative and '/'-separated, sorted.</summary>
+    public static List<string> Files(string dir)
+        => Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(dir, f).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>A junction at <paramref name="link"/> to <paramref name="target"/>, which is created if missing.</summary>
+    public static void Junction(string link, string target)
+    {
+        Directory.CreateDirectory(target);
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        using (var mk = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+                   { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true }))
+            mk!.WaitForExit();
+        Assert.True(new DirectoryInfo(link).LinkTarget is not null, "the junction was not made");
+    }
+
     /// <summary>Run something with the console captured, and return what it said.</summary>
     public static string Capture(Action run)
     {

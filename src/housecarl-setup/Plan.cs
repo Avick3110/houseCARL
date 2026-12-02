@@ -22,11 +22,14 @@ public static class Plan
         IReadOnlyList<HostConfig.Registration>? done = null)
     {
         List<HostPlan> plans = new();
+        string replaces = done is null ? "replaces" : "replaced";
+        string keeping  = replaces + " the whole folder, keeping the saved MO2 instance and saved results";
 
         if (target is Program.Target.Claude or Program.Target.Both)
             plans.Add(new HostPlan(claude, new List<Line>
             {
                 new(Program.ClaudeSkillsDest(home), "skills + server"),
+                new("",                             keeping),
             }
             .Concat(ConfigLines(Program.ClaudeJson(home), done, () => Program.ClaudeRegistration(home))).ToList()));
 
@@ -34,7 +37,9 @@ public static class Plan
             plans.Add(new HostPlan(codex, new List<Line>
             {
                 new(Program.CodexServerDir(home, homeOverride),    "server"),
+                new("",                                            keeping),
                 new(Program.CodexSkillsRoot(home),                 "skills"),
+                new("",                                            replaces + " each houseCARL skill folder whole; no other folder"),
                 new(Program.CodexSkillRecord(home, homeOverride),  "records which skills were installed"),
             }
             .Concat(ConfigLines(Program.CodexConfigToml(home), done,
@@ -54,14 +59,14 @@ public static class Plan
         if (target is Program.Target.Claude or Program.Target.Both)
             plans.Add(new HostPlan(claude, new List<Line>
             {
-                new(Program.ClaudeSkillsDest(home), "skills, server, and the saved MO2 instance"),
+                new(Program.ClaudeSkillsDest(home), "the whole folder: " + Uninstall.ClaudeTreeHolds),
                 new(Program.ClaudeJson(home),       RemovesEntry),
             }));
 
         if (target is Program.Target.Codex or Program.Target.Both)
             plans.Add(new HostPlan(codex, new List<Line>
             {
-                new(Program.CodexServerDir(home, homeOverride),   "server, and the saved MO2 instance"),
+                new(Program.CodexServerDir(home, homeOverride),   "the whole folder: " + Uninstall.CodexServerHolds),
                 new(Program.CodexSkillsRoot(home),                "only the skills the record below names"),
                 new(Program.CodexSkillRecord(home, homeOverride), "the record itself"),
                 new(Program.CodexConfigToml(home),                RemovesEntry),
@@ -127,8 +132,8 @@ public static class Plan
         }
 
         // The run deletes as well as writes, and the paths above are the only place that shows. A host with
-        // nothing installed has no previous skill set to take folders back from, so the sentence is printed
-        // only when one of the hosts above is being replaced.
+        // nothing installed has no record of skills to take back, so that sentence is printed only when one of
+        // the hosts above is being replaced.
         List<string> body = new();
         if (removing)
         {
@@ -137,10 +142,13 @@ public static class Plan
         }
         else
         {
+            body.Add("Each houseCARL folder above is replaced with this package's copy,");
+            body.Add("so anything else in it is deleted, your own files too. Keep your");
+            body.Add("own skills beside the houseCARL folder, not in it.");
             if (anyHostInstalled)
             {
-                body.Add("Under the skills paths above, skill folders a previous houseCARL");
-                body.Add("installed and this version no longer ships are deleted.");
+                body.Add("Skill folders a previous houseCARL installed and this version no");
+                body.Add("longer ships are deleted.");
             }
             body.Add("Your game, your mods and your MO2 profile are not read.");
         }

@@ -8,15 +8,12 @@ namespace HousecarlSetup;
 /// helpers, so a removal cannot go somewhere the install never wrote.
 ///
 /// What it removes, per host:
-///   Claude Code - under the tree at ClaudeSkillsDest: the skill folders the record names (or, with no record,
-///                 the skills folder the package layout defines), the server dir with the saved MO2 instance in
-///                 the houseCARL.user.json beside it, and the rest of the entries the package ships
-///                 (<see cref="ClaudePackageEntries"/>) - then the tree itself only when nothing else is left
-///                 in it. Anything else somebody put there stays, and is named. Plus the mcpServers.housecarl
-///                 entry in ~/.claude.json.
-///   Codex       - the server dir (the saved MO2 instance goes with it), the skill folders the Codex record
-///                 names and no other, the record itself, and the [mcp_servers.housecarl] table in
-///                 ~/.codex/config.toml.
+///   Claude Code - the tree at ClaudeSkillsDest, whole: it is houseCARL's (<see cref="OwnedFolder"/>), so the
+///                 saved MO2 instance and saved results beside the server go with it. Plus the
+///                 mcpServers.housecarl entry in ~/.claude.json.
+///   Codex       - the server dir, whole (the saved MO2 instance and saved results go with it), the skill
+///                 folders the Codex record names and no other, the record itself, and the
+///                 [mcp_servers.housecarl] table in ~/.codex/config.toml.
 ///
 /// Both config edits are removal splices beside the registrations on <see cref="HostConfig"/>: the file is copied
 /// to a ".houseCARL.uninstall.bak" first (a name of its own, so the copy the INSTALL took is still there; a copy
@@ -104,18 +101,6 @@ public static class Uninstall
 
     // ---- Claude Code -------------------------------------------------------
 
-    /// <summary>
-    /// The entries the package puts at the root of the Claude tree, which are the only ones a removal deletes
-    /// there. The list is scripts/build-plugin.ps1's step 7 (the plugin tree it assembles) plus the record the
-    /// install writes beside them. Anything else under the tree came from somewhere else and stays.
-    /// </summary>
-    private static readonly string[] ClaudePackageEntries =
-    {
-        ".claude-plugin", "server", "skills", ".mcp.json",
-        "LICENSE", "THIRD-PARTY-NOTICES.txt", "README.md", "CHANGELOG.md",
-        "installed-skills.txt",
-    };
-
     private static HostResult RemoveForClaude(string home, List<string> keptBack)
     {
         string dest       = Program.ClaudeSkillsDest(home);
@@ -129,53 +114,13 @@ public static class Uninstall
         }
         else
         {
-            List<string> recorded = Program.ReadSkillRecord(Program.ClaudeSkillRecord(home));
-            Ui.Step("Claude Code", "removing the skills, the server and the saved MO2 instance", dest);
-
-            // With a record, the skills come off BY NAME, so a folder somebody else put under the installed
-            // skills root survives. Without one there is no list to go by, and the fallback is the package
-            // layout: the skills folder is one of the entries the install writes, so it goes whole.
-            string skillsDir = Path.Combine(dest, "skills");
-            if (recorded.Count > 0 && Directory.Exists(skillsDir))
-            {
-                foreach (string name in Program.RemoveSkillDirs(skillsDir, recorded, keptBack).Removed) Ui.Bullet(name);
-                if (!Directory.EnumerateFileSystemEntries(skillsDir).Any()) DeleteEntry(skillsDir, keptBack);
-            }
-
-            foreach (string entry in ClaudePackageEntries)
-            {
-                if (entry == "skills" && recorded.Count > 0) continue; // taken by name above
-                DeleteEntry(Path.Combine(dest, entry), keptBack);
-            }
-
-            List<string> left = Directory.Exists(dest)
-                ? Directory.EnumerateFileSystemEntries(dest).Select(p => Path.GetFileName(p)!).ToList()
-                : new List<string>();
-
-            if (left.Count == 0)
-            {
-                DeleteEntry(dest, keptBack);
-                steps.Add(new Step(dest, "removed - the skills, the server and the saved MO2 instance"));
-            }
-            else
-            {
-                steps.Add(new Step(dest, "the files houseCARL installed removed; "
-                                       + Count(left.Count, "item") + " left in the folder"));
-                Ui.Note(
-                    "The houseCARL folder still holds these, so the folder itself was left in place — delete "
-                    + "them by hand if you want it gone:",
-                    left.Select(n => "- " + n).ToArray());
-            }
+            // The tree is houseCARL's whole, so it goes in one delete, whatever installed it.
+            Ui.Step("Claude Code", "removing the folder: " + ClaudeTreeHolds, dest);
+            OwnedFolder.Remove(dest, keptBack);
+            steps.Add(new Step(dest, Directory.Exists(dest)
+                ? "could not be removed - see the note above"
+                : "removed - " + ClaudeTreeHolds));
             removedSomething = true;
-
-            // An install from before setup started recording what it put here leaves no record, so the skills
-            // could not be taken by name; which route this run took is said rather than left to be inferred
-            // from a missing list of names.
-            if (recorded.Count == 0)
-                Ui.Note(
-                    "This houseCARL was installed before setup began recording which skills it wrote, so the "
-                    + "removal above went by the files a houseCARL package ships instead of by that record.",
-                    dest);
         }
 
         Removal json = new(ConfigEdit.FileMissing);
@@ -207,11 +152,11 @@ public static class Uninstall
 
         if (Directory.Exists(serverDir))
         {
-            Ui.Step("Codex", "removing the server and the saved MO2 instance", serverDir);
-            DeleteEntry(serverDir, keptBack);
+            Ui.Step("Codex", "removing the folder: " + CodexServerHolds, serverDir);
+            OwnedFolder.Remove(serverDir, keptBack);
             steps.Add(new Step(serverDir, Directory.Exists(serverDir)
                 ? "could not be removed - see the note above"
-                : "removed - the server and the saved MO2 instance"));
+                : "removed - " + CodexServerHolds));
             removedSomething = true;
         }
         else steps.Add(new Step(serverDir, "nothing was installed here"));
@@ -253,7 +198,7 @@ public static class Uninstall
         // anything else, it is not ours to take.
         string dataDir = Path.GetDirectoryName(serverDir)!;
         if (Directory.Exists(dataDir) && !Directory.EnumerateFileSystemEntries(dataDir).Any())
-            DeleteEntry(dataDir, keptBack);
+            OwnedFolder.Remove(dataDir, keptBack);
 
         Removal toml = new(ConfigEdit.FileMissing);
         if (File.Exists(configToml))
@@ -290,6 +235,10 @@ public static class Uninstall
     /// <summary>What a config splice did, and the copy of the file as it was when it changed one.</summary>
     internal readonly record struct Removal(ConfigEdit Edit, string? Copy = null);
 
+    /// <summary>What the Claude tree and the Codex server folder hold, as the plan and the run say it.</summary>
+    internal const string ClaudeTreeHolds  = "the skills, the server, the saved MO2 instance and the saved results";
+    internal const string CodexServerHolds = "the server, the saved MO2 instance and the saved results";
+
     /// <summary>"1 item" / "3 items" — a count said as a sentence rather than as "item(s)".</summary>
     private static string Count(int n, string noun) => n + " " + noun + (n == 1 ? "" : "s");
 
@@ -310,33 +259,12 @@ public static class Uninstall
             + "still registered in it, the entry was written by hand and has to come out by hand.",
             path);
 
-    /// <summary>Delete one entry houseCARL owns - a file, or a directory and everything in it. A reparse point
-    /// (a junction or a symlink) is removed as the LINK, never walked into, so whatever it points at is not
-    /// touched. An entry that will not go (a read-only file inside it, a handle held on one) is collected for
-    /// the note at the end rather than thrown: the host-config entry still comes out, and the run says what is
-    /// still on disk.</summary>
-    private static void DeleteEntry(string path, List<string> keptBack)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-            {
-                if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-                    Directory.Delete(path, recursive: false); // the link goes; its target does not
-                else
-                    Directory.Delete(path, recursive: true);
-            }
-            else if (File.Exists(path)) File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { keptBack.Add(path); }
-    }
-
     /// <summary>Said at the end of an otherwise finished uninstall: what is still on disk.</summary>
     private static void ReportKeptBack(List<string> keptBack)
     {
         if (keptBack.Count == 0) return;
         List<string> detail = new(keptBack.Select(dir => "- " + dir)) { "" };
-        detail.Add("A file in each is read-only or held open. Everything else is removed.");
+        detail.Add("Each is read-only or held open. Everything else is removed.");
         Ui.Note(
             "houseCARL is removed, but these could not be deleted — delete them by hand so nothing of "
             + "houseCARL is left:",

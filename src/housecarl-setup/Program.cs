@@ -10,11 +10,11 @@ namespace HousecarlSetup;
 /// houseCARL can be hosted by TWO agents; this utility installs for either or both, behind a
 /// pick-a-number prompt (or a --claude / --codex / --both flag for an unattended run):
 ///
-///   [1] Claude Code - copies the bundled plugin into ~/.claude/skills/housecarl/ (the desktop app
+///   [1] Claude Code - replaces ~/.claude/skills/housecarl/ with the bundled plugin (the desktop app
 ///                     auto-loads its skills) and registers the MCP server in ~/.claude.json (the
-///                     desktop spawns it per session). UNCHANGED from the proven desktop install.
-///   [2] Codex       - installs the server under %LOCALAPPDATA%\houseCARL\server\, copies every skill
-///                     in the package FLAT into ~/.agents/skills/ (the location a fresh Codex install was
+///                     desktop spawns it per session).
+///   [2] Codex       - replaces the server folder %LOCALAPPDATA%\houseCARL\server\ and each skill folder
+///                     the package ships, FLAT in ~/.agents/skills/ (the location a fresh Codex install was
 ///                     confirmed to scan), and registers the server as [mcp_servers.housecarl] in
 ///                     ~/.codex/config.toml.
 ///   [3] Both        - both of the above.
@@ -294,16 +294,16 @@ public static class Program
     /// Copy the plugin + register the MCP server for the chosen host(s), non-interactively. This is the seam
     /// <see cref="Main"/> drives after the prompt, and the one the CI guard drives directly.
     ///
-    /// Re-running setup over a LIVE install would have <see cref="CopyDirectory"/> overwrite the running
+    /// Re-running setup over a LIVE install would have <see cref="OwnedFolder.Replace"/> overwrite the running
     /// <c>housecarl-mcp.exe</c> (File.Copy overwrite:true), throw mid-copy, and leave a half-updated tree
     /// behind a generic "did not complete". So we PRE-FLIGHT the lock at EVERY destination this target
     /// touches, before copying anything, and refuse with actionable guidance. A clean first install (no destination exe yet) is never blocked. As defense in depth, a
     /// sharing violation that slips past the pre-flight (a held sibling DLL, or a session started between the
     /// check and the copy) is caught and surfaced with the same guidance instead of the generic failure.
     ///
-    /// The stale-skill prune runs between the copy and the registration, so a folder it cannot delete is
-    /// collected rather than thrown: cleanup does not fail an install that otherwise worked, and the run says
-    /// at the end which folders are still there.
+    /// Every houseCARL folder is replaced whole (<see cref="OwnedFolder"/>) before the registration, so an old
+    /// file it cannot delete is collected rather than thrown: cleanup does not fail an install that otherwise
+    /// worked, and the run says at the end which files are still there.
     /// </summary>
     public static InstallResult TryInstall(Target target, string pluginSrc, string home, string? homeOverride)
     {
@@ -358,13 +358,6 @@ public static class Program
     /// <summary>The plugin manifest the Claude install copies, which carries the installed version.</summary>
     internal static string ClaudeDestManifest(string home)
         => Path.Combine(ClaudeSkillsDest(home), ".claude-plugin", "plugin.json");
-
-    /// <summary>Where the Claude install records the skill folders it put under its own skills root, so a later
-    /// uninstall takes back exactly those rather than every folder it finds. It sits at the root of the tree the
-    /// install owns, beside the copied manifest. An install made before this file existed leaves none, and the
-    /// uninstall says which route it took instead — see <see cref="Uninstall"/>.</summary>
-    internal static string ClaudeSkillRecord(string home)
-        => Path.Combine(ClaudeSkillsDest(home), "installed-skills.txt");
 
     /// <summary>The shared, cross-agent skills root the Codex install copies skill folders into, flat.</summary>
     internal static string CodexSkillsRoot(string home)
@@ -611,41 +604,24 @@ public static class Program
         }
     }
 
-    // ---- Claude Code install (unchanged from the proven desktop install) ---
+    // ---- Claude Code install ----------------------------------------------
 
     private static HostConfig.Registration InstallForClaude(string pluginSrc, string home, List<string> keptBack)
     {
         string skillsDest = ClaudeSkillsDest(home);
         string claudeJson = ClaudeJson(home);
 
-        Ui.Step("Claude Code", "installing skills + server", skillsDest);
-        CopyDirectory(pluginSrc, skillsDest);
-
-        // CopyDirectory only overwrites, so a skill dropped since the installed version would survive an
-        // upgrade and keep loading. This skills root is houseCARL's outright, so anything not in the package
-        // is a leftover. A package with no skills folder at all ships no skill list to diff against, so the
-        // prune is refused rather than read as "this version dropped every skill".
-        string installedSkills = Path.Combine(skillsDest, "skills");
-        List<string>? shipped = ShippedSkillNames(pluginSrc);
-        if (shipped is null)
+        // The tree is houseCARL's whole, so it becomes the package's copy plus the server's own files. A package
+        // with no skills folder is a broken unzip, not a version that dropped every skill, so the installed
+        // skills folder is kept rather than emptied.
+        List<string> keep = OwnedFolder.ServerOwnFiles.Select(f => "server/" + f).ToList();
+        if (ShippedSkillNames(pluginSrc) is null)
         {
             ReportNoSkillsShipped("Claude Code");
+            keep.Add("skills");
         }
-        else
-        {
-            List<string> stale = Directory.Exists(installedSkills)
-                ? Directory.GetDirectories(installedSkills)
-                    .Select(d => Path.GetFileName(d)!)
-                    .Where(n => !shipped.Contains(n, StringComparer.OrdinalIgnoreCase))
-                    .ToList()
-                : new List<string>();
-            ReportRemoved("Claude Code", installedSkills, RemoveSkillDirs(installedSkills, stale, keptBack).Removed);
-
-            // What this install put under its own skills root, so an uninstall removes those by name. The prune
-            // above is a directory diff because this root is houseCARL's outright; the record is for the removal,
-            // which has no package to diff against.
-            File.WriteAllLines(ClaudeSkillRecord(home), shipped);
-        }
+        Ui.Step("Claude Code", "replacing the folder with skills + server", skillsDest);
+        OwnedFolder.Replace(pluginSrc, skillsDest, keep, keptBack);
 
         Ui.Step("Claude Code", "making sure the MCP server is registered", claudeJson);
         HostConfig.Registration registered = HostConfig.Apply(ClaudeRegistration(home));
@@ -669,14 +645,16 @@ public static class Program
         // ~/.codex/config.toml, honoring CODEX_HOME if the user set it.
         string configToml = CodexConfigToml(home);
 
-        Ui.Step("Codex", "installing the server", serverDest);
-        CopyDirectory(Path.Combine(pluginSrc, "server"), serverDest);
+        Ui.Step("Codex", "replacing the server folder", serverDest);
+        OwnedFolder.Replace(Path.Combine(pluginSrc, "server"), serverDest, OwnedFolder.ServerOwnFiles, keptBack);
 
-        Ui.Step("Codex", "installing skills", skillsRoot);
+        // Each skill folder the package ships is houseCARL's whole; every other folder in the shared root is not
+        // looked at.
+        Ui.Step("Codex", "replacing houseCARL's skill folders", skillsRoot);
         string skillsSrc = Path.Combine(pluginSrc, "skills");
         if (Directory.Exists(skillsSrc))
             foreach (string skillDir in Directory.GetDirectories(skillsSrc))
-                CopyDirectory(skillDir, Path.Combine(skillsRoot, Path.GetFileName(skillDir)));
+                OwnedFolder.Replace(skillDir, Path.Combine(skillsRoot, Path.GetFileName(skillDir)), [], keptBack);
 
         // Drop the folders a previous version put here and this package no longer ships. ~/.agents/skills is
         // shared with every other agent's skills, so this prunes ONLY the folder names houseCARL recorded
@@ -767,11 +745,9 @@ public static class Program
     }
 
     /// <summary>Delete the named skill folders under <paramref name="skillsRoot"/>; returns the ones that went
-    /// and the ones that would not. A folder that will not delete (a read-only file inside it, a held handle)
-    /// is caught PER FOLDER: the run keeps going to the next one, its path is added to
-    /// <paramref name="keptBack"/> for the report at the end, and the install continues to the MCP
-    /// registration. Cleanup cannot fail an install that otherwise worked — before the prune existed, the
-    /// leftover simply survived and the install succeeded.</summary>
+    /// and the ones that would not. A file that will not delete (read-only, a held handle) is added to
+    /// <paramref name="keptBack"/> for the report at the end, and the run goes on to the next folder and the MCP
+    /// registration: cleanup cannot fail an install that otherwise worked.</summary>
     internal static (List<string> Removed, List<string> Failed) RemoveSkillDirs(
         string skillsRoot, IEnumerable<string> names, List<string> keptBack)
     {
@@ -781,16 +757,8 @@ public static class Program
         {
             string dir = Path.Combine(skillsRoot, name);
             if (!Directory.Exists(dir)) continue;
-            try
-            {
-                Directory.Delete(dir, recursive: true);
-                removed.Add(name);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                failed.Add(name); // read-only file inside, or a handle held on one
-                keptBack.Add(dir);
-            }
+            OwnedFolder.Remove(dir, keptBack);
+            (Directory.Exists(dir) ? failed : removed).Add(name);
         }
         return (removed, failed);
     }
@@ -813,26 +781,16 @@ public static class Program
             "what you expect.");
     }
 
-    /// <summary>Said at the end of an otherwise finished install: the folders the prune could not delete.</summary>
+    /// <summary>Said at the end of an otherwise finished install: the old files the replace or the prune could
+    /// not delete.</summary>
     private static void ReportKeptBack(List<string> keptBack)
     {
         if (keptBack.Count == 0) return;
-        List<string> detail = new(keptBack.Select(dir => "- " + dir)) { "" };
-        detail.Add("A file in each is read-only or held open. Nothing else was affected.");
+        List<string> detail = new(keptBack.Select(path => "- " + path)) { "" };
+        detail.Add("Each is read-only or held open. Nothing else was affected.");
         Ui.Note(
-            "houseCARL is installed, but these old skill folders could not be deleted — delete them by "
-            + "hand so they stop loading:",
+            "houseCARL is installed, but these old files could not be deleted — delete them by hand so they "
+            + "stop loading:",
             detail.ToArray());
-    }
-
-    // ---- file copy --------------------------------------------------------
-
-    private static void CopyDirectory(string sourceDir, string destDir)
-    {
-        Directory.CreateDirectory(destDir);
-        foreach (string dir in Directory.GetDirectories(sourceDir, "*", SearchOption.AllDirectories))
-            Directory.CreateDirectory(Path.Combine(destDir, Path.GetRelativePath(sourceDir, dir)));
-        foreach (string file in Directory.GetFiles(sourceDir, "*", SearchOption.AllDirectories))
-            File.Copy(file, Path.Combine(destDir, Path.GetRelativePath(sourceDir, file)), overwrite: true);
     }
 }

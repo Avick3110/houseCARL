@@ -4,7 +4,7 @@ using SetupProgram = HousecarlSetup.Program;
 namespace HousecarlMcpTests;
 
 /// <summary>Migrated from the setup-skill-prune probe: an upgrade takes back the skills the new package dropped,
-/// by directory diff at the Claude location and by the install record at the shared Codex location.</summary>
+/// by replacing the Claude tree whole and by the install record at the shared Codex location.</summary>
 [Collection(SetupInstallerCollection.Name)]
 [Trait("tier", "unit")]
 public sealed class SetupSkillPruneTests
@@ -53,7 +53,8 @@ public sealed class SetupSkillPruneTests
         Assert.True(Directory.Exists(Path.Combine(CodexSkills(box), "someone-elses-skill")));
     }
 
-    // T4: the run names the removed skill, at both locations.
+    // T4: the run names the recorded skill it removed from the shared root. The Claude tree is replaced whole, and
+    // the plan says so instead of naming each folder.
     [Fact]
     public void AnUpgradeNamesTheSkillsItRemoved()
     {
@@ -61,7 +62,6 @@ public sealed class SetupSkillPruneTests
         string said = UpgradeDroppingOne(box);
 
         Assert.Contains("dropped-skill", said);
-        Assert.Contains("[Claude Code] removed skills", said);
         Assert.Contains("[Codex] removed skills", said);
     }
 

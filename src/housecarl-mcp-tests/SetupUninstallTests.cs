@@ -37,7 +37,6 @@ public sealed class SetupUninstallTests
         SetupInstallerSandbox.WriteFile(Path.Combine(SetupProgram.CodexSkillsRoot(box.Home), "someone-elses-skill", "SKILL.md"), "not ours");
 
         Assert.Equal(SetupProgram.InstallOutcome.Installed, box.Install(SetupProgram.Target.Both).Outcome);
-        Assert.True(File.Exists(SetupProgram.ClaudeSkillRecord(box.Home)));
         Assert.Contains("housecarl", File.ReadAllText(SetupProgram.ClaudeJson(box.Home)));
         Assert.Contains("[mcp_servers.housecarl]", File.ReadAllText(SetupProgram.CodexConfigToml(box.Home)));
         box.SeedRecordedUmbrella();
@@ -103,19 +102,21 @@ public sealed class SetupUninstallTests
         Assert.Equal(ExistingClaudeJson(), File.ReadAllText(claudeJson + ".houseCARL.bak"));
     }
 
-    // T6: an install too old to have left a Claude record still has its tree removed, and the run says so.
+    // T6: an install with no record (1.x, or by hand) has its tree removed whole, and the run does not say how
+    // old the install was.
     [Fact]
     public void AnInstallWithNoClaudeRecordStillHasItsTreeRemoved()
     {
         using var box = new SetupInstallerSandbox();
         box.WritePackage("skill-one");
-        box.Install(SetupProgram.Target.Claude);
-        File.Delete(SetupProgram.ClaudeSkillRecord(box.Home));
+        string dest = SetupProgram.ClaudeSkillsDest(box.Home);
+        foreach (string f in Directory.GetFiles(box.Src, "*", SearchOption.AllDirectories))
+            SetupInstallerSandbox.WriteFile(Path.Combine(dest, Path.GetRelativePath(box.Src, f)), File.ReadAllBytes(f));
 
         string said = SetupInstallerSandbox.Capture(() => SetupUninstall.TryUninstall(SetupProgram.Target.Claude, box.Home, box.Home));
 
-        Assert.False(Directory.Exists(SetupProgram.ClaudeSkillsDest(box.Home)));
-        Assert.Contains("before setup began recording", said);
+        Assert.False(Directory.Exists(dest));
+        Assert.DoesNotContain("before setup began recording", said);
     }
 
     // T7: with no Codex record nothing under the shared skills root is removed, the run says why, and the
@@ -268,42 +269,37 @@ public sealed class SetupUninstallTests
         Assert.Equal(noServers, File.ReadAllText(claudeJson));
     }
 
-    // T12: with a record, a skill folder houseCARL never installed survives under its own skills root, and the
-    // run names what it left.
+    // T12: the tree is houseCARL's whole, so a skill folder somebody else put under it goes with it, the saved
+    // results too, and the run does not list what was left.
     [Fact]
-    public void WithARecordAForeignSkillUnderTheClaudeTreeSurvives()
+    public void AForeignSkillUnderTheClaudeTreeGoesWithTheTree()
     {
         using var box = new SetupInstallerSandbox();
         box.WritePackage("skill-one");
         string dest = SetupProgram.ClaudeSkillsDest(box.Home);
         SetupInstallerSandbox.Capture(() => box.Install(SetupProgram.Target.Claude));
         SetupInstallerSandbox.WriteFile(Path.Combine(dest, "skills", "not-ours", "SKILL.md"), "somebody else's");
+        SetupInstallerSandbox.WriteFile(Path.Combine(dest, "server", "results", "r1.json"), "{}");
 
         string said = SetupInstallerSandbox.Capture(() => SetupUninstall.TryUninstall(SetupProgram.Target.Claude, box.Home, box.Home));
 
-        Assert.True(Directory.Exists(Path.Combine(dest, "skills", "not-ours")));
-        Assert.False(Directory.Exists(Path.Combine(dest, "skills", "skill-one")));
-        Assert.False(Directory.Exists(Path.Combine(dest, "server")));
-        Assert.Contains("still holds these", said);
+        Assert.False(Directory.Exists(dest));
+        Assert.DoesNotContain("still holds these", said);
     }
 
-    // T12: with no record, the package layout is the route: a file houseCARL never wrote survives, the shipped
-    // skills and manifest go, and the run says which route it took.
+    // T12: the same for a file at the root of the tree, with no record.
     [Fact]
-    public void WithNoRecordAForeignFileUnderTheClaudeTreeSurvives()
+    public void AForeignFileAtTheClaudeTreeRootGoesWithTheTree()
     {
         using var box = new SetupInstallerSandbox();
         box.WritePackage("skill-one");
         string dest = SetupProgram.ClaudeSkillsDest(box.Home);
         SetupInstallerSandbox.Capture(() => box.Install(SetupProgram.Target.Claude));
-        File.Delete(SetupProgram.ClaudeSkillRecord(box.Home));
         SetupInstallerSandbox.WriteFile(Path.Combine(dest, "my-notes.txt"), "mine");
 
         string said = SetupInstallerSandbox.Capture(() => SetupUninstall.TryUninstall(SetupProgram.Target.Claude, box.Home, box.Home));
 
-        Assert.True(File.Exists(Path.Combine(dest, "my-notes.txt")));
-        Assert.False(Directory.Exists(Path.Combine(dest, "skills")));
-        Assert.False(File.Exists(Path.Combine(dest, ".claude-plugin", "plugin.json")));
-        Assert.Contains("went by the files a houseCARL package ships", said);
+        Assert.False(Directory.Exists(dest));
+        Assert.DoesNotContain("went by the files a houseCARL package ships", said);
     }
 }
