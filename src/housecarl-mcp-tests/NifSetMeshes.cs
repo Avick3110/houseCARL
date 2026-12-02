@@ -200,15 +200,16 @@ static class NifSetMeshes
         ((BSLightingShaderProperty)f.Blocks[shared.Shader]).Name = new NiStringRef(SharedMaterial);
         int skin = f.AddBlock(Dismember(31));
 
+        // BSTriShape and NiParticleSystem share no settable type for these two links, hence two setters.
         void Link(NiGeometry g, (int Alpha, int Shader, int TexSet) p)
         {
             g.AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(p.Alpha);
             g.ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(p.Shader);
         }
-        BSTriShape Tri(string name, (int, int, int)? p)
+        BSTriShape Tri(string name, (int Alpha, int Shader, int TexSet)? p)
         {
             var s = new BSTriShape { Name = new NiStringRef(name), Flags_ui = 0x400000E, Scale = 1f };
-            if (p is { } props) { s.AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(props.Item1); s.ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(props.Item2); }
+            if (p is { } props) { s.AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(props.Alpha); s.ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(props.Shader); }
             root.Children.AddBlockRef(f.AddBlock(s));
             return s;
         }

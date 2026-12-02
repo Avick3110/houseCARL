@@ -25,7 +25,7 @@ public sealed class NifSetSharedBlockTests
         return o.Report!.Ops.Single();
     }
 
-    static NifSharedBlock SharedOnly(NifOpResult r) => Assert.Single(r.Shared ?? []);
+    static NifSharedBlock SharedOnly(NifOpResult r) => Assert.Single(r.Shared);
 
     [Fact]
     public void TheFixtureCarriesAParticleSystemAndALinkPastTheLastBlock()
@@ -84,16 +84,16 @@ public sealed class NifSetSharedBlockTests
             "path" => new NifSetOp(NifSetOpKind.SetPath, "Solo", TextureSlot: 0, Path: @"textures\solo2.dds"),
             _ => new NifSetOp(NifSetOpKind.SetPartition, "Solo", BodyPartId: 30),
         };
-        Assert.Empty(Op(op).Shared ?? []);
+        Assert.Empty(Op(op).Shared);
     }
 
     [Fact]
     public void AHeaderStringSwapInASharedShaderNamesNoShape()
-        => Assert.Empty(Op(new NifSetOp(NifSetOpKind.SetPath, SharedMaterial, Path: @"materials\shared\hair2.bgsm")).Shared ?? []);
+        => Assert.Empty(Op(new NifSetOp(NifSetOpKind.SetPath, SharedMaterial, Path: @"materials\shared\hair2.bgsm")).Shared);
 
     [Fact]
     public void ARenameNamesNoShape()
-        => Assert.Empty(Op(new NifSetOp(NifSetOpKind.RenameShape, "Hair", NewName: "Hair2")).Shared ?? []);
+        => Assert.Empty(Op(new NifSetOp(NifSetOpKind.RenameShape, "Hair", NewName: "Hair2")).Shared);
 
     [Fact]
     public void ASharedEditWritesTheSameBytesAndBlockAsTheSameEditMadeDirectly()
@@ -116,21 +116,20 @@ public sealed class NifSetSharedBlockTests
 
     // ---- nif_inspect ----
 
-    static IReadOnlyList<NifShape> Shapes(byte[] bytes) => NifService.Inspect(bytes).Inspect!.Shapes;
 
     [Fact]
     public void InspectGivesEachShapeItsSharedBlocksAndTheirOtherShapes()
     {
-        var hair = Shapes(Mesh).Single(s => s.Name == "Hair");
+        var hair = ShapeOf(Mesh, "Hair")!;
         Assert.Equal(new[] { nameof(NiAlphaProperty), nameof(BSLightingShaderProperty), nameof(BSShaderTextureSet), nameof(BSDismemberSkinInstance) }.Order(),
                      hair.Shared.Select(b => b.BlockType).Order());
         Assert.Equal(new[] { "Hairline" }, hair.Shared.Single(b => b.BlockType == nameof(BSDismemberSkinInstance)).Shapes);
         Assert.Equal(HairSharers, hair.Shared.Single(b => b.BlockType == nameof(NiAlphaProperty)).Shapes);
-        var sparks = Shapes(Mesh).Single(s => s.Name == "Sparks");
+        var sparks = ShapeOf(Mesh, "Sparks")!;
         Assert.Equal(new[] { "Hair", "Hairline", "", "Dup", "Dup" }, sparks.Shared.Single(b => b.BlockType == nameof(NiAlphaProperty)).Shapes);
-        Assert.Empty(Shapes(Mesh).Single(s => s.Name == "Solo").Shared);
-        Assert.Empty(Shapes(Mesh).Single(s => s.Name == "WrongType").Shared);
-        Assert.Empty(Shapes(Mesh).Single(s => s.Name == "Dangling").Shared);
+        Assert.Empty(ShapeOf(Mesh, "Solo")!.Shared);
+        Assert.Empty(ShapeOf(Mesh, "WrongType")!.Shared);
+        Assert.Empty(ShapeOf(Mesh, "Dangling")!.Shared);
     }
 
     static string InspectText(byte[] bytes)
