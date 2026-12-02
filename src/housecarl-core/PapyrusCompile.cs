@@ -68,8 +68,8 @@ public static class PapyrusCompile
         return list;
     }
 
-    /// <summary>Compile ONE object to a .pex in <paramref name="outputDir"/>, non-destructively and without throwing;
-    /// the success signal, the private build folder and the stream handling are in docs/architecture/papyrus.md.</summary>
+    /// <summary>Compile ONE object to a .pex in <paramref name="outputDir"/> without throwing: a failed run leaves the
+    /// destination as it was, a built .pex replaces any there through AtomicFile; contract in docs/architecture/papyrus.md.</summary>
     public static CompileResult CompileObject(
         string compilerExe, string objectName, IReadOnlyList<string> importDirs, string outputDir,
         string flagsFile = "TESV_Papyrus_Flags.flg", int timeoutMs = 120_000)
