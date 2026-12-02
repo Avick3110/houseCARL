@@ -19,7 +19,7 @@ public sealed record CompileResult(
     /// <summary>What the write of the built .pex found at <see cref="PexPath"/>: nothing, the same bytes, or another file it replaced.</summary>
     public PriorFile Prior { get; init; }
 
-    /// <summary>Set when the compiler built the .pex but it could not be written to the destination, which is left as it was.</summary>
+    /// <summary>Set when the compiler built the .pex but it could not be read back or written to the destination, which is left as it was.</summary>
     public string? WriteError { get; init; }
 }
 
@@ -135,10 +135,17 @@ public static class PapyrusCompile
 
         // The one write into the modder's folder, through the door that says what was there.
         var pexPath = LooseListings.OnDisk(outputDir, objectName + ".pex");
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(built); }
+        catch (Exception ex)
+        {
+            return new CompileResult(false, objectName, null, diags, stdout, stderr, proc.ExitCode, null)
+                { WriteError = $"the .pex compiled but its private build file '{built}' could not be read: {ex.Message}; the destination was not touched." };
+        }
         try
         {
             Directory.CreateDirectory(outputDir);
-            var prior = AtomicFile.WriteAllBytes(pexPath, File.ReadAllBytes(built));
+            var prior = AtomicFile.WriteAllBytes(pexPath, bytes);
             return new CompileResult(true, objectName, pexPath, diags, stdout, stderr, proc.ExitCode, null) { Prior = prior };
         }
         catch (Exception ex)

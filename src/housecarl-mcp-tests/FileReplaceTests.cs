@@ -223,6 +223,7 @@ public sealed class CompileReplaceTests : IDisposable
         if exist "%here%fail" exit /b 0
         > "%last%\%obj%.pas" echo assembly
         copy /y "%here%built.pex" "%last%\%obj%.pex" >nul
+        if exist "%here%unreadable" icacls "%last%\%obj%.pex" /deny "%USERDOMAIN%\%USERNAME%:(RD)" >nul
         exit /b 0
         """;
 
@@ -299,6 +300,21 @@ public sealed class CompileReplaceTests : IDisposable
         Assert.NotNull(r.WriteError);
         Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Pex));
         Assert.Contains(r.WriteError!, CompileRenderFixtures.Render(r, CompileRenderFixtures.Plan(), true));
+    }
+
+    [Fact]
+    public void ABuiltPexThatCannotBeReadIsNotCalledAFailedWriteToTheDestination()
+    {
+        File.WriteAllBytes(Pex, new byte[] { 1 });
+        File.WriteAllText(Path.Combine(_root, "bin", "unreadable"), "");
+        var r = Compile();
+        Assert.False(r.Success);
+        Assert.NotNull(r.WriteError);
+        Assert.Contains("private build file", r.WriteError);
+        Assert.Contains("the destination was not touched", r.WriteError);
+        Assert.DoesNotContain(Pex, r.WriteError);
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Pex));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(r.WriteError!.Split('\'')[1])), "the private build folder was left");
     }
 
     [Fact]
