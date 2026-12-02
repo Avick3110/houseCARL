@@ -53,10 +53,13 @@ UPDATING  (installing a newer houseCARL over an older one)
   holds an earlier, different copy.
 
   Setup replaces each houseCARL folder whole, so anything else in it
-  goes, your own files too. Only the MO2 folder and tool paths you set
-  and the saved results, which sit beside the server, are kept. Put a
-  skill of your own beside the houseCARL folder, in
-  ~/.claude/skills/<name>/ , not inside it.
+  goes, your own files too. Only what the server saves beside itself
+  is kept: houseCARL.user.json (the MO2 folder, tool paths and in-place
+  acknowledgements you set), its .tmp and .corrupt.bak copies, and the
+  results folder. Put a skill of your own beside the houseCARL folders,
+  not inside them: in  ~/.claude/skills/<name>/  for Claude, or in
+  ~/.agents/skills/<name>/  for Codex, under a name houseCARL does not
+  ship.
 
 
 REMOVING HOUSECARL
