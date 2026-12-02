@@ -235,8 +235,7 @@ public static class NifTools
          "one, use " + ToolNames.Place + ".\n\n" +
          "It resolves the paths= mesh through Mod Organizer 2's VFS to the winning copy, or to the copy source_provider= " +
          "names, applies the op, and checks that only the op's blocks/header changed (sharers: see op=), that a reload reads the new " +
-         "value, and that the census and SE stream are intact. A failed check writes nothing and says why. A value " +
-         "the target already reads is answered as already there, naming the copy read, and nothing is written. A " +
+         "value, and that the census and SE stream are intact. A failed check writes nothing and says why. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
          "By default the verified mesh is written at the same path into a new houseCARL MO2 mod folder, originals " +
@@ -269,7 +268,8 @@ public static class NifTools
                      "the same block: each of them changes too, as in NifSkope, and the answer names each (" +
                      ToolNames.NifInspect + " sections=shapes lists a shape's shared blocks). An op that does not apply to " +
                      "what target= names, such as set_partition on a shape with no BSDismember skin instance, is " +
-                     "refused with nothing written.")]
+                     "refused with nothing written. A value the target already reads is answered as already there, naming " +
+                     "the copy read, and nothing is written.")]
             string op,
         [Description("What the op edits, as " + ToolNames.NifInspect + " shows it. For most ops the name of a " +
                      "shape or node; for a rename the old name; for set_path without texture_slot the header string " +

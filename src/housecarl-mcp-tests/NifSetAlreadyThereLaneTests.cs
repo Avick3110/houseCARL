@@ -124,8 +124,9 @@ public sealed class NifSetAlreadyThereLaneTests
     [Fact]
     public void TheToolTextSaysAValueAlreadyThereWritesNothing()
     {
-        var tool = typeof(NifTools).GetMethod(nameof(NifTools.NifSet))!.GetCustomAttribute<DescriptionAttribute>()!.Description;
-        Assert.Contains("A value the target already reads is answered as already there, naming the copy read, and nothing is written.", tool);
+        var op = typeof(NifTools).GetMethod(nameof(NifTools.NifSet))!.GetParameters().Single(p => p.Name == "op")
+            .GetCustomAttribute<DescriptionAttribute>()!.Description;
+        Assert.Contains("A value the target already reads is answered as already there, naming the copy read, and nothing is written.", op);
     }
 
     [Fact]
