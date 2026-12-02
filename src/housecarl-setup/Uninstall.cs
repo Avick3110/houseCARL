@@ -231,6 +231,9 @@ public static class Uninstall
     internal const string CodexServerHolds = "the server, any saved settings and results, and your own files in it";
     internal const string ClaudeTreeHolds  = "the skills, " + CodexServerHolds;
 
+    /// <summary>The removal plan's line for a houseCARL folder that is a link (OwnedFolder.Remove).</summary>
+    internal const string LinkOnly = "the link only; the folder it points at, and everything in it, stays";
+
     /// <summary>Remove one houseCARL folder whole, saying it as it goes, and return what happened to it.</summary>
     private static Step RemoveWhole(string host, string dir, List<string> keptBack)
     {

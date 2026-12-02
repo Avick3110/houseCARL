@@ -81,6 +81,6 @@ internal static class OwnedFolder
         }
     }
 
-    static bool IsFolderLink(string path)
+    internal static bool IsFolderLink(string path)
         => Directory.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
 }
