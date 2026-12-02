@@ -821,7 +821,7 @@ static class NifSetWire
             sb.Append("  note: more than one source provides this mesh — the winner above was edited (loose beats BSA). Pass source_provider= to edit another copy.\n");
 
         var report = d.Report!;   // Written carries a report
-        sb.Append("\n  applied + VERIFIED (two gates: only the op's block/header changed")
+        sb.Append("\n  applied + VERIFIED (two gates: only the op's block(s)").Append(report.HeaderChanged ? " and the header" : "").Append(" changed")
           .Append(report.Ops.Any(o => o.Shared.Count > 0) ? ", and other shapes link that block, so they changed with it" : "")
           .Append("; reload re-reads the value; census intact):\n");
         foreach (var o in report.Ops)
