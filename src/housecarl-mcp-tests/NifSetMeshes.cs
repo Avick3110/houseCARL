@@ -178,7 +178,8 @@ static class NifSetMeshes
     public const string SharedMaterial = @"materials\shared\hair.bgsm";
 
     /// <summary>One shader, texture set and alpha block linked by Hair, Hairline, an unnamed shape, two shapes named Dup
-    /// and the particle system Sparks; Hair and Hairline also share one skin instance. Solo links blocks of its own,
+    /// and the particle system Sparks; Hair and Hairline also share one skin instance, whose skeleton root and bone point
+    /// back at nodes. Solo links blocks of its own,
     /// WrongType links the shared texture set through its alpha link, and Dangling's alpha link points past the last block.</summary>
     public static byte[] SharedBlocks()
     {
@@ -198,7 +199,16 @@ static class NifSetMeshes
         }
         var shared = Props(@"textures\hair\shared.dds");
         ((BSLightingShaderProperty)f.Blocks[shared.Shader]).Name = new NiStringRef(SharedMaterial);
-        int skin = f.AddBlock(Dismember(31));
+        // The shared skin points back at the scene graph, as a real skin does: its skeleton root and a bone node.
+        var hairSkin = Dismember(31);
+        int bone = f.AddBlock(new NiNode { Name = new NiStringRef("HairBone"), Flags_ui = 0xE });
+        root.Children.AddBlockRef(bone);
+        f.GetBlockIndex(root, out int rootId);
+        hairSkin.SkeletonRoot = new NiBlockPtr<NiNode>(rootId);
+        hairSkin.Bones = new NiBlockPtrArray<NiNode>();
+        hairSkin.Bones.AddBlockRef(bone);
+        hairSkin.NumBones = 1;
+        int skin = f.AddBlock(hairSkin);
 
         // BSTriShape and NiParticleSystem share no settable type for these two links, hence two setters.
         void Link(NiGeometry g, (int Alpha, int Shader, int TexSet) p)

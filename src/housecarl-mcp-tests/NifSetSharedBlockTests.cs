@@ -133,6 +133,16 @@ public sealed class NifSetSharedBlockTests
     }
 
     [Fact]
+    public void ASkinsPointersBackToTheSceneGraphAreNotReads()
+    {
+        var skin = Load(Mesh).Blocks.OfType<BSDismemberSkinInstance>().Single(s => s.Bones?.Count > 0);
+        Assert.NotEmpty(skin.Pointers!);
+        Assert.Equal(new[] { "Hairline" }, ShapeOf(Mesh, "Hair")!.Shared.Single(b => b.BlockType == nameof(BSDismemberSkinInstance)).Shapes);
+        Assert.DoesNotContain(ShapeOf(Mesh, "Hair")!.Shared, b => b.BlockType == nameof(NiNode));
+        Assert.Empty(ShapeOf(Mesh, "Solo")!.Shared);
+    }
+
+    [Fact]
     public void InspectReadsAMeshWhoseShapeLinkIsBelowMinusOne()
     {
         var neg = NegativeLink();
