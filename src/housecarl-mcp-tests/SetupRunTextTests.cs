@@ -384,11 +384,29 @@ public sealed class SetupRunTextTests
         Assert.Equal(2, ran.Plan.Split("replaces the whole folder; " + kept + " stay, if there").Length - 1);
         Assert.Equal(2, ran.Summary.Split("replaced the whole folder; " + kept + " stayed, if there").Length - 1);
         Assert.DoesNotContain("keeping the saved MO2 instance", ran.Out);
-        Assert.Contains("replaces each houseCARL skill folder whole and removes the recorded ones this version no longer "
-                        + "ships; no other folder", ran.Plan);
-        Assert.Contains("replaced each houseCARL skill folder whole and removed the recorded ones", ran.Summary);
+        Assert.Contains("replaces each houseCARL skill folder whole; no other folder", ran.Plan);
+        Assert.Contains("replaced each houseCARL skill folder whole; no other folder", ran.Summary);
         Assert.Contains("Each houseCARL folder above is replaced with this package's copy", ran.Plan);
         Assert.DoesNotContain("Under the skills paths above", ran.Out);
+    }
+
+    // r2 #2, #37: the Codex skills line claims a removal only for a folder the record names, and says a folder that
+    // will not delete stays in the record and is named, so a first install with no record, and an upgrade whose
+    // dropped folder stayed, are not told a folder was removed.
+    [Fact]
+    public void TheCodexSkillsLineClaimsOnlyWhatThePruneDoes()
+    {
+        using var box = Box();
+
+        Ran ran = Setup(box, "--codex");
+
+        Assert.Equal(0, ran.ExitCode);
+        Assert.DoesNotContain("removes the recorded", ran.Plan);
+        Assert.DoesNotContain("removed the recorded", ran.Summary);
+        Assert.Contains("deletes any folder the record below names that this version no longer ships; one that", ran.Plan);
+        Assert.Contains("will not delete stays in the record and is named when the run ends", ran.Plan);
+        Assert.Contains("deleted any folder the record named that this version no longer ships; one that", ran.Summary);
+        Assert.Contains("would not delete stayed in the record and is named in the note above", ran.Summary);
     }
 
     // #1436: the removal plan names the saved results and the user's own files at both hosts, the summary says each
