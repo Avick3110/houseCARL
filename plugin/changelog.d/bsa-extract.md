@@ -1,0 +1,1 @@
+- **`housecarl_bsa_extract` no longer replaces a file already in the folder: if any file it would write is there with different contents, or cannot be read, it extracts nothing and names each one.** Extract a mod's archive into its own folder to see it.
