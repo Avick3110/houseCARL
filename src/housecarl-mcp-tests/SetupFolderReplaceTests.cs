@@ -253,6 +253,26 @@ public sealed class SetupFolderReplaceTests
         Assert.DoesNotContain(dll, said);
     }
 
+    // r1 #11: what setup keeps is what the server writes beside its config: the config, the copy a corrupt one is
+    // moved to, the temp a write that could not commit leaves, and the results folder.
+    [Fact]
+    public void TheServerOwnFilesAreWhatTheServerWritesBesideItsConfig()
+    {
+        using var box = new SetupInstallerSandbox();
+        string dir = Path.Combine(box.Root, "server");
+        var store = new UserConfigStore(Path.Combine(dir, "houseCARL.user.json"));
+        SetupInstallerSandbox.WriteFile(store.FilePath, "{ not json");
+        store.Load();
+        SetupInstallerSandbox.WriteFile(store.FilePath, "{}");
+        File.SetAttributes(store.FilePath, FileAttributes.ReadOnly);
+        Assert.False(store.Update(_ => { }).ok);
+        string results = HousecarlMcp.LoadOrderService.WithInstance(null, 0, store).ResultsDir;
+
+        List<string> written = Directory.GetFileSystemEntries(dir).Select(e => Path.GetFileName(e))
+            .Append(Path.GetRelativePath(dir, results)).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(HousecarlSetup.OwnedFolder.ServerOwnFiles.Order(StringComparer.Ordinal), written);
+    }
+
     // A tree root that is itself a link is written through: the link stays and its target becomes the package's.
     [Fact]
     public void ATreeRootThatIsALinkIsWrittenThrough()
