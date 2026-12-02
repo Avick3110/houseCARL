@@ -363,6 +363,22 @@ public sealed class CompileReplaceTests : IDisposable
     }
 
     [Fact]
+    public void AWriteErrorKeepsTheImportPathAndTheWarnings()
+    {
+        var plan = CompileRenderFixtures.Plan();
+        var r = CompileRenderFixtures.Ok with
+        {
+            Success = false, PexPath = null, WriteError = "the .pex compiled but could not be written.",
+            Diagnostics = new[] { CompileRenderFixtures.Diag("first note"), CompileRenderFixtures.Diag("second note") },
+        };
+        var text = CompileRenderFixtures.Render(r, plan, true);
+        Assert.Contains(r.WriteError, text);
+        Assert.Contains("left unchanged", text);
+        Assert.Contains(CompileTools.ImportSummary(plan), text);
+        foreach (var d in r.Diagnostics) Assert.Contains(d.ToString(), text);
+    }
+
+    [Fact]
     public void NoPexThereSaysNoReplace()
     {
         var text = CompileRenderFixtures.Render(Ok(PriorFile.None), CompileRenderFixtures.Plan(), true);
