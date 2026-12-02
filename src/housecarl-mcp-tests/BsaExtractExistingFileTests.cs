@@ -27,7 +27,7 @@ public sealed class BsaExtractExistingFileTests : IDisposable
 
     public void Dispose() { try { Directory.Delete(_work, recursive: true); } catch { /* temp scratch */ } }
 
-    string At(string relative) => Path.Combine(_dest, relative.Replace('/', Path.DirectorySeparatorChar));
+    string At(string relative) => Path.Combine(_dest, Rel(relative));
 
     string Put(string relative, byte[] bytes)
     {
