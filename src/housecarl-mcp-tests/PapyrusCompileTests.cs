@@ -1,4 +1,5 @@
 using HousecarlCore;
+using HousecarlMcp;
 using Xunit;
 
 namespace HousecarlMcpTests;
@@ -139,7 +140,10 @@ public sealed class PapyrusCompileEndToEndTests : IDisposable
         Assert.Equal(PriorFile.None, Compile("HCGood").Prior);
         var again = Compile("HCGood");
         Assert.True(again.Success, again.Stderr + again.WriteError);
-        Assert.Equal(PriorFile.Replaced, again.Prior);
+        // A rebuild in the same second can write the same bytes; either answer is true, and the render matches it.
+        Assert.Contains(again.Prior, new[] { PriorFile.Replaced, PriorFile.SameBytes });
+        var text = CompileRenderFixtures.Render(again, CompileRenderFixtures.Plan(), true);
+        Assert.Contains(again.Prior == PriorFile.SameBytes ? WriteSentences.Twins.FileSameBytes : WriteSentences.FileReplacedUserFolder, text);
         Assert.Empty(Directory.GetFiles(_out, "*.pas"));
     }
 

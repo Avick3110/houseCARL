@@ -53,8 +53,9 @@ The decompiler itself is [`papyrus-decompile.md`](papyrus-decompile.md).
   the destination. A failed recompile never touches the last good build.
 - The one `.pex` is then written to the destination through `AtomicFile`, which says what was there.
   A `.pex` already there is REPLACED and the reply says so, in the `out_path=` form (no backup; may
-  be the mod's own) or the houseCARL-folder form; a `.pex` never compares equal, so it is never
-  called the same file. Not a refusal: rebuilding onto your own `.pex` is the ordinary loop. A
+  be the mod's own) or the houseCARL-folder form. A `.pex` byte-identical to the one there (a rebuild
+  of the same source within the same second) is said as the same file, in either form, with no
+  alarm. Not a refusal: rebuilding onto your own `.pex` is the ordinary loop. A
   destination that refuses the write (read-only, or held open without delete sharing) fails the
   call with the file there unchanged.
 - A `RunError` means the compiler could not be run at all (bad path, timeout) and is distinct from a
