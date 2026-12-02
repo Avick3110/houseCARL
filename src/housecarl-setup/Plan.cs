@@ -40,8 +40,13 @@ public static class Plan
                 new(Program.CodexServerDir(home, homeOverride),    "server"),
                 new("",                                            keeping),
                 new(Program.CodexSkillsRoot(home),                 "skills"),
-                new("",                                            replaces + " each houseCARL skill folder whole and "
-                    + (done is null ? "removes" : "removed") + " the recorded ones this version no longer ships; no other folder"),
+                new("",                                            replaces + " each houseCARL skill folder whole; no other folder"),
+                new("", done is null
+                    ? "deletes any folder the record below names that this version no longer ships; one that"
+                    : "deleted any folder the record named that this version no longer ships; one that"),
+                new("", done is null
+                    ? "will not delete stays in the record and is named when the run ends"
+                    : "would not delete stayed in the record and is named in the note above"),
                 new(Program.CodexSkillRecord(home, homeOverride),  "records which skills were installed"),
             }
             .Concat(ConfigLines(Program.CodexConfigToml(home), done,
