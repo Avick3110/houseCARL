@@ -227,6 +227,26 @@ static class NifSetMeshes
         return Save(f);
     }
 
+    /// <summary>One shape, Neg, whose alpha link reads -2 on disk, below the -1 that means no link. NiflySharp loads it
+    /// but will not save it, so the link is saved as a marker index and patched in the bytes.</summary>
+    public static byte[] NegativeLink()
+    {
+        const int marker = 0x5A5A5A5A;
+        var f = new NifFile();
+        f.Create(Se, withRootNode: true);
+        var root = f.GetRootNodes().First(); root.Name = new NiStringRef("NegRoot"); root.Flags_ui = 0xE;
+        root.Children.AddBlockRef(f.AddBlock(new BSTriShape
+        {
+            Name = new NiStringRef("Neg"), Flags_ui = 0x400000E, Scale = 1f, AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(marker),
+        }));
+        var bytes = Save(f);
+        var m = BitConverter.GetBytes(marker);
+        int at = bytes.AsSpan().IndexOf(m);
+        Assert.True(at >= 0 && bytes.AsSpan(at + 1).IndexOf(m) < 0, "the marker index must occur exactly once");
+        BitConverter.GetBytes(-2).CopyTo(bytes, at);
+        return bytes;
+    }
+
     /// <summary>Two shapes both named 'Dup'.</summary>
     public static byte[] DupNames()
     {
