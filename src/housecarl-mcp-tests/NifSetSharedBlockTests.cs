@@ -1,0 +1,197 @@
+using System.ComponentModel;
+using System.Reflection;
+using HousecarlMcp;
+using NiflySharp;
+using NiflySharp.Blocks;
+using Xunit;
+using static HousecarlMcpTests.NifSetMeshes;
+
+namespace HousecarlMcpTests;
+
+/// <summary>#1435: an op on a block other shapes link changes them too, as NifSkope does, and the answer names each;
+/// nif_inspect shows the shared blocks first. The written bytes are what they were.</summary>
+[Trait("tier", "unit")]
+public sealed class NifSetSharedBlockTests
+{
+    static readonly byte[] Mesh = SharedBlocks();
+
+    /// <summary>Hair's sharers of the shader, texture set and alpha block, in shape order.</summary>
+    static readonly string[] HairSharers = { "Hairline", "", "Dup", "Dup", "Sparks" };
+
+    static NifOpResult Op(params NifSetOp[] ops)
+    {
+        var o = NifService.Set(Mesh, ops);
+        Assert.True(o.Error is null, o.Error);
+        return o.Report!.Ops.Single();
+    }
+
+    static NifSharedBlock SharedOnly(NifOpResult r) => Assert.Single(r.Shared ?? []);
+
+    [Fact]
+    public void TheFixtureCarriesAParticleSystemAndALinkPastTheLastBlock()
+    {
+        var nif = Load(Mesh);
+        Assert.Contains(nif.GetShapes(), s => s is NiParticleSystem && s.Name?.String == "Sparks");
+        var dangling = nif.GetShapes().Single(s => s.Name?.String == "Dangling");
+        Assert.True(dangling.AlphaPropertyRef.Index >= nif.Blocks.Count, $"index {dangling.AlphaPropertyRef.Index} of {nif.Blocks.Count}");
+    }
+
+    [Fact]
+    public void SetAlphaOnASharedBlockNamesEveryOtherShape()
+    {
+        var b = SharedOnly(Op(new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 200)));
+        Assert.Equal(nameof(NiAlphaProperty), b.BlockType);
+        Assert.Equal(HairSharers, b.Shapes);
+    }
+
+    [Fact]
+    public void SetPathWithASlotOnASharedTextureSetNamesEveryOtherShapeButALinkOfAnotherType()
+    {
+        var b = SharedOnly(Op(new NifSetOp(NifSetOpKind.SetPath, "Hair", TextureSlot: 0, Path: @"textures\hair\new.dds")));
+        Assert.Equal(nameof(BSShaderTextureSet), b.BlockType);
+        Assert.Equal(HairSharers, b.Shapes);   // WrongType's alpha link lands on this texture set: not a read of it
+    }
+
+    [Fact]
+    public void SetShaderValueOnASharedShaderNamesEveryOtherShape()
+    {
+        var b = SharedOnly(Op(new NifSetOp(NifSetOpKind.SetShaderValue, "Hairline", ShaderValue: "glossiness", ShaderNumbers: new[] { 33f })));
+        Assert.Equal(nameof(BSLightingShaderProperty), b.BlockType);
+        Assert.Equal(new[] { "Hair", "", "Dup", "Dup", "Sparks" }, b.Shapes);
+    }
+
+    [Fact]
+    public void SetPartitionOnASharedSkinInstanceNamesTheOtherShape()
+    {
+        var b = SharedOnly(Op(new NifSetOp(NifSetOpKind.SetPartition, "Hair", BodyPartId: 30)));
+        Assert.Equal(nameof(BSDismemberSkinInstance), b.BlockType);
+        Assert.Equal(new[] { "Hairline" }, b.Shapes);
+    }
+
+    [Fact]
+    public void AValueAlreadyEqualIsStillNamed()
+        => Assert.Equal(HairSharers, SharedOnly(Op(new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 128))).Shapes);
+
+    [Theory]
+    [InlineData("alpha")]
+    [InlineData("path")]
+    [InlineData("partition")]
+    public void AnEditToABlockNoOtherShapeLinksNamesNone(string kind)
+    {
+        var op = kind switch
+        {
+            "alpha" => new NifSetOp(NifSetOpKind.SetAlpha, "Solo", AlphaThreshold: 9),
+            "path" => new NifSetOp(NifSetOpKind.SetPath, "Solo", TextureSlot: 0, Path: @"textures\solo2.dds"),
+            _ => new NifSetOp(NifSetOpKind.SetPartition, "Solo", BodyPartId: 30),
+        };
+        Assert.Empty(Op(op).Shared ?? []);
+    }
+
+    [Fact]
+    public void AHeaderStringSwapInASharedShaderNamesNoShape()
+        => Assert.Empty(Op(new NifSetOp(NifSetOpKind.SetPath, SharedMaterial, Path: @"materials\shared\hair2.bgsm")).Shared ?? []);
+
+    [Fact]
+    public void ARenameNamesNoShape()
+        => Assert.Empty(Op(new NifSetOp(NifSetOpKind.RenameShape, "Hair", NewName: "Hair2")).Shared ?? []);
+
+    [Fact]
+    public void ASharedEditWritesTheSameBytesAndBlockAsTheSameEditMadeDirectly()
+    {
+        var o = NifService.Set(Mesh, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 200) });
+        var nif = Load(Mesh);
+        var ap = nif.GetBlock<NiAlphaProperty>(nif.GetShapes().Single(s => s.Name?.String == "Hair").AlphaPropertyRef)!;
+        ap.Threshold = 200;
+        Assert.Equal(Save(nif), o.WrittenBytes);
+        Assert.Single(o.Report!.ChangedBlocks);
+    }
+
+    [Fact]
+    public void EverySharerReadsTheNewValueAfterTheWrite()
+    {
+        var o = NifService.Set(Mesh, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 200) });
+        foreach (var name in new[] { "Hair", "Hairline", "Sparks" })
+            Assert.Equal((byte)200, ShapeOf(o.WrittenBytes, name)!.Alpha!.Threshold);
+    }
+
+    // ---- nif_inspect ----
+
+    static IReadOnlyList<NifShape> Shapes(byte[] bytes) => NifService.Inspect(bytes).Inspect!.Shapes;
+
+    [Fact]
+    public void InspectGivesEachShapeItsSharedBlocksAndTheirOtherShapes()
+    {
+        var hair = Shapes(Mesh).Single(s => s.Name == "Hair");
+        Assert.Equal(new[] { nameof(NiAlphaProperty), nameof(BSLightingShaderProperty), nameof(BSShaderTextureSet), nameof(BSDismemberSkinInstance) }.Order(),
+                     hair.Shared.Select(b => b.BlockType).Order());
+        Assert.Equal(new[] { "Hairline" }, hair.Shared.Single(b => b.BlockType == nameof(BSDismemberSkinInstance)).Shapes);
+        Assert.Equal(HairSharers, hair.Shared.Single(b => b.BlockType == nameof(NiAlphaProperty)).Shapes);
+        var sparks = Shapes(Mesh).Single(s => s.Name == "Sparks");
+        Assert.Equal(new[] { "Hair", "Hairline", "", "Dup", "Dup" }, sparks.Shared.Single(b => b.BlockType == nameof(NiAlphaProperty)).Shapes);
+        Assert.Empty(Shapes(Mesh).Single(s => s.Name == "Solo").Shared);
+        Assert.Empty(Shapes(Mesh).Single(s => s.Name == "WrongType").Shared);
+        Assert.Empty(Shapes(Mesh).Single(s => s.Name == "Dangling").Shared);
+    }
+
+    static string InspectText(byte[] bytes)
+        => NifInspectFixtures.Render(NifInspectFixtures.FakeData(NifService.Inspect(bytes).Inspect!, null), new[] { "shapes" });
+
+    [Fact]
+    public void TheShapesSectionPrintsEachSharedBlockUnderItsShape()
+    {
+        var text = InspectText(Mesh);
+        int hair = text.IndexOf("  'Hair'  flags", StringComparison.Ordinal);
+        Assert.True(hair >= 0, text);
+        var line = text[hair..].Split('\n')[1];
+        Assert.StartsWith("    shared: ", line);
+        Assert.Contains("NiAlphaProperty with 'Hairline', (unnamed), 'Dup' (2 shapes), 'Sparks'", line);
+        Assert.Contains("BSDismemberSkinInstance with 'Hairline'", line);
+        Assert.Contains("a 'shared:' block is one block several shapes link", text);
+    }
+
+    [Fact]
+    public void TheShapesSectionSaysNothingOfSharingOnAMeshThatSharesNothing()
+    {
+        var text = InspectText(Textured());
+        Assert.DoesNotContain("shared", text);
+    }
+
+    // ---- the nif_set answer ----
+
+    [Fact]
+    public void TheAnswerNamesEachOtherShapeAndWhatItNowReads()
+    {
+        using var w = new NifSetInstance(Mesh);
+        var text = NifSetWire.Render(w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 200) },
+                                                  null, "Shared", null, inPlace: false, acknowledge: false));
+        Assert.Contains("also changed: 'Hairline', (unnamed), 'Dup' (2 shapes), 'Sparks' (they share this NiAlphaProperty, so each now reads 0x12ED/thr200)", text);
+        Assert.Contains("only the op's block/header changed, and other shapes link that block, so they changed with it", text);
+    }
+
+    [Fact]
+    public void AnUnsharedEditsAnswerIsAsBefore()
+    {
+        using var w = new NifSetInstance(Mesh);
+        var text = NifSetWire.Render(w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Solo", AlphaThreshold: 9) },
+                                                  null, "Solo", null, inPlace: false, acknowledge: false));
+        Assert.Contains("applied + VERIFIED (two gates: only the op's block/header changed; reload re-reads the value; census intact):", text);
+        Assert.DoesNotContain("also changed", text);
+    }
+
+    [Fact]
+    public void TheDescriptionAndConsentSayASharedBlockChangesEveryShape()
+    {
+        var m = typeof(NifTools).GetMethod(nameof(NifTools.NifSet))!;
+        var tool = m.GetCustomAttribute<DescriptionAttribute>()!.Description;
+        Assert.DoesNotContain("only the block and value the op targets changed", tool);
+        Assert.Contains("every shape that shares that block changes with it", tool);
+        var op = m.GetParameters().Single(p => p.Name == "op").GetCustomAttribute<DescriptionAttribute>()!.Description;
+        Assert.Contains("each of them changes too", op);
+
+        using var w = new NifSetInstance(Mesh);
+        var prompt = w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 200) },
+                                  null, null, null, inPlace: true, acknowledge: false).AckPrompt!;
+        Assert.DoesNotContain("only the value you edited changed", prompt);
+        Assert.Contains("every shape that shares that block changes with it", prompt);
+    }
+}

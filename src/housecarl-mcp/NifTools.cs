@@ -232,7 +232,8 @@ public static class NifTools
          "the facegen head-mesh repairs are its main use. To make a different existing copy win instead of editing " +
          "one, use " + ToolNames.Place + ".\n\n" +
          "It resolves the paths= mesh through Mod Organizer 2's VFS to the winning copy, or to the copy source_provider= " +
-         "names, applies the op, and checks that only the block and value the op targets changed, that a reload reads the new " +
+         "names, applies the op, and checks that only the block the op targets changed (every shape that shares that block " +
+         "changes with it, and the answer names each), that a reload reads the new " +
          "value, and that the block census and SE stream are intact. A failed check writes nothing and says why. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
@@ -261,7 +262,10 @@ public static class NifTools
                      "skin slots 0/1); with no texture_slot it swaps the header string target= names (the .bgsm " +
                      "material, .tri / BODYTRI and physics-xml references sections=strings lists). " +
                      "set_shader_value: a shader lighting value (shader_value + value), the plastic-looking armour or " +
-                     "over-bright glow fix; not the NiAlphaProperty, which is set_alpha. An op that does not apply to " +
+                     "over-bright glow fix; not the NiAlphaProperty, which is set_alpha. set_alpha, set_partition, " +
+                     "set_shader_value and set_path with a slot edit a block the shape links, and other shapes can link " +
+                     "the same block: each of them changes too, as in NifSkope, and the answer names each (" +
+                     ToolNames.NifInspect + " sections=shapes lists a shape's shared blocks). An op that does not apply to " +
                      "what target= names, such as set_partition on a shape with no BSDismember skin instance, is " +
                      "refused with nothing written.")]
             string op,
@@ -580,10 +584,15 @@ static class NifWire
     static void RenderShapesDetail(StringBuilder sb, NifInspect nif)
     {
         sb.Append("\n--- shapes (").Append(nif.Shapes.Count).Append(") ---\n").Append(SlotNamingCaveat(nif));
+        if (nif.Shapes.Any(s => s.Shared.Count > 0))
+            sb.Append("  a 'shared:' block is one block several shapes link: ").Append(ToolNames.NifSet)
+              .Append(" on it changes each of them, and its answer names them\n");
         foreach (var s in nif.Shapes)
         {
             sb.Append("  '").Append(s.Name).Append("'  flags ").Append(DescribeFlags(s.Flags, s.FlagsDefault, s.FlagsDefaultType, s.BlockType))
               .Append("  scale ").Append(Fmt(s.Scale)).Append('\n');
+            if (s.Shared.Count > 0)
+                sb.Append("    shared: ").Append(string.Join("; ", s.Shared.Select(b => b.BlockType + " with " + b.ShapesText()))).Append('\n');
             if (s.Partitions.Count > 0)
                 sb.Append("    partitions: ").Append(string.Join(", ", s.Partitions.Select(p => $"{p.BodyPartId} ({p.BodyPartName}, flags {p.PartFlags})"))).Append('\n');
             if (s.Alpha is not null)
@@ -806,10 +815,17 @@ static class NifSetWire
         if (d.Ambiguous)
             sb.Append("  note: more than one source provides this mesh — the winner above was edited (loose beats BSA). Pass source_provider= to edit another copy.\n");
 
-        sb.Append("\n  applied + VERIFIED (two gates: only the op's block/header changed; reload re-reads the value; census intact):\n");
         var report = d.Report!;   // Written carries a report
+        sb.Append(report.Ops.Any(o => o.Shared is { Count: > 0 })
+            ? "\n  applied + VERIFIED (two gates: only the op's block/header changed, and other shapes link that block, so they changed with it; reload re-reads the value; census intact):\n"
+            : "\n  applied + VERIFIED (two gates: only the op's block/header changed; reload re-reads the value; census intact):\n");
         foreach (var o in report.Ops)
+        {
             sb.Append("    ").Append(o.Op).Append(" on '").Append(o.Target).Append("': ").Append(o.Before).Append("  ->  ").Append(o.After).Append('\n');
+            foreach (var b in o.Shared ?? [])
+                sb.Append("      also changed: ").Append(b.ShapesText()).Append(" (they share this ").Append(b.BlockType)
+                  .Append(", so each now reads ").Append(o.After).Append(")\n");
+        }
         sb.Append("  verification: ")
           .Append(report.HeaderChanged ? "string table rebuilt, new string read back" : "no header change")
           .Append(report.ChangedBlocks.Count > 0 ? $" + block(s) [{string.Join(", ", report.ChangedBlocks)}]" : " + 0 blocks")
