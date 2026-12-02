@@ -44,10 +44,10 @@ public static class HostConfig
     /// <summary>Why setup will not write a config: one plain sentence, and the lines under it.</summary>
     internal sealed record Stop(string Sentence, IReadOnlyList<string> Detail);
 
-    /// <summary>Write a registration, copying the file first. A stopped one writes nothing.</summary>
+    /// <summary>Write a registration, copying the file first.</summary>
     internal static Registration Apply(Registration r)
     {
-        if (r.Stopped is null && r.Text is not null) Write(r.Path, r.Copy, r.Text, r.Encoding);
+        if (r.Text is not null) Write(r.Path, r.Copy, r.Text, r.Encoding);
         return r;
     }
 
@@ -81,9 +81,7 @@ public static class HostConfig
                             + "changing anything — write houseCARL's entry, and any server written inline ({ ... }) or "
                             + "as dotted keys, as its own [mcp_servers.<name>] table, then run setup again.",
         };
-        List<string> detail = [path, "The reader says: " + (reading.Error ?? (reading.Entries > 1
-            ? "it would hold " + reading.Entries + " houseCARL entries"
-            : "its houseCARL entry would not run " + command))];
+        List<string> detail = [path, "The reader says: " + (reading.Error ?? "its houseCARL entry would not run " + command)];
         if (!json && before is not null && new TomlFile(before).TableHeads(name) is { Count: > 1 } heads)
             detail.Add("houseCARL's table is in it " + heads.Count + " times, at lines "
                        + string.Join(" and ", heads.Select(h => h + 1)) + "; setup's Uninstall for Codex takes them all out.");
@@ -160,7 +158,8 @@ public static class HostConfig
         {
             return ForClaudeText(path, text, encoding, name, command, fresh);
         }
-        catch (Exception ex) when (ex is InvalidDataException or JsonException)
+        // ArgumentException: a server name written twice in mcpServers, which JsonObject does not read.
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or ArgumentException)
         {
             // What cannot be edited is read back as the file as it is, which is not houseCARL's entry.
             Registration stopped = Decide(path, text, text, encoding, Did.Registered, [], true, name, command);

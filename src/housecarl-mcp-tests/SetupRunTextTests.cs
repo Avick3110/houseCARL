@@ -362,6 +362,34 @@ public sealed class SetupRunTextTests
         Assert.DoesNotContain(".houseCARL.uninstall.bak", ran.Plan);
     }
 
+    [Fact]
+    public void BothWithOneBadFileNamesTheHostToInstallAlone()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(Toml(box), "model = \n");
+
+        Ran ran = Setup(box, "--both");
+
+        Assert.Equal(1, ran.ExitCode);
+        Assert.Contains("To install houseCARL for Claude Code alone, run setup again and pick only Claude Code.", ran.Err);
+        Assert.False(File.Exists(ClaudeJson(box)));
+    }
+
+    // The Claude copy puts a broken config.toml where the Codex step then registers (CODEX_HOME inside the tree).
+    [Fact]
+    public void AStopAtTheWriteSaysTheFoldersWereReplaced()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(Path.Combine(box.Src, "codex", "config.toml"), "model = \n");
+        Environment.SetEnvironmentVariable("CODEX_HOME", Path.Combine(SetupProgram.ClaudeSkillsDest(box.Home), "codex"));
+
+        Ran ran = Setup(box, "--both");
+
+        Assert.Equal(1, ran.ExitCode);
+        Assert.Contains("Setup wrote nothing to this file. The houseCARL folders above were already replaced", ran.Err);
+        Assert.DoesNotContain("Nothing was changed.", ran.Err);
+    }
+
     // The plan says the run stops at the file; no copy is taken, so none is promised, and no folder is copied.
     [Fact]
     public void AConfigThatDoesNotParseIsNamedInThePlanAndStopsTheRun()
