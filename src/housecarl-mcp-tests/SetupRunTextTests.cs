@@ -404,8 +404,10 @@ public sealed class SetupRunTextTests
         Assert.Equal(0, ran.ExitCode);
         Assert.Contains("the whole folder: the skills, the server, the saved MO2 instance and the saved results", ran.Plan);
         Assert.Contains("the whole folder: the server, the saved MO2 instance and the saved results", ran.Plan);
-        Assert.Contains("removed - the skills, the server, the saved MO2 instance and the saved results", ran.Summary);
-        Assert.Contains("removed - the server, the saved MO2 instance and the saved results", ran.Summary);
+        // The step lines say the folder went, not what it held: nothing here was ever saved.
+        Assert.Equal("removed", ConfigLine(ran.Summary, SetupProgram.ClaudeSkillsDest(box.Home)));
+        Assert.Equal("removed", ConfigLine(ran.Summary, SetupProgram.CodexServerDir(box.Home, box.Home)));
+        Assert.DoesNotContain("saved", ran.Summary);
         Assert.DoesNotContain("began recording", ran.Out);
         Assert.DoesNotContain("still holds these", ran.Out);
     }
