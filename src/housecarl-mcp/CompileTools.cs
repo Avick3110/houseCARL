@@ -391,7 +391,16 @@ public static class CompileTools
 
         // built, but the destination refused the write: the file there is unharmed
         if (r.WriteError is not null)
-            return "compile FAILED: " + r.ObjectName + ".psc — " + r.WriteError + " Any file already there is left unchanged.";
+        {
+            sb.Append("compile FAILED: ").Append(r.ObjectName).Append(".psc — ").Append(r.WriteError)
+              .Append(" Any file already there is left unchanged.\n").Append(ImportSummary(plan));
+            if (r.Diagnostics.Count > 0)
+            {
+                sb.Append('\n').Append(r.Diagnostics.Count).Append(" warning(s) from the compile:");
+                foreach (var d in r.Diagnostics) sb.Append("\n  ").Append(d);
+            }
+            return sb.ToString();
+        }
 
         // failed: this run wrote no .pex, and any previous build is left untouched
         sb.Append("compile FAILED: ").Append(r.ObjectName).Append(".psc — no new .pex produced (any previous build is left unchanged).");
