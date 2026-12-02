@@ -651,16 +651,14 @@ public static class Program
         // Each skill folder the package ships is houseCARL's whole; every other folder in the shared root is not
         // looked at.
         Ui.Step("Codex", "replacing houseCARL's skill folders", skillsRoot);
-        string skillsSrc = Path.Combine(pluginSrc, "skills");
-        if (Directory.Exists(skillsSrc))
-            foreach (string skillDir in Directory.GetDirectories(skillsSrc))
-                OwnedFolder.Replace(skillDir, Path.Combine(skillsRoot, Path.GetFileName(skillDir)), [], keptBack);
+        List<string>? shippedSkills = ShippedSkillNames(pluginSrc);
+        foreach (string name in shippedSkills ?? [])
+            OwnedFolder.Replace(Path.Combine(pluginSrc, "skills", name), Path.Combine(skillsRoot, name), [], keptBack);
 
         // Drop the folders a previous version put here and this package no longer ships. ~/.agents/skills is
         // shared with every other agent's skills, so this prunes ONLY the folder names houseCARL recorded
         // installing — never a directory diff of a dir we do not own. A package with no skills folder ships no
         // list to reconcile against, so the prune and the record write are both refused.
-        List<string>? shippedSkills = ShippedSkillNames(pluginSrc);
         if (shippedSkills is null)
         {
             ReportNoSkillsShipped("Codex");
@@ -757,8 +755,7 @@ public static class Program
         {
             string dir = Path.Combine(skillsRoot, name);
             if (!Directory.Exists(dir)) continue;
-            OwnedFolder.Remove(dir, keptBack);
-            (Directory.Exists(dir) ? failed : removed).Add(name);
+            (OwnedFolder.Remove(dir, keptBack) ? removed : failed).Add(name);
         }
         return (removed, failed);
     }
