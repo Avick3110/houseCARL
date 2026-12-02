@@ -194,6 +194,19 @@ order — a mesh whose on-disk order was not already that order is renumbered, a
 the wrong index refuses a correct edit. An id that no longer resolves means the save replaced or dropped the block, so
 nothing can vouch for the edit.
 
+The gates are true of BLOCKS, and an op is addressed by SHAPE. `set_alpha`, `set_partition`, `set_shader_value` and
+`set_path` with a slot edit a block the named shape links, and other shapes can link the same block (a hair and its
+hairline on one texture set, a basket's flowers on one alpha block). The edit changes them all, as NifSkope and
+Outfit Studio do; it never splits the block, so the written bytes are the same as before this was reported.
+`ShapesByBlock` is the one answer to who else reads a block: from each shape (`GetShapes()`, particle systems
+included) it follows the blocks' own `References` (strong links, never back-pointers), and a link counts only when it
+lands inside the block list on a block of the type it declares. `Set` looks up every block an op touched and carries
+the other shapes in `NifOpResult.Shared`; the answer prints them under the op with the value they now read, and its
+gates line says they changed with it. An unnamed sharer prints as (unnamed), and a name several sharers carry prints
+once with its count. A header-string swap or a rename is addressed by the string, not a shape, so it names none.
+`nif_inspect sections=shapes` prints each shape's shared blocks from the same function (`NifShape.Shared`), so the
+sharing is visible before an edit.
+
 Two NiflySharp rules bind every op: a bitfield sub-value or a struct in a list (alpha flags, a partition) must be
 read-modified-written and RE-ASSIGNED, and a block must be mutated via its OWNING ref — a freshly-built one does not
 persist on save.
@@ -300,6 +313,11 @@ worse.
   and the report line lists it (`ASwapReportLineListsTheOwnerBlock`), and a path equal to a node's NAME writes
   (`ASwapOntoANodeNameWrites`); `NifSetRefusalTests.ARenameShapeOntoANodeNameRefuses` and
   `ARenameNodeOntoAShapeNameRefuses` — a rename refuses onto a name of the other kind.
+- *The two write gates*, shared blocks: `NifSetSharedBlockTests` — each of the four block-linking ops on a shared block
+  names every other shape (three or more, an unnamed one, two of one name, a particle system), an unshared block and
+  a header-string swap or rename name none, a link of another type or past the last block is not a sharer, a value
+  already equal is still named, the bytes match the same edit made directly, `nif_inspect`'s shapes section prints
+  the shared blocks and says nothing on a mesh that shares none, and the description and consent text say so.
 - *Refusals, and what a green verify proves*: `NifSetHeaderStringTests.AShapeNameIsSentToRenameShape` — a shape's NAME is
   refused and sent to `rename_shape`. No arm sends `set_path` onto a node's name, so that half is not pinned.
 

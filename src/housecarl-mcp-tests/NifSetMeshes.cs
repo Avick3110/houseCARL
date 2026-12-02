@@ -174,6 +174,58 @@ static class NifSetMeshes
         return Save(f);
     }
 
+    /// <summary>The material path the shared shader is named by, a header string.</summary>
+    public const string SharedMaterial = @"materials\shared\hair.bgsm";
+
+    /// <summary>One shader, texture set and alpha block linked by Hair, Hairline, an unnamed shape, two shapes named Dup
+    /// and the particle system Sparks; Hair and Hairline also share one skin instance. Solo links blocks of its own,
+    /// WrongType links the shared texture set through its alpha link, and Dangling's alpha link points past the last block.</summary>
+    public static byte[] SharedBlocks()
+    {
+        var f = new NifFile();
+        f.Create(Se, withRootNode: true);
+        var root = f.GetRootNodes().First(); root.Name = new NiStringRef("SharedRoot"); root.Flags_ui = 0xE;
+
+        (int Alpha, int Shader, int TexSet) Props(string tex)
+        {
+            var texSet = new BSShaderTextureSet { Textures = new[] { tex, "", "", "", "", "", "", "", "" }.Select(s => new NiString4(s, false)).ToList() };
+            texSet.NumTextures = (uint)texSet.Textures.Count;
+            int ts = f.AddBlock(texSet);
+            var shader = new BSLightingShaderProperty { Type = NiflySharp.Helpers.ShaderHelper.ShaderGameType.SK, Glossiness = 20f };
+            shader.TextureSetRef = new NiBlockRef<BSShaderTextureSet>(ts);
+            var alpha = new NiAlphaProperty { Threshold = 128 }; alpha.Flags.Value = 0x12ED;
+            return (f.AddBlock(alpha), f.AddBlock(shader), ts);
+        }
+        var shared = Props(@"textures\hair\shared.dds");
+        ((BSLightingShaderProperty)f.Blocks[shared.Shader]).Name = new NiStringRef(SharedMaterial);
+        int skin = f.AddBlock(Dismember(31));
+
+        void Link(NiGeometry g, (int Alpha, int Shader, int TexSet) p)
+        {
+            g.AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(p.Alpha);
+            g.ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(p.Shader);
+        }
+        BSTriShape Tri(string name, (int, int, int)? p)
+        {
+            var s = new BSTriShape { Name = new NiStringRef(name), Flags_ui = 0x400000E, Scale = 1f };
+            if (p is { } props) { s.AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(props.Item1); s.ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(props.Item2); }
+            root.Children.AddBlockRef(f.AddBlock(s));
+            return s;
+        }
+        Tri("Hair", shared).SkinInstanceRef = new NiBlockRef<NiObject>(skin);
+        Tri("Hairline", shared).SkinInstanceRef = new NiBlockRef<NiObject>(skin);
+        Tri("", shared);
+        Tri("Dup", shared);
+        Tri("Dup", shared);
+        var sparks = new NiParticleSystem { Name = new NiStringRef("Sparks"), Flags_ui = 0x8000E, Scale = 1f };
+        Link(sparks, shared);
+        root.Children.AddBlockRef(f.AddBlock(sparks));
+        Tri("Solo", Props(@"textures\solo.dds")).SkinInstanceRef = new NiBlockRef<NiObject>(f.AddBlock(Dismember(32)));
+        Tri("WrongType", null).AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(shared.TexSet);
+        Tri("Dangling", null).AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(9999);
+        return Save(f);
+    }
+
     /// <summary>Two shapes both named 'Dup'.</summary>
     public static byte[] DupNames()
     {

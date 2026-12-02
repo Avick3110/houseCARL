@@ -124,8 +124,9 @@ public static class NifService
             if (blocks[i] is NiUnknown) unknownTypes.Add(typeById[i]);
         var unknownDistinct = unknownTypes.Distinct(StringComparer.Ordinal).OrderBy(t => t, StringComparer.Ordinal).ToList();
 
+        var reach = ShapesByBlock(nif);
         var shapes = new List<NifShape>();
-        foreach (var shape in nif.GetShapes()) shapes.Add(BuildShape(nif, shape, isSe));
+        foreach (var shape in nif.GetShapes()) shapes.Add(BuildShape(nif, shape, isSe) with { Shared = SharedBlocksOf(nif, shape, reach) });
 
         return new NifInspect(
             version.VersionString ?? "", user, stream, isSe,
@@ -167,6 +168,46 @@ public static class NifService
 
         var bones = nif.GetShapeBoneNames(shape) ?? new List<string>();
         return new NifShape(name, flags, scale, shape.GetType().Name, defVal, defType, partitions, alpha, textures, bones, shaderInfo);
+    }
+
+    /// <summary>Every block a shape's own links reach, mapped to each shape that reaches it, in shape order: who else an
+    /// edit to that block changes. A link counts only when it lands on a block of the type it declares.</summary>
+    internal static Dictionary<NiflySharp.INiObject, List<INiShape>> ShapesByBlock(NifFile nif)
+    {
+        var map = new Dictionary<NiflySharp.INiObject, List<INiShape>>(ReferenceEqualityComparer.Instance);
+        var blocks = nif.Blocks;
+        foreach (var shape in nif.GetShapes())
+        {
+            var start = (NiflySharp.INiObject)shape;
+            var seen = new HashSet<NiflySharp.INiObject>(ReferenceEqualityComparer.Instance) { start };
+            var stack = new Stack<NiflySharp.INiObject>();
+            stack.Push(start);
+            while (stack.Count > 0)
+                foreach (var r in stack.Pop().References ?? Enumerable.Empty<INiRef>())
+                {
+                    if (r is null || r.Index < 0 || r.Index >= blocks.Count) continue;
+                    var b = blocks[r.Index];
+                    if (!LinkAccepts(r, b) || !seen.Add(b)) continue;
+                    if (!map.TryGetValue(b, out var list)) map[b] = list = new List<INiShape>();
+                    list.Add(shape);
+                    stack.Push(b);
+                }
+        }
+        return map;
+    }
+
+    /// <summary>Whether a link's declared block type takes <paramref name="block"/>; a link into another type is not a read of it.</summary>
+    static bool LinkAccepts(INiRef link, NiflySharp.INiObject block)
+        => link.GetType() is not { IsGenericType: true } t || t.GetGenericArguments()[0].IsInstanceOfType(block);
+
+    /// <summary>The blocks <paramref name="shape"/> reaches that other shapes reach too, in block order, each with those other shapes.</summary>
+    static IReadOnlyList<NifSharedBlock> SharedBlocksOf(NifFile nif, INiShape shape, Dictionary<NiflySharp.INiObject, List<INiShape>> reach)
+    {
+        var shared = new List<NifSharedBlock>();
+        foreach (var b in nif.Blocks)
+            if (reach.TryGetValue(b, out var who) && who.Count > 1 && who.Any(s => ReferenceEquals(s, shape)))
+                shared.Add(new NifSharedBlock(b.GetType().Name, who.Where(s => !ReferenceEquals(s, shape)).Select(s => s.Name?.String ?? "").ToList()));
+        return shared;
     }
 
     /// <summary>Read the shape's shader property off <see cref="INiShader"/>, so every block nifly models as a shader
@@ -422,11 +463,19 @@ public static class NifService
         var applied = new List<NifOpResult>(ops.Count);
         var touched = new List<NiflySharp.INiObject>();
         bool expectHeader = false;
+        Dictionary<NiflySharp.INiObject, List<INiShape>>? reach = null;
         foreach (var op in ops)
         {
             var r = ApplyOp(nif, op);
             if (r.Error is not null) return NifSetOutcome.Fail(r.Error);   // target-not-found / ambiguous / not-applicable → nothing written
-            applied.Add(new NifOpResult(op.Kind.ToString(), r.Target!, r.Before!, r.After!));
+            // A shape-addressed op edits a block other shapes may link; a header-string op addresses the string, not a shape.
+            var shared = new List<NifSharedBlock>();
+            if (!r.TouchedHeader)
+                foreach (var b in r.TouchedBlocks ?? [])
+                    if ((reach ??= ShapesByBlock(nif)).TryGetValue(b, out var who)
+                        && who.Where(s => (s.Name?.String ?? "") != r.Target).Select(s => s.Name?.String ?? "").ToList() is { Count: > 0 } others)
+                        shared.Add(new NifSharedBlock(b.GetType().Name, others));
+            applied.Add(new NifOpResult(op.Kind.ToString(), r.Target!, r.Before!, r.After!, shared));
             if (r.TouchedBlocks is { } bs) touched.AddRange(bs);
             if (r.TouchedHeader) expectHeader = true;
         }
@@ -988,7 +1037,20 @@ public sealed record NifShape(
     NifAlpha? Alpha,
     IReadOnlyList<NifTexture> Textures,
     IReadOnlyList<string> Bones,
-    NifShader? Shader = null);
+    NifShader? Shader = null)
+{
+    /// <summary>The blocks this shape links that other shapes link too, each with those shapes: an edit to one changes them all.</summary>
+    public IReadOnlyList<NifSharedBlock> Shared { get; init; } = Array.Empty<NifSharedBlock>();
+}
+
+/// <summary>One block several shapes link, by type, with the OTHER shapes linking it by name ("" for an unnamed one, a
+/// name once per shape that carries it).</summary>
+public sealed record NifSharedBlock(string BlockType, IReadOnlyList<string> Shapes)
+{
+    /// <summary>The shapes as the answers print them: an unnamed one as (unnamed), a name several carry once with its count.</summary>
+    public string ShapesText() => string.Join(", ", Shapes.GroupBy(n => n).Select(g =>
+        (g.Key.Length == 0 ? "(unnamed)" : "'" + g.Key + "'") + (g.Count() > 1 ? $" ({g.Count()} shapes)" : "")));
+}
 
 /// <summary>One BSDismember partition: the body-part id, its decoded enum name (e.g. SBP_30_HEAD), and the part flags.</summary>
 public sealed record NifPartition(int BodyPartId, string BodyPartName, int PartFlags);
@@ -1097,5 +1159,6 @@ public sealed record NifSetReport(
     long SizeDelta,
     IReadOnlyList<string> Warnings);
 
-/// <summary>One applied op's audit line: the op kind, the target it addressed, and the before/after value as read.</summary>
-public sealed record NifOpResult(string Op, string Target, string Before, string After);
+/// <summary>One applied op's audit line: the op kind, the target it addressed, the before/after value as read, and the
+/// edited block(s) other shapes link too, which now read <see cref="After"/> as well.</summary>
+public sealed record NifOpResult(string Op, string Target, string Before, string After, IReadOnlyList<NifSharedBlock>? Shared = null);
