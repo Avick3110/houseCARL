@@ -383,6 +383,13 @@ no writer. Reads do not shell BSArch: its unpacker is stricter than its own list
   `IArchiveReader` exposes no count, so a mis-parse down to a short or empty list fails loud.
 - **Unpack is path-traversal-guarded and content-aware:** an entry resolving outside the destination refuses loud, a
   byte-identical file is skipped, and a single entry is bounded at 2 GB so a corrupt header cannot OOM the process.
+- **Unpack never replaces a file (#1437).** `out_path=` may be a mod's own folder, whose loose files differ from its
+  archive's. A first pass compares every matched entry with what is already at its path (case-folded through
+  `LooseListings.OnDisk`) before anything is written: a different file, or one that cannot be read, refuses the whole
+  unpack, and every such file comes back as data (`BsaResult.Differing`), named in the answer and cut at its size
+  with the full count. The traversal, 2 GB and header-count refusals run in that same pass, so they too write
+  nothing; the header check counts those files. Each write is staged (`AtomicFile.WriteAllBytes`), so a failed one
+  leaves neither a part file nor a temp at its path.
 - **Pack is non-destructive, on provenance.** BSArch writes to a houseCARL scratch cleared before the run, and a
   stuck stale one refuses up front, so a non-empty scratch after a zero-exit run is *this* run's. A non-zero exit is
   a failed pack whatever it left behind. Only then is the header count checked against the source scan and the
@@ -787,6 +794,9 @@ provided either; the generic lane does not, because it legitimately answers for 
   manual `bsa-probe` command (`BsaProbe`; needs a local BSArch and archive, so it is not on CI).
 - *Archives*: `BsaExtractTests.AnEntryResolvingOutsideTheDestinationIsRefused` — unpack refuses an entry resolving outside
   the destination; `ASecondUnpackIntoTheSameFolderWritesNothing` in the same class — it skips a byte-identical file.
+- *Archives*: `BsaExtractExistingFileTests` — a different, unreadable or byte-range-locked file at an entry's path
+  refuses the extract with nothing written and every such file named, the list cut with its count; the header check
+  counts them; a failed write leaves nothing at its path.
 - *Archives*: `BsaPackContractTests` locks both halves of the pack contract — a stuck stale scratch refuses up front
   and a failing pack leaves the prior archive untouched — and the unknown format token refusal.
 - *Archives*: `BsaPackReadBackTests.PackRefusesAScratchFromANonZeroExit` — a non-zero exit is a failed pack whatever it

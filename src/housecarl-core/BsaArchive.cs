@@ -12,11 +12,15 @@ public sealed record BsaListResult(
     public bool Ran => RunError is null;
 }
 
-/// <summary>The result of an unpack. <see cref="RunError"/> non-null means the operation never really ran.</summary>
-public sealed record BsaResult(bool Success, string Raw, string? RunError)
+/// <summary>The result of an unpack. <see cref="RunError"/> non-null means the operation never really ran.
+/// <see cref="Differing"/> lists the files already in the folder that refused it, so nothing was written.</summary>
+public sealed record BsaResult(bool Success, string Raw, string? RunError, IReadOnlyList<BsaExistingFile>? Differing = null)
 {
     public bool Ran => RunError is null;
 }
+
+/// <summary>A file already at an archive entry's path whose bytes differ from the entry's, or could not be read.</summary>
+public sealed record BsaExistingFile(string Path, bool Unreadable);
 
 /// <summary>What a pack source folder holds: the files BSArch will archive, and the FULL root listing it drops.</summary>
 public sealed record BsaSourceScan(int Archivable, IReadOnlyList<string> RootFiles);
@@ -71,7 +75,10 @@ public static class BsaArchive
         finally { (reader as IDisposable)?.Dispose(); }
     }
 
-    /// <summary>Unpack every file, or only those <paramref name="keep"/> accepts, into <paramref name="destFolder"/>, traversal-guarded, skipping a byte-identical file.</summary>
+    /// <summary>Unpack every file, or only those <paramref name="keep"/> accepts, into <paramref name="destFolder"/>,
+    /// traversal-guarded, skipping a byte-identical file. A different or unreadable file already at any entry's path
+    /// refuses the whole unpack before anything is written, and each such file comes back in
+    /// <see cref="BsaResult.Differing"/>; every write is staged, so a failed one leaves nothing at its path.</summary>
     public static BsaResult Unpack(string archive, string destFolder, Func<string, bool>? keep = null)
     {
         Directory.CreateDirectory(destFolder);
@@ -82,8 +89,11 @@ public static class BsaArchive
 
         string destFull = Path.GetFullPath(destFolder);
         int written = 0, already = 0, skipped = 0;
+        var pending = new List<(IArchiveFile Entry, string OutPath)>();
+        var differing = new List<BsaExistingFile>();
         try
         {
+            // First pass: every refusal and every comparison with what is already there, before any file is written.
             foreach (var f in reader.Files)
             {
                 if (keep is not null && !keep(f.Path)) { skipped++; continue; }
@@ -93,29 +103,42 @@ public static class BsaArchive
                 string outPath = Path.GetFullPath(LooseListings.OnDisk(destFull, f.Path));
                 if (!IsUnder(destFull, outPath))
                     return new BsaResult(false,
-                        $"archive entry '{f.Path}' resolves outside the destination folder (path traversal) — refusing after {written} file(s).", null);
+                        $"archive entry '{f.Path}' resolves outside the destination folder (path traversal) — refusing before any file was written.", null);
+                if (!File.Exists(outPath)) { pending.Add((f, outPath)); continue; }
+                switch (CompareOnDisk(outPath, f.GetBytes()))
+                {
+                    case OnDisk.Same: already++; break;
+                    case var other: differing.Add(new BsaExistingFile(Path.GetRelativePath(destFull, outPath), other == OnDisk.Unreadable)); break;
+                }
+            }
+
+            int total = pending.Count + already + differing.Count;
+            // Cross-check against the header's own count: a reader mis-parse down to zero must not report as success.
+            if (hdr is { fileCount: var declared } && declared != (uint)(total + skipped))
+                return new BsaResult(false,
+                    $"read {total + skipped} file(s) from '{Path.GetFileName(archive)}' but its header declares {declared} — the archive may be corrupt or unsupported; refusing to report it as success.", null);
+            if (total == 0 && skipped > 0)
+                return new BsaResult(false, $"none of the {skipped} file(s) in '{Path.GetFileName(archive)}' matched the filter, so nothing was extracted.", null);
+            if (differing.Count > 0)
+                return new BsaResult(false,
+                    $"{differing.Count} of the {total} file(s) to extract from '{Path.GetFileName(archive)}' are already in '{destFull}' with different contents, or could not be read, so nothing was extracted; move them out of that folder or extract into another one.",
+                    null, differing);
+
+            foreach (var (f, outPath) in pending)
+            {
                 byte[] body = f.GetBytes();
-                if (SameOnDisk(outPath, body)) { already++; continue; }
                 Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
-                File.WriteAllBytes(outPath, body);
+                AtomicFile.WriteAllBytes(outPath, body);
                 written++;
             }
         }
         catch (Exception ex)
         {
             return new BsaResult(false,
-                $"failed while extracting '{Path.GetFileName(archive)}' ({ex.GetType().Name}: {ex.Message}); {written} file(s) written before the error.", null);
+                $"failed while extracting '{Path.GetFileName(archive)}' ({ex.GetType().Name}: {ex.Message}); {written} file(s) written before the error, none of them over an existing file.", null);
         }
         finally { (reader as IDisposable)?.Dispose(); }
 
-        int total = written + already;
-        // Cross-check against the header's own count: a reader mis-parse down to zero must not report as success.
-        if (hdr is { fileCount: var declared } && declared != (uint)(total + skipped))
-            return new BsaResult(false,
-                $"read {total + skipped} file(s) from '{Path.GetFileName(archive)}' but its header declares {declared} — the archive may be corrupt or unsupported; refusing to report it as success.", null);
-
-        if (total == 0 && skipped > 0)
-            return new BsaResult(false, $"none of the {skipped} file(s) in '{Path.GetFileName(archive)}' matched the filter, so nothing was extracted.", null);
         string note = written > 0
             ? $"extracted {written} file(s)" + (already > 0 ? $" ({already} already present byte-identical)" : "") + "."
             : already > 0 ? $"all {already} file(s) were already present byte-identical — nothing to extract."
@@ -159,16 +182,17 @@ public static class BsaArchive
         return candidate.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>True iff <paramref name="path"/> already holds exactly <paramref name="body"/> (content-aware skip).</summary>
-    static bool SameOnDisk(string path, byte[] body)
+    enum OnDisk { Same, Different, Unreadable }
+
+    /// <summary>Whether the existing file at <paramref name="path"/> holds exactly <paramref name="body"/>; one that cannot be read is never taken as absent.</summary>
+    static OnDisk CompareOnDisk(string path, byte[] body)
     {
         try
         {
-            var fi = new FileInfo(path);
-            if (!fi.Exists || fi.Length != body.Length) return false;
-            return File.ReadAllBytes(path).AsSpan().SequenceEqual(body);
+            if (new FileInfo(path).Length != body.Length) return OnDisk.Different;
+            return File.ReadAllBytes(path).AsSpan().SequenceEqual(body) ? OnDisk.Same : OnDisk.Different;
         }
-        catch { return false; }
+        catch { return OnDisk.Unreadable; }
     }
 
     /// <summary>Pack <paramref name="srcFolder"/> into a .bsa at <paramref name="archive"/> via BSArch. NON-DESTRUCTIVE:
