@@ -391,13 +391,16 @@ no writer. Reads do not shell BSArch: its unpacker is stricter than its own list
 
 ### Writing into the VFS
 
-`housecarl_place` and `housecarl_nif_set`'s default lane write into a houseCARL-owned MO2 mod folder; originals are
-never touched. `housecarl_nif_set` alone has an in-place lane: a consent-gated opt-in keyed on the resolved file
+`housecarl_place` and `housecarl_nif_set`'s default lane write into a houseCARL-owned MO2 mod folder; the source
+copies are never touched. A file already at a placed path in that folder is replaced, and `housecarl_place` says so
+on the row (`replaced`, `replaced_same_bytes`, `replaced_note` in json) from what `AtomicFile` found when it swapped,
+not from who wins the order: a different file (no backup), the same bytes (nothing lost), or the file an earlier row of
+the same call placed. Not a refusal: re-placing into your own folder is the ordinary loop. `housecarl_nif_set` alone has an in-place lane: a consent-gated opt-in keyed on the resolved file
 path, declined for an off-order copy. The write is crash-atomic and the on-disk size is checked against the bytes.
 
 **"Wrote it" is not "it wins".** The response states the current winner and what the caller must still do, in five
 arms, because collapsing them makes four of them wrong: nothing else provides the path; the destination folder
-already wins (a re-place); MO2's overwrite layer wins, which sits above every mod so neither enabling nor sorting
+already wins (a re-place; whether a file was replaced is the row's own line, above); MO2's overwrite layer wins, which sits above every mod so neither enabling nor sorting
 reaches it; a BSA or the game's Data folder wins, which any enabled mod's loose copy beats at any priority; or
 another mod wins, which a *fresh* folder out-ranks on enable — MO2 registers an unseen folder at the highest
 priority. `PlaceWire.WinnerLine` and `EnableAndSort` are the one home, because the JSON transport carries them

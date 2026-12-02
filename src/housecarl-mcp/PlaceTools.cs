@@ -27,7 +27,8 @@ public static class PlaceTools
          "source= names one exact file.\n" +
          "Lane — patch= names the new mod folder | into= adds to an existing houseCARL patch folder.\n" +
          "Transport — format= | max_chars=.\n\n" +
-         "The write is atomic and originals are never touched. The placed copies win only from a folder enabled in " +
+         "The write is atomic and the source copies are never touched; a file already at a destination in the folder " +
+         "is replaced (houseCARL keeps no backup) and its row says so. The placed copies win only from a folder enabled in " +
          "MO2, and the response says which step, if any, is still owed. A new folder registers at MO2's highest priority, so enabling it is " +
          "enough; an into= folder's response says, from its standing in MO2's list (unlisted ones register highest), whether it must still be enabled or sorted above a loose winner. Neither folder beats a winner in MO2's overwrite folder, which no mod out-ranks: move or delete " +
          "that copy.")]
@@ -48,7 +49,7 @@ public static class PlaceTools
             string? kind = null,
         [Description("Optional. Base name for the new houseCARL mod folder the files land in (default 'houseCARL_Assets'); auto-suffixed if taken, so a prior folder is never overwritten. Refused with into=.")]
             string? patch = null,
-        [Description("Optional. Filename of an existing houseCARL patch mod to place into instead of a fresh folder, to add to it across calls. Found by the plugin's filename even if its MO2 mod folder was renamed; when two patches share a filename, pass the mod-folder name instead (folder and plugin names need not match).")]
+        [Description("Optional. Filename of an existing houseCARL patch mod to place into instead of a fresh folder, to add to it across calls; a file it already holds at a placed path is replaced, and that row says so. Found by the plugin's filename even if its MO2 mod folder was renamed; when two patches share a filename, pass the mod-folder name instead (folder and plugin names need not match).")]
             string? into = null,
         [Description("Optional. 'text' (default) | 'json' (the same data, machine-readable, with the accounting and the enable-and-sort instruction in the document).")]
             string? format = null,
@@ -418,9 +419,19 @@ static class PlaceWire
         // Bytes served out of a mod MO2 does not load look like any other placement, so say so on their own line.
         if (r.SourceOffOrderProvider is { } offOrder)
             sb.Append("        ").Append(WriteSentences.PlaceSourceOffOrder(offOrder, r.SourceOffOrderOwnerEnabled, r.SourceOffOrderKind)).Append('\n');
+        // A file the write found at the destination is said from the swap, not from who wins the order.
+        if (PriorLine(r) is { } prior) sb.Append("        ").Append(prior).Append('\n');
         // Name the destination folder rather than "the mod": the off-order line above can put a SECOND mod in scope.
         sb.Append("        ").Append(WinnerLine(r, modFolder, freshFolder)).Append('\n');
     }
+
+    /// <summary>What was at the destination file before this row wrote it, or null for nothing; one home, because the json twin's <c>replaced_note</c> says exactly this.</summary>
+    internal static string? PriorLine(PlaceResult r) => r.Prior switch
+    {
+        PriorFile.SameBytes => WriteSentences.Twins.FileSameBytes,
+        PriorFile.Replaced => r.ReplacedEarlierRow ? WriteSentences.Twins.FileReplacedEarlierRow : WriteSentences.Twins.FileReplacedOwnFolder,
+        _ => null,
+    };
 
     /// <summary>What this destination's current VFS winner means for the caller, in five arms
     /// (docs/architecture/assets.md). One home, because the json twin's <c>winner_note</c> says exactly this.</summary>
@@ -430,7 +441,7 @@ static class PlaceWire
         if (r.CurrentWinner is null)
             return $"nothing else provides this path — once '{folder}' is enabled, the placed copy wins";
         if (r.WinnerIsDestination)
-            return $"'{folder}' already provided this path — the placed copy replaces its own earlier copy and keeps winning";
+            return $"'{folder}' already provided this path, so the placed copy keeps winning";
         if (r.WinnerIsOverwrite)
             return $"currently wins the VFS: {r.CurrentWinner} — MO2's overwrite folder is ABOVE every mod, so no enable "
                  + $"and no sort out-ranks it; move or delete the overwrite copy of this path, then '{folder}' wins";

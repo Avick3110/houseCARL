@@ -1,0 +1,341 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text.Json;
+using HousecarlCore;
+using HousecarlMcp;
+using Xunit;
+using static HousecarlMcpTests.PlaceInstance;
+
+namespace HousecarlMcpTests;
+
+/// <summary><see cref="AtomicFile.WriteAllBytes"/> says what was at the path, from the swap it made: nothing, the same
+/// bytes, or another file, which an unreadable old file still counts as.</summary>
+[Trait("tier", "unit")]
+public sealed class AtomicFilePriorTests : IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "hc-atomic-prior-" + Guid.NewGuid().ToString("N"));
+    public AtomicFilePriorTests() => Directory.CreateDirectory(_dir);
+    public void Dispose() { try { Directory.Delete(_dir, recursive: true); } catch { /* temp */ } }
+
+    string At(string name) => Path.Combine(_dir, name);
+
+    [Fact]
+    public void NothingThereIsNone() => Assert.Equal(PriorFile.None, AtomicFile.WriteAllBytes(At("a.bin"), new byte[] { 1 }));
+
+    [Fact]
+    public void TheSameBytesThereIsSameBytes()
+    {
+        File.WriteAllBytes(At("a.bin"), new byte[] { 1, 2 });
+        Assert.Equal(PriorFile.SameBytes, AtomicFile.WriteAllBytes(At("a.bin"), new byte[] { 1, 2 }));
+    }
+
+    [Fact]
+    public void AnotherFileThereIsReplaced()
+    {
+        File.WriteAllBytes(At("a.bin"), new byte[] { 9, 9 });
+        Assert.Equal(PriorFile.Replaced, AtomicFile.WriteAllBytes(At("a.bin"), new byte[] { 1, 2 }));
+        Assert.Equal(new byte[] { 1, 2 }, File.ReadAllBytes(At("a.bin")));
+    }
+
+    [Fact]
+    public void AFileThereUnderAnotherCaseIsReplaced()
+    {
+        File.WriteAllBytes(At("A.BIN"), new byte[] { 9 });
+        Assert.Equal(PriorFile.Replaced, AtomicFile.WriteAllBytes(At("a.bin"), new byte[] { 1 }));
+    }
+
+    [Fact]
+    public void AnOldFileThatCannotBeReadButIsReplacedIsReplacedNotNothing()
+    {
+        var path = At("a.bin");
+        File.WriteAllBytes(path, new byte[] { 1, 2 });
+        var rule = new FileSystemAccessRule(WindowsIdentity.GetCurrent().Name, FileSystemRights.ReadData, AccessControlType.Deny);
+        var fi = new FileInfo(path);
+        var sec = fi.GetAccessControl();
+        sec.AddAccessRule(rule);
+        fi.SetAccessControl(sec);
+        Assert.ThrowsAny<UnauthorizedAccessException>(() => File.ReadAllBytes(path));
+
+        // The same bytes, so only the unread old file keeps this from claiming them.
+        Assert.Equal(PriorFile.Replaced, AtomicFile.WriteAllBytes(path, new byte[] { 1, 2 }));
+    }
+
+    [Fact]
+    public void CommitSaysWhetherAFileWasThere()
+    {
+        File.WriteAllBytes(At("s1"), new byte[] { 1 });
+        Assert.Equal(PriorFile.None, AtomicFile.Commit(At("s1"), At("f")));
+        File.WriteAllBytes(At("s2"), new byte[] { 1 });
+        Assert.Equal(PriorFile.Replaced, AtomicFile.Commit(At("s2"), At("f")));
+    }
+}
+
+/// <summary>housecarl_place says, per row and on both transports, what the write found at the destination file: a
+/// different file, the same bytes, nothing, or the file an earlier row of the same call placed. The answer comes from
+/// the write, so it holds whatever the folder's standing in MO2.</summary>
+[Trait("tier", "integration")]
+public sealed class PlaceReplaceTests
+{
+    const string Rel = @"meshes\w\sword.nif";
+    static readonly byte[] Old = { 7, 7, 7, 7, 7 };
+    static readonly byte[] New = { 1, 2, 3 };
+
+    /// <summary>A houseCARL folder "houseCARL - Pl" holding <paramref name="held"/> at <see cref="Rel"/>, under the given mod list.</summary>
+    static (PlaceInstance P, LoadOrderService Svc, string Src) World(byte[]? held, params string[] modlist)
+    {
+        var p = new PlaceInstance();
+        var folder = p.Mod("houseCARL - Pl");
+        File.WriteAllText(Path.Combine(folder, "meta.ini"), "[General]\r\n[houseCARL]\r\ngenerated=true\r\n");
+        if (held is not null) Loose(folder, Rel, held);
+        p.Profile(Array.Empty<string>(), Array.Empty<string>(), modlist);
+        return (p, p.Open(), p.Scratch("new.nif", New));
+    }
+
+    static string PlaceText(LoadOrderService svc, string src, string? format = null)
+        => PlaceTools.Place(svc, new[] { new PlaceTarget { Path = Rel, Source = src } }, into: "houseCARL - Pl", format: format);
+
+    [Theory]
+    [InlineData("unlisted")]
+    [InlineData("-houseCARL - Pl")]
+    [InlineData("+houseCARL - Pl")]
+    [InlineData("below another")]
+    [InlineData("overwrite wins")]
+    public void ADifferentFileInTheFolderIsSaidReplacedWhateverItsStanding(string standing)
+    {
+        var modlist = standing switch
+        {
+            "unlisted" => Array.Empty<string>(),
+            "below another" => new[] { "+Other", "+houseCARL - Pl" },
+            "overwrite wins" => new[] { "+houseCARL - Pl" },
+            _ => new[] { standing },
+        };
+        var (p, svc, src) = World(Old, modlist);
+        using var _ = p;
+        if (standing == "below another") Loose(p.Mod("Other"), Rel, Old);
+        if (standing == "overwrite wins") Loose(p.Overwrite, Rel, Old);
+        p.TouchModlist();
+
+        var text = PlaceText(svc, src);
+
+        Assert.Contains(WriteSentences.Twins.FileReplacedOwnFolder, text);
+        Assert.Equal(New, File.ReadAllBytes(Path.Combine(p.Mods, "houseCARL - Pl", Rel)));
+    }
+
+    [Fact]
+    public void ADifferentFileIsSaidReplacedInJson()
+    {
+        var (p, svc, src) = World(Old);
+        using var _ = p;
+        var row = JsonDocument.Parse(PlaceText(svc, src, "json")).RootElement.GetProperty("results")[0];
+        Assert.True(row.GetProperty("replaced").GetBoolean());
+        Assert.False(row.GetProperty("replaced_same_bytes").GetBoolean());
+        Assert.Equal(WriteSentences.Twins.FileReplacedOwnFolder, row.GetProperty("replaced_note").GetString());
+    }
+
+    [Fact]
+    public void TheSameBytesAreSaidAsTheSameFileWithNoAlarm()
+    {
+        var (p, svc, src) = World(New);
+        using var _ = p;
+        var text = PlaceText(svc, src);
+        Assert.Contains(WriteSentences.Twins.FileSameBytes, text);
+        Assert.DoesNotContain("REPLACED", text);
+        var row = JsonDocument.Parse(PlaceText(svc, src, "json")).RootElement.GetProperty("results")[0];
+        Assert.True(row.GetProperty("replaced_same_bytes").GetBoolean());
+    }
+
+    [Fact]
+    public void NothingThereSaysNoReplace()
+    {
+        var (p, svc, src) = World(null);
+        using var _ = p;
+        var text = PlaceText(svc, src);
+        Assert.DoesNotContain("REPLACED", text);
+        Assert.DoesNotContain("EXACTLY these bytes", text);
+        var row = JsonDocument.Parse(PlaceText(svc, p.Scratch("other.nif", Old), "json")).RootElement.GetProperty("results")[0];
+        Assert.True(row.GetProperty("replaced").GetBoolean());   // the second call does find the first one's file
+    }
+
+    [Fact]
+    public void AWinningFolderIsNotSaidToReplaceItsOwnEarlierCopy()
+    {
+        var (p, svc, src) = World(Old, "+houseCARL - Pl");
+        using var _ = p;
+        var text = PlaceText(svc, src);
+        Assert.DoesNotContain("its own earlier copy", text);
+        Assert.Contains("already provided this path", text);
+        Assert.Contains(WriteSentences.Twins.FileReplacedOwnFolder, text);
+    }
+
+    [Fact]
+    public void OnePathTwiceInOneCallTheSecondRowSaysItReplacedTheFirst()
+    {
+        using var p = new PlaceInstance();
+        p.Profile(Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>());
+        var svc = p.Open();
+        var text = PlaceTools.Place(svc, new[]
+        {
+            new PlaceTarget { Path = Rel, Source = p.Scratch("a.nif", Old) },
+            new PlaceTarget { Path = Rel, Source = p.Scratch("b.nif", New) },
+        }, patch: "Twice");
+
+        int first = text.IndexOf(Rel, StringComparison.Ordinal), second = text.IndexOf(Rel, first + 1, StringComparison.Ordinal);
+        Assert.True(second > first, text);
+        Assert.DoesNotContain("REPLACED", text[..second]);
+        Assert.Contains(WriteSentences.Twins.FileReplacedEarlierRow, text[second..]);
+    }
+
+    [Fact]
+    public void TheToolTextNoLongerSaysOriginalsAreNeverTouched()
+    {
+        var d = Descriptions.Of(typeof(PlaceTools), nameof(PlaceTools.Place));
+        Assert.DoesNotContain("originals are never touched", d);
+        Assert.Contains("is replaced", d);
+    }
+}
+
+/// <summary>compile_script builds in a private folder and writes the one .pex through the door that says what was
+/// there; driven by a stand-in compiler (a .cmd that drops a .pas and a .pex into its -o folder), so it runs on CI.</summary>
+[Trait("tier", "integration")]
+public sealed class CompileReplaceTests : IDisposable
+{
+    static readonly byte[] Built = { 0xFA, 0x57, 0xC0, 0xDE };
+    readonly string _root = Path.Combine(Path.GetTempPath(), "hc-compile-replace-" + Guid.NewGuid().ToString("N"));
+    readonly string _compiler, _out;
+
+    // Takes the last argument as the output folder ('=' and ';' split arguments in cmd, so -o='s value is the last token).
+    const string FakeCompiler = """
+        @echo off
+        set "here=%~dp0"
+        set "obj=%~1"
+        :next
+        if "%~1"=="" goto done
+        set "last=%~1"
+        shift
+        goto next
+        :done
+        if exist "%here%fail" exit /b 0
+        > "%last%\%obj%.pas" echo assembly
+        copy /y "%here%built.pex" "%last%\%obj%.pex" >nul
+        exit /b 0
+        """;
+
+    public CompileReplaceTests()
+    {
+        var bin = Path.Combine(_root, "bin");
+        _out = Path.Combine(_root, "mod", "Scripts");
+        Directory.CreateDirectory(bin);
+        Directory.CreateDirectory(_out);
+        _compiler = Path.Combine(bin, "FakeCompiler.cmd");
+        File.WriteAllText(_compiler, FakeCompiler.Replace("\n", "\r\n"));
+        File.WriteAllBytes(Path.Combine(bin, "built.pex"), Built);
+    }
+
+    public void Dispose()
+    {
+        foreach (var f in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+        try { Directory.Delete(_root, recursive: true); } catch { /* temp */ }
+    }
+
+    string Pex => Path.Combine(_out, "tbscript.pex");
+    CompileResult Compile() => PapyrusCompile.CompileObject(_compiler, "tbscript", new[] { _root }, _out);
+
+    [Fact]
+    public void AnExistingPexIsReplacedAndSaidSo()
+    {
+        File.WriteAllBytes(Pex, new byte[] { 1 });
+        var r = Compile();
+        Assert.True(r.Success, r.Stdout + r.Stderr + r.WriteError);
+        Assert.Equal(PriorFile.Replaced, r.Prior);
+        Assert.Equal(Built, File.ReadAllBytes(Pex));
+    }
+
+    [Fact]
+    public void NoPexThereIsNone()
+    {
+        var r = Compile();
+        Assert.True(r.Success, r.Stdout + r.Stderr + r.WriteError);
+        Assert.Equal(PriorFile.None, r.Prior);
+        Assert.Equal(Pex, r.PexPath);
+    }
+
+    [Fact]
+    public void APasBesideItIsLeftAloneAndNoneIsLeftBehind()
+    {
+        var mine = Path.Combine(_out, "tbscript.pas");
+        File.WriteAllText(mine, "the modder's own");
+        Assert.True(Compile().Success);
+        Assert.Equal("the modder's own", File.ReadAllText(mine));
+
+        File.Delete(mine);
+        Assert.True(Compile().Success);
+        Assert.False(File.Exists(mine));
+    }
+
+    [Fact]
+    public void AFailedBuildLeavesTheOldPex()
+    {
+        File.WriteAllBytes(Pex, new byte[] { 1 });
+        File.WriteAllText(Path.Combine(_root, "bin", "fail"), "");
+        var r = Compile();
+        Assert.False(r.Success);
+        Assert.Null(r.WriteError);
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Pex));
+    }
+
+    [Fact]
+    public void AReadOnlyPexIsRefusedUnharmed()
+    {
+        File.WriteAllBytes(Pex, new byte[] { 1 });
+        File.SetAttributes(Pex, FileAttributes.ReadOnly);
+        var r = Compile();
+        Assert.False(r.Success);
+        Assert.NotNull(r.WriteError);
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Pex));
+        Assert.Contains("left unchanged", CompileTools.Render(r, Plan(), userChoseOutputDir: true, ModFolderState.Enabled));
+    }
+
+    static CompileTools.ImportPlan Plan() => new(new[] { ("C:\\own", CompileTools.ImportPlan.OwnFolder) }, false, null, null);
+
+    static CompileResult Ok(PriorFile prior) => CompileRenderFixtures.Ok with { Prior = prior };
+
+    [Fact]
+    public void OutPathOverAPexSaysTheFolderYouNamedForm()
+    {
+        var text = CompileTools.Render(Ok(PriorFile.Replaced), Plan(), userChoseOutputDir: true, ModFolderState.Enabled);
+        Assert.Contains(WriteSentences.Twins.FileReplacedUserFolder, text);
+    }
+
+    [Fact]
+    public void IntoOverAPexSaysTheHouseCarlFolderForm()
+    {
+        var text = CompileTools.Render(Ok(PriorFile.Replaced), Plan(), userChoseOutputDir: false, ModFolderState.Enabled);
+        Assert.Contains(WriteSentences.Twins.FileReplacedOwnFolder, text);
+        Assert.DoesNotContain(WriteSentences.Twins.FileReplacedUserFolder, text);
+    }
+
+    [Fact]
+    public void NoPexThereSaysNoReplace()
+    {
+        var text = CompileTools.Render(Ok(PriorFile.None), Plan(), userChoseOutputDir: true, ModFolderState.Enabled);
+        Assert.DoesNotContain("REPLACED", text);
+    }
+
+    [Fact]
+    public void TheToolTextNoLongerSaysOriginalsAreUntouched()
+    {
+        var d = Descriptions.Of(typeof(CompileTools), nameof(CompileTools.CompileScript));
+        Assert.DoesNotContain("originals are", d);
+        Assert.Contains("is replaced", d);
+    }
+}
+
+/// <summary>A tool method's [Description] text.</summary>
+static class Descriptions
+{
+    public static string Of(Type t, string method) =>
+        t.GetMethods().Where(m => m.Name == method)
+         .Select(m => m.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
+                       .Cast<System.ComponentModel.DescriptionAttribute>().FirstOrDefault()?.Description)
+         .First(d => d is not null)!;
+}

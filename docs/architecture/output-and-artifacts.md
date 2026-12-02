@@ -124,6 +124,11 @@ file into a temp on the SAME volume as the final path, then hands it here: an ex
 `File.Replace`, which keeps the destination's NTFS identity and creation time; an absent one is served by
 `File.Move`, because `File.Replace` cannot create.
 
+The swap says what it found (`PriorFile`): `Commit` returns `None` or `Replaced` from which of the two ran, and
+`WriteAllBytes` narrows `Replaced` to `SameBytes` when the old file held exactly the new bytes. An old file that cannot
+be read is `Replaced`, never `None`. A caller that tells the modder about a replaced file takes it from here, not from
+its own `File.Exists` (place, compile_script; write_seq still asks for itself).
+
 Two contracts hold it. Same-volume staging is the caller's, and the `FileNotFoundException`-ONLY catch is what
 keeps that honest: a cross-volume swap surfaces as `IOException` and an EFS or special-ACL target as a
 metadata-merge error, and both must stay loud with the original byte-intact rather than degrade into a non-atomic

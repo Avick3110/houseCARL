@@ -536,6 +536,26 @@ internal static class WriteSentences
             "the previous .seq in that houseCARL folder was overwritten (houseCARL's own earlier output — the "
           + "ordinary regenerate case).";
 
+        // ---- a file already at a write's path (compile_script, place), beside the .seq forms above ----------
+        [MustState("was already at that path", "REPLACED", "keeps no backup", "mod's own")]
+        internal const string FileReplacedUserFolder =
+            "a file was already at that path and has been REPLACED; houseCARL keeps no backup, and in a folder you "
+          + "named that file may have been the mod's own shipped one.";
+
+        [MustState("was already at that path", "REPLACED", "keeps no backup")]
+        internal const string FileReplacedOwnFolder =
+            "a different file was already at that path in this houseCARL folder and has been REPLACED (an earlier "
+          + "houseCARL write, or a file put there since); houseCARL keeps no backup.";
+
+        [MustState("EXACTLY these bytes", "nothing was lost")]
+        internal const string FileSameBytes =
+            "the file already at that path held EXACTLY these bytes, so nothing was lost.";
+
+        [MustState("an earlier row of this call", "REPLACED", "only this row's copy")]
+        internal const string FileReplacedEarlierRow =
+            "an earlier row of this call placed a file at this same path, and this row has REPLACED it; only this "
+          + "row's copy is in the folder.";
+
         [MustState("has been stamped forward", "contents untouched", ToolNames.Check + " findings=[\"dialogue\"] with the quest in seeds=", "no longer reads")]
         internal const string SeqTimestampRefreshed =
             "its mtime was older than the plugin and has been stamped forward (contents untouched); "

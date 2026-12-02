@@ -3248,6 +3248,10 @@ static class JsonWire
             w.WriteBoolean("winner_is_overwrite", r.WinnerIsOverwrite);
             w.WriteBoolean("winner_is_destination", r.WinnerIsDestination);
             w.WriteBoolean("winner_loses_on_enable", r.WinnerLosesOnEnable);
+            // The write_seq keys, for the same fact: what the write found at the destination file.
+            w.WriteBoolean("replaced", r.Prior != PriorFile.None);
+            w.WriteBoolean("replaced_same_bytes", r.Prior == PriorFile.SameBytes);
+            WriteNullable(w, "replaced_note", PlaceWire.PriorLine(r));
             // Bytes served out of a mod MO2 does not load are a fact of the SOURCE.
             if (r.SourceOffOrderProvider is { } offOrder)
                 w.WriteString("source_off_order_note", WriteSentences.PlaceSourceOffOrder(offOrder, r.SourceOffOrderOwnerEnabled, r.SourceOffOrderKind));

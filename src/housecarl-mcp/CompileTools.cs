@@ -45,8 +45,8 @@ public static class CompileTools
     [McpServerTool(Name = ToolNames.CompileScript, Title = "Compile a Papyrus script (.psc → .pex)"),
      Description(
          "Compile a Papyrus script (.psc) to .pex with the Creation Kit's PapyrusCompiler.exe. The .pex lands in a new " +
-         "houseCARL patch-mod folder you review and enable in MO2, or in a folder you name with out_path=; originals are " +
-         "untouched.\n\n" +
+         "houseCARL patch-mod folder you review and enable in MO2, or in a folder you name with out_path=. The source is " +
+         "untouched; a .pex already at the destination is replaced (houseCARL keeps no backup) and the reply says so.\n\n" +
          "Import path, highest precedence first: the script's own folder; your import_dirs= and import_set=; the Papyrus " +
          "source folders your enabled MO2 mods ship (Source\\Scripts or Scripts\\Source, in MO2 priority order), narrowed to " +
          "the ones this script references directly or transitively; the vanilla sources last. So SKSE, PapyrusUtil, SkyUI " +
@@ -374,6 +374,10 @@ public static class CompileTools
             sb.Append(userChoseOutputDir
                 ? "the .pex is in the output folder you chose (path above)."
                 : "the .pex is in a houseCARL patch-mod folder — " + WriteSentences.EnableToUse(folderState, "it") + ".");
+            // A .pex never compares equal, so any file there is said as replaced.
+            if (r.Prior != PriorFile.None)
+                sb.Append('\n').Append(userChoseOutputDir ? WriteSentences.Twins.FileReplacedUserFolder
+                                                          : WriteSentences.Twins.FileReplacedOwnFolder);
             sb.Append('\n').Append(ImportSummary(plan));
             if (r.Diagnostics.Count > 0)   // a .pex was produced but the compiler emitted notes — surface them as warnings
             {
@@ -382,6 +386,10 @@ public static class CompileTools
             }
             return sb.ToString();
         }
+
+        // built, but the destination refused the write: the file there is unharmed
+        if (r.WriteError is not null)
+            return "compile FAILED: " + r.ObjectName + ".psc — " + r.WriteError + " Any file already there is left unchanged.";
 
         // failed: this run wrote no .pex, and any previous build is left untouched
         sb.Append("compile FAILED: ").Append(r.ObjectName).Append(".psc — no new .pex produced (any previous build is left unchanged).");
