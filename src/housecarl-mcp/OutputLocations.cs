@@ -330,19 +330,16 @@ internal sealed class OutputLocations
 
             // Identical bytes are reported, not rewritten, but an identical file OLDER than the plugin is stamped
             // forward for the mtime-based staleness test, and a failed touch falls THROUGH to the real write.
-            bool sameBytes = SameBytesOnDisk(dest, built.Bytes), identical = sameBytes, touched = false;
+            bool identical = SameBytesOnDisk(dest, built.Bytes), touched = false;
             if (identical && !RefreshSeqTimestamp(dest, pluginPath, out touched)) identical = false;
             if (identical)
                 return new SeqOutcome(true, null, dest, rf.ModFolder, built.Quests, built.PluginFileName, autoInto is not null)
                     { ResolvedFrom = resolvedFrom, PluginPath = pluginPath, Unchanged = true, TimestampRefreshed = touched,
                       UserChoseOutput = chosenOutput, DeployWarning = deployWarning, FolderState = rf.Standing.State };
 
-            // On out_path= the replaced file may be the mod's own .seq, and an identical replace lost nothing.
-            bool replaced = File.Exists(dest);
-            bool replacedSameBytes = replaced && sameBytes;
-
-            // Atomic write of <plugin>.seq under SEQ\.
-            try { AtomicFile.WriteAllBytes(dest, built.Bytes); }
+            // Atomic write of <plugin>.seq under SEQ\; the swap says what was there.
+            PriorFile prior;
+            try { prior = AtomicFile.WriteAllBytes(dest, built.Bytes); }
             catch (Exception ex)
             {
                 var residue = RemoveOrNameRiderResidue(rf);             // nothing landed → a fresh folder is an orphan
@@ -358,8 +355,9 @@ internal sealed class OutputLocations
                 return SeqOutcome.Fail($"wrote '{seqName}' but its on-disk size ({size}) does not match the {built.Bytes.Length} expected byte(s) — verify before relying on it.");
 
             return new SeqOutcome(true, null, dest, rf.ModFolder, built.Quests, built.PluginFileName, autoInto is not null)
-                { ResolvedFrom = resolvedFrom, PluginPath = pluginPath, Replaced = replaced,
-                  ReplacedSameBytes = replacedSameBytes,
+                // On out_path= the replaced file may be the mod's own .seq, and an identical replace lost nothing.
+                { ResolvedFrom = resolvedFrom, PluginPath = pluginPath, Replaced = prior != PriorFile.None,
+                  ReplacedSameBytes = prior == PriorFile.SameBytes,
                   UserChoseOutput = chosenOutput, DeployWarning = deployWarning, FolderState = rf.Standing.State };
         }
     }
