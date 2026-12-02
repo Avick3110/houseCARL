@@ -197,8 +197,12 @@ public sealed class PlaceReplaceTests
 /// <summary>compile_script builds in a private folder and writes the one .pex through the door that says what was
 /// there; driven by a stand-in compiler (a .cmd that drops a .pas and a .pex into its -o folder), so it runs on CI.</summary>
 [Trait("tier", "integration")]
+[Collection(Serial)]
 public sealed class CompileReplaceTests : IDisposable
 {
+    /// <summary>The compile classes run one at a time, so a private build folder seen in the temp folder is this test's.</summary>
+    public const string Serial = "papyrus-compile";
+
     static readonly byte[] Built = { 0xFA, 0x57, 0xC0, 0xDE };
     readonly string _root = Path.Combine(Path.GetTempPath(), "hc-compile-replace-" + Guid.NewGuid().ToString("N"));
     readonly string _compiler, _out;
@@ -292,7 +296,25 @@ public sealed class CompileReplaceTests : IDisposable
         Assert.False(r.Success);
         Assert.NotNull(r.WriteError);
         Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Pex));
-        Assert.Contains("left unchanged", CompileTools.Render(r, Plan(), userChoseOutputDir: true, ModFolderState.Enabled));
+        Assert.Contains(r.WriteError!, CompileTools.Render(r, Plan(), userChoseOutputDir: true, ModFolderState.Enabled));
+    }
+
+    [Fact]
+    public void AnOutputFolderNotThereYetIsMade()
+    {
+        Directory.Delete(_out);
+        var r = Compile();
+        Assert.True(r.Success, r.WriteError);
+        Assert.Equal(Built, File.ReadAllBytes(Pex));
+    }
+
+    [Fact]
+    public void ThePrivateBuildFolderIsRemoved()
+    {
+        string[] Private() => Directory.GetDirectories(Path.GetTempPath(), "houseCARL-compile-*");
+        var before = Private();
+        Assert.True(Compile().Success);
+        Assert.Empty(Private().Except(before));
     }
 
     static CompileTools.ImportPlan Plan() => new(new[] { ("C:\\own", CompileTools.ImportPlan.OwnFolder) }, false, null, null);
