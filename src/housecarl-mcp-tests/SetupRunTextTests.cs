@@ -380,8 +380,9 @@ public sealed class SetupRunTextTests
 
         Assert.Equal(0, ran.ExitCode);
         const string kept = "your saved settings (houseCARL.user.json and its copies) and the results folder beside the server";
-        Assert.Contains("replaces the whole folder; " + kept + " stay, if there", ran.Plan);
-        Assert.Contains("replaced the whole folder; " + kept + " stayed, if there", ran.Summary);
+        // Once per host: the Claude tree and the Codex server folder.
+        Assert.Equal(2, ran.Plan.Split("replaces the whole folder; " + kept + " stay, if there").Length - 1);
+        Assert.Equal(2, ran.Summary.Split("replaced the whole folder; " + kept + " stayed, if there").Length - 1);
         Assert.DoesNotContain("keeping the saved MO2 instance", ran.Out);
         Assert.Contains("replaces each houseCARL skill folder whole", ran.Plan);
         Assert.Contains("Each houseCARL folder above is replaced with this package's copy", ran.Plan);
