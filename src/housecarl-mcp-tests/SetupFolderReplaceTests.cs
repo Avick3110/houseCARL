@@ -154,11 +154,20 @@ public sealed class SetupFolderReplaceTests
         Directory.Delete(shippedName, recursive: true);
         SetupInstallerSandbox.Junction(shippedName, mineA);
         SetupInstallerSandbox.Junction(Path.Combine(Tree(box), "skills", "linked"), mineB);
+        // The server folder holds the kept files, so it is the one folder the install walks into; a link there is
+        // still not walked.
+        string mineC = Path.Combine(box.Root, "mine-c");
+        SetupInstallerSandbox.WriteFile(Path.Combine(mineC, "mine.txt"), "mine");
+        string server = Path.Combine(Tree(box), "server");
+        Directory.Delete(server, recursive: true);
+        SetupInstallerSandbox.Junction(server, mineC);
 
         SetupInstallerSandbox.Capture(() => box.Install(SetupProgram.Target.Claude));
 
         Assert.Equal("mine", File.ReadAllText(Path.Combine(mineA, "SKILL.md")));
         Assert.Equal("mine", File.ReadAllText(Path.Combine(mineB, "SKILL.md")));
+        Assert.Equal(["mine.txt"], SetupInstallerSandbox.Files(mineC));
+        Assert.Null(new DirectoryInfo(server).LinkTarget);
         Assert.Null(new DirectoryInfo(shippedName).LinkTarget);
         Assert.Equal("kept-one", File.ReadAllText(Path.Combine(shippedName, "SKILL.md")));
         Assert.False(Directory.Exists(Path.Combine(Tree(box), "skills", "linked")));

@@ -37,17 +37,13 @@ internal static class OwnedFolder
     {
         try
         {
-            if (IsLink(path))
-            {
-                if (Directory.Exists(path)) Directory.Delete(path); // the link goes; its target does not
-                else File.Delete(path);
-            }
+            if (IsFolderLink(path)) Directory.Delete(path); // the link goes; its target does not
             else if (Directory.Exists(path))
             {
                 Empty(path, "", [], keptBack);
                 if (!Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path);
             }
-            else if (File.Exists(path)) File.Delete(path);
+            else if (File.Exists(path)) File.Delete(path); // a file link goes as the link
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { keptBack.Add(path); }
     }
@@ -60,7 +56,7 @@ internal static class OwnedFolder
         {
             string path = rel + Path.GetFileName(entry);
             if (keep.Contains(path, StringComparer.OrdinalIgnoreCase)) continue;
-            if (!IsLink(entry) && Directory.Exists(entry)
+            if (!IsFolderLink(entry) && Directory.Exists(entry)
                 && keep.Any(k => k.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase)))
                 Empty(entry, path + "/", keep, keptBack);
             else
@@ -68,7 +64,6 @@ internal static class OwnedFolder
         }
     }
 
-    static bool IsLink(string path)
-        => (File.Exists(path) || Directory.Exists(path))
-        && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
+    static bool IsFolderLink(string path)
+        => Directory.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
 }
