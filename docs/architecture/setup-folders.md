@@ -33,7 +33,7 @@ server folder (`%LOCALAPPDATA%\houseCARL\server`), and each skill folder setup p
 
 ## Known limits
 - A user's own file inside a houseCARL folder goes on install and on uninstall. The pages say to keep a skill of one's
-  own beside the folder, at `~/.claude/skills/<name>/`.
+  own beside the folders, at `~/.claude/skills/<name>/` or `~/.agents/skills/<name>/`.
 - Another tool's same-named skill in `~/.agents/skills` is replaced, and a file another installer puts in the Codex
   server folder goes.
 - A folder root that is a link to the user's own folder is written through, so anything else in its target goes.

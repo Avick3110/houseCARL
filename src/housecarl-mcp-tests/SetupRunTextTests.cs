@@ -426,6 +426,8 @@ public sealed class SetupRunTextTests
 
         Assert.Contains("replaces each houseCARL folder whole", text);
         Assert.Contains("your own files too", text);
+        Assert.Contains(".tmp and .corrupt.bak", text.Replace("`", ""));
+        Assert.Contains("~/.agents/skills/<name>/", text);
         Assert.DoesNotContain("did not install stays", text);
         Assert.DoesNotContain("overwrites only the files in the package", text);
         Assert.DoesNotContain("put in those folders yourself stays", text);
