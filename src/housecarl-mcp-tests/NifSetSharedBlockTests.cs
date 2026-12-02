@@ -132,6 +132,16 @@ public sealed class NifSetSharedBlockTests
         Assert.Empty(ShapeOf(Mesh, "Dangling")!.Shared);
     }
 
+    [Fact]
+    public void InspectReadsAMeshWhoseShapeLinkIsBelowMinusOne()
+    {
+        var neg = NegativeLink();
+        Assert.Equal(-2, Load(neg).GetShapes().Single().AlphaPropertyRef.Index);
+        var o = NifService.Inspect(neg);
+        Assert.True(o.Error is null, o.Error);
+        Assert.Empty(o.Inspect!.Shapes.Single().Shared);
+    }
+
     static string InspectText(byte[] bytes)
         => NifInspectFixtures.Render(NifInspectFixtures.FakeData(NifService.Inspect(bytes).Inspect!, null), new[] { "shapes" });
 
