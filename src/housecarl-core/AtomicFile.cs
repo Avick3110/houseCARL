@@ -42,13 +42,21 @@ public static class AtomicFile
         }
     }
 
-    /// <summary>Whether the file at <paramref name="path"/> holds exactly <paramref name="bytes"/>; a file that cannot be read is not the same.</summary>
-    static bool HoldsBytes(string path, byte[] bytes)
+    /// <summary>Whether the file at <paramref name="path"/> holds exactly <paramref name="bytes"/>, read in chunks that stop at the first difference; a file that cannot be read is not the same.</summary>
+    public static bool HoldsBytes(string path, byte[] bytes)
     {
         try
         {
-            var info = new FileInfo(path);
-            return info.Exists && info.Length == bytes.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+            if (fs.Length != bytes.Length) return false;
+            var buf = new byte[Math.Min(bytes.Length, 1 << 17)];
+            for (int at = 0; at < bytes.Length;)
+            {
+                int n = fs.Read(buf, 0, Math.Min(buf.Length, bytes.Length - at));
+                if (n <= 0 || !buf.AsSpan(0, n).SequenceEqual(bytes.AsSpan(at, n))) return false;
+                at += n;
+            }
+            return true;
         }
         catch { return false; }
     }
