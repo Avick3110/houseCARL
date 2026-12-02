@@ -777,16 +777,16 @@ public static class Program
             "what you expect.");
     }
 
-    /// <summary>Said at the end of an otherwise finished install: the old files the replace or the prune could
-    /// not delete.</summary>
+    /// <summary>Said at the end of an otherwise finished install: what the replace or the prune could not delete
+    /// or overwrite.</summary>
     private static void ReportKeptBack(List<string> keptBack)
     {
         if (keptBack.Count == 0) return;
         List<string> detail = new(keptBack.Select(path => "- " + path)) { "" };
         detail.Add("Each is read-only or held open. Nothing else was affected.");
         Ui.Note(
-            "houseCARL is installed, but these old files could not be deleted — delete them by hand so they "
-            + "stop loading:",
+            "houseCARL is installed, but these could not be deleted or replaced, so they are as they were — "
+            + "delete them by hand, then run setup again:",
             detail.ToArray());
     }
 }
