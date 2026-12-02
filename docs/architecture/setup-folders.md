@@ -37,6 +37,7 @@ server folder (`%LOCALAPPDATA%\houseCARL\server`), and each skill folder setup p
 - Another tool's same-named skill in `~/.agents/skills` is replaced, and a file another installer puts in the Codex
   server folder goes.
 - A folder root that is a link to the user's own folder is written through, so anything else in its target goes.
+  An uninstall over such a root removes the link only; the files stay in its target.
 - A `housecarl` folder or manifest another tool wrote is taken as houseCARL's (`Detect.cs`).
 - An older 2.x setup run after this one finds no Claude record and says the install predates recording.
 
