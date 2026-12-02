@@ -330,7 +330,7 @@ internal sealed class OutputLocations
 
             // Identical bytes are reported, not rewritten, but an identical file OLDER than the plugin is stamped
             // forward for the mtime-based staleness test, and a failed touch falls THROUGH to the real write.
-            bool identical = SameBytesOnDisk(dest, built.Bytes), touched = false;
+            bool sameBytes = SameBytesOnDisk(dest, built.Bytes), identical = sameBytes, touched = false;
             if (identical && !RefreshSeqTimestamp(dest, pluginPath, out touched)) identical = false;
             if (identical)
                 return new SeqOutcome(true, null, dest, rf.ModFolder, built.Quests, built.PluginFileName, autoInto is not null)
@@ -355,9 +355,9 @@ internal sealed class OutputLocations
                 return SeqOutcome.Fail($"wrote '{seqName}' but its on-disk size ({size}) does not match the {built.Bytes.Length} expected byte(s) — verify before relying on it.");
 
             return new SeqOutcome(true, null, dest, rf.ModFolder, built.Quests, built.PluginFileName, autoInto is not null)
-                // On out_path= the replaced file may be the mod's own .seq, and an identical replace lost nothing.
+                // On out_path= the replaced file may be the mod's own .seq; same bytes come from the pre-check, whose touch failed.
                 { ResolvedFrom = resolvedFrom, PluginPath = pluginPath, Replaced = prior != PriorFile.None,
-                  ReplacedSameBytes = prior == PriorFile.SameBytes,
+                  ReplacedSameBytes = sameBytes,
                   UserChoseOutput = chosenOutput, DeployWarning = deployWarning, FolderState = rf.Standing.State };
         }
     }

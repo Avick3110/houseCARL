@@ -64,6 +64,21 @@ public sealed class SeqWriteToolLaneTests : IDisposable
         Assert.Equal(WriteSentences.Twins.SeqReplacedUserFolder, d.GetProperty("replaced_note").GetString());
     }
 
+    // An identical .seq whose timestamp cannot be stamped past the plugin's (the last second a timestamp can hold) is
+    // rewritten, and the reply says the bytes were the same, from the first read, not as a different file replaced.
+    [Fact]
+    public void AnIdenticalSeqWhoseTouchFailsIsReplacedWithTheSameBytesNote()
+    {
+        Assert.True(W.WriteToUserMod().Success);
+        File.SetLastWriteTimeUtc(W.UserSeq, SeqWriteWorld.Old);
+        File.SetLastWriteTimeUtc(W.SvcPlugin, new DateTime(9999, 12, 31, 23, 59, 59, 500, DateTimeKind.Utc));
+        var d = JsonDocument.Parse(SeqTools.WriteSeq(W.Svc, source: Source, out_path: W.UserMod, format: "json")).RootElement;
+        Assert.False(d.GetProperty("unchanged").GetBoolean());
+        Assert.True(d.GetProperty("replaced").GetBoolean());
+        Assert.True(d.GetProperty("replaced_same_bytes").GetBoolean());
+        Assert.Equal(WriteSentences.Twins.SeqReplacedSameBytes, d.GetProperty("replaced_note").GetString());
+    }
+
     // Probe LANE-ORDER: "out_path= + patch= + into= is accepted with the ignored-lane note, not refused".
     [Fact]
     public void AllThreeLanesTogetherAreAcceptedWithTheNote()
