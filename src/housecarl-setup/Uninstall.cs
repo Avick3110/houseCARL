@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace HousecarlSetup;
 
 /// <summary>
-/// Taking back exactly what the install wrote, host by host. It is its own file because it is its own job -
+/// Removing houseCARL host by host: its folders whole and its config entries. It is its own file because it is its own job -
 /// <see cref="Program"/> stays the install - and every path it deletes comes from <see cref="Program"/>'s path
 /// helpers, so a removal cannot go somewhere the install never wrote.
 ///

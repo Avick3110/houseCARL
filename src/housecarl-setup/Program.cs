@@ -18,7 +18,7 @@ namespace HousecarlSetup;
 ///                     confirmed to scan), and registers the server as [mcp_servers.housecarl] in
 ///                     ~/.codex/config.toml.
 ///   [3] Both        - both of the above.
-///   [4] Uninstall   - takes back what an install wrote, for either host or both. It is its own file,
+///   [4] Uninstall   - removes houseCARL's folders whole and its config entries, for either host or both. Its own file,
 ///                     <see cref="Uninstall"/>, which says exactly what comes off per host.
 ///
 /// The MO2 folder is intentionally NOT set here; houseCARL asks for it in chat on first use and stores
