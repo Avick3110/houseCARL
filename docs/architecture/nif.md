@@ -199,7 +199,7 @@ nothing can vouch for the edit.
 The gates are true of BLOCKS, and an op is addressed by SHAPE. `set_alpha`, `set_partition`, `set_shader_value` and
 `set_path` with a slot edit a block the named shape links, and other shapes can link the same block (a hair and its
 hairline on one texture set, a basket's flowers on one alpha block). The edit changes them all, as NifSkope and
-Outfit Studio do; it never splits the block, so the written bytes are the same as before this was reported.
+Outfit Studio do: the edit writes the one block and never splits it into a copy per shape.
 `ShapesByBlock` is the one answer to who else reads a block: for each shape (`GetShapes()`, particle systems
 included) it takes the blocks those four ops would edit through that shape (`EditableBlocks`: the alpha block, the
 shader, the shader's texture set, a BSDismember skin instance), found by the same lookups the ops use, so a link of
