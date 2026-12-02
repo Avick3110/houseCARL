@@ -167,7 +167,9 @@ public sealed class BsaExtractExistingFileTests : IDisposable
         var r = BsaTools.BsaExtract(null!, archive, out_path: _dest);
 
         Assert.Contains($"[!] already there ({n})", r);
-        Assert.Contains("more file(s) not shown]", r);
+        int shown = r.Split("\n  - ").Length - 1;
+        Assert.InRange(shown, 1, n - 1);
+        Assert.Contains($"[{n - shown} more file(s) not shown]", r);
         Assert.True(r.Length <= Wire.DefaultMaxChars, $"{r.Length} chars");
     }
 }
