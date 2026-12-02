@@ -183,7 +183,24 @@ public sealed class SetupConfigReadBackTests
         { "a trailing comma", SetupProgram.Target.Claude, "{\"numStartups\": 1,}", "start Claude Code once" },
         { "0 bytes", SetupProgram.Target.Claude, "", "start Claude Code once" },
         { "mcpServers not an object", SetupProgram.Target.Claude, "{\"mcpServers\": []}", "cannot edit" },
+        { "a JSON array", SetupProgram.Target.Claude, "[{}]", "start Claude Code once" },
+        { "a server written twice", SetupProgram.Target.Claude, "{\"mcpServers\":{\"housecarl\":{\"command\":\"a\"},\"housecarl\":{\"command\":\"b\"}}}", "cannot edit" },
     };
+
+    // The reader's complaint names the place, never the file's text: a value can be a token.
+    [Theory]
+    [InlineData(SetupProgram.Target.Codex, "x = 'tok-secret'\nx = 'tok-secret'\n", "line 2, column 1: ")]
+    [InlineData(SetupProgram.Target.Claude, "{\"tok-secret\": 1,}", "line 1, column 18: ")]
+    public void TheReaderSaysWhereButNoValue(SetupProgram.Target target, string start, string where)
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(target == SetupProgram.Target.Codex ? Toml(box.Home) : ClaudeJson(box.Home), start);
+
+        string said = string.Join("\n", Install(box, target).Stopped.Single().Stopped!.Detail);
+
+        Assert.Contains("The reader says: " + where, said);
+        Assert.DoesNotContain("tok-secret", said);
+    }
 
     [Theory]
     [MemberData(nameof(WillNotLoad))]
@@ -321,6 +338,46 @@ public sealed class SetupConfigReadBackTests
         Assert.Equal(start, File.ReadAllText(Toml(box.Home)));
         Assert.Contains("was not removed", result.Hosts.Single().Steps.Last().Did);
         Assert.Contains("still in this config file", said);
+    }
+
+    // A subtable added to a dotted entry: taking the table would leave the entry, so nothing is taken.
+    [Fact]
+    public void AnEntryThatWouldStillBeThereIsNotRemoved()
+    {
+        using var box = Box();
+        const string start = "mcp_servers.housecarl.command = 'x'\n\n[mcp_servers.housecarl.env]\nA = '1'\n";
+        SetupInstallerSandbox.WriteFile(Toml(box.Home), start);
+
+        var (result, _) = Uninstall(box, SetupProgram.Target.Codex);
+
+        Assert.Equal(start, File.ReadAllText(Toml(box.Home)));
+        Assert.Contains("would still be in it", result.Hosts.Single().Steps.Last().Did);
+    }
+
+    [Fact]
+    public void AClaudeMcpServersSetupCannotReadIsNotRemoved()
+    {
+        using var box = Box();
+        const string start = "{\"mcpServers\":{\"housecarl\":{\"command\":\"x\"},}}";
+        SetupInstallerSandbox.WriteFile(ClaudeJson(box.Home), start);
+
+        var (result, said) = Uninstall(box, SetupProgram.Target.Claude);
+
+        Assert.Equal(start, File.ReadAllText(ClaudeJson(box.Home)));
+        Assert.Contains("cannot read its mcpServers", result.Hosts.Single().Steps.Last().Did);
+        Assert.Contains("still in this config file", said);
+    }
+
+    // Two entries that both run the exe are not one entry: the run stops rather than say it is registered.
+    [Fact]
+    public void TwoClaudeEntriesThatRunTheExeStopTheRun()
+    {
+        using var box = Box();
+        string exe = JsonSerializer.Serialize(ClaudeExe(box.Home));
+        SetupInstallerSandbox.WriteFile(ClaudeJson(box.Home),
+            "{\"mcpServers\":{\"housecarl\":{\"type\":\"stdio\",\"command\":" + exe + "},\"housecarl\":{\"type\":\"stdio\",\"command\":" + exe + "}}}");
+
+        Assert.Equal(SetupProgram.InstallOutcome.ConfigWillNotLoad, Install(box, SetupProgram.Target.Claude).Outcome);
     }
 
     // An unreadable file still has the entry taken out, and the summary says it still does not read.
