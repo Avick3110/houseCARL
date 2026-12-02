@@ -82,7 +82,7 @@ public static class NifTools
                      "(e.g. [\"shapes\",\"shader\"]). Per shape unless noted: 'shapes' the shape name, the NiAVObject " +
                      "flags (hex, decoded by deviation from the type's documented default plus the 0x80000 bit) and " +
                      "scale, with that shape's partitions, alpha, texture-set paths and bone count inline, and a " +
-                     "'shared:' line naming each alpha, shader, texture-set or skin-instance block other shapes link " +
+                     "'shared:' line naming each alpha, shader, texture-set or BSDismember skin-instance block other shapes link " +
                      "too (a " + ToolNames.NifSet + " edit to it changes them all); 'partitions' " +
                      "the BSDismember partitions (decoded to SBP_* names); 'alpha' the alpha property (blend / test / " +
                      "threshold), with '(shared with ...)' naming the other shapes on a shared block; 'paths' one line per site, in the line " + ToolNames.AssetStatus +
