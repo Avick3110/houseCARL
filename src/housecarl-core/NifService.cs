@@ -124,9 +124,13 @@ public static class NifService
             if (blocks[i] is NiUnknown) unknownTypes.Add(typeById[i]);
         var unknownDistinct = unknownTypes.Distinct(StringComparer.Ordinal).OrderBy(t => t, StringComparer.Ordinal).ToList();
 
-        var reach = ShapesByBlock(nif);
+        var shared = SharedByShape(nif, ShapesByBlock(nif));
         var shapes = new List<NifShape>();
-        foreach (var shape in nif.GetShapes()) shapes.Add(BuildShape(nif, shape, isSe) with { Shared = SharedBlocksOf(nif, shape, reach) });
+        foreach (var shape in nif.GetShapes())
+        {
+            var s = BuildShape(nif, shape, isSe);
+            shapes.Add(shared.TryGetValue(shape, out var sb) ? s with { Shared = sb } : s);
+        }
 
         return new NifInspect(
             version.VersionString ?? "", user, stream, isSe,
@@ -200,14 +204,24 @@ public static class NifService
     static bool LinkAccepts(INiRef link, NiflySharp.INiObject block)
         => link.GetType() is not { IsGenericType: true } t || t.GetGenericArguments()[0].IsInstanceOfType(block);
 
-    /// <summary>The blocks <paramref name="shape"/> reaches that other shapes reach too, in block order, each with those other shapes.</summary>
-    static IReadOnlyList<NifSharedBlock> SharedBlocksOf(NifFile nif, INiShape shape, Dictionary<NiflySharp.INiObject, List<INiShape>> reach)
+    /// <summary><paramref name="block"/> with the shapes other than <paramref name="self"/> that reach it, or null when none do.</summary>
+    static NifSharedBlock? OthersOn(NiflySharp.INiObject block, Func<INiShape, bool> self, Dictionary<NiflySharp.INiObject, List<INiShape>> reach)
+        => reach.TryGetValue(block, out var who) && who.Where(s => !self(s)).Select(s => s.Name?.String ?? "").ToList() is { Count: > 0 } others
+            ? new NifSharedBlock(block.GetType().Name, others)
+            : null;
+
+    /// <summary>Each shape's blocks that other shapes reach too, in block order, built in one pass over the blocks.</summary>
+    static Dictionary<INiShape, List<NifSharedBlock>> SharedByShape(NifFile nif, Dictionary<NiflySharp.INiObject, List<INiShape>> reach)
     {
-        var shared = new List<NifSharedBlock>();
+        var byShape = new Dictionary<INiShape, List<NifSharedBlock>>(ReferenceEqualityComparer.Instance);
         foreach (var b in nif.Blocks)
-            if (reach.TryGetValue(b, out var who) && who.Count > 1 && who.Any(s => ReferenceEquals(s, shape)))
-                shared.Add(new NifSharedBlock(b.GetType().Name, who.Where(s => !ReferenceEquals(s, shape)).Select(s => s.Name?.String ?? "").ToList()));
-        return shared;
+            if (reach.TryGetValue(b, out var who) && who.Count > 1)
+                foreach (var shape in who)
+                {
+                    if (!byShape.TryGetValue(shape, out var list)) byShape[shape] = list = new List<NifSharedBlock>();
+                    list.Add(OthersOn(b, s => ReferenceEquals(s, shape), reach)!);
+                }
+        return byShape;
     }
 
     /// <summary>Read the shape's shader property off <see cref="INiShader"/>, so every block nifly models as a shader
@@ -469,13 +483,11 @@ public static class NifService
             var r = ApplyOp(nif, op);
             if (r.Error is not null) return NifSetOutcome.Fail(r.Error);   // target-not-found / ambiguous / not-applicable → nothing written
             // A shape-addressed op edits a block other shapes may link; a header-string op addresses the string, not a shape.
-            var shared = new List<NifSharedBlock>();
-            if (!r.TouchedHeader)
-                foreach (var b in r.TouchedBlocks ?? [])
-                    if ((reach ??= ShapesByBlock(nif)).TryGetValue(b, out var who)
-                        && who.Where(s => (s.Name?.String ?? "") != r.Target).Select(s => s.Name?.String ?? "").ToList() is { Count: > 0 } others)
-                        shared.Add(new NifSharedBlock(b.GetType().Name, others));
-            applied.Add(new NifOpResult(op.Kind.ToString(), r.Target!, r.Before!, r.After!, shared));
+            // The target is matched by name: ResolveShape refuses a name two shapes carry.
+            List<NifSharedBlock> shared = r.TouchedHeader ? [] : (r.TouchedBlocks ?? [])
+                .Select(b => OthersOn(b, s => (s.Name?.String ?? "") == r.Target, reach ??= ShapesByBlock(nif)))
+                .OfType<NifSharedBlock>().ToList();
+            applied.Add(new NifOpResult(op.Kind.ToString(), r.Target!, r.Before!, r.After!) { Shared = shared });
             if (r.TouchedBlocks is { } bs) touched.AddRange(bs);
             if (r.TouchedHeader) expectHeader = true;
         }
@@ -1161,4 +1173,7 @@ public sealed record NifSetReport(
 
 /// <summary>One applied op's audit line: the op kind, the target it addressed, the before/after value as read, and the
 /// edited block(s) other shapes link too, which now read <see cref="After"/> as well.</summary>
-public sealed record NifOpResult(string Op, string Target, string Before, string After, IReadOnlyList<NifSharedBlock>? Shared = null);
+public sealed record NifOpResult(string Op, string Target, string Before, string After)
+{
+    public IReadOnlyList<NifSharedBlock> Shared { get; init; } = Array.Empty<NifSharedBlock>();
+}
