@@ -383,13 +383,14 @@ no writer. Reads do not shell BSArch: its unpacker is stricter than its own list
   `IArchiveReader` exposes no count, so a mis-parse down to a short or empty list fails loud.
 - **Unpack is path-traversal-guarded and content-aware:** an entry resolving outside the destination refuses loud, a
   byte-identical file is skipped, and a single entry is bounded at 2 GB so a corrupt header cannot OOM the process.
-- **Unpack never replaces a file (#1437).** `out_path=` may be a mod's own folder, whose loose files differ from its
+- **Unpack does not replace a file it finds there (#1437).** `out_path=` may be a mod's own folder, whose loose files differ from its
   archive's. A first pass compares every matched entry with what is already at its path (a plain join through
   `LooseListings.OnDisk`, so the volume decides whether case matters) before anything is written: a different file, or one that cannot be read, refuses the whole
   unpack, and every such file comes back as data (`BsaResult.Differing`), named in the answer and cut at its size
   with the full count. The traversal, 2 GB and header-count refusals run in that same pass, so they too write
   nothing; the header check counts those files. Each write is staged (`AtomicFile.WriteAllBytes`), so a failed one
-  leaves neither a part file nor a temp at its path.
+  leaves neither a part file nor a temp at its path. The compare is a snapshot: a file that appears at a path between
+  the compare and the write is replaced (`AtomicFile.Commit`).
 - **Pack is non-destructive, on provenance.** BSArch writes to a houseCARL scratch cleared before the run, and a
   stuck stale one refuses up front, so a non-empty scratch after a zero-exit run is *this* run's. A non-zero exit is
   a failed pack whatever it left behind. Only then is the header count checked against the source scan and the

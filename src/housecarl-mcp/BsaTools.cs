@@ -6,7 +6,7 @@ namespace HousecarlMcp;
 
 /// <summary>List, extract and repack Bethesda .bsa archives via <see cref="HousecarlCore.BsaArchive"/>. Repack
 /// drives BSArch, whose path comes from <see cref="ToolPathResolver"/>; repack writes into a houseCARL mod folder,
-/// extract into a new one or out_path=, never over a file already there (docs/architecture/assets.md).</summary>
+/// extract into a new one or out_path=, not over a file it finds there (docs/architecture/assets.md).</summary>
 [McpServerToolType]
 public static class BsaTools
 {
@@ -105,8 +105,8 @@ public static class BsaTools
          "Extract a Bethesda .bsa archive's contents, or with under= only the matching files, to a folder so you can read the files. Reads the archive " +
          "directly, compressed archives included; no external tool needed. Without out_path= it unpacks into a new mod " +
          "folder under your mods directory, which needs houseCARL pointed at your MO2 instance. A file already in the " +
-         "folder is never replaced: a byte-identical one is skipped, and if any file the call would write is already " +
-         "there with different contents, or cannot be read, nothing is extracted and each such file is named. The " +
+         "folder when the call starts is not replaced: a byte-identical one is skipped, and if any file the call would " +
+         "write is already there with different contents, or cannot be read, nothing is extracted and each such file is named. The " +
          "archive is never modified.")]
     public static string BsaExtract(
         LoadOrderService svc,
