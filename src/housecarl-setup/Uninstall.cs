@@ -115,7 +115,7 @@ public static class Uninstall
         else
         {
             // The tree is houseCARL's whole, so it goes in one delete, whatever installed it.
-            steps.Add(RemoveWhole("Claude Code", dest, ClaudeTreeHolds, keptBack));
+            steps.Add(RemoveWhole("Claude Code", dest, keptBack));
             removedSomething = true;
         }
 
@@ -148,7 +148,7 @@ public static class Uninstall
 
         if (Directory.Exists(serverDir))
         {
-            steps.Add(RemoveWhole("Codex", serverDir, CodexServerHolds, keptBack));
+            steps.Add(RemoveWhole("Codex", serverDir, keptBack));
             removedSomething = true;
         }
         else steps.Add(new Step(serverDir, "nothing was installed here"));
@@ -232,11 +232,11 @@ public static class Uninstall
     internal const string ClaudeTreeHolds  = "the skills, " + CodexServerHolds;
 
     /// <summary>Remove one houseCARL folder whole, saying it as it goes, and return what happened to it.</summary>
-    private static Step RemoveWhole(string host, string dir, string holds, List<string> keptBack)
+    private static Step RemoveWhole(string host, string dir, List<string> keptBack)
     {
-        Ui.Step(host, "removing the folder: " + holds, dir);
+        Ui.Step(host, "removing the folder", dir);
         return new Step(dir, OwnedFolder.Remove(dir, keptBack)
-            ? "removed - " + holds
+            ? "removed"
             : "could not be removed - see the note above");
     }
 
