@@ -27,5 +27,8 @@
     <Version>0.0.0-dev</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Tomlyn" Version="2.11.1" />
+  </ItemGroup>
 
 </Project>

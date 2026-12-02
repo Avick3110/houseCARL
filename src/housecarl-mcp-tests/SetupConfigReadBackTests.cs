@@ -1,0 +1,356 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Tomlyn;
+using Tomlyn.Model;
+using Tomlyn.Parsing;
+using Xunit;
+using SetupProgram = HousecarlSetup.Program;
+using SetupUninstall = HousecarlSetup.Uninstall;
+
+namespace HousecarlMcpTests;
+
+/// <summary>#1449: setup writes a host config only when the host would load it with one houseCARL entry that runs the
+/// exe, says installed or removed only for what it read back, and otherwise stops with every file as it was.</summary>
+[Collection(SetupInstallerCollection.Name)]
+[Trait("tier", "unit")]
+public sealed class SetupConfigReadBackTests
+{
+    const string Other = "[mcp_servers.other]\ncommand = \"x\"\n";
+
+    static SetupInstallerSandbox Box()
+    {
+        var box = new SetupInstallerSandbox();
+        box.WritePackage("skill-one");
+        return box;
+    }
+
+    static string ClaudeJson(string home) => SetupProgram.ClaudeJson(home);
+    static string Toml(string home) => SetupProgram.CodexConfigToml(home);
+    static string CodexExe(string home) => SetupProgram.CodexDestExe(home, home);
+    static string ClaudeExe(string home) => SetupProgram.ClaudeDestExe(home);
+
+    static SetupProgram.InstallResult Install(SetupInstallerSandbox box, SetupProgram.Target target, string? home = null)
+    {
+        SetupProgram.InstallResult r = null!;
+        SetupInstallerSandbox.Capture(() => r = SetupProgram.TryInstall(target, box.Src, home ?? box.Home, home ?? box.Home));
+        return r;
+    }
+
+    static (SetupUninstall.Result Result, string Said) Uninstall(SetupInstallerSandbox box, SetupProgram.Target target, string? home = null)
+    {
+        SetupUninstall.Result r = null!;
+        var savedErr = Console.Error;
+        using var err = new StringWriter();
+        Console.SetError(err);
+        string said;
+        try { said = SetupInstallerSandbox.Capture(() => r = SetupUninstall.TryUninstall(target, home ?? box.Home, home ?? box.Home)); }
+        finally { Console.SetError(savedErr); }
+        return (r, said + err);
+    }
+
+    /// <summary>config.toml as Codex reads it (TOML 1.1, a key defined twice refused), as a model.</summary>
+    static TomlTable ReadToml(string path)
+    {
+        string text = File.ReadAllText(path);
+        SyntaxParser.ParseStrict(text, null, true);
+        return TomlSerializer.Deserialize<TomlTable>(text)!;
+    }
+
+    static TomlTable? CodexEntry(string path)
+        => ReadToml(path).TryGetValue("mcp_servers", out object? s) && s is TomlTable servers
+           && servers.TryGetValue("housecarl", out object? e) ? (TomlTable)e : null;
+
+    /// <summary>~/.claude.json as Claude Code reads it, and the command of its houseCARL entry.</summary>
+    static string? ClaudeCommand(string path)
+    {
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path));
+        return doc.RootElement.GetProperty("mcpServers").GetProperty("housecarl").GetProperty("command").GetString();
+    }
+
+    /// <summary>Every file under a folder with a hash of its bytes.</summary>
+    static Dictionary<string, string> Snapshot(string dir)
+        => Directory.Exists(dir)
+            ? Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
+                .ToDictionary(f => Path.GetRelativePath(dir, f), f => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))))
+            : [];
+
+    static void AssertSame(Dictionary<string, string> before, Dictionary<string, string> after)
+        => Assert.Equal(before.OrderBy(p => p.Key, StringComparer.Ordinal), after.OrderBy(p => p.Key, StringComparer.Ordinal));
+
+    // ---- the apostrophe -----------------------------------------------------
+
+    public static TheoryData<string, string?> ApostropheStarts => new()
+    {
+        { "no file", null },
+        { "another server", Other },
+        { "Codex's own entry", "[mcp_servers.housecarl]\ncommand = '''<home>\\houseCARL\\server\\housecarl-mcp.exe'''\n\n" + Other },
+        { "an older setup's entry", "[mcp_servers.housecarl]\ncommand = '<home>\\houseCARL\\server\\housecarl-mcp.exe'\n\n" + Other },
+    };
+
+    [Theory]
+    [MemberData(nameof(ApostropheStarts))]
+    public void AnApostropheHomeGetsACodexEntryThatLoads(string label, string? start)
+    {
+        using var box = Box();
+        string home = Path.Combine(box.Root, "o'neil");
+        if (start is not null) SetupInstallerSandbox.WriteFile(Toml(home), start.Replace("<home>", home));
+
+        Assert.Equal(SetupProgram.InstallOutcome.Installed, Install(box, SetupProgram.Target.Codex, home).Outcome);
+
+        Assert.True(CodexExe(home) == (string?)CodexEntry(Toml(home))!["command"], label);
+        if (start?.Contains("other") == true)
+            Assert.Equal("x", ((TomlTable)((TomlTable)ReadToml(Toml(home))["mcp_servers"])["other"])["command"]);
+    }
+
+    [Fact]
+    public void AnApostropheIsWrittenInABasicString()
+    {
+        using var box = Box();
+        string home = Path.Combine(box.Root, "o'neil");
+
+        Install(box, SetupProgram.Target.Codex, home);
+
+        Assert.EndsWith("command = \"" + CodexExe(home).Replace(@"\", @"\\") + "\"\n", File.ReadAllText(Toml(home)));
+    }
+
+    [Fact]
+    public void UninstallOverAnOlderSetupsApostropheEntryLoadsAgain()
+    {
+        using var box = Box();
+        string home = Path.Combine(box.Root, "o'neil");
+        SetupInstallerSandbox.WriteFile(Toml(home), Other + "\n[mcp_servers.housecarl]\ncommand = '" + CodexExe(home) + "'\n");
+
+        Uninstall(box, SetupProgram.Target.Codex, home);
+
+        Assert.Equal(Other, File.ReadAllText(Toml(home)));
+    }
+
+    // ---- ~/.claude.json and its comma --------------------------------------
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\n}")]
+    [InlineData("\uFEFF{}")]
+    [InlineData("{\"a\":1}")]
+    public void AClaudeJsonWithNoServersGetsAnEntryThatLoads(string start)
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(ClaudeJson(box.Home), start);
+
+        Assert.Equal(SetupProgram.InstallOutcome.Installed, Install(box, SetupProgram.Target.Claude).Outcome);
+
+        Assert.Equal(ClaudeExe(box.Home), ClaudeCommand(ClaudeJson(box.Home)));
+    }
+
+    [Fact]
+    public void InstallUninstallInstallLeavesAClaudeJsonThatLoads()
+    {
+        using var box = Box();
+
+        Install(box, SetupProgram.Target.Claude);
+        Uninstall(box, SetupProgram.Target.Claude);
+        Assert.Equal(SetupProgram.InstallOutcome.Installed, Install(box, SetupProgram.Target.Claude).Outcome);
+
+        Assert.Equal(ClaudeExe(box.Home), ClaudeCommand(ClaudeJson(box.Home)));
+    }
+
+    // Claude Code reads the last of a key written twice.
+    [Fact]
+    public void TheLastRootMcpServersIsTheOneEdited()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(ClaudeJson(box.Home), "{\"mcpServers\":{\"a\":{\"command\":\"x\"}},\"mcpServers\":{\"b\":{\"command\":\"y\"}}}");
+
+        Assert.Equal(SetupProgram.InstallOutcome.Installed, Install(box, SetupProgram.Target.Claude).Outcome);
+
+        Assert.Equal(ClaudeExe(box.Home), ClaudeCommand(ClaudeJson(box.Home)));
+        Assert.StartsWith("{\"mcpServers\":{\"a\":{\"command\":\"x\"}},\"mcpServers\":", File.ReadAllText(ClaudeJson(box.Home)));
+    }
+
+    // ---- a config the host would not load is not written ---------------------
+
+    /// <summary>Starts a host would not load with houseCARL's entry as setup writes it: the host, the file, and a
+    /// word the refusal says.</summary>
+    public static TheoryData<string, SetupProgram.Target, string, string> WillNotLoad => new()
+    {
+        { "inline in [mcp_servers]", SetupProgram.Target.Codex, "[mcp_servers]\nhousecarl = { command = 'C:\\x\\housecarl-mcp.exe' }\n", "would not load in Codex" },
+        { "dotted", SetupProgram.Target.Codex, "mcp_servers.housecarl.command = 'C:\\x\\housecarl-mcp.exe'\n", "would not load in Codex" },
+        { "inline at the root with ours", SetupProgram.Target.Codex, "mcp_servers = { housecarl = { command = 'x' } }\n", "would not load in Codex" },
+        { "inline at the root without ours", SetupProgram.Target.Codex, "mcp_servers = { other = { command = 'x' } }\n", "would not load in Codex" },
+        { "TOML already unreadable", SetupProgram.Target.Codex, "model = \n" + Other, "does not read as TOML" },
+        { "a byte that is not UTF-8", SetupProgram.Target.Codex, "#\u00E9\n", "does not read as TOML" },
+        { "a trailing comma", SetupProgram.Target.Claude, "{\"numStartups\": 1,}", "start Claude Code once" },
+        { "0 bytes", SetupProgram.Target.Claude, "", "start Claude Code once" },
+        { "mcpServers not an object", SetupProgram.Target.Claude, "{\"mcpServers\": []}", "cannot edit" },
+    };
+
+    [Theory]
+    [MemberData(nameof(WillNotLoad))]
+    public void AConfigTheHostWouldNotLoadStopsTheRunWithNothingChanged(
+        string label, SetupProgram.Target target, string start, string said)
+    {
+        using var box = Box();
+        string path = target == SetupProgram.Target.Codex ? Toml(box.Home) : ClaudeJson(box.Home);
+        byte[] bytes = label == "a byte that is not UTF-8" ? [(byte)'#', 0xE9, (byte)'\n'] : Encoding.UTF8.GetBytes(start);
+        SetupInstallerSandbox.WriteFile(path, bytes);
+        var before = Snapshot(box.Home);
+
+        SetupProgram.InstallResult r = Install(box, target);
+
+        Assert.Equal(SetupProgram.InstallOutcome.ConfigWillNotLoad, r.Outcome);
+        Assert.True(r.RefusedBeforeAnyCopy, label);
+        Assert.Contains(said, Assert.Single(r.Stopped).Stopped!.Sentence);
+        AssertSame(before, Snapshot(box.Home));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BothWithOneBadFileChangesNeitherAndNamesTheOtherHost(bool codexBad)
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(Toml(box.Home), codexBad ? "mcp_servers = { other = { command = 'x' } }\n" : Other);
+        SetupInstallerSandbox.WriteFile(ClaudeJson(box.Home), codexBad ? "{}" : "{\"a\":1,}");
+        var before = Snapshot(box.Home);
+
+        SetupProgram.InstallResult r = Install(box, SetupProgram.Target.Both);
+
+        Assert.Equal(SetupProgram.InstallOutcome.ConfigWillNotLoad, r.Outcome);
+        Assert.Equal(codexBad ? "Claude Code" : "Codex", r.AloneHost);
+        AssertSame(before, Snapshot(box.Home));
+    }
+
+    [Fact]
+    public void ADoubledTableIsRefusedNamingBothAndUninstallTakesBoth()
+    {
+        using var box = Box();
+        string doubled = "[mcp_servers.housecarl]\ncommand = 'C:\\x\\housecarl-mcp.exe'\n\n" + Other
+                       + "\n[mcp_servers.\"housecarl\"]\ncommand = 'C:\\x\\housecarl-mcp.exe'\n";
+        SetupInstallerSandbox.WriteFile(Toml(box.Home), doubled);
+
+        SetupProgram.InstallResult r = Install(box, SetupProgram.Target.Codex);
+
+        Assert.Equal(SetupProgram.InstallOutcome.ConfigWillNotLoad, r.Outcome);
+        Assert.Contains("at lines 1 and 7", string.Join("\n", r.Stopped[0].Stopped!.Detail));
+        Assert.Equal(doubled, File.ReadAllText(Toml(box.Home)));
+
+        Uninstall(box, SetupProgram.Target.Codex);
+
+        Assert.Equal("\n" + Other, File.ReadAllText(Toml(box.Home)));
+        Assert.Null(CodexEntry(Toml(box.Home)));
+    }
+
+    // The registration is worked out again at the write: here the Claude copy puts a broken config.toml where the
+    // Codex step then registers.
+    [Fact]
+    public void AConfigChangedAfterTheCheckStopsAtTheWrite()
+    {
+        using var box = Box();
+        string codexHome = Path.Combine(SetupProgram.ClaudeSkillsDest(box.Home), "codex");
+        SetupInstallerSandbox.WriteFile(Path.Combine(box.Src, "codex", "config.toml"), "model = \n");
+        Environment.SetEnvironmentVariable("CODEX_HOME", codexHome);
+
+        SetupProgram.InstallResult r = Install(box, SetupProgram.Target.Both);
+
+        Assert.Equal(SetupProgram.InstallOutcome.ConfigWillNotLoad, r.Outcome);
+        Assert.False(r.RefusedBeforeAnyCopy);
+        Assert.Equal("model = \n", File.ReadAllText(Path.Combine(codexHome, "config.toml")));
+    }
+
+    [Fact]
+    public void ATomlOnePointOneFileInstalls()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(Toml(box.Home), "x = {\n  a = 1,\n  b = 2,\n}\ny = \"\\e\"\nz = 10:20\n");
+
+        Assert.Equal(SetupProgram.InstallOutcome.Installed, Install(box, SetupProgram.Target.Codex).Outcome);
+
+        Assert.Equal(CodexExe(box.Home), (string?)CodexEntry(Toml(box.Home))!["command"]);
+    }
+
+    // An older setup's apostrophe line: the file does not read before, and does after.
+    [Fact]
+    public void AnOlderSetupsBrokenLineIsReplacedAndLoads()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(Toml(box.Home), "[mcp_servers.housecarl]\ncommand = 'C:\\o'neil\\housecarl-mcp.exe'\n");
+
+        Assert.Equal(SetupProgram.InstallOutcome.Installed, Install(box, SetupProgram.Target.Codex).Outcome);
+
+        Assert.Equal(CodexExe(box.Home), (string?)CodexEntry(Toml(box.Home))!["command"]);
+    }
+
+    // ---- uninstall ------------------------------------------------------------
+
+    public static TheoryData<string, string, string> TablesOfOurs => new()
+    {
+        { "env after another server",
+          "[mcp_servers.housecarl]\ncommand = 'x'\n\n" + Other + "\n[mcp_servers.housecarl.env]\nA = '1'\n",
+          "\n" + Other },
+        { "env before the table",
+          "[mcp_servers.housecarl.env]\nA = '1'\n\n" + Other + "\n[mcp_servers.housecarl]\ncommand = 'x'\n",
+          "\n" + Other },
+        { "an array of tables",
+          "[mcp_servers.housecarl]\ncommand = 'x'\n\n" + Other + "\n[[mcp_servers.housecarl.env_vars]]\nname = 'A'\n",
+          "\n" + Other },
+    };
+
+    [Theory]
+    [MemberData(nameof(TablesOfOurs))]
+    public void UninstallTakesEveryTableOfOurs(string label, string start, string left)
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(Toml(box.Home), start);
+
+        Uninstall(box, SetupProgram.Target.Codex);
+
+        Assert.True(left == File.ReadAllText(Toml(box.Home)), label);
+        Assert.Null(CodexEntry(Toml(box.Home)));
+    }
+
+    [Fact]
+    public void AnInlineEntryLeftIsSaidNotRemoved()
+    {
+        using var box = Box();
+        const string start = "[mcp_servers]\nhousecarl = { command = 'x' }\n";
+        SetupInstallerSandbox.WriteFile(Toml(box.Home), start);
+
+        var (result, said) = Uninstall(box, SetupProgram.Target.Codex);
+
+        Assert.Equal(start, File.ReadAllText(Toml(box.Home)));
+        Assert.Contains("was not removed", result.Hosts.Single().Steps.Last().Did);
+        Assert.Contains("still in this config file", said);
+    }
+
+    // An unreadable file still has the entry taken out, and the summary says it still does not read.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnUnreadableFileStillHasTheEntryTakenOut(bool json)
+    {
+        using var box = Box();
+        string path = json ? ClaudeJson(box.Home) : Toml(box.Home);
+        SetupInstallerSandbox.WriteFile(path, json
+            ? "{\"mcpServers\":{\"housecarl\":{\"command\":\"x\"},\"o\":{}},\"a\":1,}"
+            : "model = \n\n[mcp_servers.housecarl]\ncommand = 'x'\n");
+
+        var (result, _) = Uninstall(box, json ? SetupProgram.Target.Claude : SetupProgram.Target.Codex);
+
+        Assert.DoesNotContain("housecarl", File.ReadAllText(path));
+        Assert.Contains("still does not load", result.Hosts.Single().Steps.Last().Did);
+    }
+
+    // ---- unchanged ------------------------------------------------------------
+
+    // Pins unchanged behaviour: a path with no apostrophe is written as before.
+    [Fact]
+    public void APlainPathIsALiteralString()
+    {
+        using var box = Box();
+
+        Install(box, SetupProgram.Target.Codex);
+
+        Assert.EndsWith("command = '" + CodexExe(box.Home) + "'\n", File.ReadAllText(Toml(box.Home)));
+    }
+}

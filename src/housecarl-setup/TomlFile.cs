@@ -61,6 +61,44 @@ internal sealed class TomlFile
         return new Table(head, keysEnd, last);
     }
 
+    /// <summary>The header line of every [mcp_servers.<paramref name="name"/>] table in the file.</summary>
+    internal List<int> TableHeads(string name)
+        => Enumerable.Range(0, Lines.Count)
+            .Where(i => starts[i] && OurHeader(Lines[i], name) is { Array: false, Below.Count: 0 }).ToList();
+
+    /// <summary>
+    /// Every table and array of tables of [mcp_servers.<paramref name="name"/>] and below it, wherever it sits, as
+    /// line ranges from its header to its last line that is neither blank nor a comment. Ranges with only blank
+    /// and comment lines between them are one range. An array of tables named [[mcp_servers.<paramref name="name"/>]]
+    /// itself is not a server entry, so it is not among them.
+    /// </summary>
+    internal List<(int First, int Last)> Blocks(string name)
+    {
+        List<(int First, int Last)> blocks = new();
+        for (int i = 0; i < Lines.Count; i++)
+        {
+            if (!starts[i] || OurHeader(Lines[i], name) is not { } h || h is { Array: true, Below.Count: 0 }) continue;
+            int last = i;
+            for (int j = i + 1; j < Lines.Count; j++)
+            {
+                string body = LineBody(Lines[j]).Trim();
+                if (starts[j] && body.StartsWith('[')) break;
+                if (body.Length > 0 && !(starts[j] && body.StartsWith('#'))) last = j;
+            }
+            if (blocks.Count > 0 && Enumerable.Range(blocks[^1].Last + 1, i - blocks[^1].Last - 1).All(IsBlankOrComment))
+                blocks[^1] = (blocks[^1].First, last);
+            else blocks.Add((i, last));
+            i = last;
+        }
+        return blocks;
+    }
+
+    private bool IsBlankOrComment(int i)
+    {
+        string body = LineBody(Lines[i]).Trim();
+        return body.Length == 0 || (starts[i] && body.StartsWith('#'));
+    }
+
     /// <summary>The keys of a table, its subtables' not among them.</summary>
     internal List<Key> KeysOf(Table table)
     {

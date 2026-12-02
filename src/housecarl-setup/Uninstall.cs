@@ -129,6 +129,7 @@ public static class Uninstall
         // Said only when there WAS a houseCARL here: on a host that never had one, a config with no entry is
         // the expected state, not something to point at.
         if (json.Edit == ConfigEdit.NotFound && removedSomething) ReportEntryNotFound(claudeJson);
+        if (json.Edit == ConfigEdit.NotRemoved) ReportNotRemoved(claudeJson, json);
         removedSomething |= json.Edit == ConfigEdit.Removed;
 
         Console.WriteLine();
@@ -200,6 +201,7 @@ public static class Uninstall
         }
         steps.Add(new Step(configToml, ConfigDid(toml)));
         if (toml.Edit == ConfigEdit.NotFound && removedSomething) ReportEntryNotFound(configToml);
+        if (toml.Edit == ConfigEdit.NotRemoved) ReportNotRemoved(configToml, toml);
         removedSomething |= toml.Edit == ConfigEdit.Removed;
 
         Console.WriteLine();
@@ -222,10 +224,13 @@ public static class Uninstall
         NotFound,
         /// <summary>The entry was taken out and the file rewritten.</summary>
         Removed,
+        /// <summary>A houseCARL entry is there and setup did not take it out; the file was not written to.</summary>
+        NotRemoved,
     }
 
-    /// <summary>What a config splice did, and the copy of the file as it was when it changed one.</summary>
-    internal readonly record struct Removal(ConfigEdit Edit, string? Copy = null);
+    /// <summary>What a config splice did, the copy of the file as it was when it changed one, and why: for a removal,
+    /// why the file still does not load, or null when it loads; for an entry not removed, why not.</summary>
+    internal readonly record struct Removal(ConfigEdit Edit, string? Copy = null, string? Why = null);
 
     /// <summary>What the Claude tree and the Codex server folder hold, as the removal plan says it.</summary>
     internal const string CodexServerHolds = "the server, any saved settings and results, and your own files in it";
@@ -249,10 +254,19 @@ public static class Uninstall
     private static string ConfigDid(Removal removal) => removal.Edit switch
     {
         ConfigEdit.Removed     => "the server entry removed  (the file as it was is kept in "
-                                + Path.GetFileName(removal.Copy) + ")",
+                                + Path.GetFileName(removal.Copy) + ")"
+                                + (removal.Why is null ? "" : "; the file still does not load, as before: " + removal.Why),
         ConfigEdit.NotFound    => "no houseCARL entry was in it, so it was not written to",
+        ConfigEdit.NotRemoved  => "the server entry was not removed, and the file was not written to: " + removal.Why,
         _                      => "the file is not on this machine",
     };
+
+    /// <summary>Said when houseCARL's entry is still in a config: the file and why, so it can come out by hand.</summary>
+    private static void ReportNotRemoved(string path, Removal removal)
+        => Ui.Note(
+            "houseCARL's entry is still in this config file, because " + removal.Why + " — take it out by hand, "
+            + "or fix the file and run setup's Uninstall again.",
+            path);
 
     /// <summary>Said when a config file is there but carries no entry of ours: the file is named, so somebody
     /// who registered houseCARL by hand under another spelling knows where to look, rather than being told the
@@ -292,17 +306,20 @@ public static class Uninstall
         if (!File.Exists(claudeJsonPath)) return new Removal(ConfigEdit.FileMissing);
 
         var (text, encoding) = HostConfig.Read(claudeJsonPath);
-        if (HostConfig.FindRootMemberObject(text, "mcpServers") is not { } b) return new Removal(ConfigEdit.NotFound);
-
-        JsonObject servers = HostConfig.ServersIn(text, b);
-        if (!servers.Remove(name)) return new Removal(ConfigEdit.NotFound); // nothing of ours registered: the file is not touched
-
-        string updated = servers.Count == 0
-            ? RemoveRootMember(text, "mcpServers", b)
-            : HostConfig.WithServers(text, b, servers);
-        string copy = HostConfig.CopyName(claudeJsonPath, BackupSuffix);
-        HostConfig.Write(claudeJsonPath, copy, updated, encoding);
-        return new Removal(ConfigEdit.Removed, copy);
+        string? updated;
+        try
+        {
+            updated = HostConfig.FindRootMemberObject(text, "mcpServers") is { } b
+                      && HostConfig.ServersIn(text, b) is var servers && servers.Remove(name)
+                ? servers.Count == 0 ? RemoveRootMember(text, "mcpServers", b) : HostConfig.WithServers(text, b, servers)
+                : null;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or ArgumentException)
+        {
+            return new Removal(ConfigEdit.NotRemoved, Why: "setup cannot read its mcpServers: " + ex.Message);
+        }
+        return ReadBack(claudeJsonPath, text, updated, encoding, t => HostRead.Json(t, name),
+            "under a key setup does not edit");
     }
 
     /// <summary>
@@ -345,10 +362,35 @@ public static class Uninstall
     {
         if (!File.Exists(configTomlPath)) return new Removal(ConfigEdit.FileMissing);
         var (text, encoding) = HostConfig.Read(configTomlPath);
-        if (RemoveTomlTable(text, name) is not { } updated) return new Removal(ConfigEdit.NotFound);
-        string copy = HostConfig.CopyName(configTomlPath, BackupSuffix);
-        HostConfig.Write(configTomlPath, copy, updated, encoding);
-        return new Removal(ConfigEdit.Removed, copy);
+        return ReadBack(configTomlPath, text, RemoveTomlTable(text, name), encoding, t => HostRead.Toml(t, name),
+            "written inline ({ ... }) or as dotted keys, which setup does not edit");
+    }
+
+    /// <summary>
+    /// A removal read back as the host reads it before it is written. It is written when what is left loads with no
+    /// houseCARL entry, or when the file did not load before either, which the summary then says. Otherwise nothing
+    /// is written and the summary says the entry is still there, and why.
+    /// </summary>
+    private static Removal ReadBack(
+        string path, string text, string? updated, System.Text.Encoding encoding,
+        Func<string, HostRead.Reading> read, string notEditable)
+    {
+        HostRead.Reading before = read(text);
+        if (updated is null)
+            return before.Reads && before.Entries > 0
+                ? new Removal(ConfigEdit.NotRemoved, Why: "the entry is " + notEditable)
+                : new Removal(ConfigEdit.NotFound);
+
+        HostRead.Reading after = read(updated);
+        if (after.HoldsNone || (!after.Reads && !before.Reads))
+        {
+            string copy = HostConfig.CopyName(path, BackupSuffix);
+            HostConfig.Write(path, copy, updated, encoding);
+            return new Removal(ConfigEdit.Removed, copy, after.Error);
+        }
+        return new Removal(ConfigEdit.NotRemoved, Why: after.Reads
+            ? "a houseCARL entry would still be in it, " + notEditable
+            : "the file would not load without it: " + after.Error);
     }
 
     /// <summary>
@@ -365,18 +407,21 @@ public static class Uninstall
     internal static string? RemoveTomlTable(string text, string name)
     {
         TomlFile toml = new(text);
-        if (toml.FindTable(name) is not { } table) return null;
+        List<(int First, int Last)> blocks = toml.Blocks(name);
+        if (blocks.Count == 0) return null;
         List<string> lines = toml.Lines;
 
-        int first = table.Head;
-        bool lastInFile = !lines.Skip(table.Last + 1).Any(l => TomlFile.LineBody(l).Trim().Length > 0);
-        if (lastInFile)
+        for (int k = blocks.Count - 1; k >= 0; k--)
         {
-            while (first > 0 && TomlFile.LineBody(lines[first - 1]).Trim().Length == 0) first--;
-            if (first > 0 && TomlFile.LineBody(lines[first - 1]).Trim() == HostConfig.TomlComment) first--;
+            (int first, int last) = blocks[k];
+            bool lastInFile = !lines.Skip(last + 1).Any(l => TomlFile.LineBody(l).Trim().Length > 0);
+            if (lastInFile)
+            {
+                while (first > 0 && TomlFile.LineBody(lines[first - 1]).Trim().Length == 0) first--;
+                if (first > 0 && TomlFile.LineBody(lines[first - 1]).Trim() == HostConfig.TomlComment) first--;
+            }
+            lines.RemoveRange(first, last - first + 1);
         }
-
-        lines.RemoveRange(first, table.Last - first + 1);
         return string.Concat(lines);
     }
 }

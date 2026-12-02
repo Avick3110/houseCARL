@@ -35,26 +35,63 @@ public static class HostConfig
     /// <param name="Copy">Where the file as it was is kept, or null when there is no such file or no change.</param>
     /// <param name="Kept">The names of the settings on the entry that are not setup's.</param>
     /// <param name="TurnedOff">True when the kept settings turn houseCARL off in the host.</param>
+    /// <param name="Stopped">Why the host would not load the file as it would come out, or null when it would load
+    /// it with one houseCARL entry that runs the exe. A stopped registration has nothing to write.</param>
     internal sealed record Registration(
-        string Path, Did Did, string? Text, Encoding Encoding, string? Copy, IReadOnlyList<string> Kept, bool TurnedOff);
+        string Path, Did Did, string? Text, Encoding Encoding, string? Copy, IReadOnlyList<string> Kept, bool TurnedOff,
+        Stop? Stopped = null);
 
-    /// <summary>Write a registration, copying the file first.</summary>
+    /// <summary>Why setup will not write a config: one plain sentence, and the lines under it.</summary>
+    internal sealed record Stop(string Sentence, IReadOnlyList<string> Detail);
+
+    /// <summary>Write a registration, copying the file first. A stopped one writes nothing.</summary>
     internal static Registration Apply(Registration r)
     {
-        if (r.Text is not null) Write(r.Path, r.Copy, r.Text, r.Encoding);
+        if (r.Stopped is null && r.Text is not null) Write(r.Path, r.Copy, r.Text, r.Encoding);
         return r;
     }
 
-    /// <summary>The registration for a file that is there, given the text it would come out as.</summary>
+    /// <summary>The registration for a file, given the text it would come out as, read back as the host reads it.
+    /// <paramref name="before"/> is null for a file that is not there.</summary>
     private static Registration Decide(
-        string path, string before, string after, Encoding encoding, Did did,
-        IReadOnlyList<string> kept, bool turnedOff = false)
+        string path, string? before, string after, Encoding encoding, Did did, IReadOnlyList<string> kept,
+        bool json, string name, string command, bool turnedOff = false)
     {
         List<string> names = kept.Distinct().ToList();
-        return before == after
+        Registration r = before == after
             ? new Registration(path, Did.Unchanged, null, encoding, null, names, turnedOff)
-            : new Registration(path, did, after, encoding, CopyName(path, InstallCopySuffix), names, turnedOff);
+            : new Registration(path, did, after, encoding, before is null ? null : CopyName(path, InstallCopySuffix), names, turnedOff);
+
+        HostRead.Reading reading = Reading(after, json, name);
+        if (reading.Runs(command)) return r;
+
+        // A file that did not load before is reported as it is, not as setup's text would leave it.
+        bool brokenBefore = false;
+        if (before is not null && Reading(before, json, name) is { Reads: false } was) (reading, brokenBefore) = (was, true);
+        string file = System.IO.Path.GetFileName(path);
+        string sentence = (brokenBefore, json) switch
+        {
+            (true, true) => file + " does not read as JSON, so setup stopped before changing anything — start Claude "
+                          + "Code once so it writes the file again, or fix the place named below, then run setup again.",
+            (true, false) => file + " does not read as TOML, so setup stopped before changing anything — fix the place "
+                           + "named below, then run setup again.",
+            (false, true) => file + " would not load in Claude Code with houseCARL's entry in it, so setup stopped "
+                           + "before changing anything — fix the place named below, then run setup again.",
+            (false, false) => file + " would not load in Codex with houseCARL's table added, so setup stopped before "
+                            + "changing anything — write houseCARL's entry, and any server written inline ({ ... }) or "
+                            + "as dotted keys, as its own [mcp_servers.<name>] table, then run setup again.",
+        };
+        List<string> detail = [path, "The reader says: " + (reading.Error ?? (reading.Entries > 1
+            ? "it would hold " + reading.Entries + " houseCARL entries"
+            : "its houseCARL entry would not run " + command))];
+        if (!json && before is not null && new TomlFile(before).TableHeads(name) is { Count: > 1 } heads)
+            detail.Add("houseCARL's table is in it " + heads.Count + " times, at lines "
+                       + string.Join(" and ", heads.Select(h => h + 1)) + "; setup's Uninstall for Codex takes them all out.");
+        return r with { Text = null, Copy = null, Stopped = new Stop(sentence, detail) };
     }
+
+    private static HostRead.Reading Reading(string text, bool json, string name)
+        => json ? HostRead.Json(text, name) : HostRead.Toml(text, name);
 
     /// <summary>True when a command is houseCARL's server exe, wherever it sits.</summary>
     private static bool RunsHouseCarl(string? command)
@@ -115,19 +152,44 @@ public static class HostConfig
         if (!File.Exists(path))
         {
             JsonObject newRoot = new() { ["mcpServers"] = new JsonObject { [name] = fresh } };
-            return new Registration(path, Did.Registered, newRoot.ToJsonString(Indented), Utf8NoBom, null, [], false);
+            return Decide(path, null, newRoot.ToJsonString(Indented), Utf8NoBom, Did.Registered, [], true, name, command);
         }
 
         (string text, Encoding encoding) = Read(path);
+        try
+        {
+            return ForClaudeText(path, text, encoding, name, command, fresh);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or JsonException)
+        {
+            // What cannot be edited is read back as the file as it is, which is not houseCARL's entry.
+            Registration stopped = Decide(path, text, text, encoding, Did.Registered, [], true, name, command);
+            return stopped.Stopped is null || !HostRead.Json(text, name).Reads ? stopped : stopped with
+            {
+                Stopped = new Stop(
+                    System.IO.Path.GetFileName(path) + " holds something setup cannot edit, so setup stopped before "
+                    + "changing anything — fix the place named below, then run setup again.",
+                    [path, ex.Message]),
+            };
+        }
+    }
 
+    private static Registration ForClaudeText(
+        string path, string text, Encoding encoding, string name, string command, JsonObject fresh)
+    {
         if (FindRootMemberObject(text, "mcpServers") is not { } b)
         {
             int rootBrace = text.IndexOf('{');
             if (rootBrace < 0) throw new InvalidDataException("~/.claude.json is not a JSON object.");
+            // The comma goes in only when a member follows; "{}" gets the member alone.
+            int next = rootBrace + 1;
+            while (next < text.Length && char.IsWhiteSpace(text[next])) next++;
+            bool more = next < text.Length && text[next] != '}';
+            string end = more ? "," : text.AsSpan(rootBrace + 1, next - rootBrace - 1).Contains('\n') ? "" : "\n";
             JsonObject created = new() { [name] = fresh };
-            string block = "\n  \"mcpServers\": " + Reindent(created.ToJsonString(Indented), "  ") + ",";
+            string block = "\n  \"mcpServers\": " + Reindent(created.ToJsonString(Indented), "  ") + end;
             string added = string.Concat(text.AsSpan(0, rootBrace + 1), block, text.AsSpan(rootBrace + 1));
-            return Decide(path, text, added, encoding, Did.Registered, []);
+            return Decide(path, text, added, encoding, Did.Registered, [], true, name, command);
         }
 
         JsonObject servers = ServersIn(text, b);
@@ -144,7 +206,7 @@ public static class HostConfig
         }
         else servers[name] = fresh;
 
-        return Decide(path, text, same ? text : WithServers(text, b, servers), encoding, did, kept);
+        return Decide(path, text, same ? text : WithServers(text, b, servers), encoding, did, kept, true, name, command);
     }
 
     /// <summary>The mcpServers object at these bounds.</summary>
@@ -179,12 +241,15 @@ public static class HostConfig
     private static bool IsSetupsClaudeKey(string key, JsonNode? value)
         => key is "type" or "command" || (key == "args" && value is JsonArray { Count: 0 });
 
-    /// <summary>Finds the `{ ... }` value of a DEPTH-1 (root-level) member named <paramref name="key"/>. String-aware.</summary>
+    /// <summary>Finds the `{ ... }` value of a DEPTH-1 (root-level) member named <paramref name="key"/>. String-aware.
+    /// A key written twice counts as its last, as Claude Code reads it.</summary>
     internal static (int start, int end)? FindRootMemberObject(string text, string key)
     {
         string token = "\"" + key + "\"";
         int depth = 0;
         bool inString = false, escape = false;
+        (int start, int end)? found = null;
+        bool notObject = false;
         for (int i = 0; i < text.Length; i++)
         {
             char c = text[i];
@@ -206,9 +271,8 @@ public static class HostConfig
                     {
                         j++;
                         while (j < text.Length && char.IsWhiteSpace(text[j])) j++;
-                        if (j < text.Length && text[j] == '{')
-                            return MatchBraces(text, j);
-                        throw new InvalidDataException("mcpServers exists but its value is not an object.");
+                        notObject = !(j < text.Length && text[j] == '{');
+                        found = notObject ? null : MatchBraces(text, j);
                     }
                 }
                 inString = true;
@@ -216,7 +280,8 @@ public static class HostConfig
             else if (c == '{') depth++;
             else if (c == '}') depth--;
         }
-        return null;
+        if (notObject) throw new InvalidDataException("mcpServers exists but its value is not an object.");
+        return found;
     }
 
     private static (int start, int end)? MatchBraces(string text, int openIndex)
@@ -263,19 +328,17 @@ public static class HostConfig
 
     /// <summary>
     /// The registration of [mcp_servers.<paramref name="name"/>] in a TOML config.toml. On a table that is setup's
-    /// only the value of <c>command</c> changes (docs/architecture/setup-host-config.md). The command path is written
-    /// as a LITERAL TOML string (single quotes) so Windows backslashes pass through verbatim - a basic
-    /// "double-quoted" string would treat them as escapes.
+    /// only the value of <c>command</c> changes (docs/architecture/setup-host-config.md).
     /// </summary>
     internal static Registration ForCodex(string path, string name, string command)
     {
         string head  = "[mcp_servers." + name + "]";
-        string value = "'" + command + "'";
+        string value = TomlString(command);
         string set   = "command = " + value;
 
         if (!File.Exists(path))
-            return new Registration(
-                path, Did.Registered, TomlComment + "\n" + head + "\n" + set + "\n", Utf8NoBom, null, [], false);
+            return Decide(path, null, TomlComment + "\n" + head + "\n" + set + "\n", Utf8NoBom, Did.Registered, [],
+                false, name, command);
 
         (string text, Encoding encoding) = Read(path);
         string nl = text.Contains("\r\n") ? "\r\n" : "\n";
@@ -283,7 +346,7 @@ public static class HostConfig
 
         // In a file left open a line of a value can read as a key, so no name in it is printed.
         Registration Decided(string after, Did did, IReadOnlyList<string> kept, bool off = false)
-            => Decide(path, text, after, encoding, did, toml.LeftOpen ? [] : kept, off);
+            => Decide(path, text, after, encoding, did, toml.LeftOpen ? [] : kept, false, name, command, off);
 
         if (toml.FindTable(name) is not { } table)
         {
@@ -314,4 +377,10 @@ public static class HostConfig
         // A subtable of ours that is not right after the table is not part of what was cut.
         return Decided(replaced, Did.Replaced, new TomlFile(replaced).SubtableNames(name));
     }
+
+    /// <summary>A path as a TOML string: a literal string (single quotes), which keeps Windows backslashes as they
+    /// are, unless the path holds an apostrophe, which a literal string cannot; then a basic string with its
+    /// backslashes and quotes escaped.</summary>
+    internal static string TomlString(string s)
+        => s.Contains('\'') ? "\"" + s.Replace(@"\", @"\\").Replace("\"", "\\\"") + "\"" : "'" + s + "'";
 }

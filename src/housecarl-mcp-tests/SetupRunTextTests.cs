@@ -20,7 +20,8 @@ public sealed class SetupRunTextTests
         var box = new SetupInstallerSandbox();
         box.WritePackage("skill-one");
         Directory.CreateDirectory(box.Home);
-        foreach (string file in Directory.GetFiles(AppContext.BaseDirectory, "houseCARL-Setup.*"))
+        // The published exe carries Tomlyn inside it; the built one reads it from beside it.
+        foreach (string file in Directory.GetFiles(AppContext.BaseDirectory, "houseCARL-Setup.*").Append(Path.Combine(AppContext.BaseDirectory, "Tomlyn.dll")))
             File.Copy(file, Path.Combine(Path.GetDirectoryName(box.Src)!, Path.GetFileName(file)));
         return box;
     }
@@ -138,19 +139,26 @@ public sealed class SetupRunTextTests
 
         Ran ran = Setup(box, "--codex");
 
-        Assert.Equal(0, ran.ExitCode);
-        Assert.DoesNotContain("c2VjcmV0dG9rZW4", ran.Out);
+        // Such a file does not load in Codex, so the run stops at it; what the reader says names no value either.
+        Assert.Equal(1, ran.ExitCode);
+        Assert.Contains("does not read as TOML", ran.Err);
+        Assert.DoesNotContain("c2VjcmV0dG9rZW4", ran.Out + ran.Err);
         Assert.DoesNotContain("your settings", ran.Out);
     }
 
-    // Pins unchanged behaviour: no name is printed, but that houseCARL is off still is.
     [Fact]
-    public void AConfigLeftOpenStillSaysHouseCarlIsOff()
+    public void AConfigThatWillNotLoadIsRefusedNamingTheFileAndNothingChanged()
     {
         using var box = Box();
         WriteToml(box, OldExe, "enabled = false\nx = [\n");
 
-        Assert.Contains("still turned off in Codex", Setup(box, "--codex").Summary);
+        Ran ran = Setup(box, "--codex");
+
+        Assert.Equal(1, ran.ExitCode);
+        Assert.Contains("config.toml does not read as TOML, so setup stopped before changing anything", ran.Err);
+        Assert.Contains("Nothing was changed.", ran.Err);
+        Assert.DoesNotContain("is installed", ran.Out);
+        Assert.Contains("stops here", ConfigLine(ran.Out, Toml(box)));
     }
 
     [Theory]
@@ -354,9 +362,9 @@ public sealed class SetupRunTextTests
         Assert.DoesNotContain(".houseCARL.uninstall.bak", ran.Plan);
     }
 
-    // Like the held config below it is not a stop at the plan; and no copy is taken, so none is promised.
+    // The plan says the run stops at the file; no copy is taken, so none is promised, and no folder is copied.
     [Fact]
-    public void AConfigThatDoesNotParseIsReportedByTheRunNotThePlan()
+    public void AConfigThatDoesNotParseIsNamedInThePlanAndStopsTheRun()
     {
         using var box = Box();
         SetupInstallerSandbox.WriteFile(ClaudeJson(box), "{\"mcpServers\":{\"a\":{},}}");
@@ -364,9 +372,12 @@ public sealed class SetupRunTextTests
         Ran ran = Setup(box, "--claude");
 
         Assert.Equal(1, ran.ExitCode);
-        Assert.Contains("registers", ConfigLine(ran.Out, ClaudeJson(box)));
+        Assert.Contains("stops here", ConfigLine(ran.Out, ClaudeJson(box)));
         Assert.DoesNotContain("copy", ConfigLine(ran.Out, ClaudeJson(box)));
+        Assert.Contains(".claude.json does not read as JSON", ran.Err);
+        Assert.Contains("start Claude Code once", ran.Err);
         Assert.Empty(Directory.GetFiles(box.Home, "*.bak"));
+        Assert.False(Directory.Exists(SetupProgram.ClaudeSkillsDest(box.Home)));
     }
 
     // #1436: the install plan and summary say each houseCARL folder is replaced and that the saved results stay; the
