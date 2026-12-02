@@ -211,10 +211,11 @@ public sealed class PlaceReplaceTests
         var text = PlaceTools.Place(svc, new[]
         {
             new PlaceTarget { Path = Rel, Source = p.Scratch("a.nif", Old) },
-            new PlaceTarget { Path = Rel, Source = p.Scratch("b.nif", New) },
+            // The same file spelled another way: the rows are matched on the path written, not the path typed.
+            new PlaceTarget { Path = Rel.Replace('\\', '/').ToUpperInvariant(), Source = p.Scratch("b.nif", New) },
         }, patch: "Twice");
 
-        int first = text.IndexOf(Rel, StringComparison.Ordinal), second = text.IndexOf(Rel, first + 1, StringComparison.Ordinal);
+        int first = text.IndexOf(Rel, StringComparison.OrdinalIgnoreCase), second = text.IndexOf(Rel, first + 1, StringComparison.OrdinalIgnoreCase);
         Assert.True(second > first, text);
         Assert.DoesNotContain("REPLACED", text[..second]);
         Assert.Contains(WriteSentences.Twins.FileReplacedEarlierRow, text[second..]);
