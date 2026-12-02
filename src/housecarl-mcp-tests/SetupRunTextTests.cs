@@ -431,6 +431,26 @@ public sealed class SetupRunTextTests
         Assert.DoesNotContain("still holds these", ran.Out);
     }
 
+    // r2 #22: over a Claude tree that is a link, the removal plan says only the link goes, and the files it points at
+    // are there afterwards.
+    [Fact]
+    public void ARemovalOverALinkedTreeSaysOnlyTheLinkGoes()
+    {
+        using var box = Box();
+        string tree = SetupProgram.ClaudeSkillsDest(box.Home);
+        string target = Path.Combine(box.Root, "elsewhere");
+        Directory.CreateDirectory(target);
+        Directory.CreateDirectory(Path.GetDirectoryName(tree)!);
+        SetupInstallerSandbox.Junction(tree, target);
+        Setup(box, "--claude");
+
+        Ran ran = Setup(box, "--uninstall", "--claude");
+
+        Assert.Equal(0, ran.ExitCode);
+        Assert.Equal("the link only; the folder it points at, and everything in it, stays", ConfigLine(ran.Plan, tree));
+        Assert.True(File.Exists(Path.Combine(target, "server", "housecarl-mcp.exe")));
+    }
+
     // #1436: the three pages say the folders are houseCARL's and replaced, not that a file houseCARL did not install
     // stays.
     [Theory]

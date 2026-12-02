@@ -66,14 +66,14 @@ public static class Plan
         if (target is Program.Target.Claude or Program.Target.Both)
             plans.Add(new HostPlan(claude, new List<Line>
             {
-                new(Program.ClaudeSkillsDest(home), "the whole folder: " + Uninstall.ClaudeTreeHolds),
+                new(Program.ClaudeSkillsDest(home), Goes(Program.ClaudeSkillsDest(home), Uninstall.ClaudeTreeHolds)),
                 new(Program.ClaudeJson(home),       RemovesEntry),
             }));
 
         if (target is Program.Target.Codex or Program.Target.Both)
             plans.Add(new HostPlan(codex, new List<Line>
             {
-                new(Program.CodexServerDir(home, homeOverride),   "the whole folder: " + Uninstall.CodexServerHolds),
+                new(Program.CodexServerDir(home, homeOverride),   Goes(Program.CodexServerDir(home, homeOverride), Uninstall.CodexServerHolds)),
                 new(Program.CodexSkillsRoot(home),                "only the skills the record below names"),
                 new(Program.CodexSkillRecord(home, homeOverride), "the record itself"),
                 new(Program.CodexConfigToml(home),                RemovesEntry),
@@ -81,6 +81,10 @@ public static class Plan
 
         return plans;
     }
+
+    /// <summary>What a removal takes at a houseCARL folder: a link goes as the link, a real folder whole.</summary>
+    private static string Goes(string dir, string holds)
+        => OwnedFolder.IsFolderLink(dir) ? Uninstall.LinkOnly : "the whole folder: " + holds;
 
     /// <summary>The lines for one host config: what happens to houseCARL's entry, the settings on it that stay
     /// (by name only: an env can hold a token), and the copy of the file, which the plan would otherwise not name.
@@ -145,7 +149,7 @@ public static class Plan
         if (removing)
         {
             body.Add("Each houseCARL folder above goes whole, with everything in it,");
-            body.Add("your own files too.");
+            body.Add("your own files too; one that is a link goes as the link only.");
             body.Add("Nothing else in those two config files is touched, and the patches");
             body.Add("houseCARL wrote — which live in your MO2 mods folder — are left alone.");
         }
