@@ -248,6 +248,21 @@ public sealed class ModsFolderUnreadableTests : IClassFixture<ModsUnreadableWorl
         Assert.Contains(ModsUnreadableWorld.BrokenMod, text);
     }
 
+    /// <summary>The texture form's copy pole naming a provider that may sit in a folder that would not open gets
+    /// provider='s unopened-folder answer, not "the name is wrong".</summary>
+    [Fact]
+    public void ATextureCopyPoleThatMayBeInAnUnopenedFolderIsNotCalledWrong()
+    {
+        using var svc = _w.Partial();
+        var answer = AssetTools.AssetStatus(svc, paths: new[] { "textures/x.dds" }, source_provider: "HcMuLost.bsa",
+                                            project: new AssetTools.AssetProject { form = "texture" });
+
+        Assert.Equal("source_provider 'HcMuLost.bsa' is in no folder houseCARL could open, and 1 enabled mod " +
+                     $"folder(s) could not be opened ('{ModsUnreadableWorld.BrokenMod}'): it may be in one of them. Make those " +
+                     "folders readable and run this again.",
+                     JsonDocument.Parse(answer).RootElement.GetProperty("error").GetString());
+    }
+
     [Fact]
     public void AHiddenPluginInAnEnabledModIsNotInTheOrder()
     {
