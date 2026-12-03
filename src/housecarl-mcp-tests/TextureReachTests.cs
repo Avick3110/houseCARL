@@ -146,6 +146,33 @@ public sealed class TextureReachTests
         }
     }
 
+    // ---- head part texture set ----
+
+    [Fact]
+    public void AHeadPartsTextureSetFillsItsMeshsShapeInPlaceOfTheMeshsOwnMarkedUnsettled()
+    {
+        const string nif = @"meshes\reach\eyes.nif";
+        var txst = new ReachRecord(Key(0x901), Array.Empty<ReachModel>(), Array.Empty<string>(),
+                                   new[] { (0, @"textures\eyes\d.dds"), (1, @"textures\eyes\n.dds") });
+        var hdpt = new HeadPart(Key(0x809), SkyrimRelease.SkyrimSE)
+        {
+            Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\eyes.nif") },
+            TextureSet = txst.Key.ToNullableLink<ITextureSetGetter>(),
+        };
+        foreach (var prune in new[] { false, true })
+        {
+            var r = TextureReachHarvest.Of(hdpt, prune, out _)!;
+            Assert.Equal(txst.Key, r.HeadPartTextureSet);
+            var reach = Reach(new[] { r }, new Dictionary<string, byte[]> { [nif] = Mesh(100, new Lit("Eyes", BSLightingShaderType.EyeEnvmap, 0, 0, Slots("own", 2))) },
+                              new Dictionary<FormKey, ReachRecord> { [txst.Key] = txst });
+            var d = reach.Of(@"textures\eyes\d.dds").Single();
+            Assert.Equal((ReachVia.HeadPartTextureSet, "Eyes", (int?)0, (FormKey?)txst.Key, true), (d.Via, d.Shape, d.Slot, d.TextureSet, d.EngineRuleUnsettled));
+            Assert.Equal(new[] { hdpt.FormKey }, d.Records);
+            Assert.Empty(reach.Of(@"textures\own\s0.dds"));   // the mesh's own set is not reported for the head part
+            Assert.All(reach.Uses.Where(u => u.Via != ReachVia.HeadPartTextureSet), u => Assert.False(u.EngineRuleUnsettled));
+        }
+    }
+
     // ---- what the slot table says ----
 
     [Fact]

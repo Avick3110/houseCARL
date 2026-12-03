@@ -12,8 +12,8 @@ using Mutagen.Bethesda.Skyrim.Assets;
 namespace HousecarlCore;
 
 // TextureReachHarvest — what one record gives texture reach: the meshes it names with their alternate textures, the
-// textures it lists, and, for a texture-set record, its textures by mesh slot. A generic walk over the record's
-// property graph, never a per-type field list; the texture-set field order is read off Mutagen's own write.
+// textures it lists, for a texture-set record its textures by mesh slot, and a head part's texture set. A generic walk
+// over the record's property graph, never a per-type field list; the texture-set field order is read off Mutagen's own write.
 
 /// <summary>A mesh a record names, with the alternate textures that swap a named shape's texture set for a record's.</summary>
 public sealed record ReachModel(string Mesh, IReadOnlyList<ReachAlternate> Alternates);
@@ -22,9 +22,10 @@ public sealed record ReachModel(string Mesh, IReadOnlyList<ReachAlternate> Alter
 public sealed record ReachAlternate(string Shape, int Index, FormKey TextureSet);
 
 /// <summary>What one record reaches: meshes (Data paths, keyed lower case) with their alternates, textures it lists
-/// itself, and, when it is a texture-set record, its textures by the mesh slot each field fills.</summary>
+/// itself, when it is a texture-set record its textures by the mesh slot each field fills, and when it is a head part
+/// the texture-set record it links (<see cref="HeadPartTextureSet"/>).</summary>
 public sealed record ReachRecord(FormKey Key, IReadOnlyList<ReachModel> Models, IReadOnlyList<string> Textures,
-                                 IReadOnlyList<(int Slot, string Texture)> TextureSetSlots);
+                                 IReadOnlyList<(int Slot, string Texture)> TextureSetSlots, FormKey? HeadPartTextureSet = null);
 
 public static class TextureReachHarvest
 {
@@ -49,7 +50,8 @@ public static class TextureReachHarvest
             if (p.EndsWith(".nif", StringComparison.OrdinalIgnoreCase) && !models.ContainsKey(p)) models[p] = new();
         var textures = paths.Where(p => p.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) && !txstPaths.Contains(p)).ToList();
         if (models.Count == 0 && textures.Count == 0 && txst.Count == 0) return null;
-        return new ReachRecord(rec.FormKey, models.Select(kv => new ReachModel(kv.Key, kv.Value)).ToList(), textures, txst);
+        FormKey? headSet = rec is IHeadPartGetter { TextureSet.FormKeyNullable: { IsNull: false } hs } ? hs : null;
+        return new ReachRecord(rec.FormKey, models.Select(kv => new ReachModel(kv.Key, kv.Value)).ToList(), textures, txst, headSet);
     }
 
     /// <summary>An asset link's Data path as a lower-case key, or null when unset.</summary>

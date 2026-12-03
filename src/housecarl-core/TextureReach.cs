@@ -6,21 +6,23 @@ namespace HousecarlCore;
 // caller read, and nothing held between calls. Contract in docs/architecture/textures.md, Reach.
 
 /// <summary>How a texture reaches its use: a mesh's own texture set or effect shader, a record's alternate texture
-/// swapping a shape's set, a texture-set record's own field, or a path a record lists outright.</summary>
-public enum ReachVia { Mesh, AlternateTexture, TextureSet, Record }
+/// swapping a shape's set, a texture-set record's own field, a path a record lists outright, or a head part's texture
+/// set in its mesh's shapes.</summary>
+public enum ReachVia { Mesh, AlternateTexture, TextureSet, Record, HeadPartTextureSet }
 
 /// <summary>One use of a texture: how it is reached; the mesh, shape (with its place among the mesh's shapes) and slot
 /// or effect site where it sits, and what the slot table says that slot is on that shape (null off a Skyrim lighting
 /// shader, and for a use with no shape); the texture-set record a swap or field comes from; the records that reach the
 /// use; <see cref="BsaBindingUncertain"/> when the answer for its mesh or texture changes between houseCARL's archive
-/// binding and the wider <c>X*.bsa</c> rule.</summary>
+/// binding and the wider <c>X*.bsa</c> rule; <see cref="EngineRuleUnsettled"/> when no repo file settles which shapes
+/// and slots the engine fills this way (a head part's texture set).</summary>
 public sealed record TextureUse(string Texture, ReachVia Via, string? Mesh, int? ShapeIndex, string? Shape, int? Slot, string? Site,
                                 TextureSlotUse? Use, FormKey? TextureSet, IReadOnlyList<FormKey> Records,
-                                bool BsaBindingUncertain)
+                                bool BsaBindingUncertain, bool EngineRuleUnsettled)
 {
     /// <summary>Every fact as one line, so two builds compare row for row.</summary>
     public string Key() => $"{Texture}|{Via}|{Mesh}|{ShapeIndex}|{Shape}|{Slot}|{Site}|{Use?.Read}:{Use?.Name}|{TextureSet}|"
-                           + string.Join(",", Records) + $"|{BsaBindingUncertain}";
+                           + string.Join(",", Records) + $"|{BsaBindingUncertain}|{EngineRuleUnsettled}";
 }
 
 /// <summary>A mesh's shapes as one read gave them, or why it gave none (no provider, unreadable, will not parse).</summary>
@@ -69,7 +71,7 @@ public sealed class TextureReach
             {
                 var use = new TextureUse(texture, via, mesh, shape?.Index, shape?.Shape, slot, site,
                                          slot is { } s && shape is not null ? shape.Use(s) : null, txst, Array.Empty<FormKey>(),
-                                         Uncertain(texture) || (mesh is not null && Uncertain(mesh)));
+                                         Uncertain(texture) || (mesh is not null && Uncertain(mesh)), via == ReachVia.HeadPartTextureSet);
                 rows[key] = row = (use, new SortedSet<FormKey>(FormKeyOrder.Instance));
             }
             if (record is { } r) row.Records.Add(r);
@@ -85,6 +87,7 @@ public sealed class TextureReach
         {
             foreach (var t in rec.Textures) Add(t, ReachVia.Record, null, null, null, null, null, rec.Key);
             foreach (var (slot, t) in rec.TextureSetSlots) Add(t, ReachVia.TextureSet, null, null, slot, null, rec.Key, rec.Key);
+            var headSet = rec.HeadPartTextureSet is { } hk ? textureSets.GetValueOrDefault(hk) : null;
             foreach (var model in rec.Models)
             {
                 if (Mesh(model.Mesh).Shapes is not { } shapes) continue;
@@ -94,7 +97,9 @@ public sealed class TextureReach
                     var set = alt is null ? null : textureSets.GetValueOrDefault(alt.TextureSet);
                     if (set is not null)
                         foreach (var (slot, t) in set.TextureSetSlots) Add(t, ReachVia.AlternateTexture, model.Mesh, shape, slot, null, alt!.TextureSet, rec.Key);
-                    if (set is null)
+                    else if (headSet is not null)   // every shape, in place of its own set: the engine rule is unsettled, so each row says so
+                        foreach (var (slot, t) in headSet.TextureSetSlots) Add(t, ReachVia.HeadPartTextureSet, model.Mesh, shape, slot, null, headSet.Key, rec.Key);
+                    if (set is null && headSet is null)
                         foreach (var (slot, raw) in shape.Slots)
                             if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, model.Mesh, shape, slot, null, null, rec.Key);
                     foreach (var (site, raw) in shape.Effect)
