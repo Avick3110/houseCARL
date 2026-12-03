@@ -76,8 +76,10 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
 - **Generated tag.** `generated` names the tool from `GeneratedOutput.Marked` whose plugin or marker file sits at the
   root of the folder the copy ships from (the mod folder of a loose file, the folder of an archive). A copy in MO2's
   overwrite or the game's Data folder is never tagged: every tool writes there, so a generator's plugin left there does
-  not make the other files its output, and real generator output left there goes untagged. TexGen, xLODGen and
-  Synthesis are listed but never tagged: no file only they write marks their output (TexGen's billboard `.txt` and
+  not make the other files its output, and real generator output left there goes untagged. `Occlusion.esp`, which
+  DynDOLOD and xLODGen both write, tags its folder `DynDOLOD or xLODGen`; a folder that also holds a DynDOLOD plugin is
+  `DynDOLOD`. TexGen, xLODGen and
+  Synthesis are listed but never tagged alone: no file only one of them writes marks its output (TexGen's billboard `.txt` and
   xLODGen's `.btr` ship in ordinary mods too). The server instructions' generated-output sentence is printed from the
   same list.
 - **Cost.** One copy is read at a time; no copy's bytes outlive its read and nothing is held between calls. Over the

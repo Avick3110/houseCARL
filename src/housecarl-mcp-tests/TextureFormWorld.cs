@@ -35,6 +35,10 @@ public sealed class TextureFormWorld : IDisposable
     public const string InData = @"textures\other\indata.dds";
     /// <summary>A loose file in MO2's overwrite folder, which also holds PGPatcher.esp.</summary>
     public const string InOverwrite = @"textures\gen\inoverwrite.dds";
+    /// <summary>Shipped by a folder holding Occlusion.esp alone, which DynDOLOD and xLODGen both write.</summary>
+    public const string Occluded = @"textures\gen\occluded.dds";
+
+    public const string OcclusionOutput = "Occlusion Output";
 
     public const string BadArchive = "BadTex.bsa";
 
@@ -121,6 +125,8 @@ public sealed class TextureFormWorld : IDisposable
         System.IO.File.WriteAllText(Path.Combine(data, "Requiem for the Indifferent.esp"), "");
         Put(instance, "overwrite", InOverwrite, Dxt1(16, 0x88));
         System.IO.File.WriteAllText(Path.Combine(instance, "overwrite", "PGPatcher.esp"), "");
+        Put(mods, OcclusionOutput, Occluded, Dxt1(16, 0x99));
+        System.IO.File.WriteAllText(Path.Combine(mods, OcclusionOutput, "Occlusion.esp"), "");
 
         FaceNpcPlugin.Write(data, "HcTex.esp");
         FaceNpcPlugin.Write(data, "BadTex.esp");
@@ -128,7 +134,7 @@ public sealed class TextureFormWorld : IDisposable
         System.IO.File.WriteAllText(Path.Combine(profile, "plugins.txt"), "*HcTex.esp\r\n*BadTex.esp\r\n*DynDOLOD.esp\r\n");
         // Listed first = higher priority.
         System.IO.File.WriteAllText(Path.Combine(profile, "modlist.txt"),
-            "# header\r\n+" + PgOutput + "\r\n+" + DynOutput + "\r\n+TexHigh\r\n+TexLow\r\n+TexOther\r\n+ArcMod\r\n+BadArc\r\n");
+            "# header\r\n+" + PgOutput + "\r\n+" + DynOutput + "\r\n+" + OcclusionOutput + "\r\n+TexHigh\r\n+TexLow\r\n+TexOther\r\n+ArcMod\r\n+BadArc\r\n");
         System.IO.File.WriteAllText(Path.Combine(profile, "Skyrim.ini"), "[Archive]\r\nsResourceArchiveList=\r\n");
         Svc = LoadOrderService.WithInstance(instance, 0, new UserConfigStore(Path.Combine(Root, "houseCARL.user.json")));
     }
