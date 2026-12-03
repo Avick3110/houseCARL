@@ -22,15 +22,9 @@ internal static class TextureJson
         foreach (var row in t.Rows[index]) TextureFields.WriteRow(w, row, t.Ask);
     }
 
-    /// <summary>The result file: one row per copy, columns from <see cref="TextureFields"/>, identity column 'path'.</summary>
-    internal static (SpillInfo? Spill, string? Error) Write(AssetStatusData d, TextureAnswer t, ArtifactTarget target, string reason,
-                                                           OrderStamp? order, IReadOnlyList<KeyValuePair<string, string>> query,
-                                                           string? noEpochBecause)
+    /// <summary>The texture lane of asset_status's result file: one row per copy, columns from <see cref="TextureFields"/>.</summary>
+    internal static AssetArtifact.ArtifactLane Lane(TextureAnswer t)
     {
-        using var writer = new ResultArtifact.Writer();
-        foreach (var rows in t.Rows)
-            foreach (var row in rows) writer.WriteRow((w, _) => TextureFields.WriteRow(w, row, t.Ask));
-
         var notes = new List<string>
         {
             "One row per copy of a texture path the call read ('copies' in the query: the winner, one provider, or every " +
@@ -42,15 +36,10 @@ internal static class TextureJson
             "when it differs from every one.",
             $"'total' counts the selected texture paths and 'row_count' their copies; {t.NotDds} selected path(s) were not .dds files and have no row.",
         };
-        if (noEpochBecause is not null)
-            notes.Add("'epoch' is EMPTY: the load order could not be read for a fingerprint when this was written — " + noEpochBecause);
-        var (manifest, err) = writer.Save(target, ToolNames.AssetStatus, query, identity: "path", TextureFields.Keys(t.Ask),
-                                          sort: "paths= in the order given, then formids=, then under= matches sorted; each path's copies winner first",
-                                          total: d.Selected, epoch: order?.Epoch ?? "", notes: notes,
-                                          epochUncovered: ["the MO2 VFS layer and the texture files: every row is read off mod folders and archives"],
-                                          excludedPlugins: order?.ExcludedPlugins);
-        return err is not null
-            ? (null, err)
-            : (new SpillInfo(target.Path, manifest!, reason) { EpochUnavailable = noEpochBecause }, null);
+        return new AssetArtifact.ArtifactLane(
+            writer => { foreach (var rows in t.Rows) foreach (var row in rows) writer.WriteRow((w, _) => TextureFields.WriteRow(w, row, t.Ask)); },
+            notes, TextureFields.Keys(t.Ask),
+            "paths= in the order given, then formids=, then under= matches sorted; each path's copies winner first",
+            "the MO2 VFS layer and the texture files: every row is read off mod folders and archives");
     }
 }
