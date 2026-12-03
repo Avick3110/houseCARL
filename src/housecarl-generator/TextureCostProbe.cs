@@ -440,7 +440,7 @@ internal static class TextureCostProbe
 
     // ---------------------------------------------------------------------------------------------------------------
 
-    /// <summary>Run one phase, timing it and sampling the working set every 25 ms; collected first so each peak is the phase's own.</summary>
+    /// <summary>Run one phase, timing it and sampling the process working set every 25 ms after a full collection; data earlier phases still hold counts in the peak.</summary>
     static void Time(string name, Action<Dictionary<string, object>> body)
     {
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
