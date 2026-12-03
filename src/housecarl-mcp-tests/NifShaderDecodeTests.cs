@@ -117,10 +117,16 @@ public sealed class NifShaderDecodeTests
     [InlineData("Default", "SLSF1.Parallax_Occlusion", 3, "unsettled")]
     [InlineData("Default", "SLSF1.Facegen_Detail_Map", 3, "unsettled")]
     [InlineData("Default", "SLSF1.Environment_Mapping", 4, "unsettled")]
+    [InlineData("Default", "SLSF1.Environment_Mapping", 5, "unsettled")]
+    [InlineData("Default", "SLSF1.Eye_Environment_Mapping", 4, "unsettled")]
     [InlineData("Default", "SLSF1.Eye_Environment_Mapping", 5, "unsettled")]
+    [InlineData("Default", "SLSF2.Multi_Layer_Parallax", 4, "unsettled")]
+    [InlineData("Default", "SLSF2.Multi_Layer_Parallax", 5, "unsettled")]
     [InlineData("Default", "SLSF2.Multi_Layer_Parallax", 6, "unsettled")]
     [InlineData("Default", "SLSF1.Model_Space_Normals", 7, "unsettled")]        // MSN without Specular: sources differ
     [InlineData("Snow", "", 4, "unsettled")]                                    // snow declares 4/5, holds no texture
+    [InlineData("SparkleSnow", "", 5, "unsettled")]
+    [InlineData("TreeAnim", "", 8, "not read")]                                 // the ninth slot, whatever the type
     [InlineData("TreeAnim", "SLSF2.Soft_Lighting", 2, "unsettled")]             // no lighting material for the type
     [InlineData("LODLandscape", "SLSF2.Back_Lighting", 7, "unsettled")]         // landscape layers come from records
     [InlineData("Default", "SLSF2.Unused01", 2, "Emissive")]                    // True PBR
