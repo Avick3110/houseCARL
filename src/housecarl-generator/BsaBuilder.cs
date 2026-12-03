@@ -25,6 +25,8 @@ public static class BsaBuilder
     /// <see cref="Compressed"/> on a v105 archive each file is stored as its length then an LZ4 frame, as SE stores it.</summary>
     public static byte[] Build(uint version, uint archiveFlags, (string Folder, (string Name, byte[] Data)[] Files)[] folders)
     {
+        if ((archiveFlags & Compressed) != 0 && version != 105)
+            throw new ArgumentException("BsaBuilder compresses only v105 (LZ4) archives.", nameof(version));
         if ((archiveFlags & Compressed) != 0)
             folders = folders.Select(f => (f.Folder, f.Files.Select(x => (x.Name, Lz4Stored(x.Data))).ToArray())).ToArray();
         int frSize = version == 105 ? 24 : 16;
