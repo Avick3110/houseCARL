@@ -1,0 +1,267 @@
+using System.Text.Json;
+using HousecarlCore;
+using HousecarlMcp;
+using Xunit;
+
+namespace HousecarlMcpTests;
+
+/// <summary>asset_status project={form:"texture"} (#1506): the parameter, every refusal sentence, the header facts, byte
+/// identity across providers, the generated tag, and that every key comes from <see cref="TextureFields"/>.</summary>
+[Trait("tier", "integration")]
+public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<TextureFormWorld>, IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "hc-texture-form-out-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    static readonly AssetTools.AssetProject Texture = new() { form = "texture" };
+    static readonly AssetTools.AssetProject TextureVram = new() { form = "texture", vram = true };
+
+    static JsonElement Doc(string answer) => JsonDocument.Parse(answer).RootElement;
+
+    static List<JsonElement> Rows(string answer) => Doc(answer).GetProperty("rows").EnumerateArray().ToList();
+
+    static string Error(string answer) => Doc(answer).GetProperty("error").GetString()!;
+
+    static JsonElement Row(List<JsonElement> rows, string provider) =>
+        Assert.Single(rows, r => r.GetProperty("provider").GetString() == provider);
+
+    static string[] Strings(JsonElement e) => e.EnumerateArray().Select(x => x.GetString()!).ToArray();
+
+    // ---- refusals, one per sentence ------------------------------------------------------------------------
+
+    [Fact]
+    public void AProjectWithNoFormIsRefused() =>
+        Assert.Equal("project.form is required; the one form is \"texture\".",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, project: new AssetTools.AssetProject())));
+
+    [Fact]
+    public void AFormThatIsNotTextureIsRefused() =>
+        Assert.Equal("project.form='pixels' is not a form; the one form is \"texture\".",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, project: new AssetTools.AssetProject { form = "pixels" })));
+
+    [Fact]
+    public void TheTextFormatIsRefused() =>
+        Assert.Equal("error: the texture form answers in JSON only; leave format unset or pass format=\"json\".",
+            AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, format: "text", project: Texture));
+
+    [Fact]
+    public void AWalkIsRefused() =>
+        Assert.Equal("the texture form takes no walk=; select textures by paths, under, formids or provider.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, walk: JsonDocument.Parse("true").RootElement, project: Texture)));
+
+    [Fact]
+    public void LinksAreRefused() =>
+        Assert.Equal("the texture form takes no links=; select textures by paths, under, formids or provider.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, links: true, project: Texture)));
+
+    [Fact]
+    public void ACensusIsRefused() =>
+        Assert.Equal("the texture form takes no counts_only=; select textures by paths, under, formids or provider.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, counts_only: true, project: Texture)));
+
+    [Fact]
+    public void ACopyPoleNamingNoProviderIsRefused() =>
+        Assert.Equal("source_provider='NoSuchMod' is not a provider in the active order; name an enabled mod folder, " +
+                     "'overwrite', 'Data' or an active archive's filename, or pass '*winner' or '*all'.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, source_provider: "NoSuchMod", project: Texture)));
+
+    // ---- the answer -----------------------------------------------------------------------------------------
+
+    /// <summary>Pins unchanged behaviour: no project is today's answer, with its results array and no texture member.</summary>
+    [Fact]
+    public void NoProjectIsTodaysAnswer()
+    {
+        var doc = Doc(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, format: "json"));
+        Assert.True(doc.TryGetProperty("results", out _));
+        Assert.False(doc.TryGetProperty("form", out _));
+        Assert.False(doc.TryGetProperty("rows", out _));
+    }
+
+    [Fact]
+    public void TheWinnersHeaderFactsAreOneRowInJsonByDefault()
+    {
+        var doc = Doc(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, project: Texture));
+        Assert.Equal("texture", doc.GetProperty("form").GetString());
+        Assert.Equal("*winner", doc.GetProperty("copies").GetString());
+        var row = Assert.Single(doc.GetProperty("rows").EnumerateArray());
+        Assert.Equal("TexHigh", row.GetProperty("provider").GetString());
+        Assert.Equal("loose", row.GetProperty("provider_kind").GetString());
+        Assert.True(row.GetProperty("wins").GetBoolean());
+        Assert.Equal(4, row.GetProperty("provider_count").GetInt32());
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("generated").ValueKind);
+        Assert.Equal(128 + TextureFormWorld.SharedVram, row.GetProperty("size_bytes").GetInt64());
+        Assert.Equal("legacy", row.GetProperty("header_kind").GetString());
+        Assert.Equal("BC1_UNORM", row.GetProperty("format").GetString());
+        Assert.Equal("DXT1", row.GetProperty("legacy_format").GetString());
+        Assert.Equal(64, row.GetProperty("width_px").GetInt32());
+        Assert.Equal(64, row.GetProperty("height_px").GetInt32());
+        Assert.Equal(7, row.GetProperty("mips").GetInt32());
+        Assert.Equal("full", row.GetProperty("mip_chain").GetString());
+        Assert.False(row.GetProperty("cubemap").GetBoolean());
+        Assert.False(row.GetProperty("srgb").GetBoolean());
+        Assert.Equal("one_bit", row.GetProperty("alpha_storage").GetString());
+        Assert.Empty(Strings(row.GetProperty("validity")));
+        Assert.Empty(Strings(row.GetProperty("caveats")));
+        Assert.False(row.TryGetProperty("error", out _));
+    }
+
+    [Fact]
+    public void VramBytesIsAbsentUnlessAsked()
+    {
+        var plain = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, project: Texture)));
+        Assert.False(plain.TryGetProperty("vram_bytes", out _));
+        var asked = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, project: TextureVram)));
+        Assert.Equal(TextureFormWorld.SharedVram, asked.GetProperty("vram_bytes").GetInt64());
+        Assert.Equal(["installed_not_resident"], Strings(asked.GetProperty("caveats")));
+    }
+
+    [Fact]
+    public void AnInferredVramFigureSaysSo()
+    {
+        var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Rgb24 }, project: TextureVram)));
+        Assert.Equal("R8G8B8", row.GetProperty("format").GetString());
+        Assert.Equal(4 * 4 * 4, row.GetProperty("vram_bytes").GetInt64());
+        Assert.Equal(["installed_not_resident", "vram_inferred"], Strings(row.GetProperty("caveats")));
+    }
+
+    [Fact]
+    public void AValidityFactIsAFactWithItsEffectUnsettled()
+    {
+        var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Empty }, project: Texture)));
+        Assert.Equal(0, row.GetProperty("size_bytes").GetInt64());
+        Assert.Equal(["zero_bytes"], Strings(row.GetProperty("validity")));
+        Assert.Equal(["effect_unsettled:zero_bytes"], Strings(row.GetProperty("caveats")));
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("width_px").ValueKind);
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("mip_chain").ValueKind);
+    }
+
+    /// <summary>source_provider= is the form's own input here, so no note calls it walk-only.</summary>
+    [Fact]
+    public void ANamedProvidersCopyIsRead()
+    {
+        var doc = Doc(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, source_provider: "TexOther", project: Texture));
+        Assert.False(doc.TryGetProperty("notes", out _));
+        var row = Assert.Single(doc.GetProperty("rows").EnumerateArray());
+        Assert.Equal("TexOther", row.GetProperty("provider").GetString());
+        Assert.False(row.GetProperty("wins").GetBoolean());
+    }
+
+    [Fact]
+    public void AnArchiveIsNamedByItsFilenameAndItsMod()
+    {
+        var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, source_provider: TextureFormWorld.Archive, project: Texture)));
+        Assert.Equal("BSA", row.GetProperty("provider_kind").GetString());
+        Assert.Equal("ArcMod", row.GetProperty("provider_mod").GetString());
+        Assert.Equal(128 + TextureFormWorld.SharedVram, row.GetProperty("size_bytes").GetInt64());
+    }
+
+    [Fact]
+    public void ANamedProviderThatDoesNotShipThePathIsAnErrorRow()
+    {
+        var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.LowOnly }, source_provider: "TexHigh", project: Texture)));
+        Assert.Equal("'TexHigh' does not provide this path.", row.GetProperty("error").GetString());
+        Assert.Equal(1, row.GetProperty("provider_count").GetInt32());
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("provider").ValueKind);
+    }
+
+    [Fact]
+    public void APathNothingProvidesIsAnErrorRow()
+    {
+        var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Nowhere }, project: Texture)));
+        Assert.Equal("the load order provides no copy of this path.", row.GetProperty("error").GetString());
+    }
+
+    /// <summary>Every provider's copy, winner first; identity by bytes, across loose and archived copies, and a copy of
+    /// the same length with other bytes is not identical.</summary>
+    [Fact]
+    public void EveryCopyIsReadAndByteIdentityNamesTheSameBytes()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, source_provider: "*all", project: Texture));
+        Assert.Equal(["TexHigh", "TexLow", "TexOther", TextureFormWorld.Archive], rows.Select(r => r.GetProperty("provider").GetString()!).ToArray());
+        Assert.Equal([true, false, false, false], rows.Select(r => r.GetProperty("wins").GetBoolean()).ToArray());
+        Assert.Equal(["TexLow", TextureFormWorld.Archive], Strings(Row(rows, "TexHigh").GetProperty("identical_to")));
+        Assert.Equal(["TexHigh", TextureFormWorld.Archive], Strings(Row(rows, "TexLow").GetProperty("identical_to")));
+        Assert.Equal(["TexHigh", "TexLow"], Strings(Row(rows, TextureFormWorld.Archive).GetProperty("identical_to")));
+        Assert.Empty(Strings(Row(rows, "TexOther").GetProperty("identical_to")));
+        Assert.Equal(Row(rows, "TexHigh").GetProperty("size_bytes").GetInt64(), Row(rows, "TexOther").GetProperty("size_bytes").GetInt64());
+    }
+
+    /// <summary>One provider has nothing to compare: identical_to is empty, and only '*all' writes it.</summary>
+    [Fact]
+    public void ASoleProviderIsIdenticalToNothingAndOnlyEveryCopyCarriesTheKey()
+    {
+        var all = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.LowOnly }, source_provider: "*all", project: Texture)));
+        Assert.Empty(Strings(all.GetProperty("identical_to")));
+        var winner = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.LowOnly }, project: Texture)));
+        Assert.False(winner.TryGetProperty("identical_to", out _));
+    }
+
+    [Fact]
+    public void ACopyInAGeneratorsOutputFolderIsTagged()
+    {
+        var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Generated }, project: Texture)));
+        Assert.Equal("PGPatcher", row.GetProperty("generated").GetString());
+        var archived = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.GeneratedArchived }, project: Texture)));
+        Assert.Equal("BSA", archived.GetProperty("provider_kind").GetString());
+        Assert.Equal("DynDOLOD", archived.GetProperty("generated").GetString());
+    }
+
+    [Fact]
+    public void AFileThatIsNotDdsHasNoRowAndIsCounted()
+    {
+        var doc = Doc(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, project: Texture));
+        Assert.Equal(1, doc.GetProperty("not_dds").GetInt32());
+        Assert.DoesNotContain(doc.GetProperty("rows").EnumerateArray(), r => r.GetProperty("path").GetString()!.EndsWith(".txt"));
+        Assert.Equal(6, doc.GetProperty("accounting").GetProperty("total").GetInt32());
+    }
+
+    /// <summary>Limit and offset page over paths; a path's copies stay together.</summary>
+    [Fact]
+    public void LimitCountsPathsNotCopies()
+    {
+        var doc = Doc(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, source_provider: "*all", limit: 1, offset: 5, project: Texture));
+        var rows = doc.GetProperty("rows").EnumerateArray().ToList();
+        Assert.Equal(4, rows.Count);
+        Assert.All(rows, r => Assert.Equal(TextureFormWorld.Shared, r.GetProperty("path").GetString(), ignoreCase: true));
+        Assert.Equal(1, doc.GetProperty("accounting").GetProperty("rendered").GetInt32());
+    }
+
+    // ---- one table ------------------------------------------------------------------------------------------
+
+    /// <summary>Every key an inline row and a result file's row carry, and every row_schema entry, is a TextureFields key.</summary>
+    [Fact]
+    public void EveryJsonKeyAndRowSchemaEntryComesFromTheFieldTable()
+    {
+        var keys = TextureFields.All.Select(f => f.Key).ToHashSet();
+        var inline = Rows(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, paths: new[] { TextureFormWorld.Nowhere },
+                                                 source_provider: "*all", project: TextureVram));
+        Assert.All(inline, r => Assert.Subset(keys, r.EnumerateObject().Select(p => p.Name).ToHashSet()));
+        // Every key the table holds is written by some row of this call, error included.
+        Assert.Equal(keys, inline.SelectMany(r => r.EnumerateObject().Select(p => p.Name)).ToHashSet());
+
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, "textures.jsonl");
+        var manifest = Doc(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, paths: new[] { TextureFormWorld.Nowhere },
+                                                  source_provider: "*all", to_file: file, project: TextureVram));
+        Assert.False(manifest.TryGetProperty("error", out _));
+        Assert.True(File.Exists(file));
+        var schema = RowSchemaAgreement.Schema(file);
+        Assert.Subset(keys, schema.Select(c => c.TrimEnd('?')).ToHashSet());
+        Assert.Equal(TextureFields.Keys(new TextureAsk(TextureCopies.All, null, true)).Where(k => k != "error"),
+                     schema.Where(c => !c.EndsWith('?')));
+        RowSchemaAgreement.AssertAgrees(file);
+        var query = JsonDocument.Parse(File.ReadLines(file).First()).RootElement.GetProperty("query");
+        Assert.Equal("texture, vram", query.GetProperty("project").GetString());
+        Assert.Equal("*all", query.GetProperty("copies").GetString());
+        Assert.Equal(inline.Count, File.ReadLines(file).Skip(1).Count(l => l.Length > 0));
+    }
+
+    /// <summary>Pins unchanged behaviour: the server instructions' generated-output sentence, now printed from the list.</summary>
+    [Fact]
+    public void TheGeneratedOutputSentenceIsTheOneTheServerAlwaysGave() =>
+        Assert.Equal("NEVER COPY GENERATED OUTPUT or build on it; its tool re-derives it: Requiem " +
+                     "for the Indifferent.esp, PGPatcher.esp, PG_1.esp, DynDOLOD.esm, DynDOLOD.esp, Occlusion.esp, a folder " +
+                     "holding NPC_Token.json or ParallaxGen_Diff.json, Synthesis, TexGen or xLODGen output. ",
+                     GeneratedOutput.Sentence);
+}

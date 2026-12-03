@@ -162,7 +162,9 @@ public static class AssetTools
                      "not (the donor), 'overwrite', 'Data' or an active archive's filename. Each node it ships is from-source, " +
                      "except a loose file MO2 hides, which is absent and says so; " +
                      "one it does not is elsewhere or absent. Omitted, or '" + AssetSourceChoice.WinnerToken + "', names no " +
-                     "source: each node is present or absent. Without a walk it is not used, and a note says so.")]
+                     "source: each node is present or absent. With project={form:\"texture\"}, the copies the form reads: '" +
+                     AssetSourceChoice.WinnerToken + "' (the default) the winning copy, an active provider's name its copy, '" +
+                     AssetSourceChoice.AllToken + "' every provider's. Without a walk or that form it is not used, and a note says so.")]
             string? source_provider = null,
         [Description("Optional. Max paths to resolve and render. 0 = no limit. to_file= ignores it and covers the " +
                      "whole selection. Under counts_only=true it caps each census table's rows instead; the census " +
@@ -186,16 +188,43 @@ public static class AssetTools
                      "BSA, and how many are absent. It covers the whole selection; limit= caps its tables' rows. " +
                      "On a walk, the walk's header, notes and counts per edge and per standing instead.")]
             bool counts_only = false,
-        [Description("Optional. 'text' (default) | 'json' (the same data, machine-readable, accounting in-band).")]
+        [Description("Optional. 'text' (default) | 'json' (the same data, machine-readable, accounting in-band). The texture form answers in JSON only.")]
             string? format = null,
         [Description("Optional. Character ceiling on the whole response; the path whose block would cross it is not written. What it holds back is not lost: the resolved result (under limit=, the window; on a walk, every node, whatever the window) is written whole to a file in the server's results directory, and the response names it. counts_only= spills nothing: a cut census says how many table rows it held back (layer rows; on a walk, edge and standing rows); raise max_chars or page the table with limit=. On a path-only sweep the first spill also builds the record index, which takes time on a large order. The alarms and the accounting line are always inside the ceiling; a cap too small for them says so and names the cap that clears it. 0 = the server default (~40k).")]
             int max_chars = 0,
         [Description("Retired: renamed paths=, the one name for a list of file paths on every file tool. A call passing this is refused.")]
-            JsonElement? asset_paths = null) => Guard.Tool(ToolNames.AssetStatus, call =>
+            JsonElement? asset_paths = null,
+        [Description("Optional. The shape of the answer; omitted, the rows above. {form: \"texture\", vram}: the DDS header " +
+                     "facts of each selected .dds file, one row per copy read, in JSON only (format=\"text\" is refused; a " +
+                     "selected path that is not .dds has no row and is counted in not_dds). source_provider= picks the copies. " +
+                     "Each row: path, provider, provider_kind, provider_mod, wins, provider_count, generated (the tool whose output folder ships " +
+                     "the copy, told by a plugin or marker file at that folder's root; null otherwise), size_bytes, header_kind, " +
+                     "format, legacy_format, width_px, height_px, depth_px, array_size, mips, mip_chain (full, vanilla_complete, truncated), " +
+                     "cubemap, srgb, alpha_storage (what the format can hold: none, one_bit, full), validity (zero_bytes, not_dds, " +
+                     "data_short, bc_not_multiple_of_4, side_over_16384, nif_scan_unsupported, unknown_format), caveats, and error on a " +
+                     "copy that is not there or would not read. Under '" + AssetSourceChoice.AllToken + "' each row also has identical_to: " +
+                     "the other providers of the path whose bytes equal this copy's, empty when it differs from all. Selection, " +
+                     "limit=, offset= (both count paths) and to_file= work as above; walk=, links= and counts_only= are refused. " +
+                     "Reads headers and bytes, never pixels.")]
+            AssetProject? project = null) => Guard.Tool(ToolNames.AssetStatus, call =>
     {
         // format first, so the unconfigured-MO2 prompt answers a json caller as a document.
         bool json = Wire.WantsJson(format, out var ferr);
         if (ferr is not null) return ToolAnswer.Refusal(ferr);
+        // The texture form answers in JSON, so an unset format is JSON, its refusals included.
+        TextureAsk? texture = null;
+        if (project is not null)
+        {
+            json |= string.IsNullOrWhiteSpace(format);
+            var form = project.form?.Trim();
+            if (string.IsNullOrEmpty(form))
+                return ToolAnswer.Refusal(json, "error: project.form is required; the one form is \"texture\".");
+            if (!form.Equals("texture", StringComparison.OrdinalIgnoreCase))
+                return ToolAnswer.Refusal(json, $"error: project.form='{project.form}' is not a form; the one form is \"texture\".");
+            if (!json)
+                return ToolAnswer.Refusal(false, "error: the texture form answers in JSON only; leave format unset or pass format=\"json\".");
+            texture = TextureAsk.Parse(source_provider, project.vram);
+        }
         // A JSON null is no value, as unset is.
         if (asset_paths is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) })
             return ToolAnswer.Refusal(json, "error: asset_paths= is now paths= — pass the same list as paths=.");
@@ -215,6 +244,8 @@ public static class AssetTools
         var underTokens = underIn.Tokens;
         if (WalkGrammar.ReadAssetWalk(svc.Types, walk, out var walkValues) is { } walkErr) return ToolAnswer.Refusal(json, walkErr);
         bool walking = walkValues is not null;
+        if (texture is not null && (walking ? "walk=" : links ? "links=" : counts_only ? "counts_only=" : null) is { } notTexture)
+            return Refuse($"the texture form takes no {notTexture}; select textures by paths, under, formids or provider.");
 
         if (recordsIn.Tokens is { Length: > 0 } && !walking)
             return Refuse("records= seeds the walk — pass walk=true, or a walk object, with it.");
@@ -259,7 +290,7 @@ public static class AssetTools
         // The walk's own inputs, given without it, change nothing here: said, not dropped.
         var callNotes = new List<string>();
         if (sourcesIn.Tokens is { Length: > 0 }) callNotes.Add(ReadSentences.WalkOnlyInput("from_source="));
-        if (!string.IsNullOrWhiteSpace(source_provider)) callNotes.Add(ReadSentences.WalkOnlyInput("source_provider="));
+        if (!string.IsNullOrWhiteSpace(source_provider) && texture is null) callNotes.Add(ReadSentences.WalkOnlyInput("source_provider="));
 
         var (pathTokens, _, pathEcho, _) = pathsIn;
         var (idTokens, idDemand, idEcho, _) = idsIn;
@@ -290,7 +321,8 @@ public static class AssetTools
 
         // counts_only= resolves the WHOLE selection, as to_file= does: a census of a window would answer about a window while the rows that need paging had no knob.
         var data = svc.AssetStatus(pathTokens ?? Array.Empty<string>(), underTokens, counts_only ? 0 : limit, offset, seeds,
-                                   wholeSelection: wantFile || counts_only, provider: provider, links: links, exclude: exclusion);
+                                   wholeSelection: wantFile || counts_only, provider: provider, links: links, exclude: exclusion,
+                                   texture: texture);
         // The declared-cost refusal (the selection was counted and is past the bound) or an unknown provider: nothing was resolved.
         if (data.Refusal is { } refused) return ToolAnswer.Refusal(json, refused);
         if (callNotes.Count > 0) data = data with { Notes = callNotes };
@@ -311,6 +343,11 @@ public static class AssetTools
             };
             // Only when given, so a file of a call without it is main's.
             if (exclusion is not null) e.Insert(4, new("exclude", exclusion.Echo));
+            if (texture is not null)
+            {
+                e.Add(new("project", texture.Vram ? "texture, vram" : "texture"));
+                e.Add(new("copies", texture.Token));
+            }
             // WHICH rows the file holds, in the records lane's spelling — a re-read months later has no conversation to recover it from. Never on the to_file= arm, which is never a window.
             if (!wantFile && data.Selected != data.Results.Count)
                 e.Add(new("window", data.Results.Count == 0
@@ -341,6 +378,18 @@ public static class AssetTools
         // The text lane's ceiling arm; the json document caps itself as it writes.
         return ToolAnswer.Served(json ? manifestOnly : RenderCap.Settle(manifestOnly, cap));
     });
+
+    /// <summary>PROJECT on asset_status: one form, with its sub-parameters inside it.</summary>
+    public sealed class AssetProject
+    {
+        [Description("The form: 'texture', the one form. Required whenever project is given.")]
+        public string? form { get; set; }
+
+        [Description("texture form: add vram_bytes, the whole mip chain's bytes in video memory (× 6 for a cubemap, an " +
+                     "archived copy's from its header, never its stored size), installed and not resident; a format with " +
+                     "no GPU equivalent is marked vram_inferred in caveats. Default false.")]
+        public bool vram { get; set; }
+    }
 
     /// <summary>The order's stamp for an artifact, or why it could not be read. What READING the order can throw, and
     /// nothing else: a held profile file, a denied read, an order with no active plugins; anything else is a bug.</summary>

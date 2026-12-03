@@ -19,6 +19,9 @@ public sealed record AssetSourceChoice(AssetSourcePole Pole, string? Spelling)
     /// <summary>The reserved wire token selecting the VFS-winner pole — sigiled, so pole and provider names are disjoint.</summary>
     public const string WinnerToken = "*winner";
 
+    /// <summary>The reserved wire token for every provider's copy, which only the texture form reads; elsewhere it is no provider's name.</summary>
+    public const string AllToken = "*all";
+
     public static readonly AssetSourceChoice SoleProvider = new(AssetSourcePole.SoleProvider, null);
 
     public static readonly AssetSourceChoice Winner = new(AssetSourcePole.Winner, null);

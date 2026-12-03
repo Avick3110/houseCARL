@@ -2864,14 +2864,17 @@ static class JsonWire
                                + RootFailuresJson(w, ms, d, budget)
                                + WriteCappedStringArray(w, ms, "warnings", d.Warnings, budget);
             caveatsOmitted += AssetNotesJson(w, ms, d, budget);
+            if (d.Texture is { } texture) TextureJson.WriteHead(w, texture);
 
-            w.WriteStartArray("results");
+            // The texture form writes each path's copies as rows; a path is rendered whole or not at all.
+            w.WriteStartArray(d.Texture is null ? "results" : "rows");
             int rendered = 0;
             foreach (var r in d.Results)
             {
                 // rendered > 0: the FIRST row always renders its core answer, as BatchRender does on the text lane.
                 if (rendered > 0 && Over(w, ms, budget)) break;
-                WriteAssetRow(w, r, d.BsaFailures.Count > 0, d.Warnings.Count > 0, d.RootFailures.Count > 0);
+                if (d.Texture is { } t) TextureJson.WritePath(w, t, rendered);
+                else WriteAssetRow(w, r, d.BsaFailures.Count > 0, d.Warnings.Count > 0, d.RootFailures.Count > 0);
                 rendered++;
             }
             w.WriteEndArray();
@@ -3000,6 +3003,7 @@ static class JsonWire
                         + RootFailuresJson(w, ms, d, cap)
                         + WriteCappedStringArray(w, ms, "warnings", d.Warnings, cap);
             omitted += AssetNotesJson(w, ms, d, cap);
+            if (d.Texture is { } texture) TextureJson.WriteHead(w, texture);
             w.WriteBoolean("truncated", omitted > 0);
             Artifacts.WriteSpillJson(w, spill);
             WriteCapOverrun(w, ms, cap);

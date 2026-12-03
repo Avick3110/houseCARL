@@ -1,14 +1,17 @@
 ---
 updated: 2026-12-03
-covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs]
+covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs]
 ---
 # Textures
 
 ## What it is
 `TextureHeader` reads what a DDS file's header states and the VRAM its whole mip chain takes, from bytes alone: the
-first 148 bytes and the length of a loose file, or the whole entry a BSA read returns. No tool answers with it yet; the
-texture form and the textures check family build on it. It holds nothing between calls and decodes no pixels;
-`TextureDecode` (below) does.
+first 148 bytes and the length of a loose file, or the whole entry a BSA read returns. It holds nothing
+between calls and decodes no pixels; `TextureDecode` (below) does.
+
+`asset_status project={form:"texture", vram}` answers with it: one JSON row per copy of each selected `.dds` path,
+the copies chosen by `source_provider=`, and byte identity between a path's copies. The textures check family will
+build on the same header.
 
 ## Contracts
 - Format is the DXGI name Microsoft's legacy-formats page maps the file's format to, or the D3D9 name where it lists
@@ -46,6 +49,36 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
 - `Refusal` gives the one sentence pixel work says instead: not a DDS, a format not on `DecodeVerified`, fewer bytes
   than the chain, a volume texture. `Decode` throws with that sentence.
 
+## The texture form
+- **Surface.** `project` absent is the answer `asset_status` always gave. `project` without `form`, or a form other than
+  `texture`, is refused; so are `format="text"`, `walk=`, `links=` and `counts_only=`, each in one sentence. An unset
+  format answers JSON. Selection (`paths`, `under`, `formids`, `provider`, `exclude`), `limit`/`offset` and `to_file=`
+  are the tool's own; `limit` and `offset` count paths, and a path's copies are rendered together or not at all.
+- **Which paths.** Only `.dds` paths get rows; the rest of the selection is counted in `not_dds` and left out of the
+  window, so a page holds textures only.
+- **Which copies.** `source_provider=` `*winner` (or unset) reads the winning copy, an active provider's name its copy
+  (winner-first among a mod's own copies, as `AssetSourceSelection.NameMatches` matches), `*all` every provider's,
+  winner first. `*all` is a token only this form reads; elsewhere it stays an ordinary (absent) provider name. A name
+  no active provider has is refused; a provider that does not ship one path is an error row on that path, as is a path
+  nothing provides.
+- **One table.** Every row is written from `TextureFields` (key, unit, getter, when asked): the inline rows, the
+  result file's rows, its `row_schema` order and its units note. `vram_bytes` is written only under `vram:true`,
+  `identical_to` only under `*all`, `error` only on a row that failed. Shape facts of a file that is not a DDS are null.
+- **Caveats** are tokens, not prose: `installed_not_resident` on every VRAM figure, `vram_inferred` beside it on a
+  format with no DXGI equivalent, `effect_unsettled:<fact>` for each validity fact.
+- **Identity** (`*all` only) is by bytes, size first: an archived copy is hashed (SHA-256) as it is read, because its
+  whole entry is read for the header anyway; a loose copy is hashed only when another copy of the path has its length.
+  `identical_to` names the other providers whose hash equals this copy's, empty when none does or the path has one
+  provider. A copy that cannot be read to compare is an error row, never silently "different".
+- **Generated tag.** `generated` names the tool from `GeneratedOutput.Marked` whose plugin or marker file sits at the
+  root of the folder the copy ships from (the mod folder of a loose file, the folder of an archive). TexGen, xLODGen and
+  Synthesis are listed but never tagged: no file only they write marks their output (TexGen's billboard `.txt` and
+  xLODGen's `.btr` ship in ordinary mods too). The server instructions' generated-output sentence is printed from the
+  same list.
+- **Cost.** One copy is read at a time; no copy's bytes outlive its read and nothing is held between calls. Over the
+  whole order (`under=["textures/**"]`, `*all`, `vram:true`, `to_file=`) the measured cost is in the PR of #1506.
+- **Not here yet.** Slot use and reached-by (step 5's reach), `bsa_binding_uncertain`, pixel facts and images.
+
 ## Pinned by
 - `TextureHeaderTests` — every format name, header kind, cube, sRGB, alpha, chain, each validity fact, RGB24, the VRAM
   arithmetic, and a compressed archive entry's figure against its stored size.
@@ -62,11 +95,18 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   texdiag.exe beside it) — R26: one file per (format, header kind, cube) the G1 census lists on the dev instance's
   enabled mods and vanilla archives (29 files), every slice and mip against texconv's decode, the header facts against
   `texdiag info`, and `DecodeVerified` equal to the formats that pass.
+- `TextureFormTests` — each refusal sentence, the default answer unchanged, the header facts, VRAM only when asked,
+  the caveats, the copy poles, identity across loose and archived copies, the generated tag, `not_dds`, paging by path,
+  every key and `row_schema` entry from `TextureFields`, and the generated-output sentence.
+- `DevInstanceTextureFormBudgetTests` (local) — the whole-order call above: peak working set under 16 GB and time under
+  10 minutes, both printed.
 
 ## Where
 `src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`; the unsupported-format list in
-`src/housecarl-core/texture-slots.json`, printed into the texture-reference skill.
+`src/housecarl-core/texture-slots.json`, printed into the texture-reference skill; the form in
+`src/housecarl-mcp/TextureForm.cs` (copies and identity), `TextureFields.cs` (the table) and `TextureJson.cs` (head, rows, result file), entered from `AssetTools.AssetStatus` and
+`AssetLayers.AssetStatus`; the generator list in `src/housecarl-core/GeneratedOutput.cs`.
 
 ## Related
 - `nif.md` — the slot table the format list shares a file with.
-- `assets.md` — `AssetResolver.ReadSource`, the bytes of any copy.
+- `assets.md` — `AssetResolver.ReadSource`, the bytes of any copy, and the copy poles.
