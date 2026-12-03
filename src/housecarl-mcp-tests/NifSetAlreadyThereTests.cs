@@ -104,6 +104,32 @@ public sealed class NifSetAlreadyThereTests
                      + " — nothing to change. Nothing was written.", o.Error);
     }
 
+    [Fact]
+    public void ARenameDifferingOnlyInCaseWrites()
+    {
+        var o = NifService.Set(Guard(), new[] { new NifSetOp(NifSetOpKind.RenameShape, "GuardShape", NewName: "guardshape") });
+        Assert.Null(o.Error);
+        Assert.NotNull(ShapeOf(o.WrittenBytes, "guardshape"));
+    }
+
+    [Fact]
+    public void AScaleJustOutsideTheToleranceWrites()
+    {
+        var o = NifService.Set(Guard(), new[] { new NifSetOp(NifSetOpKind.SetScale, "GuardShape", Scale: 1.2501f) });
+        Assert.Null(o.Error);
+        Assert.Equal(1.2501f, ShapeOf(o.WrittenBytes, "GuardShape")!.Scale);
+    }
+
+    // Pins unchanged behaviour: set_partition with no index on a two-partition shape is refused even when partition 0
+    // already reads as asked.
+    [Fact]
+    public void APartitionWithNoIndexOnTwoPartitionsIsRefusedEvenWhenTheFirstAlreadyReads()
+    {
+        var o = NifService.Set(Guard(), new[] { new NifSetOp(NifSetOpKind.SetPartition, "GuardShape", BodyPartId: 30) });
+        Assert.False(o.Unchanged);
+        Assert.Equal("shape 'GuardShape' has 2 partitions — pass partition_index to say which. Nothing was written.", o.Error);
+    }
+
     // Pins unchanged behaviour: an op's own refusal still answers ahead of "already there".
     [Fact]
     public void ARefusalAfterAnOpAlreadyThereStillAnswers()
