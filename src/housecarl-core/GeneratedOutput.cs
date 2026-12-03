@@ -17,8 +17,8 @@ public static class GeneratedOutput
         new("NPC Plugin Chooser 2", [], ["NPC_Token.json"]),
     ];
 
-    /// <summary>Generators whose output folder holds no file only that tool writes (TexGen's billboard .txt and
-    /// xLODGen's .btr ship in ordinary mods too), so a folder is never tagged as theirs.</summary>
+    /// <summary>Generators whose output folder holds no file only that tool writes (Synthesis's plugin is named by the
+    /// user; TexGen's billboard .txt and xLODGen's .btr ship in ordinary mods too), so a folder is never tagged as theirs.</summary>
     public static readonly IReadOnlyList<string> Unmarked = ["Synthesis", "TexGen", "xLODGen"];
 
     /// <summary>The server instructions' sentence on generated output, printed from the lists above.</summary>
