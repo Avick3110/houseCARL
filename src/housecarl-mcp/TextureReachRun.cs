@@ -4,7 +4,7 @@ using Mutagen.Bethesda.Plugins.Records;
 namespace HousecarlMcp;
 
 // TextureReachRun — one call's texture reach over a live instance: the records (winners, SkyPatcher replayed), the
-// meshes they name, the texture-set records their alternates name, and the archive-binding check, read per call and
+// meshes they name, the texture-set records their alternates and head parts name, and the archive-binding check, read per call and
 // handed to TextureReach.Build. Not wired to any tool yet: the texture form and the textures check take it in later
 // steps. Contract in docs/architecture/textures.md, Reach.
 
@@ -67,6 +67,7 @@ internal static class TextureReachRun
             phase("texture sets", f =>
             {
                 var missing = records.Values.SelectMany(r => r.Models).SelectMany(m => m.Alternates).Select(a => a.TextureSet)
+                                     .Concat(records.Values.Select(r => r.HeadPartTextureSet).OfType<FormKey>())
                                      .Where(k => !k.IsNull && !records.ContainsKey(k)).ToHashSet();
                 int fetched = 0;
                 OrderedGather.ForEachGroup(view, session, missing, (bodies, asked) =>
