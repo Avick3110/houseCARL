@@ -543,6 +543,45 @@ public sealed class AssetResolver : IDisposable
             catch (Exception ex) { return (null, $"could not read archive '{Path.GetFileName(s.ArchivePath ?? "?")}': {ex.Message}"); }
         }
 
+        /// <summary>One resolved provider as a stream and its whole length, or the sentence saying why it will not open:
+        /// a loose file opened for seeking, an archive entry through <see cref="ArchiveReader.OpenEntry"/>, which unpacks
+        /// only as far as it is read. The caller disposes the stream.</summary>
+        public (Stream? Stream, long Length, string? Error) OpenSource(PlacementSource s)
+        {
+            if (s.Kind == AssetKind.Loose)
+            {
+                var p = s.LooseFilePath;
+                if (p is null || !File.Exists(p)) return (null, 0, $"the resolved loose source '{p}' is no longer on disk");
+                try { var fs = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.Read, 4096); return (fs, fs.Length, null); }
+                catch (Exception ex) { return (null, 0, $"could not read resolved source '{p}': {ex.Message}"); }
+            }
+            try
+            {
+                var e = s.ArchivePath is null ? null : _a.OpenEntry(s.ArchivePath, s.EntryPath);
+                return e is { } open ? (open.Stream, open.Length, null)
+                                     : (null, 0, $"entry '{s.EntryPath}' not found inside '{Path.GetFileName(s.ArchivePath ?? "?")}'");
+            }
+            catch (Exception ex) { return (null, 0, $"could not read archive '{Path.GetFileName(s.ArchivePath ?? "?")}': {ex.Message}"); }
+        }
+
+        /// <summary>The first <paramref name="count"/> bytes of one resolved provider (fewer when it is shorter) and its whole
+        /// length, without reading the rest (see <see cref="OpenSource"/>); or the sentence saying why not.</summary>
+        public (byte[]? Head, long Length, string? Error) ReadHead(PlacementSource s, int count)
+        {
+            var (stream, length, error) = OpenSource(s);
+            if (stream is null) return (null, 0, error);
+            try
+            {
+                using (stream)
+                {
+                    var head = new byte[count];
+                    int n = stream.ReadAtLeast(head, count, throwOnEndOfStream: false);
+                    return (n == count ? head : head[..n], length, null);
+                }
+            }
+            catch (Exception ex) { return (null, 0, $"could not read '{s.EntryPath}' from '{Path.GetFileName(s.ArchivePath ?? s.LooseFilePath ?? "?")}': {ex.Message}"); }
+        }
+
         /// <summary>One entry's bytes out of the archive at <paramref name="archivePath"/>, in the order or not; null when
         /// the archive does not hold it; THROWS when the archive cannot be read.</summary>
         public byte[]? ReadEntry(string archivePath, string entryPath) => _a.ReadEntry(archivePath, entryPath);

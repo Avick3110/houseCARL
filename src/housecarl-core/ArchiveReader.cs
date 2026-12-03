@@ -31,6 +31,17 @@ internal sealed class ArchiveReader(Action? opened = null)
     /// <summary>One entry's bytes; null when the archive does not hold it; THROWS when the archive cannot be read.</summary>
     internal byte[]? ReadEntry(string archivePath, string entryPath) => Find(archivePath, entryPath)?.GetBytes();
 
+    /// <summary>One entry as a stream that unpacks as it is read, and its unpacked length; null when the archive does not
+    /// hold it; THROWS when the archive cannot be read. An uncompressed entry is read straight off the file; an SSE
+    /// archive's compressed entry is an LZ4 frame decoded a block at a time, an LE archive's a zlib stream inflated as it
+    /// is read, so reading a head unpacks only as far as the head.</summary>
+    internal (Stream Stream, long Length)? OpenEntry(string archivePath, string entryPath)
+    {
+        if (Find(archivePath, entryPath) is not { } entry) return null;
+        var stream = entry.AsStream();   // reads the entry's sizes first, so Size below takes no second open
+        return (stream, entry.Size);
+    }
+
     /// <summary>Does the archive hold the entry? THROWS when the archive cannot be read.</summary>
     internal bool HasEntry(string archivePath, string entryPath) => Find(archivePath, entryPath) is not null;
 
