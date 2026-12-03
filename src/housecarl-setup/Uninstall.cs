@@ -316,7 +316,10 @@ public static class Uninstall
         }
         catch (Exception ex) when (HostConfig.CannotEdit(ex))
         {
-            return new Removal(ConfigEdit.NotRemoved, Why: "setup cannot read its mcpServers: " + ex.Message);
+            // A file that loads with no houseCARL entry (mcpServers null or an array) has none to take.
+            return HostRead.Json(text, name).HoldsNone
+                ? new Removal(ConfigEdit.NotFound)
+                : new Removal(ConfigEdit.NotRemoved, Why: "setup cannot read its mcpServers: " + ex.Message);
         }
         return ReadBack(claudeJsonPath, text, updated, encoding, t => HostRead.Json(t, name),
             "under a key setup does not edit");

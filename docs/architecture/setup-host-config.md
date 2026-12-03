@@ -58,7 +58,8 @@ Every text setup would write is first read back the way the host reads it (`Host
   with no houseCARL entry, or when the file did not load before either, and then the summary says it still does not
   load. An entry setup does not take is left, the file is not written, and the summary and a note say it was not
   removed: on Codex one written inline, as dotted keys, as `[[mcp_servers.housecarl]]` or with an escape in its name; on
-  Claude Code one in an `mcpServers` setup cannot read, whether or not the file loaded before.
+  Claude Code one in an `mcpServers` setup cannot read, whether or not the file loaded before. A file that loads with
+  no houseCARL entry, an `mcpServers` that is `null` or an array among them, is said to have none.
 
 ## Known limits
 - The settings of a replaced entry are not kept and not named, `enabled = false` among them; the copy holds them. On
