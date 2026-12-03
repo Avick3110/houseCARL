@@ -30,7 +30,8 @@ Every text setup would write is first read back the way the host reads it (`Host
   once names their lines. With `--both`, one host stopping stops both, and the host that would load is named as one to
   install alone. The text is worked out and read back again at the write, after the copy: a stop there writes nothing
   to the file and says the folders were already replaced.
-- The plan prints a stopped registration as the place the run stops.
+- The plan prints a stopped registration as the place the run stops, and the run stops there with its refusal, without
+  asking to install.
 - The Codex `command` is a literal string (single quotes) unless the path holds an apostrophe, which a literal string
   cannot; then it is a basic string with its backslashes and quotes escaped. A path with no apostrophe is written as
   before, byte for byte.
