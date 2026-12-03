@@ -422,6 +422,22 @@ public sealed class SetupConfigReadBackTests
         Assert.Contains("still in this config file", said);
     }
 
+    // r1 #24: an mcpServers that is not an object holds no entry, so none is said to be left.
+    [Theory]
+    [InlineData("{\"mcpServers\": null}")]
+    [InlineData("{\"mcpServers\": []}")]
+    public void AClaudeMcpServersThatIsNotAnObjectHasNoEntry(string start)
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(ClaudeJson(box.Home), start);
+
+        var (result, said) = Uninstall(box, SetupProgram.Target.Claude);
+
+        Assert.Equal(start, File.ReadAllText(ClaudeJson(box.Home)));
+        Assert.Equal("no houseCARL entry was in it, so it was not written to", result.Hosts.Single().Steps.Last().Did);
+        Assert.DoesNotContain("still in this config file", said);
+    }
+
     // Two entries that both run the exe are not one entry: the run stops rather than say it is registered.
     [Fact]
     public void TwoClaudeEntriesThatRunTheExeStopTheRun()
