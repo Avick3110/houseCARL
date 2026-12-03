@@ -24,7 +24,7 @@ public static class TextureSlotSkillText
     static string Slots(TextureSlotTable t)
     {
         var sb = new StringBuilder();
-        sb.Append("| Slot | nif.xml name | Read as (first match wins) | Unsettled when | True PBR |\n|---|---|---|---|---|\n");
+        sb.Append("| Slot | nif.xml name | Read as (first match wins, before Unsettled when) | Unsettled when | True PBR |\n|---|---|---|---|---|\n");
         foreach (var s in t.Slots)
         {
             var reads = s.Universal is { } u ? $"**{u}**, on every shader type ({s.Source})"
@@ -34,8 +34,8 @@ public static class TextureSlotSkillText
             var pbr = s.Universal is not null ? "same" : s.PbrName ?? "not read";
             sb.Append($"| {s.Slot} | {s.NifXml} | {reads} | {open} | {pbr} |\n");
         }
-        sb.Append('\n').Append("A slot no rule reads is **not read**: the shader never loads it, so a path there is inert and a missing file there is no fault.\n\n");
-        sb.Append("Before the rows, two cases decide every slot from 2 to 7:\n\n");
+        sb.Append('\n').Append("Within a row the read rules come first, in order, and the first match names the slot; the Unsettled column applies only when no read rule matches. A slot neither column matches is **not read**: the shader never loads it, so a path there is inert and a missing file there is no fault.\n\n");
+        sb.Append($"Before the rows, {1 + t.UnsettledTypes.Count} cases decide every slot from 2 to 7:\n\n");
         sb.Append($"- **True PBR**: flag `{t.PbrFlag}` on shader type `{t.PbrType}` reads each slot as the True PBR column says ({t.PbrSource}). On any other type the slot is unsettled: {t.PbrOtherType}.\n");
         foreach (var r in t.UnsettledTypes)
             sb.Append($"- **{string.Join(", ", r.Types.Select(x => $"`{x}`"))}**: unsettled, because {r.Why} ({r.Source}).\n");
