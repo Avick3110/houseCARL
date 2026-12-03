@@ -11,8 +11,9 @@ namespace HousecarlMcpTests;
 public sealed class DevInstanceTextureHeaderTests(ITestOutputHelper output)
 {
     /// <summary>Every loose texture in the enabled mods whose format has a DXGI equivalent (not VramInferred), any format
-    /// and either header (34,431 files): none holds less than its chain, and over them all the chain is the data to within
-    /// trailing bytes a few files carry.</summary>
+    /// and either header (34,431 files): none holds less than its chain, none holds a chain's worth of bytes past it (an
+    /// under-count, such as a cube read as one face), and over them all the chain is the data to within trailing bytes a
+    /// few files carry (50, at most a third of their chain).</summary>
     [DevInstanceFact]
     public void EveryLooseTexturesVramIsItsFileLessItsHeader()
     {
@@ -23,6 +24,7 @@ public sealed class DevInstanceTextureHeaderTests(ITestOutputHelper output)
         var formats = new SortedDictionary<string, int>();
         var longer = new List<string>();
         var short_ = new List<string>();
+        var under = new List<string>();
         foreach (var mod in mods)
         {
             var root = Path.Combine(paths.ModsDir, mod, "textures");
@@ -36,6 +38,7 @@ public sealed class DevInstanceTextureHeaderTests(ITestOutputHelper output)
                 counted++; vram += v; data += t.Bytes - t.HeaderBytes;
                 formats[t.Format!] = formats.GetValueOrDefault(t.Format!) + 1;
                 if (t.Validity.Contains(TextureValidity.DataShort)) short_.Add(file);
+                else if (t.Bytes - t.HeaderBytes - v >= v) under.Add($"{file} ({t.Bytes - t.HeaderBytes} data bytes, VRAM {v})");
                 else if (t.Bytes - t.HeaderBytes != v) longer.Add($"{file} (+{t.Bytes - t.HeaderBytes - v} B)");
             }
         }
@@ -44,6 +47,7 @@ public sealed class DevInstanceTextureHeaderTests(ITestOutputHelper output)
         foreach (var l in longer) output.WriteLine("  " + l);
         Assert.True(counted > 20000, $"only {counted} textures counted");
         Assert.Empty(short_);
+        Assert.Empty(under);
         Assert.Equal(1.000, (double)vram / data, 3);
     }
 
