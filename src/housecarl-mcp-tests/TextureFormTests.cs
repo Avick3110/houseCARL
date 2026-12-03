@@ -263,6 +263,33 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.Equal(1, doc.GetProperty("accounting").GetProperty("rendered").GetInt32());
     }
 
+    /// <summary>A to_file= call's inline answer carries the texture head members beside the manifest.</summary>
+    [Fact]
+    public void AToFileAnswerCarriesTheTextureHead()
+    {
+        Directory.CreateDirectory(_dir);
+        var doc = Doc(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, source_provider: "*all",
+                                             to_file: Path.Combine(_dir, "head.jsonl"), project: Texture));
+        Assert.Equal("texture", doc.GetProperty("form").GetString());
+        Assert.Equal("*all", doc.GetProperty("copies").GetString());
+        Assert.Equal(1, doc.GetProperty("not_dds").GetInt32());
+    }
+
+    /// <summary>A max_chars cut renders whole paths only: every rendered path carries all its copies, 'rendered'
+    /// counts paths, and the window spills to a file.</summary>
+    [Fact]
+    public void ACutRendersWholePathsAndSpills()
+    {
+        var doc = Doc(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, source_provider: "*all", max_chars: 3000, project: Texture));
+        var rows = doc.GetProperty("rows").EnumerateArray().ToList();
+        var paths = rows.GroupBy(r => r.GetProperty("path").GetString()!, StringComparer.OrdinalIgnoreCase).ToList();
+        int rendered = doc.GetProperty("accounting").GetProperty("rendered").GetInt32();
+        Assert.InRange(rendered, 1, 5);
+        Assert.Equal(paths.Count, rendered);
+        Assert.All(paths, p => Assert.Equal(Math.Max(1, p.First().GetProperty("provider_count").GetInt32()), p.Count()));
+        Assert.Equal("over_inline_ceiling", doc.GetProperty("spilled").GetProperty("reason").GetString());
+    }
+
     // ---- one table ------------------------------------------------------------------------------------------
 
     /// <summary>Every key an inline row and a result file's row carry, and every row_schema entry, is a TextureFields key.</summary>
