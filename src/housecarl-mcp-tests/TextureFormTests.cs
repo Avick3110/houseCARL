@@ -307,6 +307,31 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.Equal(4, doc.GetProperty("rows").GetArrayLength());
     }
 
+    /// <summary>A to_file= texture file holds every selected path, so it is complete whatever its copy count.</summary>
+    [Theory]
+    [InlineData("*all")]
+    [InlineData("*winner")]
+    public void AToFileTextureFileIsComplete(string copies)
+    {
+        Directory.CreateDirectory(_dir);
+        var spilled = Doc(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, source_provider: copies,
+                                                 to_file: Path.Combine(_dir, Guid.NewGuid().ToString("N") + ".jsonl"), project: Texture))
+                      .GetProperty("spilled");
+        Assert.True(spilled.GetProperty("complete").GetBoolean(), spilled.ToString());
+    }
+
+    /// <summary>A spilled window of three of the six paths is not complete, though its copies number six.</summary>
+    [Fact]
+    public void ASpilledWindowOfSomePathsIsNotComplete()
+    {
+        var doc = Doc(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, source_provider: "*all", limit: 3, offset: 3,
+                                             max_chars: 1500, project: Texture));
+        var spilled = doc.GetProperty("spilled");
+        Assert.Equal(6, spilled.GetProperty("row_count").GetInt32());
+        Assert.Equal(6, spilled.GetProperty("total").GetInt32());
+        Assert.False(spilled.GetProperty("complete").GetBoolean(), spilled.ToString());
+    }
+
     /// <summary>A max_chars cut renders whole paths only: every rendered path carries all its copies, 'rendered'
     /// counts paths, and the window spills to a file.</summary>
     [Fact]
