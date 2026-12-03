@@ -233,8 +233,8 @@ public static class NifTools
          "anything lands. The write counterpart to " + ToolNames.NifInspect + ", which reads the values this edits; " +
          "the facegen head-mesh repairs are its main use. To make a different existing copy win instead of editing " +
          "one, use " + ToolNames.Place + ".\n\n" +
-         "It resolves paths= via MO2's VFS to source_provider='s copy, else into='s own copy, else " +
-         "the winner, applies the op, and checks that only the op's blocks/header changed (sharers: see op=), that a reload reads the new " +
+         "It edits source_provider='s copy, else into='s own (looked up in MO2's order, then on disk), else " +
+         "the VFS winner, then checks that only the op's blocks/header changed (sharers: see op=), that a reload reads the new " +
          "value, and that the census and SE stream are intact. A failed check writes nothing and says why. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
