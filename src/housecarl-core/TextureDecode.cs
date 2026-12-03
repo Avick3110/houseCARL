@@ -10,8 +10,8 @@ namespace HousecarlCore;
 
 /// <summary>One decoded image of a texture: a slice (cube face or array item) at one mip level. Rgba8 holds four bytes a
 /// texel (R, G, B, A) for an 8-bit-or-narrower format; RgbaFloat holds four floats a texel for a 16-bit or HDR format.
-/// Exactly one is set. Channels follow the DXGI format the game loads: a channel the format lacks is 0, a missing alpha
-/// is opaque.</summary>
+/// Exactly one is set. Channels are those of the DXGI format DirectXTex maps the file to, checked against texconv, not
+/// the game (docs/architecture/textures.md).</summary>
 public sealed record DecodedImage(int Slice, int Mip, int Width, int Height, byte[]? Rgba8, float[]? RgbaFloat);
 
 public static class TextureDecode
@@ -96,7 +96,7 @@ public static class TextureDecode
             int v = BinaryPrimitives.ReadUInt16LittleEndian(s);
             o[0] = Five(v >> 10 & 31); o[1] = Five(v >> 5 & 31); o[2] = Five(v & 31); o[3] = 255;
         }),
-        ["A8L8"] = Bytes((s, o) => { o[0] = s[0]; o[1] = s[1]; o[2] = 0; o[3] = 255; }),       // loaded as R8G8_UNORM
+        ["A8L8"] = Bytes((s, o) => { o[0] = s[0]; o[1] = s[1]; o[2] = 0; o[3] = 255; }),       // as R8G8_UNORM, DirectXTex's mapping
         ["R8_UNORM"] = Bytes((s, o) => { o[0] = s[0]; o[1] = 0; o[2] = 0; o[3] = 255; }),
     };
 
@@ -104,7 +104,7 @@ public static class TextureDecode
     static byte Five(int v) => (byte)(v << 3 | v >> 2);
     static byte Six(int v) => (byte)(v << 2 | v >> 4);
 
-    // BCnEncoder leaves the channels BC4 and BC5 lack at 0 and alpha opaque, as the game loads them (TextureDecodeTests).
+    // BCnEncoder leaves the channels BC4 and BC5 lack at 0 and alpha opaque (TextureDecodeTests).
     static Func<Level, (byte[]?, float[]?)> Bc(CompressionFormat format) => l =>
     {
         var texels = new BcDecoder().DecodeRaw(l.Stream(), l.Width, l.Height, format);
