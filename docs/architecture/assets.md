@@ -24,7 +24,10 @@ Games, SkyrimCustom.ini over Skyrim.ini per key) takes the low block, each activ
 `X - Textures.bsa` rank above it in load order, and each archive *filename* resolves through the same overwrite > mods
 > Data map. An archive list that cannot be found is a surfaced warning, never a silent omission; so is an enabled mod
 folder that exists but will not list, whose BSAs are left out of the scan under one warning naming it (the plugin
-side of that fault is [`mo2-instance.md`](mo2-instance.md), *A folder that will not open*). The order build's
+side of that fault is [`mo2-instance.md`](mo2-instance.md), *A folder that will not open*). `WiderBound` lists the
+archives the wider `X*.bsa` rule would add (`X - Meshes.bsa` and the like), each at its first matching active plugin's
+rank; nothing loads them, and texture reach uses them only to mark an answer they would change
+([`textures.md`](textures.md), Reach). The order build's
 string-table winners (`GameLanguage.Read`) take the same archive list and ranks, so a change to the winner rule here
 moves where plugin names are read from too.
 
@@ -203,8 +206,11 @@ resolver reads no profile.
   The view holds no handle, which is what lets the service enumerate, read and parse outside `_gate`.
 - **Existence is the pinned build; bytes are read when used.** Which copy exists and wins, `BsaFailures` and
   `ReadIncomplete` come from the build. Bytes come from the view's archive reader (`ArchiveReader`), which every lane
-  that reads archive bytes or probes an archive goes through: a provider's bytes (`ReadSource`), one entry of a
-  named archive (`ReadEntry`, the raw `place` path included), and the off-order lane's root-archive probe. The reader
+  that reads archive bytes or probes an archive goes through: a provider's bytes (`ReadSource`), a provider as a
+  stream or its head (`OpenSource`, `ReadHead`, through `ArchiveReader.OpenEntry`), one entry of a named archive
+  (`ReadEntry`, the raw `place` path included), and the off-order lane's root-archive probe. One lane opens archives
+  itself: texture reach's binding check lists each `WiderBound` archive with its own Mutagen reader, since no view
+  holds those archives (`TextureReachRun.BindingUncertain`). The reader
   is the view's own, empty at `Capture()`: it opens an archive at the view's first read of it, keyed by full path,
   keeps the Mutagen reader (which holds no handle) and looks entries up by folder, or through one whole-archive table
   when the archive has no such folder, no folder names, or no folder index (first spelling of a name wins), and never

@@ -130,8 +130,8 @@ public static class TextureReachHarvest
             .ToArray());
 
     /// <summary>Can a value of this declared type hold an asset link, through any property, list element, generic
-    /// argument or, for an interface or abstract type, any Mutagen type that extends it? A type it cannot rule out
-    /// (object, an untyped list) is kept; the dev-instance equality run holds the pruned walk to the whole one.</summary>
+    /// argument or, for an interface or abstract type, any Mutagen type that extends it? An untyped list from outside
+    /// Mutagen is kept; an <c>object</c> property is skipped; the dev-instance equality run holds the pruned walk to the whole one.</summary>
     public static bool MayHoldAssets(Type root) => HoldMemo.GetOrAdd(root, static r =>
     {
         var seen = new HashSet<Type>();
