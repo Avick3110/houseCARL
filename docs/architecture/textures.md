@@ -64,6 +64,7 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
 - **One table.** Every row is written from `TextureFields` (key, unit, getter, when asked): the inline rows, the
   result file's rows, its `row_schema` order and its units note. `vram_bytes` is written only under `vram:true`,
   `identical_to` only under `*all`, `error` only on a row that failed. Shape facts of a file that is not a DDS are null.
+  `size_bytes` is the file's length; an archived copy's is its unpacked length, the bytes the archive read returns.
 - **Caveats** are tokens, not prose: `installed_not_resident` on every VRAM figure, `vram_inferred` beside it on a
   format with no DXGI equivalent, `effect_unsettled:<fact>` for each validity fact.
 - **Identity** (`*all` only) is by bytes, size first: an archived copy is hashed (SHA-256) as it is read, because its
