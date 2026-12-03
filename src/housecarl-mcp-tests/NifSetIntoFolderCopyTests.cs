@@ -288,15 +288,16 @@ public sealed class NifSetIntoFolderCopyTests(ITestOutputHelper log)
         Assert.Equal(0x400000Eu, ShapeOf(File.ReadAllBytes(Path.Combine(second.OutputModFolder!, Rel)), "GuardShape")!.Flags);
     }
 
-    // Pins unchanged behaviour: a folder enabled on top already wins, and keeps both edits.
+    // A folder enabled on top already wins, as before, and keeps both edits; its copy was edited, not replaced.
     [Fact]
     public void AnEnabledFolderOnTopStillSaysItAlreadyWins()
     {
         using var w = new NifSetInstance(Guard());
         var folder = First(w);
         WriteModlist(w, "+" + folder, "+FaceMod");
-        var r = Into(w, folder, Scale());
-        Assert.Contains("ALREADY WINS", NifSetWire.Render(r));
+        var text = NifSetWire.Render(Into(w, folder, Scale()));
+        Assert.Contains("ALREADY WINS", text);
+        Assert.DoesNotContain("replaces its own earlier copy", text);
         BothOnDisk(w, folder);
     }
 }
