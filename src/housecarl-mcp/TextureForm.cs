@@ -64,14 +64,14 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
 
     internal IReadOnlyList<TextureRow> Read(string path)
     {
-        var sources = view.ResolveForPlacement(path).Sources;
+        var resolved = view.ResolveForPlacement(path);
+        var sources = resolved.Sources;
         if (sources.Count == 0) return [Failed(path, 0, "the load order provides no copy of this path.")];
-        IReadOnlyList<PlacementSource> chosen = ask.Copies switch
-        {
-            TextureCopies.All => sources,
-            TextureCopies.Named => sources.Where(s => AssetSourceSelection.NameMatches(s, ask.Named!)).Take(1).ToList(),
-            _ => [sources[0]],
-        };
+        // One copy through the one pick policy, active providers only: no off-order lookup.
+        IReadOnlyList<PlacementSource> chosen = ask.Copies == TextureCopies.All
+            ? sources
+            : AssetSourceSelection.Select(resolved, ask.Copies == TextureCopies.Named
+                  ? AssetSourceChoice.Named(ask.Named!) : AssetSourceChoice.Winner).Source is { } one ? [one] : [];
         if (chosen.Count == 0) return [Failed(path, sources.Count, $"'{ask.Named}' does not provide this path.")];
 
         // Identity is asked only of every copy, and a path with one provider has nothing to compare.
