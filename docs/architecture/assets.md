@@ -411,9 +411,10 @@ so a second edit builds on the first, as an editor edits the file it has open (#
 before the source pick, so its refusal comes ahead of the mesh's, and its copy is asked for through the one source
 policy by the folder's real name: the order first, then the off-order lane (loose, then the folder's own archives). A
 copy MO2 hides is not read, and the winner is edited: a `.mohidden` twin is left beside the write, while a copy a
-skip rule hides by its own path is the write's path and is written over. A copy or folder that will not read, or
-a copy that is not a mesh that opens, refuses with nothing written and names `source_provider='*winner'` as the way
-to start again from the winner. A copy `source_provider=` names is written over the folder's, and the answer says the
+skip rule hides by its own path is the write's path and is written over. A refusal over the folder's copy (it or the
+folder will not read, it is not a mesh that opens, or an op refuses on it) writes nothing, and names
+`source_provider='*winner'` as the way to start again from the winner only when the winner is another copy and, for a
+refusal from the edit itself, one that takes the same ops. A copy `source_provider=` names is written over the folder's, and the answer says the
 folder's copy was replaced, from the `PriorFile` the write returned. `NifSetResult.FolderCopy` (edited, replaced or
 neither) is the one fact the answer's sentences about that copy come from. `patch=` reads no folder: it cuts a fresh
 one only once the edit has verified.
