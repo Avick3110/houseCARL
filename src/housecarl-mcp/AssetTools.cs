@@ -206,7 +206,9 @@ public static class AssetTools
                      "copy that is not there or would not read. Under '" + AssetSourceChoice.AllToken + "' each row also has identical_to: " +
                      "the other providers of the path whose bytes equal this copy's, among the copies that read (empty when " +
                      "it equals none of them; null on an error row, whose copy is left out of the others' lists). Selection, " +
-                     "limit=, offset= (both count paths) and to_file= work as above; walk=, links= and counts_only= are refused. " +
+                     "limit=, offset= (both count paths) and to_file= work as above, except that a to_file= file holds one row per copy: " +
+                     "its total counts the selected .dds paths and every one's copies are written, so under '" +
+                     AssetSourceChoice.AllToken + "' row_count can exceed total; walk=, links= and counts_only= are refused. " +
                      "Reads headers and bytes, never pixels.")]
             AssetProject? project = null) => Guard.Tool(ToolNames.AssetStatus, call =>
     {
