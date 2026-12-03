@@ -209,7 +209,8 @@ public static class AssetTools
                      "limit=, offset= (both count paths) and to_file= work as above, except that a to_file= file holds one row per copy: " +
                      "its total counts the selected .dds paths and every one's copies are written, so under '" +
                      AssetSourceChoice.AllToken + "' row_count can exceed total; walk=, links= and counts_only= are refused. " +
-                     "Reads headers and bytes, never pixels.")]
+                     "Reads headers and bytes; pixels only under pixels=true (its sub-parameters below: vram, pixels, images, " +
+                     "crop, scale).")]
             AssetProject? project = null) => Guard.Tool(ToolNames.AssetStatus, call =>
     {
         // format first, so the unconfigured-MO2 prompt answers a json caller as a document.
@@ -227,7 +228,14 @@ public static class AssetTools
                 return ToolAnswer.Refusal(json, $"error: project.form='{project.form}' is not a form; the one form is \"texture\".");
             if (!json)
                 return ToolAnswer.Refusal(false, "error: the texture form answers in JSON only; leave format unset or pass format=\"json\".");
-            texture = TextureAsk.Parse(source_provider, project.vram);
+            if (TextureProjectError(project) is { } projectErr) return ToolAnswer.Refusal(json, projectErr);
+            texture = TextureAsk.Parse(source_provider, project.vram) with
+            {
+                Pixels = project.pixels,
+                Images = string.IsNullOrWhiteSpace(project.images) ? null : project.images.Trim(),
+                Crop = project.crop is { } c ? new TextureCrop(c.u ?? 0.5, c.v ?? 0.5, c.size!.Value, c.mip ?? 0) : null,
+                NativeScale = project.scale is not null,
+            };
         }
         // A JSON null is no value, as unset is.
         if (asset_paths is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) })
@@ -326,7 +334,7 @@ public static class AssetTools
         // counts_only= resolves the WHOLE selection, as to_file= does: a census of a window would answer about a window while the rows that need paging had no knob.
         var data = svc.AssetStatus(pathTokens ?? Array.Empty<string>(), underTokens, counts_only ? 0 : limit, offset, seeds,
                                    wholeSelection: wantFile || counts_only, provider: provider, links: links, exclude: exclusion,
-                                   texture: texture);
+                                   texture: texture, reach: () => TextureReachRun.Build(svc, new TextureReachRun.Options(Light: true)));
         // The declared-cost refusal (the selection was counted and is past the bound) or an unknown provider: nothing was resolved.
         if (data.Refusal is { } refused) return ToolAnswer.Refusal(json, refused);
         if (callNotes.Count > 0) data = data with { Notes = callNotes };
@@ -349,7 +357,8 @@ public static class AssetTools
             if (exclusion is not null) e.Insert(4, new("exclude", exclusion.Echo));
             if (texture is not null)
             {
-                e.Add(new("project", texture.Vram ? "texture, vram" : "texture"));
+                e.Add(new("project", string.Join(", ", new[] { "texture", texture.Vram ? "vram" : null, texture.Pixels ? "pixels" : null,
+                                                                texture.Images is { } img ? $"images {img}" : null }.OfType<string>())));
                 e.Add(new("copies", texture.Token));
             }
             // WHICH rows the file holds, in the records lane's spelling — a re-read months later has no conversation to recover it from. Never on the to_file= arm, which is never a window.
@@ -391,8 +400,69 @@ public static class AssetTools
 
         [Description("texture form: add vram_bytes, the whole mip chain's bytes in video memory (× 6 for a cubemap, an " +
                      "archived copy's from its header, never its stored size), installed and not resident; a format with " +
-                     "no GPU equivalent is marked vram_inferred in caveats. Default false.")]
+                     "no GPU equivalent is marked vram_inferred in caveats. With vram or pixels each row also says how the " +
+                     "load order uses its path, read per call over the whole order (winning records, SkyPatcher replayed, " +
+                     "their meshes, faces and skins): class (the slot table's name for the slot it is read in most, Normal " +
+                     "wherever read as a normal map, else a guess from an _n or _msn name, class_source saying which) and " +
+                     "slot_use, one entry per slot or effect site and what it is there (use, read: read, not_read or " +
+                     "unsettled), with via, uses, meshes, records and records_assumed (a record whose reach rests only on " +
+                     "an assumed rule) and runtime_head_uses; caveats add reach_records_meshes_rules, and " +
+                     "bsa_binding_uncertain where an archive-binding rule changes a use. Default false.")]
         public bool vram { get; set; }
+
+        [Description("texture form: decode each copy and add its pixel facts: alpha_by_mip (each mip's size, alpha min, max " +
+                     "and mean over every slice, and coverage: the share of texels whose alpha is at or above each " +
+                     "alpha-test threshold of a shape that reads the path as its diffuse), normal (on a path read as a normal " +
+                     "map, or named _n or _msn when nothing reaches it: mean vector length, the share with Z below 0, texels of " +
+                     "alpha 0 and the share of those near black), halves_corr_left_right and halves_corr_top_bottom (luminance " +
+                     "correlation of the top mip's halves; 1.0 is one half repeated, a fault only if the mesh's UVs span the " +
+                     "texture), findings (env_by_normal_alpha, flat_cutout_alpha, foliage_mip_coverage, normal_black_rgb; each " +
+                     "with the first shape that raises it, the shape count and its numbers), pixel_error where a copy's pixels " +
+                     "are not read, and under '" + AssetSourceChoice.AllToken + "' relations to every other copy: identical, " +
+                     "derived, edited or different_art (no correlation given across different art), at the smaller copy's size. " +
+                     "Refused when the window holds more than 40 copies (to_file=: the whole selection). Default false.")]
+        public bool pixels { get; set; }
+
+        [Description("texture form, with pixels: an absolute folder; each selected path gets two PNGs there, " +
+                     "'<name>__<8 hex>__overview.png' (every copy's top mip side by side, fitted to 1,568 px, each panel " +
+                     "labelled with its scale) and '__detail.png' (one UV region of every copy at native texels), alpha its own " +
+                     "panel where the format stores it, every label printed from the row's fields and kept in the PNG's text " +
+                     "chunk. Each row's images says where, and whether a file there was replaced. Refused past 2,000,000,000 raw " +
+                     "bytes (width x height x 4 per panel).")]
+        public string? images { get; set; }
+
+        [Description("texture form, with images: the detail image's region: {u, v} its centre in UV 0-1 (default 0.5), size " +
+                     "its side as a fraction of the texture (required, over 0 up to 1), mip the level drawn (default 0; past a " +
+                     "copy's chain, its last).")]
+        public TextureCropArg? crop { get; set; }
+
+        [Description("texture form, with images: \"native\" draws the overview at full size instead of fitting it to 1,568 px.")]
+        public string? scale { get; set; }
+    }
+
+    /// <summary>The detail image's region as the caller gives it.</summary>
+    public sealed class TextureCropArg
+    {
+        public double? u { get; set; }
+        public double? v { get; set; }
+        public double? size { get; set; }
+        public int? mip { get; set; }
+    }
+
+    /// <summary>Why the texture form's sub-parameters do not go together, or null.</summary>
+    static string? TextureProjectError(AssetProject p)
+    {
+        bool images = !string.IsNullOrWhiteSpace(p.images);
+        if (images && !p.pixels) return "error: project.images needs project.pixels=true; the images are drawn from the decoded pixels.";
+        if (p.crop is not null && !images) return "error: project.crop needs project.images; it re-draws the detail image.";
+        if (p.scale is not null && !images) return "error: project.scale needs project.images; it sizes the overview image.";
+        if (p.scale is not null && !p.scale.Trim().Equals("native", StringComparison.OrdinalIgnoreCase))
+            return $"error: project.scale='{p.scale}' is not a scale; the one scale is \"native\".";
+        if (images && !Path.IsPathFullyQualified(p.images!.Trim()))
+            return $"error: project.images must be an absolute folder path; got '{p.images}'.";
+        if (p.crop is { } c && (c.u is < 0 or > 1 || c.v is < 0 or > 1 || c.size is not (> 0 and <= 1) || c.mip is < 0))
+            return "error: project.crop needs size over 0 up to 1, u and v in 0-1 and mip 0 or more.";
+        return null;
     }
 
     /// <summary>The order's stamp for an artifact, or why it could not be read. What READING the order can throw, and

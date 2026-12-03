@@ -80,6 +80,24 @@ in slot 4. Read a record's slot through this map before applying the table.
 DDS formats NifScan says SSE does not support, by DXGI name or, where Microsoft maps none, D3D9 name: `B5G6R5_UNORM`, `X1R5G5B5` (NS: formats unsupported by SSE, R5G6B5 and others, crash the game; -fixdds converts to R8G8B8 or A8R8G8B8, the only uncompressed formats it calls supported. MSL: R5G6B5 maps to B5G6R5_UNORM; X1R5G5B5 maps to no DXGI format). What such a file does in game is not settled by any engine source.
 <!-- end generated:texture.formats -->
 
+## Pixel rules
+
+What a texture's decoded pixels are read against: the alpha-test rule, how two copies of one path relate, and the
+pixel findings, each with the source that makes it real.
+
+<!-- generated:texture.pixels -->
+- **Alpha test.** A texel passes the alpha test when its alpha is at or above the shape's threshold, so coverage counts texels whose alpha >= threshold; the alpha tested is the diffuse alpha times the material and vertex alpha, which these facts do not read. Source: CS Lighting.hlsl 2758-2823 (discard only when alpha minus the reference is below 0; not for tree-anim or object-LOD shapes).
+- **Relation between copies of one path.** Derived at 0.9 or more, edited from 0.6 up to that, different art below. Pearson correlation of luminance at the smaller copy's size: 0.9 or more derived, 0.6 to 0.9 edited, below 0.6 different art, where no similarity is given. Measured, not an engine fact: derived vanilla upscales correlate 0.96 or more, fresh new art at a median of 0.026 (the project's G5 verification, row 46).
+- **Numbers the findings read.** nearBlack 16 (of 255), nearBlackShare 0.5, coverageLoss 0.5.
+
+| Finding | Raised when | Source |
+|---|---|---|
+| `env_by_normal_alpha` | A shape whose slot 5 reads an environment mask has none, and its normal map's top mip alpha is 255 everywhere, so the env cubemap reflects over the whole shape at full strength. | CS Lighting.hlsl 516 and 1882-1893 (with no env mask the reflection is masked by normal alpha) |
+| `flat_cutout_alpha` | An alpha-tested shape's diffuse holds one alpha value over its whole top mip, so the test passes everywhere (an opaque card) or nowhere. | CS Lighting.hlsl 2814 (the test compares diffuse alpha to the threshold); MSBC (BC1 opaque mode stores alpha 1) |
+| `foliage_mip_coverage` | An alpha-tested shape's diffuse keeps less than coverageLoss of its top mip's coverage at the shape's threshold in a lower mip of 4 px or more a side, so the cut-out thins with distance. coverageLoss is this table's choice, not a sourced number. | DXT (texconv --keep-coverage exists because mip generation does not hold alpha-test coverage) |
+| `normal_black_rgb` | A normal map has texels of alpha 0, and at least nearBlackShare of them have R, G and B each at most nearBlack, as a resize with premultiplied alpha leaves them: those texels decode to a normal pointing into the surface. nearBlack and nearBlackShare are this table's choice, not sourced numbers. | DXT (texconv's WIC resize works on premultiplied alpha unless -sepalpha is given) |
+<!-- end generated:texture.pixels -->
+
 ## Sources
 
 <!-- generated:texture.sources -->
@@ -91,4 +109,6 @@ DDS formats NifScan says SSE does not support, by DXGI name or, where Microsoft 
 - **TPBR**: alandtse open-shaders wiki, True PBR (the PBR flag needs the Default shader type).
 - **NS**: NifScan v0.3.2 by zilav, Nexus Skyrim 75916 (its checked issues and its -fixdds conversion).
 - **MSL**: Microsoft, Legacy formats: map DX9 formats to DX10/DX11 (which DXGI format each D3D9 format maps to, or none).
+- **MSBC**: Microsoft, Texture Block Compression in Direct3D 11 (BC1's opaque and one-bit alpha modes).
+- **DXT**: Microsoft DirectXTex, the texconv wiki page (-sepalpha and --keep-coverage: how resizing and mip generation treat alpha).
 <!-- end generated:texture.sources -->

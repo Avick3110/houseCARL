@@ -23,7 +23,8 @@ public sealed partial class TextureReachTests
     // ---- meshes authored in memory ----
 
     /// <summary>One lighting shape: name, shader type, flag words and a path per slot (null leaves a slot empty).</summary>
-    sealed record Lit(string Name, BSLightingShaderType Type, uint F1, uint F2, string?[] Slots, bool Geometry = false, bool Particle = false);
+    sealed record Lit(string Name, BSLightingShaderType Type, uint F1, uint F2, string?[] Slots, bool Geometry = false, bool Particle = false,
+                      ushort? AlphaFlags = null, byte Threshold = 0);
 
     static byte[] Mesh(uint stream, params Lit[] shapes) => Mesh(stream, shapes, effect: null);
 
@@ -49,6 +50,12 @@ public sealed partial class TextureReachTests
             NiObject shape = s.Particle ? new NiParticleSystem { Name = new NiStringRef(s.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = shaderRef }
                            : s.Geometry ? new NiTriShape { Name = new NiStringRef(s.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = shaderRef }
                                         : new BSTriShape { Name = new NiStringRef(s.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = shaderRef };
+            if (s.AlphaFlags is { } flags)
+            {
+                var alpha = new NiAlphaProperty { Threshold = s.Threshold };
+                var word = alpha.Flags; word.Value = flags; alpha.Flags = word;
+                ((INiShape)shape).AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(f.AddBlock(alpha));
+            }
             root.Children.AddBlockRef(f.AddBlock(shape));
         }
         if (effect is { } e)
@@ -243,19 +250,24 @@ public sealed partial class TextureReachTests
         var bytes = Mesh(stream,
                          new[]
                          {
-                             new Lit("Tri", BSLightingShaderType.EnvironmentMap, 0x80, 0x10, Slots("light", 6)),
-                             new Lit("Geom", BSLightingShaderType.FaceTint, 0x1000, 0, new[] { @"textures\g\d.dds", null, @"textures\g\t.dds" }, Geometry: true),
+                             new Lit("Tri", BSLightingShaderType.EnvironmentMap, 0x80, 0x10, Slots("light", 6), AlphaFlags: 0x2EC, Threshold: 100),
+                             new Lit("Geom", BSLightingShaderType.FaceTint, 0x1000, 0, new[] { @"textures\g\d.dds", null, @"textures\g\t.dds" }, Geometry: true,
+                                     AlphaFlags: 0xED, Threshold: 50),
                              new Lit("Sparks", BSLightingShaderType.Default, 0, 0, Slots("spark", 2), Particle: true),
                          },
                          ("Fx", @"textures\fx\a.dds", @"textures\fx\b.dds"));
         if (stream == 83)   // an LE mesh holds no BSTriShape: author every lighting shape as NiTriShape
-            bytes = Mesh(stream, new[] { new Lit("Geom", BSLightingShaderType.FaceTint, 0x1000, 0, new[] { @"textures\g\d.dds", null, @"textures\g\t.dds" }, Geometry: true) },
+            bytes = Mesh(stream, new[] { new Lit("Geom", BSLightingShaderType.FaceTint, 0x1000, 0, new[] { @"textures\g\d.dds", null, @"textures\g\t.dds" }, Geometry: true,
+                                                 AlphaFlags: 0x2EC, Threshold: 90) },
                          ("Fx", @"textures\fx\a.dds", @"textures\fx\b.dds"));
         var heavy = NifShapeTextures.Heavy(bytes).Shapes!;
         var seek = NifShapeTextures.Light(new MemoryStream(bytes))!;
         var stream_ = NifShapeTextures.Light(new NoSeek(bytes))!;
         Assert.Contains(heavy, s => s.Effect.Count == 2);   // the effect shape, LE and SE
         if (stream == 100) Assert.Contains(heavy, s => s.Shape == "Sparks" && s.Slots.Count == 2);
+        // An alpha property that tests gives its threshold; one that only blends gives none.
+        if (stream == 100) Assert.Equal(((byte?)100, (byte?)null), (heavy.Single(s => s.Shape == "Tri").AlphaTest, heavy.Single(s => s.Shape == "Geom").AlphaTest));
+        else Assert.Equal((byte?)90, heavy.Single(s => s.Shape == "Geom").AlphaTest);
         Assert.Equal(heavy.Select(s => s.Key()), seek.Select(s => s.Key()));
         Assert.Equal(heavy.Select(s => s.Key()), stream_.Select(s => s.Key()));
     }

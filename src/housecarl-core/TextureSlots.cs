@@ -46,6 +46,14 @@ public sealed record SlotRule(string? Name, IReadOnlyList<string> Types, IReadOn
 public sealed record SlotRow(int Slot, string NifXml, string? Universal, IReadOnlyList<SlotRule> Reads, IReadOnlyList<SlotRule> Unsettled,
                              string? PbrName, string Source);
 
+/// <summary>One pixel finding kind: its token, the rule that raises it, and the source that makes it real.</summary>
+public sealed record PixelFindingRule(string Kind, string Rule, string Source);
+
+/// <summary>The pixel rules of the table: the alpha-test rule coverage counts by, the relation thresholds, the numbers the
+/// pixel findings read, and the finding kinds.</summary>
+public sealed record PixelRules(string AlphaTest, double Derived, double Edited, string RelationSource,
+                                int NearBlack, double NearBlackShare, double CoverageLoss, IReadOnlyList<PixelFindingRule> Findings);
+
 /// <summary>The slot table (texture-slots.json): which texture-set slot a Skyrim SE lighting shape reads and what it
 /// holds, by shader type, flags and the True PBR bit. nif_inspect's slot names read it; the generator prints it into the
 /// texture-reference skill. Contract in docs/architecture/nif.md, Slot table.</summary>
@@ -55,7 +63,8 @@ public sealed record TextureSlotTable(
     IReadOnlyList<SlotRule> UnsettledTypes,
     IReadOnlyList<SlotRow> Slots,
     IReadOnlyList<(string Field, int Slot)> Txst, string TxstSource,
-    IReadOnlyList<string> NifScanUnsupported, string NifScanSource)
+    IReadOnlyList<string> NifScanUnsupported, string NifScanSource,
+    PixelRules Pixels)
 {
     static TextureSlotTable? _shipped;
     static readonly TextureSlotUse NotRead = new(SlotRead.NotRead, null), Unsettled = new(SlotRead.Unsettled, null);
@@ -116,7 +125,16 @@ public sealed record TextureSlotTable(
             root.GetProperty("slots").EnumerateArray().Select(Row).ToList(),
             txst.GetProperty("fields").EnumerateArray().Select(f => (Text(f, "field"), f.GetProperty("slot").GetInt32())).ToList(),
             Text(txst, "source"),
-            nifScan.GetProperty("formats").EnumerateArray().Select(f => f.GetString()!).ToList(), Text(nifScan, "source"));
+            nifScan.GetProperty("formats").EnumerateArray().Select(f => f.GetString()!).ToList(), Text(nifScan, "source"),
+            PixelRulesOf(root.GetProperty("pixels")));
+    }
+
+    static PixelRules PixelRulesOf(JsonElement p)
+    {
+        var rel = p.GetProperty("relation");
+        return new PixelRules(Text(p, "alphaTest"), rel.GetProperty("derived").GetDouble(), rel.GetProperty("edited").GetDouble(), Text(rel, "source"),
+                              p.GetProperty("nearBlack").GetInt32(), p.GetProperty("nearBlackShare").GetDouble(), p.GetProperty("coverageLoss").GetDouble(),
+                              p.GetProperty("findings").EnumerateArray().Select(f => new PixelFindingRule(Text(f, "kind"), Text(f, "rule"), Text(f, "source"))).ToList());
     }
 
     static SlotRow Row(JsonElement e)

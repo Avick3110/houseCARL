@@ -16,8 +16,20 @@ public static class TextureSlotSkillText
         ["texture.slots"] = Slots(t),
         ["texture.txst"] = Txst(t),
         ["texture.formats"] = $"DDS formats NifScan says SSE does not support, by DXGI name or, where Microsoft maps none, D3D9 name: {string.Join(", ", t.NifScanUnsupported.Select(f => $"`{f}`"))} ({t.NifScanSource}). What such a file does in game is not settled by any engine source.",
+        ["texture.pixels"] = Pixels(t.Pixels),
         ["texture.sources"] = string.Join("\n", t.Sources.Select(kv => $"- **{kv.Key}**: {kv.Value}.")),
     };
+
+    static string Pixels(PixelRules p)
+    {
+        var sb = new StringBuilder();
+        sb.Append($"- **Alpha test.** {p.AlphaTest}\n");
+        sb.Append($"- **Relation between copies of one path.** Derived at {p.Derived} or more, edited from {p.Edited} up to that, different art below. {p.RelationSource}\n");
+        sb.Append($"- **Numbers the findings read.** nearBlack {p.NearBlack} (of 255), nearBlackShare {p.NearBlackShare}, coverageLoss {p.CoverageLoss}.\n\n");
+        sb.Append("| Finding | Raised when | Source |\n|---|---|---|\n");
+        foreach (var f in p.Findings) sb.Append($"| `{f.Kind}` | {f.Rule} | {f.Source} |\n");
+        return sb.ToString().TrimEnd('\n');
+    }
 
     /// <summary>The shipped table's regions.</summary>
     public static IReadOnlyDictionary<string, string> Regions() => Regions(TextureSlotTable.Shipped);

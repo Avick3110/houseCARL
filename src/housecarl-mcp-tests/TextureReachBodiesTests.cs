@@ -310,6 +310,20 @@ public sealed partial class TextureReachTests
         Assert.DoesNotContain(reach.Uses, u => u.Via == ReachVia.FaceGen && u.Records.Contains(Key(0x105)));
     }
 
+    /// <summary>Plan step 5's carried line (#1507): P3 (settled, its FaceGen file absent) and P5 (assumed, no pair) share
+    /// one row; the row is marked, and only P5 is assumed.</summary>
+    [Fact]
+    public void ARowSharedByASettledAndAnAssumedNpcMarksOnlyTheAssumedOne()
+    {
+        var p5 = FaceNpc(0x105, 0x201, null, Key(0x302));
+        p5.Configuration.Flags |= NpcConfiguration.Flag.UseTemplate;
+        var reach = FaceWorld(true, new[] { p5 }, 0x101);
+        var d = Row(reach, @"textures\fta\d.dds", "faceown", "Head")!;
+        Assert.Equal(new[] { Key(0x103), Key(0x105) }, d.Records);
+        Assert.True(d.EngineRuleUnsettled);
+        Assert.Equal(new[] { Key(0x105) }, d.Assumed);
+    }
+
     [Fact]
     public void ATemplatedNpcOfARuntimeHeadTakesItsRootsHeadTextureSet()
     {

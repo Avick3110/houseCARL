@@ -54,7 +54,8 @@ internal sealed partial class AssetLayers
         bool links = false,
         FaceSources? faceSources = null,
         FileExclusion? exclude = null,
-        TextureAsk? texture = null)
+        TextureAsk? texture = null,
+        Func<TextureReach>? reach = null)
     {
         var capture = CaptureForSelection(seeds, faceSources);
         var captured = capture.Captured;
@@ -108,6 +109,16 @@ internal sealed partial class AssetLayers
                                        view.ReadIncomplete,
                                        warnings, profileName, notes, total, Math.Max(offset, 0),
                                        Math.Max(limit, 0), tooBig);
+        // Pixel work is bounded by the copies it would decode, counted before any is read (to_file=: the whole selection).
+        if (texture is { Pixels: true })
+        {
+            int copies = window.Where(s => s.Error is null)
+                               .Sum(s => texture.Copies == TextureCopies.All ? view.ResolveForPlacement((s.Path ?? "").Trim()).Sources.Count : 1);
+            if (copies > TextureBounds.PixelCopies)
+                return new AssetStatusData(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
+                                           warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0),
+                                           TextureBounds.PixelRefusal(copies));
+        }
 
         // A TWO-ENTRY lookaside, not a call-scoped memo: a pair's halves are adjacent, so one row of history gives the identical dedup at O(1) retention.
         string? seenA = null, seenB = null;
@@ -149,9 +160,20 @@ internal sealed partial class AssetLayers
         if (texture is not null)
         {
             var reader = new TextureCopyReader(view, texture);
-            textures = new TextureAnswer(texture,
-                results.Select(r => r.Error is { } e ? [TextureCopyReader.Failed(r.RelPath, 0, e)] : reader.Read(r.RelPath)).ToList(),
-                notDds);
+            List<IReadOnlyList<TextureRow>> rows = results.Select(r => r.Error is { } e
+                ? (IReadOnlyList<TextureRow>)[TextureCopyReader.Failed(r.RelPath, 0, e)] : reader.Read(r.RelPath)).ToList();
+            // The images are laid out from the headers and refused past the byte cap before a pixel is decoded.
+            var plans = texture.Images is null ? null : rows.Select(p => TextureImages.Plan(p, texture)).ToList();
+            if (plans?.Sum(p => p.RawBytes) is { } raw && raw > TextureBounds.ImageBytes)
+                return new AssetStatusData(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
+                                           warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0),
+                                           TextureBounds.ImageRefusal(raw));
+            if (texture.Reach && reach is not null)
+            {
+                var pass = new TexturePixelPass(reader, texture, reach());
+                rows = rows.Select((p, i) => pass.Run(p, plans?[i])).ToList();
+            }
+            textures = new TextureAnswer(texture, rows, notDds);
         }
         // Root failures are read AFTER the reads that fill them; warnings and profile name are the capture's, pinned with the view.
         return new AssetStatusData(results, view.BsaFailures, view.RootFailures, view.ReadIncomplete,

@@ -17,16 +17,25 @@ public enum ReachVia { Mesh, AlternateTexture, TextureSet, Record, HeadPartTextu
 /// use; <see cref="BsaBindingUncertain"/> when the answer for its mesh or texture changes between houseCARL's archive
 /// binding and the wider <c>X*.bsa</c> rule; <see cref="EngineRuleUnsettled"/> when the rule that puts it there is
 /// assumed, not settled (Reach, textures.md); <see cref="RuntimeHead"/> when only a head the engine builds at
-/// runtime draws it (a head part's or NPC's head texture set: a baked FaceGen head draws its bake).</summary>
+/// runtime draws it (a head part's or NPC's head texture set: a baked FaceGen head draws its bake).
+/// <see cref="Assumed"/> holds each record whose own reach of the use rests only on an assumed rule, so a use shared by
+/// a settled and an assumed record marks only the assumed one; <see cref="On"/> is the shape the use sits on.</summary>
 public sealed record TextureUse(string Texture, ReachVia Via, string? Mesh, int? ShapeIndex, string? Shape, int? Slot, string? Site,
                                 TextureSlotUse? Use, FormKey? TextureSet, IReadOnlyList<FormKey> Records,
                                 bool BsaBindingUncertain, bool EngineRuleUnsettled)
 {
     public bool RuntimeHead => Via is ReachVia.HeadPartTextureSet or ReachVia.HeadTexture;
 
+    /// <summary>The records among <see cref="Records"/> whose own reach of this use is assumed, not settled.</summary>
+    public IReadOnlyList<FormKey> Assumed { get; init; } = Array.Empty<FormKey>();
+
+    /// <summary>The shape the use sits on, as its mesh read gave it; null for a use with no shape.</summary>
+    public ShapeTextures? On { get; init; }
+
     /// <summary>Every fact as one line, so two builds compare row for row.</summary>
     public string Key() => $"{Texture}|{Via}|{Mesh}|{ShapeIndex}|{Shape}|{Slot}|{Site}|{Use?.Read}:{Use?.Name}|{TextureSet}|"
-                           + string.Join(",", Records) + $"|{BsaBindingUncertain}|{EngineRuleUnsettled}";
+                           + string.Join(",", Records) + $"|{BsaBindingUncertain}|{EngineRuleUnsettled}|" + string.Join(",", Assumed)
+                           + $"|{On?.AlphaTest}";
 }
 
 /// <summary>A mesh's shapes as one read gave them, or why it gave none (no provider, unreadable, will not parse).</summary>
@@ -77,9 +86,14 @@ public sealed class TextureReach
             if (!rows.TryGetValue(key, out var row))
                 rows[key] = row = new Row(new TextureUse(texture, via, mesh, shape?.Index, shape?.Shape, slot, site,
                                                          slot is { } s && shape is not null ? shape.Use(s) : null, txst, Array.Empty<FormKey>(),
-                                                         Uncertain(texture) || (mesh is not null && Uncertain(mesh)), false));
+                                                         Uncertain(texture) || (mesh is not null && Uncertain(mesh)), false) { On = shape });
             row.Unsettled |= unsettled;       // a row any rule leaves assumed stays marked, whatever order the records come in
-            foreach (var r in by) row.Records.Add(r);
+            // Each record keeps its own mark: settled once any settled rule reaches the row for it.
+            foreach (var r in by)
+            {
+                row.Records.Add(r);
+                if (!unsettled) row.SettledBy.Add(r);
+            }
         }
 
         void Own(string mesh, ShapeTextures shape, ReachVia via, params FormKey[] by)
@@ -156,11 +170,14 @@ public sealed class TextureReach
             else if (g.Key.FaceMesh is { } head && g.Key.HeadTexture is { } ftst && textureSets.GetValueOrDefault(ftst) is { } set
                      && Mesh(head).Shapes is { } shapes)
                 foreach (var shape in shapes.Where(s => s.IsFace))
-                    Apply(set, ReachVia.HeadTexture, head, shape, npcs, g.Any(f => f.Unsettled));
+                    // Settled and assumed NPCs apart, so each NPC carries its own root's mark.
+                    foreach (var byMark in g.GroupBy(f => f.Unsettled))
+                        Apply(set, ReachVia.HeadTexture, head, shape, byMark.Select(f => f.Npc).ToArray(), byMark.Key);
         }
 
         // A row's mark is known only once every record has reached it, so it is set here, not when the row is made.
-        var uses = rows.Values.Select(r => r.Use with { Records = r.Records.ToList(), EngineRuleUnsettled = r.Unsettled })
+        var uses = rows.Values.Select(r => r.Use with { Records = r.Records.ToList(), EngineRuleUnsettled = r.Unsettled,
+                                                         Assumed = r.Records.Where(k => !r.SettledBy.Contains(k)).ToList() })
                        .OrderBy(u => u.Texture, StringComparer.Ordinal).ThenBy(u => u.Mesh, StringComparer.Ordinal)
                        .ThenBy(u => u.ShapeIndex).ThenBy(u => u.Slot).ThenBy(u => u.Site, StringComparer.Ordinal).ThenBy(u => u.Via)
                        .ThenBy(u => u.TextureSet?.ToString(), StringComparer.Ordinal).ToList();
@@ -197,7 +214,19 @@ public sealed class TextureReach
     {
         public readonly TextureUse Use = use;
         public readonly SortedSet<FormKey> Records = new(FormKeyOrder.Instance);
+        public readonly HashSet<FormKey> SettledBy = new();
         public bool Unsettled;
+    }
+
+    HashSet<(string?, int?, ReachVia, FormKey?, int)>? _filled;
+
+    /// <summary>Whether the shape <paramref name="u"/> sits on has a texture in <paramref name="slot"/> from the same
+    /// source (its mesh's own set, or the same texture-set record), as reach put it there.</summary>
+    public bool Fills(TextureUse u, int slot)
+    {
+        _filled ??= Uses.Where(x => x.Slot is not null && x.Mesh is not null)
+                        .Select(x => (x.Mesh, x.ShapeIndex, x.Via, x.TextureSet, x.Slot!.Value)).ToHashSet();
+        return _filled.Contains((u.Mesh, u.ShapeIndex, u.Via, u.TextureSet, slot));
     }
 
     /// <summary>A Data path as reach keys it: backslashes, no leading slash, lower case.</summary>

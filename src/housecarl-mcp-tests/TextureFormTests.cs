@@ -113,7 +113,7 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.False(plain.TryGetProperty("vram_bytes", out _));
         var asked = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, project: TextureVram)));
         Assert.Equal(TextureFormWorld.SharedVram, asked.GetProperty("vram_bytes").GetInt64());
-        Assert.Equal(["installed_not_resident"], Strings(asked.GetProperty("caveats")));
+        Assert.Equal(["installed_not_resident", "reach_records_meshes_rules"], Strings(asked.GetProperty("caveats")));
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Rgb24 }, project: TextureVram)));
         Assert.Equal("R8G8B8", row.GetProperty("format").GetString());
         Assert.Equal(4 * 4 * 4, row.GetProperty("vram_bytes").GetInt64());
-        Assert.Equal(["installed_not_resident", "vram_inferred"], Strings(row.GetProperty("caveats")));
+        Assert.Equal(["installed_not_resident", "vram_inferred", "reach_records_meshes_rules"], Strings(row.GetProperty("caveats")));
     }
 
     [Fact]
@@ -353,11 +353,12 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
     [Fact]
     public void EveryJsonKeyAndRowSchemaEntryComesFromTheFieldTable()
     {
-        var keys = TextureFields.All.Select(f => f.Key).ToHashSet();
+        var all = TextureFields.All.Select(f => f.Key).ToHashSet();
+        var keys = TextureFields.Keys(new TextureAsk(TextureCopies.All, null, true)).ToHashSet();
         var inline = Rows(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, paths: new[] { TextureFormWorld.Nowhere },
                                                  source_provider: "*all", project: TextureVram));
-        Assert.All(inline, r => Assert.Subset(keys, r.EnumerateObject().Select(p => p.Name).ToHashSet()));
-        // Every key the table holds is written by some row of this call, error included.
+        Assert.All(inline, r => Assert.Subset(all, r.EnumerateObject().Select(p => p.Name).ToHashSet()));
+        // Every key the call asks is written by some row of it, error included (the pixel keys: TexturePixelTests).
         Assert.Equal(keys, inline.SelectMany(r => r.EnumerateObject().Select(p => p.Name)).ToHashSet());
 
         Directory.CreateDirectory(_dir);
@@ -367,7 +368,7 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.False(manifest.TryGetProperty("error", out _));
         Assert.True(File.Exists(file));
         var schema = RowSchemaAgreement.Schema(file);
-        Assert.Subset(keys, schema.Select(c => c.TrimEnd('?')).ToHashSet());
+        Assert.Subset(all, schema.Select(c => c.TrimEnd('?')).ToHashSet());
         Assert.Equal(TextureFields.Keys(new TextureAsk(TextureCopies.All, null, true)).Where(k => k != "error"),
                      schema.Where(c => !c.EndsWith('?')));
         RowSchemaAgreement.AssertAgrees(file);
@@ -414,7 +415,7 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         var project = Said(typeof(AssetTools).GetMethod(nameof(AssetTools.AssetStatus))!.GetParameters().Single(p => p.Name == "project"));
         int at = project.IndexOf("Each row:", StringComparison.Ordinal);
         Assert.True(at >= 0, project);
-        var text = project[at..] + " " + Said(typeof(AssetTools.AssetProject).GetProperty(nameof(AssetTools.AssetProject.vram))!);
+        var text = project[at..] + " " + string.Join(" ", typeof(AssetTools.AssetProject).GetProperties().Select(Said));
         foreach (var key in TextureFields.All.Select(f => f.Key))
             Assert.True(System.Text.RegularExpressions.Regex.IsMatch(text, $@"(?<![a-z_]){key}(?![a-z_])"),
                         $"the description does not name '{key}': {text}");

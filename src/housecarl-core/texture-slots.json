@@ -8,7 +8,9 @@
   "PG": "PGPatcher PGMutagen.cs and RecordEdits.cpp (TXST field to NIF slot map)",
   "TPBR": "alandtse open-shaders wiki, True PBR (the PBR flag needs the Default shader type)",
   "NS": "NifScan v0.3.2 by zilav, Nexus Skyrim 75916 (its checked issues and its -fixdds conversion)",
-  "MSL": "Microsoft, Legacy formats: map DX9 formats to DX10/DX11 (which DXGI format each D3D9 format maps to, or none)"
+  "MSL": "Microsoft, Legacy formats: map DX9 formats to DX10/DX11 (which DXGI format each D3D9 format maps to, or none)",
+  "MSBC": "Microsoft, Texture Block Compression in Direct3D 11 (BC1's opaque and one-bit alpha modes)",
+  "DXT": "Microsoft DirectXTex, the texconv wiki page (-sepalpha and --keep-coverage: how resizing and mip generation treat alpha)"
 },
 "nifscanUnsupported": {
   "formats": ["B5G6R5_UNORM", "X1R5G5B5"],
@@ -104,6 +106,23 @@
   "fields": [
     { "field": "TX00", "slot": 0 }, { "field": "TX01", "slot": 1 }, { "field": "TX02", "slot": 5 }, { "field": "TX03", "slot": 2 },
     { "field": "TX04", "slot": 3 }, { "field": "TX05", "slot": 4 }, { "field": "TX06", "slot": 6 }, { "field": "TX07", "slot": 7 }
+  ]
+},
+"pixels": {
+  "alphaTest": "A texel passes the alpha test when its alpha is at or above the shape's threshold, so coverage counts texels whose alpha >= threshold; the alpha tested is the diffuse alpha times the material and vertex alpha, which these facts do not read. Source: CS Lighting.hlsl 2758-2823 (discard only when alpha minus the reference is below 0; not for tree-anim or object-LOD shapes).",
+  "relation": {
+    "derived": 0.9,
+    "edited": 0.6,
+    "source": "Pearson correlation of luminance at the smaller copy's size: 0.9 or more derived, 0.6 to 0.9 edited, below 0.6 different art, where no similarity is given. Measured, not an engine fact: derived vanilla upscales correlate 0.96 or more, fresh new art at a median of 0.026 (the project's G5 verification, row 46)."
+  },
+  "nearBlack": 16,
+  "nearBlackShare": 0.5,
+  "coverageLoss": 0.5,
+  "findings": [
+    { "kind": "env_by_normal_alpha", "rule": "A shape whose slot 5 reads an environment mask has none, and its normal map's top mip alpha is 255 everywhere, so the env cubemap reflects over the whole shape at full strength.", "source": "CS Lighting.hlsl 516 and 1882-1893 (with no env mask the reflection is masked by normal alpha)" },
+    { "kind": "flat_cutout_alpha", "rule": "An alpha-tested shape's diffuse holds one alpha value over its whole top mip, so the test passes everywhere (an opaque card) or nowhere.", "source": "CS Lighting.hlsl 2814 (the test compares diffuse alpha to the threshold); MSBC (BC1 opaque mode stores alpha 1)" },
+    { "kind": "foliage_mip_coverage", "rule": "An alpha-tested shape's diffuse keeps less than coverageLoss of its top mip's coverage at the shape's threshold in a lower mip of 4 px or more a side, so the cut-out thins with distance. coverageLoss is this table's choice, not a sourced number.", "source": "DXT (texconv --keep-coverage exists because mip generation does not hold alpha-test coverage)" },
+    { "kind": "normal_black_rgb", "rule": "A normal map has texels of alpha 0, and at least nearBlackShare of them have R, G and B each at most nearBlack, as a resize with premultiplied alpha leaves them: those texels decode to a normal pointing into the surface. nearBlack and nearBlackShare are this table's choice, not sourced numbers.", "source": "DXT (texconv's WIC resize works on premultiplied alpha unless -sepalpha is given)" }
   ]
 }
 }

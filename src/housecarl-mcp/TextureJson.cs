@@ -29,7 +29,8 @@ internal static class TextureJson
         var notes = new List<string>
         {
             "One row per copy of a texture path the call read ('copies' in the query: the winner, one provider, or every " +
-            "provider); 'wins' marks the copy the game uses. Facts are the DDS header's; nothing here decodes pixels.",
+            "provider); 'wins' marks the copy the game uses. Facts are the DDS header's" +
+            (t.Ask.Pixels ? ", and under pixels each copy's decoded pixels'." : "; nothing here decodes pixels."),
             TextureFields.UnitsNote(t.Ask),
             "'caveats' names each validity fact whose in-game effect is unsettled.",
         };
@@ -41,6 +42,17 @@ internal static class TextureJson
             notes.Add("'identical_to' (every copy read) names the other providers of the path whose bytes equal this copy's, among " +
                       "the copies that read: empty when it equals none of them, null on an error row, whose copy is left out of " +
                       "the others' lists.");
+        if (keys.Contains("slot_use"))
+            notes.Add("'slot_use' (with vram or pixels) is how the whole load order uses the path, the same on every copy's row: " +
+                      "one entry per slot or effect site and what it is there; a record whose reach of an entry rests only on an " +
+                      "assumed rule counts in records_assumed, not records. 'class' is the slot name read most, or a guess from the " +
+                      "path's suffix ('class_source').");
+        if (keys.Contains("findings"))
+            notes.Add("'findings' are the texture-reference skill's pixel rules raised on the shapes that reach the path, each " +
+                      "with the first such shape, how many raise it, and its numbers; coverage counts the texture's alpha only " +
+                      "(caveat effect_unsettled:material_and_vertex_alpha).");
+        if (keys.Contains("images"))
+            notes.Add("'images' names the path's two PNGs (the same on every copy's row) and whether each replaced a file.");
         notes.Add("'total' counts the selected texture paths; 'row_count' the rows written, the copies of the paths the call " +
                   $"resolved (every path on to_file=, the window on a spill past max_chars); {t.NotDds} selected path(s) were " +
                   "not .dds files and have no row.");

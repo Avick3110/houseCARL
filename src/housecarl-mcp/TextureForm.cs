@@ -8,9 +8,17 @@ namespace HousecarlMcp;
 /// <summary>Which copies of a path the texture form reads: the winner, one named provider's, or every provider's.</summary>
 public enum TextureCopies { Winner, Named, All }
 
-/// <summary>What one texture-form call asks: which copies (<see cref="Named"/> spelled as given), and whether VRAM.</summary>
-public sealed record TextureAsk(TextureCopies Copies, string? Named, bool Vram)
+/// <summary>The region a detail image draws: its centre in UV (0-1), its side as a fraction of the texture, its mip.</summary>
+public sealed record TextureCrop(double U, double V, double Size, int Mip);
+
+/// <summary>What one texture-form call asks: which copies (<see cref="Named"/> spelled as given), whether VRAM, whether
+/// pixels, and the images: their folder, the detail crop, and whether the overview is drawn at native size.</summary>
+public sealed record TextureAsk(TextureCopies Copies, string? Named, bool Vram, bool Pixels = false, string? Images = null,
+                                TextureCrop? Crop = null, bool NativeScale = false)
 {
+    /// <summary>Whether the call reads what reaches each texture: the slot each is used in comes with VRAM and with pixels.</summary>
+    public bool Reach => Vram || Pixels;
+
     /// <summary>The copies token as the caller spells it: '*winner', '*all', or the provider's name.</summary>
     public string Token => Copies switch
     {
@@ -43,7 +51,45 @@ public sealed record TextureRow(
     string? Generated,
     TextureHeader? Header,
     IReadOnlyList<string>? IdenticalTo,
-    string? Error);
+    string? Error)
+{
+    /// <summary>The copy this row read, for the pixel pass; null on a row with no copy.</summary>
+    internal PlacementSource? Source { get; init; }
+
+    /// <summary>How the load order uses the path (with reach): grouped by slot or site and what the slot is.</summary>
+    public IReadOnlyList<SlotUseGroup>? SlotUse { get; init; }
+
+    /// <summary>Whether a use's answer changes under the wider archive binding.</summary>
+    public bool BindingUncertain { get; init; }
+
+    /// <summary>What the path is (the table's slot name), and whether reach says so or the path's suffix guesses it.</summary>
+    public string? Class { get; init; }
+    public string? ClassSource { get; init; }
+
+    /// <summary>The copy's pixel facts, or why its pixels were not read.</summary>
+    public PixelFacts? Pixels { get; init; }
+    public string? PixelError { get; init; }
+
+    /// <summary>How this copy relates to each other copy of the path that read.</summary>
+    public IReadOnlyList<CopyRelation>? Relations { get; init; }
+
+    /// <summary>The pixel findings this copy raises on the shapes that reach its path.</summary>
+    public IReadOnlyList<PixelFinding>? Findings { get; init; }
+
+    /// <summary>The path's images, as written.</summary>
+    public IReadOnlyList<TextureImageFile>? Images { get; init; }
+}
+
+/// <summary>How a path's uses group: slot (or effect site), what the slot is, whether it is read, by which routes, and
+/// how many uses, meshes and records; a record reaching only by an assumed rule is counted in RecordsAssumed, not Records.</summary>
+public sealed record SlotUseGroup(int? Slot, string? Site, string Use, string? Read, IReadOnlyList<string> Via, int Uses, int Meshes,
+                                  int Records, int RecordsAssumed, int RuntimeHeadUses);
+
+/// <summary>Another copy of the path and how this one relates to it; Correlation is null across different art.</summary>
+public sealed record CopyRelation(string Provider, string Relation, double? Correlation);
+
+/// <summary>One PNG written for a path: which image, where, what was at that path before, or why it was not written.</summary>
+public sealed record TextureImageFile(string Kind, string Path, PriorFile? Prior, string? Error);
 
 /// <summary>The texture form's answer: one list of copies per resolved path, in the paths' order, and how many selected
 /// paths were not <c>.dds</c> files and so have no row.</summary>
@@ -104,7 +150,7 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
                             .Select(o => o.Source.ProviderName).ToList();
             rows.Add(new TextureRow(path, s.ProviderName, s.Kind == AssetKind.Bsa ? "BSA" : "loose",
                 s.OwningMod is { Length: > 0 } mod ? mod : s.ProviderName, ReferenceEquals(s, sources[0]), sources.Count,
-                Tag(s), header, same, error));
+                Tag(s), header, same, error) { Source = s });
         }
         return rows;
     }
@@ -132,6 +178,15 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
         var (bytes, err) = view.ReadSource(s);
         if (bytes is null) return new CopyRead(s, null, null, Guard.Flatten(err!));
         return new CopyRead(s, TextureHeader.Read(bytes), identity ? SHA256.HashData(bytes) : null, null);
+    }
+
+    /// <summary>A copy's whole bytes, loose or archived, or why they would not read.</summary>
+    internal (byte[]? Bytes, string? Error) Bytes(PlacementSource s)
+    {
+        if (s.Kind != AssetKind.Loose) return view.ReadSource(s);
+        try { return (File.ReadAllBytes(s.LooseFilePath!), null); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { return (null, $"could not read '{s.ProviderName}''s copy: {Guard.Flatten(ex.Message)}"); }
     }
 
     static byte[] HashFile(string file)

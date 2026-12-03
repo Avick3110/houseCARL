@@ -8,15 +8,16 @@ using NiflySharp.Helpers;
 namespace HousecarlCore;
 
 // NifShapeTextures — per shape of one mesh, what texture reach needs and nothing else: the shape's name, its shader's
-// type and flag words, its texture-set paths and its effect-shader textures. Two reads give the same answer: Heavy
+// type and flag words, its texture-set paths, its effect-shader textures and its alpha test. Two reads give the same answer: Heavy
 // parses the whole mesh through NiflySharp; Light reads the header and only the shape, shader and texture-set blocks,
 // skipping every other block by its stored size. Contract in docs/architecture/textures.md, Reach.
 
 /// <summary>One shape's textures: its name and place among the mesh's shapes, its lighting shader's type and flag words
 /// (null type off a lighting shader), whether the shader is the Skyrim layout, its texture-set slots, and its
-/// effect-shader textures by site.</summary>
+/// effect-shader textures by site, and the alpha-test threshold of its NiAlphaProperty (null when it does not test).</summary>
 public sealed record ShapeTextures(int Index, string Shape, uint? ShaderType, uint Flags1, uint Flags2, bool SkyrimLayout,
-                                   IReadOnlyList<(int Slot, string Path)> Slots, IReadOnlyList<(string Site, string Path)> Effect)
+                                   IReadOnlyList<(int Slot, string Path)> Slots, IReadOnlyList<(string Site, string Path)> Effect,
+                                   byte? AlphaTest = null)
 {
     /// <summary>What the slot is on this shape by the slot table; null off a Skyrim-layout lighting shader, as
     /// <see cref="NifService.SlotUse"/> answers.</summary>
@@ -33,7 +34,7 @@ public sealed record ShapeTextures(int Index, string Shape, uint? ShaderType, ui
 
     /// <summary>Every fact as one line, so two reads compare row for row.</summary>
     public string Key() => $"{Index}|{Shape}|{ShaderType}|{Flags1:X8}|{Flags2:X8}|{SkyrimLayout}|"
-                           + string.Join(";", Slots.Select(s => $"{s.Slot}={s.Path}")) + "|" + string.Join(";", Effect.Select(e => $"{e.Site}={e.Path}"));
+                           + string.Join(";", Slots.Select(s => $"{s.Slot}={s.Path}")) + "|" + string.Join(";", Effect.Select(e => $"{e.Site}={e.Path}")) + $"|{AlphaTest}";
 }
 
 public static class NifShapeTextures
@@ -77,7 +78,9 @@ public static class NifShapeTextures
                         Add(EffectEnvMask, fx.EnvMaskTexture?.Content);
                         break;
                 }
-                shapes.Add(new ShapeTextures(index++, name, type, f1, f2, sk, slots, effect));
+                byte? test = shape.HasAlphaProperty && nif.GetBlock<NiAlphaProperty>(shape.AlphaPropertyRef) is { } ap && ap.Flags.AlphaTest
+                    ? ap.Threshold : null;
+                shapes.Add(new ShapeTextures(index++, name, type, f1, f2, sk, slots, effect, test));
             }
             return (shapes, null);
         }
@@ -117,7 +120,8 @@ public static class NifShapeTextures
         r.Skip(4L * r.U32());                                            // groups
 
         int last = Array.FindLastIndex(kindOf, k => k != Kind.None);
-        var shapes = new List<(string Name, int Shader)>();
+        var shapes = new List<(string Name, int Shader, int Alpha)>();
+        var alphas = new Dictionary<int, byte?>();
         var shaders = new Dictionary<int, (uint? Type, uint F1, uint F2, int TexSet, List<(string, string)> Effect)>();
         var texSets = new Dictionary<int, List<(int, string)>>();
         string Name(int i) => i >= 0 && i < strings.Length ? strings[i] : "";
@@ -137,7 +141,7 @@ public static class NifShapeTextures
                         r.Skip(8);                                       // data, skin instance
                         r.Skip(8L * r.U32() + 4 + 1);                    // material names and extra data, active material, needs update
                     }
-                    shapes.Add((name, r.I32()));
+                    shapes.Add((name, r.I32(), r.I32()));                 // shader, alpha property
                     break;
                 }
                 case Kind.Lighting:
@@ -162,6 +166,14 @@ public static class NifShapeTextures
                     shaders[b] = (null, f1, f2, -1, effect);             // the env map, normal and env mask textures are stream 130 and later
                     break;
                 }
+                case Kind.Alpha:
+                {
+                    r.I32(); r.Skip(4L * r.U32() + 4);                   // name, extra data refs, controller
+                    ushort flags = r.U16();
+                    byte threshold = r.U8();
+                    alphas[b] = (flags & 0x200) != 0 ? threshold : null;  // bit 9: alpha test on
+                    break;
+                }
                 case Kind.TextureSet:
                 {
                     uint n = r.U32();
@@ -176,20 +188,21 @@ public static class NifShapeTextures
         }
 
         var result = new List<ShapeTextures>(shapes.Count);
-        foreach (var (name, shaderRef) in shapes)
+        foreach (var (name, shaderRef, alphaRef) in shapes)
         {
+            var test = alphas.GetValueOrDefault(alphaRef);
             if (!shaders.TryGetValue(shaderRef, out var sh))
             {
-                result.Add(new ShapeTextures(result.Count, name, null, 0, 0, false, Array.Empty<(int, string)>(), Array.Empty<(string, string)>()));
+                result.Add(new ShapeTextures(result.Count, name, null, 0, 0, false, Array.Empty<(int, string)>(), Array.Empty<(string, string)>(), test));
                 continue;
             }
             var slots = sh.Type is not null && texSets.TryGetValue(sh.TexSet, out var ts) ? ts : new List<(int, string)>();
-            result.Add(new ShapeTextures(result.Count, name, sh.Type, sh.F1, sh.F2, true, slots, sh.Effect));
+            result.Add(new ShapeTextures(result.Count, name, sh.Type, sh.F1, sh.F2, true, slots, sh.Effect, test));
         }
         return result;
     }
 
-    enum Kind { None, Tri, Particle, Geometry, Lighting, Effect, TextureSet, Unsupported }
+    enum Kind { None, Tri, Particle, Geometry, Lighting, Effect, TextureSet, Alpha, Unsupported }
 
     static readonly ConcurrentDictionary<string, Kind> Kinds = new(StringComparer.Ordinal);
 
@@ -207,6 +220,7 @@ public static class NifShapeTextures
         if (typeof(BSLightingShaderProperty).IsAssignableFrom(t)) return Kind.Lighting;
         if (typeof(BSEffectShaderProperty).IsAssignableFrom(t)) return Kind.Effect;
         if (typeof(BSShaderTextureSet).IsAssignableFrom(t)) return Kind.TextureSet;
+        if (typeof(NiAlphaProperty).IsAssignableFrom(t)) return Kind.Alpha;
         return Kind.None;
     });
 

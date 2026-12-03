@@ -206,6 +206,10 @@ public sealed class TextureDecodeTests
         { Masks(16, 0x1, 0x2, 0x4, 0).Concat(new byte[2]).ToArray(), "Its format is unknown and has no decode checked against texconv, so its pixels are not read." },
         { Dx10(98, 4, 4), "It holds fewer bytes than its header's mip chain, so its pixels are not read." },
         { TextureHeaderTests.Dds(1, 1, dxgi: 28, depth: 2).Concat(new byte[8]).ToArray(), "It is a volume texture, which has no decode checked against texconv, so its pixels are not read." },
+        // Carried from step 4's review (#1507): what the decode does not take, each with the bytes its chain needs.
+        { TextureHeaderTests.Dds(16392, 4, fourCc: "DXT1").Concat(new byte[4098 * 8]).ToArray(), "A side is over 16,384 px, past Direct3D 11's limit, so its pixels are not read." },
+        { TextureHeaderTests.Dds(4, 4, mips: 5, fourCc: "DXT1").Concat(new byte[5 * 8]).ToArray(), "Its header names 5 mips, past the full chain of 3, so its pixels are not read." },
+        { TextureHeaderTests.Dds(6, 6, fourCc: "DXT1").Concat(new byte[4 * 8]).ToArray(), "It is block-compressed with a side that is not a multiple of 4, so its pixels are not read." },
     };
 
     [Theory, MemberData(nameof(Refused))]
