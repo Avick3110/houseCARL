@@ -323,7 +323,7 @@ public static class NifTools
             string source_provider = "",
         [Description("Optional. Base name for the new mod folder the edited mesh is written into (default 'houseCARL_NifEdit'); auto-suffixed if taken. Refused with into=; ignored with in_place=true.")]
             string patch = "",
-        [Description("Optional. Write into an existing houseCARL-owned mod folder instead of a fresh one. When it already holds this mesh, its copy is the one edited; a copy source_provider= names replaces it instead, and the answer says so. Not with in_place.")]
+        [Description("Optional. Write into an existing houseCARL-owned mod folder instead of a fresh one. When it already holds this mesh, its copy is the one edited; another copy source_provider= names replaces it instead, and the answer says so unless the bytes were the same. Not with in_place.")]
             string into = "",
         [Description("Optional, default false. Overwrite the chosen loose copy (the winner, or the copy source_provider= names) where it sits instead of writing a new folder, with no backup; editing a shadowed copy leaves the game loading the winner. Needs acknowledge=true on the first in-place edit of a mesh. Omit to write a new override and leave the original untouched.")]
             bool in_place = false,
