@@ -14,8 +14,7 @@ using Xunit;
 namespace HousecarlMcpTests;
 
 /// <summary>Texture reach (#1505) on synthetic worlds: the texture-set field order, an alternate texture swapping one
-/// shape's set, a slot the shader never reads, a null-material type, an effect shader, the archive-binding and scope
-/// marks; and each lighter read equal to its heavy twin (mesh, record walk, archive head).</summary>
+/// shape's set, a slot the shader never reads, a null-material type, an effect shader, the archive-binding mark; and each lighter read equal to its heavy twin (mesh, record walk, archive head).</summary>
 [Trait("tier", "unit")]
 public sealed class TextureReachTests
 {
@@ -73,10 +72,10 @@ public sealed class TextureReachTests
     static MeshShapes Read(byte[] bytes) => new(NifShapeTextures.Heavy(bytes).Shapes, null);
 
     static TextureReach Reach(IEnumerable<ReachRecord> records, IReadOnlyDictionary<string, byte[]> meshes,
-                              IReadOnlyDictionary<FormKey, ReachRecord>? sets = null, Func<string, bool>? uncertain = null, bool scoped = false)
+                              IReadOnlyDictionary<FormKey, ReachRecord>? sets = null, Func<string, bool>? uncertain = null)
         => TextureReach.Build(records, sets ?? new Dictionary<FormKey, ReachRecord>(),
                               m => meshes.TryGetValue(m, out var b) ? Read(b) : new MeshShapes(null, "nothing provides the mesh"),
-                              uncertain ?? (_ => false), scoped);
+                              uncertain ?? (_ => false));
 
     static FormKey Key(uint id) => new(Mod, id);
 
@@ -189,16 +188,14 @@ public sealed class TextureReachTests
     }
 
     [Fact]
-    public void ARowCarriesTheBindingAndScopeMarks()
+    public void ARowCarriesTheBindingMark()
     {
         const string nif = @"meshes\reach\mark.nif";
         var meshes = new Dictionary<string, byte[]> { [nif] = Mesh(100, new Lit("A", BSLightingShaderType.Default, 0, 0, Slots("mark", 2))) };
-        var reach = Reach(new[] { Model(0x808, nif) }, meshes, uncertain: p => p == @"textures\mark\s1.dds", scoped: true);
+        var reach = Reach(new[] { Model(0x808, nif) }, meshes, uncertain: p => p == @"textures\mark\s1.dds");
         Assert.False(reach.Of(@"textures\mark\s0.dds").Single().BsaBindingUncertain);
         Assert.True(reach.Of(@"textures\mark\s1.dds").Single().BsaBindingUncertain);
-        Assert.All(reach.Uses, u => Assert.True(u.OutsideScopeNotChecked));
         Assert.True(Reach(new[] { Model(0x808, nif) }, meshes, uncertain: p => p == nif).Uses.All(u => u.BsaBindingUncertain));   // the mesh's answer marks every use through it
-        Assert.All(Reach(new[] { Model(0x808, nif) }, meshes).Uses, u => Assert.False(u.OutsideScopeNotChecked));
     }
 
     static ReachRecord Model(uint id, string nif) => new(Key(id), new[] { new ReachModel(nif, Array.Empty<ReachAlternate>()) }, Array.Empty<string>(), Array.Empty<(int, string)>());

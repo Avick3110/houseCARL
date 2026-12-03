@@ -12,10 +12,8 @@ internal static class TextureReachRun
 {
     /// <summary>How reach reads. <see cref="Light"/>: records of the types that can list a path, winners only, pruned
     /// walk; meshes by <see cref="NifShapeTextures.Light"/> where it lays out; else the whole parse and the whole walk.
-    /// <see cref="Mods"/> scopes reach to those mod folders' own plugins' records and the meshes they win.
     /// <see cref="Phase"/> runs each phase by name, for a caller that times them.</summary>
-    internal sealed record Options(bool Light, IReadOnlyList<string>? Mods = null,
-                                   Action<string, Action<Dictionary<string, object>>>? Phase = null);
+    internal sealed record Options(bool Light, Action<string, Action<Dictionary<string, object>>>? Phase = null);
 
     /// <summary>Reach for the instance as it stands now, every read in one pinned build.</summary>
     internal static TextureReach Build(LoadOrderService svc, Options o)
@@ -26,9 +24,7 @@ internal static class TextureReachRun
         var view = pin.View;
         var assets = captured.View;
 
-        var plugins = o.Mods is null ? null : ModPlugins(assets, pin.Resolver.PluginNames, o.Mods);
         var records = new Dictionary<FormKey, ReachRecord>();
-        HashSet<FormKey>? scoped = null;                                   // the named mods' own records, reaching or not
         var textureSets = new Dictionary<FormKey, ReachRecord>();
         using (var session = pin.Resolver.OpenSession())
         {
@@ -37,21 +33,11 @@ internal static class TextureReachRun
                 var unreadable = new List<PluginUnreadableException>();
                 var types = o.Light ? TextureReachHarvest.RecordTypes : new[] { typeof(IMajorRecordGetter) };
                 int read = 0;
-                if (plugins is null)
-                    foreach (var (fk, body, _, plugin) in view.RecordVersionsOfType(types, unreadable))
-                    {
-                        if (view.ResolveWinner(fk) is not { } w || !string.Equals(w.WinnerPlugin, plugin, StringComparison.OrdinalIgnoreCase)) continue;
-                        read++;
-                        Keep(body);
-                    }
-                else
+                foreach (var (fk, body, _, plugin) in view.RecordVersionsOfType(types, unreadable))
                 {
-                    // RecordsIn reads every plugin when handed none, so a folder with no plugin reads no record.
-                    scoped = plugins.Count == 0 ? new() : view.RecordsIn(plugins, types).Select(r => r.fk).ToHashSet();
-                    OrderedGather.ForEachGroup(view, session, scoped, (bodies, asked) =>
-                    {
-                        foreach (var fk in asked) if (bodies.GetValueOrDefault(fk) is { } b) { read++; Keep(b); }
-                    });
+                    if (view.ResolveWinner(fk) is not { } w || !string.Equals(w.WinnerPlugin, plugin, StringComparison.OrdinalIgnoreCase)) continue;
+                    read++;
+                    Keep(body);
                 }
                 f["records_read"] = read;
                 f["records_reaching"] = records.Count;
@@ -61,7 +47,7 @@ internal static class TextureReachRun
             phase("skypatcher", f =>
             {
                 var replay = svc.AssetArea.OpenSkyPatcherReplay(captured, view, session, out _)!;
-                var targets = SkyPatcherTargets(replay, view, scoped);
+                var targets = SkyPatcherTargets(replay, view);
                 int replayed = 0;
                 OrderedGather.ForEachGroup(view, session, targets, (bodies, asked) =>
                 {
@@ -94,11 +80,6 @@ internal static class TextureReachRun
         foreach (var r in records.Values) if (r.TextureSetSlots.Count > 0) textureSets[r.Key] = r;
 
         var uncertain = BindingUncertain(captured, assets);
-        IReadOnlyList<string>? unnamed = null;
-        if (o.Mods is not null)
-            unnamed = o.Mods.SelectMany(m => assets.EnumerateUnder("meshes", p => p.EndsWith(".nif", StringComparison.OrdinalIgnoreCase), 0, out _, m))
-                            .Where(p => assets.ResolveForPlacement(p).Sources is { Count: > 0 } s && o.Mods.Contains(Owner(s[0]), StringComparer.OrdinalIgnoreCase))
-                            .Select(p => TextureReach.PathKey(p)).Distinct().ToList();
 
         TextureReach reach = null!;
         phase("meshes + index", f =>
@@ -109,7 +90,7 @@ internal static class TextureReachRun
                 var m = ReadMesh(assets, mesh, o.Light, out bool wasLight);
                 if (wasLight) light++;
                 return m;
-            }, uncertain, o.Mods is not null, unnamed);
+            }, uncertain);
             f["meshes"] = reach.Meshes.Count;
             f["meshes_light"] = light;
             f["meshes_unread"] = reach.Meshes.Count(m => m.Value is not null);
@@ -181,21 +162,8 @@ internal static class TextureReachRun
         return new MeshShapes(whole, parseErr);
     }
 
-    /// <summary>The plugins in the order that sit at the root of the named mod folders.</summary>
-    internal static IReadOnlyList<string> ModPlugins(AssetResolver.AssetView assets, IReadOnlyList<string> order, IReadOnlyList<string> mods)
-    {
-        var inOrder = new HashSet<string>(order, StringComparer.OrdinalIgnoreCase);
-        return mods.SelectMany(m => assets.LooseRootFiles(m) ?? Array.Empty<string>())
-                   .Select(Path.GetFileName).OfType<string>().Where(inOrder.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-    }
-
-    /// <summary>The mod a copy belongs to: a loose copy's root, a packed copy's mod folder.</summary>
-    static string Owner(PlacementSource s) => s.Kind == AssetKind.Loose ? s.ProviderName : s.OwningMod ?? s.ProviderName;
-
-    /// <summary>The records SkyPatcher's enabled lines name, explicitly or by a filter on a whole type; within
-    /// <paramref name="scope"/> when given.</summary>
-    static HashSet<FormKey> SkyPatcherTargets(AssetLayers.SkyPatcherReplay replay, LoadOrderResolver.IndexView view,
-                                              IReadOnlySet<FormKey>? scope)
+    /// <summary>The records SkyPatcher's enabled lines name, explicitly or by a filter on a whole type.</summary>
+    static HashSet<FormKey> SkyPatcherTargets(AssetLayers.SkyPatcherReplay replay, LoadOrderResolver.IndexView view)
     {
         var targets = new HashSet<FormKey>();
         var broadTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -213,9 +181,8 @@ internal static class TextureReachRun
                 if (RuntimeTargets.Resolve(eid, types.Select(t => (string?)t), replay.Forms) is { } k) targets.Add(k);
         }
         if (broadTypes.Count > 0)
-            foreach (var fk in scope ?? (IEnumerable<FormKey>)view.RecordKeys())
+            foreach (var fk in view.RecordKeys())
                 if (view.WinnerClassOf(fk) is { } c && broadTypes.Contains(RecordNaming.StripOverlay(c.Name))) targets.Add(fk);
-        if (scope is not null) targets.IntersectWith(scope);
         return targets;
     }
 

@@ -13,15 +13,14 @@ public enum ReachVia { Mesh, AlternateTexture, TextureSet, Record }
 /// or effect site where it sits, and what the slot table says that slot is on that shape (null off a Skyrim lighting
 /// shader, and for a use with no shape); the texture-set record a swap or field comes from; the records that reach the
 /// use; <see cref="BsaBindingUncertain"/> when the answer for its mesh or texture changes between houseCARL's archive
-/// binding and the wider <c>X*.bsa</c> rule; <see cref="OutsideScopeNotChecked"/> when reach was scoped to named mods,
-/// so records and meshes outside them were not read.</summary>
+/// binding and the wider <c>X*.bsa</c> rule.</summary>
 public sealed record TextureUse(string Texture, ReachVia Via, string? Mesh, int? ShapeIndex, string? Shape, int? Slot, string? Site,
                                 TextureSlotUse? Use, FormKey? TextureSet, IReadOnlyList<FormKey> Records,
-                                bool BsaBindingUncertain, bool OutsideScopeNotChecked)
+                                bool BsaBindingUncertain)
 {
     /// <summary>Every fact as one line, so two builds compare row for row.</summary>
     public string Key() => $"{Texture}|{Via}|{Mesh}|{ShapeIndex}|{Shape}|{Slot}|{Site}|{Use?.Read}:{Use?.Name}|{TextureSet}|"
-                           + string.Join(",", Records) + $"|{BsaBindingUncertain}|{OutsideScopeNotChecked}";
+                           + string.Join(",", Records) + $"|{BsaBindingUncertain}";
 }
 
 /// <summary>A mesh's shapes as one read gave them, or why it gave none (no provider, unreadable, will not parse).</summary>
@@ -37,14 +36,10 @@ public sealed class TextureReach
     /// <summary>The meshes reach read, and the error of each that gave no shapes.</summary>
     public IReadOnlyDictionary<string, string?> Meshes { get; }
 
-    /// <summary>True when reach read only named mods' records and meshes.</summary>
-    public bool Scoped { get; }
-
-    TextureReach(List<TextureUse> uses, IReadOnlyDictionary<string, string?> meshes, bool scoped)
+    TextureReach(List<TextureUse> uses, IReadOnlyDictionary<string, string?> meshes)
     {
         Uses = uses;
         Meshes = meshes;
-        Scoped = scoped;
         _byTexture = uses.GroupBy(u => u.Texture, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
     }
 
@@ -57,12 +52,10 @@ public sealed class TextureReach
         => Uses.Where(u => u.Mesh is not null).GroupBy(u => (u.Mesh, u.ShapeIndex)).OrderBy(g => g.Key.Mesh, StringComparer.Ordinal).ThenBy(g => g.Key.ShapeIndex);
 
     /// <summary>Build reach from the records the caller read (winning bodies, rules already replayed), the texture-set
-    /// records alternates name, each mesh's shapes (<paramref name="readMesh"/> is called once per mesh), and meshes in
-    /// scope that no record named. <paramref name="bindingUncertain"/> says whether a Data path's answer changes under
-    /// the wider archive binding.</summary>
+    /// records alternates name, and each mesh's shapes (<paramref name="readMesh"/> is called once per mesh).
+    /// <paramref name="bindingUncertain"/> says whether a Data path's answer changes under the wider archive binding.</summary>
     public static TextureReach Build(IEnumerable<ReachRecord> records, IReadOnlyDictionary<FormKey, ReachRecord> textureSets,
-                                     Func<string, MeshShapes> readMesh, Func<string, bool> bindingUncertain, bool scoped,
-                                     IEnumerable<string>? unnamedMeshes = null)
+                                     Func<string, MeshShapes> readMesh, Func<string, bool> bindingUncertain)
     {
         var rows = new Dictionary<(string, ReachVia, string?, int?, string?, int?, string?, FormKey?), (TextureUse Use, SortedSet<FormKey> Records)>();
         var meshes = new Dictionary<string, MeshShapes>(StringComparer.OrdinalIgnoreCase);
@@ -76,20 +69,10 @@ public sealed class TextureReach
             {
                 var use = new TextureUse(texture, via, mesh, shape?.Index, shape?.Shape, slot, site,
                                          slot is { } s && shape is not null ? shape.Use(s) : null, txst, Array.Empty<FormKey>(),
-                                         Uncertain(texture) || (mesh is not null && Uncertain(mesh)), scoped);
+                                         Uncertain(texture) || (mesh is not null && Uncertain(mesh)));
                 rows[key] = row = (use, new SortedSet<FormKey>(FormKeyOrder.Instance));
             }
             if (record is { } r) row.Records.Add(r);
-        }
-
-        // A shape's own set and effect textures, for one record or none.
-        void AddOwn(string mesh, ShapeTextures shape, bool sets, FormKey? record)
-        {
-            if (sets)
-                foreach (var (slot, raw) in shape.Slots)
-                    if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, mesh, shape, slot, null, null, record);
-            foreach (var (site, raw) in shape.Effect)
-                if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, mesh, shape, null, site, null, record);
         }
 
         MeshShapes Mesh(string path)
@@ -111,22 +94,20 @@ public sealed class TextureReach
                     var set = alt is null ? null : textureSets.GetValueOrDefault(alt.TextureSet);
                     if (set is not null)
                         foreach (var (slot, t) in set.TextureSetSlots) Add(t, ReachVia.AlternateTexture, model.Mesh, shape, slot, null, alt!.TextureSet, rec.Key);
-                    AddOwn(model.Mesh, shape, sets: set is null, rec.Key);
+                    if (set is null)
+                        foreach (var (slot, raw) in shape.Slots)
+                            if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, model.Mesh, shape, slot, null, null, rec.Key);
+                    foreach (var (site, raw) in shape.Effect)
+                        if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, model.Mesh, shape, null, site, null, rec.Key);
                 }
             }
-        }
-
-        foreach (var mesh in unnamedMeshes ?? Array.Empty<string>())
-        {
-            if (meshes.ContainsKey(mesh) || Mesh(mesh).Shapes is not { } shapes) continue;
-            foreach (var shape in shapes) AddOwn(mesh, shape, sets: true, null);
         }
 
         var uses = rows.Values.Select(r => r.Use with { Records = r.Records.ToList() })
                        .OrderBy(u => u.Texture, StringComparer.Ordinal).ThenBy(u => u.Mesh, StringComparer.Ordinal)
                        .ThenBy(u => u.ShapeIndex).ThenBy(u => u.Slot).ThenBy(u => u.Site, StringComparer.Ordinal).ThenBy(u => u.Via)
                        .ThenBy(u => u.TextureSet?.ToString(), StringComparer.Ordinal).ToList();
-        return new TextureReach(uses, meshes.ToDictionary(kv => kv.Key, kv => kv.Value.Error, StringComparer.OrdinalIgnoreCase), scoped);
+        return new TextureReach(uses, meshes.ToDictionary(kv => kv.Key, kv => kv.Value.Error, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>A Data path as reach keys it: backslashes, no leading slash, lower case.</summary>
