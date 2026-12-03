@@ -227,6 +227,18 @@ public sealed class NifSetIntoFolderCopyTests(ITestOutputHelper log)
         Assert.Equal(SecondScale, shape.Scale);
     }
 
+    // Pins unchanged behaviour: a named copy whose edit matches the folder's bytes replaces nothing and says nothing.
+    [Fact]
+    public void ANamedCopyWhoseEditMatchesTheFolderCopySaysNothingReplaced()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        var r = Into(w, folder, Flags(), source: "FaceMod");
+        Assert.Null(r.Error);
+        Assert.Equal(NifFolderCopy.None, r.FolderCopy);
+        Assert.DoesNotContain("replaced:", NifSetWire.Render(r));
+    }
+
     /// <summary>Asserts the answer says the edit built on the folder's own copy, and nothing of a replaced or off-order one.</summary>
     static void SaysItBuiltOnTheFolderCopy(NifSetResult r)
     {
