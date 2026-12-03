@@ -314,7 +314,7 @@ public static class Uninstall
                 ? servers.Count == 0 ? RemoveRootMember(text, "mcpServers", b) : HostConfig.WithServers(text, b, servers)
                 : null;
         }
-        catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or ArgumentException)
+        catch (Exception ex) when (HostConfig.CannotEdit(ex))
         {
             return new Removal(ConfigEdit.NotRemoved, Why: "setup cannot read its mcpServers: " + ex.Message);
         }

@@ -158,20 +158,22 @@ public static class HostConfig
         {
             return ForClaudeText(path, text, encoding, name, command, fresh);
         }
-        // ArgumentException: a server name written twice in mcpServers, which JsonObject does not read.
-        catch (Exception ex) when (ex is InvalidDataException or JsonException or ArgumentException)
+        catch (Exception ex) when (CannotEdit(ex))
         {
-            // What cannot be edited is read back as the file as it is, which is not houseCARL's entry.
-            Registration stopped = Decide(path, text, text, encoding, Did.Registered, [], true, name, command);
-            return stopped.Stopped is null || !HostRead.Json(text, name).Reads ? stopped : stopped with
-            {
-                Stopped = new Stop(
+            // A file that reads but cannot be edited is stopped as such; one that does not read is read back as it is.
+            HostRead.Reading reading = HostRead.Json(text, name);
+            return reading.Reads && !reading.Runs(command)
+                ? new Registration(path, Did.Registered, null, encoding, null, [], false, new Stop(
                     System.IO.Path.GetFileName(path) + " holds something setup cannot edit, so setup stopped before "
                     + "changing anything — fix the place named below, then run setup again.",
-                    [path, ex.Message]),
-            };
+                    [path, ex.Message]))
+                : Decide(path, text, text, encoding, Did.Registered, [], true, name, command);
         }
     }
+
+    /// <summary>True for what JsonObject throws over a ~/.claude.json it cannot edit; ArgumentException is a server
+    /// name written twice in mcpServers.</summary>
+    internal static bool CannotEdit(Exception ex) => ex is InvalidDataException or JsonException or ArgumentException;
 
     private static Registration ForClaudeText(
         string path, string text, Encoding encoding, string name, string command, JsonObject fresh)

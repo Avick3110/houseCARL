@@ -56,7 +56,7 @@ internal sealed class TomlFile
                 keysEnd = Math.Min(keysEnd, j);
                 if (OurHeader(Lines[j], name) is not { Array: false }) break;
             }
-            if (body.Length > 0 && !(starts[j] && body.StartsWith('#'))) last = j;
+            if (!IsBlankOrComment(j)) last = j;
         }
         return new Table(head, keysEnd, last);
     }
@@ -79,12 +79,8 @@ internal sealed class TomlFile
         {
             if (!starts[i] || OurHeader(Lines[i], name) is not { } h || h is { Array: true, Below.Count: 0 }) continue;
             int last = i;
-            for (int j = i + 1; j < Lines.Count; j++)
-            {
-                string body = LineBody(Lines[j]).Trim();
-                if (starts[j] && body.StartsWith('[')) break;
-                if (body.Length > 0 && !(starts[j] && body.StartsWith('#'))) last = j;
-            }
+            for (int j = i + 1; j < Lines.Count && !(starts[j] && LineBody(Lines[j]).Trim().StartsWith('[')); j++)
+                if (!IsBlankOrComment(j)) last = j;
             if (blocks.Count > 0 && Enumerable.Range(blocks[^1].Last + 1, i - blocks[^1].Last - 1).All(IsBlankOrComment))
                 blocks[^1] = (blocks[^1].First, last);
             else blocks.Add((i, last));
