@@ -8,17 +8,19 @@ public sealed record GeneratorTool(string Name, IReadOnlyList<string> Plugins, I
 
 public static class GeneratedOutput
 {
-    /// <summary>The generators an output folder can be told by: a root file only that tool writes.</summary>
+    /// <summary>The generators an output folder can be told by: a root file only that tool (or that pair) writes.</summary>
     public static readonly IReadOnlyList<GeneratorTool> Marked =
     [
         new("Reqtificator", ["Requiem for the Indifferent.esp"], []),
         new("PGPatcher", ["PGPatcher.esp", "PG_1.esp"], ["ParallaxGen_Diff.json"]),
-        new("DynDOLOD", ["DynDOLOD.esm", "DynDOLOD.esp", "Occlusion.esp"], []),
+        new("DynDOLOD", ["DynDOLOD.esm", "DynDOLOD.esp"], []),
+        // Both tools write Occlusion.esp, so it marks a folder without telling which.
+        new("DynDOLOD or xLODGen", ["Occlusion.esp"], []),
         new("NPC Plugin Chooser 2", [], ["NPC_Token.json"]),
     ];
 
     /// <summary>Generators whose output folder holds no file only that tool writes (Synthesis's plugin is named by the
-    /// user; TexGen's billboard .txt and xLODGen's .btr ship in ordinary mods too), so a folder is never tagged as theirs.</summary>
+    /// user; TexGen's billboard .txt and xLODGen's .btr ship in ordinary mods too), so a folder is never tagged as theirs alone.</summary>
     public static readonly IReadOnlyList<string> Unmarked = ["Synthesis", "TexGen", "xLODGen"];
 
     /// <summary>The server instructions' sentence on generated output, printed from the lists above.</summary>

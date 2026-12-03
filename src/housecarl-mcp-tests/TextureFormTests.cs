@@ -243,6 +243,14 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.Equal("DynDOLOD", archived.GetProperty("generated").GetString());
     }
 
+    /// <summary>Occlusion.esp, which DynDOLOD and xLODGen both write, marks its folder generated without naming DynDOLOD.</summary>
+    [Fact]
+    public void AFolderHoldingOnlyOcclusionEspIsGeneratedByNeitherToolAlone()
+    {
+        var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Occluded }, project: Texture)));
+        Assert.Equal("DynDOLOD or xLODGen", row.GetProperty("generated").GetString());
+    }
+
     /// <summary>A generator plugin left in overwrite or the game's Data folder does not tag the copies there.</summary>
     [Fact]
     public void ACopyInOverwriteOrDataIsNeverTagged()
