@@ -30,8 +30,9 @@ public sealed class TextureDecodeTests
         { "B8G8R8A8_UNORM", Dx10(87), [1, 2, 3, 4], [3, 2, 1, 4] },
         { "B8G8R8X8_UNORM", Dx10(88), [1, 2, 3, 4], [3, 2, 1, 255] },
         { "R8G8B8", Masks(24, 0xff0000, 0xff00, 0xff, 0), [1, 2, 3], [3, 2, 1, 255] },
-        // 5- and 6-bit channels widen by repeating their high bits: 5-bit 3 is 24 (rounding would give 25).
-        { "B5G6R5_UNORM", Dx10(85), U16(31 << 11 | 33 << 5 | 3), [255, 134, 24, 255] },
+        // 5- and 6-bit channels widen by repeating their high bits: 5-bit 3 is 24 and 6-bit 11 is 44 (rounding would
+        // give 25 and 45).
+        { "B5G6R5_UNORM", Dx10(85), U16(31 << 11 | 11 << 5 | 3), [255, 44, 24, 255] },
         { "X1R5G5B5", Masks(16, 0x7c00, 0x3e0, 0x1f, 0), U16(0x8000 | 3 << 10 | 31 << 5), [24, 255, 0, 255] },
         { "A8L8", Masks(16, 0xff, 0, 0, 0xff00), [10, 20], [10, 20, 0, 255] },
         { "R8_UNORM", Masks(8, 0xff, 0, 0, 0), [7], [7, 0, 0, 255] },
