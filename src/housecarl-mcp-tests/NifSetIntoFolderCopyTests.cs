@@ -295,6 +295,16 @@ public sealed class NifSetIntoFolderCopyTests(ITestOutputHelper log)
     }
 
     [Fact]
+    public void AnOperandTheWinnerRefusesTooDoesNotSendTheCallerToIt()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        var r = Into(w, folder, new[] { new NifSetOp(NifSetOpKind.SetPartition, "GuardShape", BodyPartId: 70000, PartitionIndex: 0) });
+        Assert.Contains("did NOT take effect", r.Error);
+        Assert.DoesNotContain(AssetSourceChoice.WinnerToken, r.Error);
+    }
+
+    [Fact]
     public void AnUnreadableFolderWithNoWinnerDoesNotSendTheCallerToOne()
     {
         using var w = new NifSetInstance(Guard());
