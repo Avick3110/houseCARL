@@ -51,7 +51,12 @@ internal static class AssetArtifact
                                           identityRepeats: lane.PathRepeats);
         return err is not null
             ? (null, err)
-            : (new SpillInfo(target.Path, manifest!, reason) { EpochUnavailable = noEpochBecause }, null);
+            : (new SpillInfo(target.Path, manifest!, reason)
+               {
+                   EpochUnavailable = noEpochBecause,
+                   // A texture row is a copy; the paths written are what the selection's total counts.
+                   Covered = d.Texture is null ? null : d.Results.Count,
+               }, null);
     }
 
     /// <summary>What one lane puts in the shared result file: its rows, its own notes (the shared ones follow), its

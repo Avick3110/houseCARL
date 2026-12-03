@@ -13,8 +13,12 @@ internal sealed record SpillInfo(string Path, ResultArtifact.Manifest Manifest, 
     /// <summary>Rows exist that <see cref="ResultArtifact.Manifest.Total"/> cannot count (a seed the call never tried); the manifest's notes say which.</summary>
     public bool Partial { get; init; }
 
+    /// <summary>How many of <see cref="ResultArtifact.Manifest.Total"/>'s units the file covers, where a row is not one
+    /// (the texture lane: Total counts paths, rows copies); null where it is, so the row count stands.</summary>
+    public int? Covered { get; init; }
+
     /// <summary>The file holds every row there is, each one whole.</summary>
-    public bool Complete => !Partial && Manifest.Total == Manifest.RowCount && Manifest.RecordsCut == 0;
+    public bool Complete => !Partial && Manifest.Total == (Covered ?? Manifest.RowCount) && Manifest.RecordsCut == 0;
 
     /// <summary>What writing this artifact's DETAIL rows cost, in milliseconds; null when its rows read no body, so a render states a cost only where one was incurred (#582).</summary>
     public long? RenderMs { get; init; }

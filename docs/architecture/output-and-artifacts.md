@@ -119,7 +119,9 @@ SUCCESS row missing the identity column, which a server-written artifact never c
 
 **A file whose rows repeat their identity says so.** A lane writing several rows per identity value (the texture
 form: one row per copy of a path) stamps `identity_repeats: true` in the manifest, and re-entry takes each value once,
-at its first row. Every other artifact leaves the member out and re-enters every row's value as written.
+at its first row. Every other artifact leaves the member out and re-enters every row's value as written. There
+`total` counts paths and `row_count` copies, so the spill's `complete` compares `total` with the paths the file
+holds (`SpillInfo.Covered`), not with `row_count`; every other lane compares `row_count`.
 
 ### The atomic-write contract
 
