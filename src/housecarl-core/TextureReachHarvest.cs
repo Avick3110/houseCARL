@@ -55,7 +55,7 @@ public static class TextureReachHarvest
     }
 
     /// <summary>An asset link's Data path as a lower-case key, or null when unset.</summary>
-    static string? Path(IAssetLinkGetter? link)
+    internal static string? Path(IAssetLinkGetter? link)
     {
         string? rel = null;
         try { rel = link?.DataRelativePath.Path; } catch { /* an unset link */ }

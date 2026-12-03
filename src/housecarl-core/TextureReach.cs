@@ -20,8 +20,10 @@ public enum ReachVia { Mesh, AlternateTexture, TextureSet, Record, HeadPartTextu
 /// runtime draws it (a head part's or NPC's head texture set: a baked FaceGen head draws its bake).</summary>
 public sealed record TextureUse(string Texture, ReachVia Via, string? Mesh, int? ShapeIndex, string? Shape, int? Slot, string? Site,
                                 TextureSlotUse? Use, FormKey? TextureSet, IReadOnlyList<FormKey> Records,
-                                bool BsaBindingUncertain, bool EngineRuleUnsettled, bool RuntimeHead = false)
+                                bool BsaBindingUncertain, bool EngineRuleUnsettled)
 {
+    public bool RuntimeHead => Via is ReachVia.HeadPartTextureSet or ReachVia.HeadTexture;
+
     /// <summary>Every fact as one line, so two builds compare row for row.</summary>
     public string Key() => $"{Texture}|{Via}|{Mesh}|{ShapeIndex}|{Shape}|{Slot}|{Site}|{Use?.Read}:{Use?.Name}|{TextureSet}|"
                            + string.Join(",", Records) + $"|{BsaBindingUncertain}|{EngineRuleUnsettled}|{RuntimeHead}";
@@ -75,8 +77,7 @@ public sealed class TextureReach
             if (!rows.TryGetValue(key, out var row))
                 rows[key] = row = new Row(new TextureUse(texture, via, mesh, shape?.Index, shape?.Shape, slot, site,
                                                          slot is { } s && shape is not null ? shape.Use(s) : null, txst, Array.Empty<FormKey>(),
-                                                         Uncertain(texture) || (mesh is not null && Uncertain(mesh)), false,
-                                                         via is ReachVia.HeadPartTextureSet or ReachVia.HeadTexture));
+                                                         Uncertain(texture) || (mesh is not null && Uncertain(mesh)), false));
             row.Unsettled |= unsettled;       // a row any rule leaves assumed stays marked, whatever order the records come in
             foreach (var r in by) row.Records.Add(r);
         }
@@ -87,15 +88,20 @@ public sealed class TextureReach
                 if (TextureKey(raw) is { } t) Add(t, via, mesh, shape, slot, null, null, new[] { by });
         }
 
+        void Effects(string mesh, ShapeTextures shape, ReachVia via, FormKey by)
+        {
+            foreach (var (site, raw) in shape.Effect)
+                if (TextureKey(raw) is { } t) Add(t, via, mesh, shape, null, site, null, new[] { by });
+        }
+
         // A texture-set record's fields in their slots on one shape. A slot the set leaves empty where the shape has a path
         // is assumed: a head set keeps the shape's path there (the bake does, q3), that row marked unsettled; a skin set
-        // clears it, as every plugin that applies skin sets does (knowledge note texture-sets-on-shapes), so the set's
-        // own rows on that shape are marked unsettled.
-        void Apply(ReachRecord set, ReachVia via, string mesh, ShapeTextures shape, IEnumerable<FormKey> by, bool unsettled)
+        // clears it (<paramref name="clears"/>), as every plugin that applies skin sets does (knowledge note
+        // texture-sets-on-shapes), so the set's own rows on that shape are marked unsettled.
+        void Apply(ReachRecord set, ReachVia via, string mesh, ShapeTextures shape, IEnumerable<FormKey> by, bool unsettled, bool clears = false)
         {
             var filled = set.TextureSetSlots.Select(s => s.Slot).ToHashSet();
             var empty = shape.Slots.Where(s => !filled.Contains(s.Slot)).Select(s => (s.Slot, Texture: TextureKey(s.Path))).Where(s => s.Texture is not null).ToList();
-            bool clears = via == ReachVia.SkinTexture;
             foreach (var (slot, t) in set.TextureSetSlots) Add(t, via, mesh, shape, slot, null, set.Key, by, unsettled || (clears && empty.Count > 0));
             if (!clears)
                 foreach (var (slot, t) in empty) Add(t!, via, mesh, shape, slot, null, set.Key, by, true);
@@ -128,8 +134,7 @@ public sealed class TextureReach
                     else if (addon is not null && shape.IsSkin && addon.Sexes(model.Mesh).Any())
                         Skin(rec.Key, addon, model.Mesh, shape);
                     else Own(model.Mesh, shape, ReachVia.Mesh, rec.Key);
-                    foreach (var (site, raw) in shape.Effect)
-                        if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, model.Mesh, shape, null, site, null, new[] { rec.Key });
+                    Effects(model.Mesh, shape, ReachVia.Mesh, rec.Key);
                 }
             }
         }
@@ -143,8 +148,7 @@ public sealed class TextureReach
                 foreach (var shape in shapes)
                 {
                     Own(bake, shape, ReachVia.FaceGen, face.Npc);
-                    foreach (var (site, raw) in shape.Effect)
-                        if (TextureKey(raw) is { } t) Add(t, ReachVia.FaceGen, bake, shape, null, site, null, new[] { face.Npc });
+                    Effects(bake, shape, ReachVia.FaceGen, face.Npc);
                 }
             }
             else if (face.FaceMesh is { } head && face.HeadTexture is { } ftst && textureSets.GetValueOrDefault(ftst) is { } set
@@ -153,6 +157,7 @@ public sealed class TextureReach
                     Apply(set, ReachVia.HeadTexture, head, shape, new[] { face.Npc }, unsettled: false);
         }
 
+        // A row's mark is known only once every record has reached it, so it is set here, not when the row is made.
         var uses = rows.Values.Select(r => r.Use with { Records = r.Records.ToList(), EngineRuleUnsettled = r.Unsettled })
                        .OrderBy(u => u.Texture, StringComparer.Ordinal).ThenBy(u => u.Mesh, StringComparer.Ordinal)
                        .ThenBy(u => u.ShapeIndex).ThenBy(u => u.Slot).ThenBy(u => u.Site, StringComparer.Ordinal).ThenBy(u => u.Via)
@@ -164,22 +169,22 @@ public sealed class TextureReach
         // set beating a wearer's different one is assumed, so those rows are marked unsettled.
         void Skin(FormKey by, ReachAddon addon, string mesh, ShapeTextures shape)
         {
-            bool worn = !bodies.SkinAddons.Contains(addon.Key);
+            var wearers = bodies.SkinAddons.Contains(addon.Key) ? new List<ReachWearer>() : bodies.WearersOf(addon).ToList();
             foreach (var female in addon.Sexes(mesh))
             {
-                var wearers = worn ? bodies.WearersOf(addon).ToList() : new();
+                // The wearers by the set their skin gives this sex, so each set is applied once with all its skin armors.
+                var bySet = wearers.GroupBy(w => bodies.SkinSetFor(w, addon, female)).ToList();
                 if (addon.Skin(female) is { } own)
                 {
                     if (textureSets.GetValueOrDefault(own) is { } set)
-                        Apply(set, ReachVia.SkinTexture, mesh, shape, new[] { by },
-                              wearers.Any(w => bodies.SkinSetFor(w, addon, female) is { } s && s != own));
+                        Apply(set, ReachVia.SkinTexture, mesh, shape, new[] { by }, bySet.Any(g => g.Key is { } s && s != own), clears: true);
                     else Own(mesh, shape, ReachVia.Mesh, by);
                     continue;
                 }
                 bool meshStands = wearers.Count == 0;
-                foreach (var w in wearers)
-                    if (bodies.SkinSetFor(w, addon, female) is { } k && textureSets.GetValueOrDefault(k) is { } set)
-                        Apply(set, ReachVia.SkinTexture, mesh, shape, new[] { by, w.SkinArmor }, unsettled: false);
+                foreach (var g in bySet)
+                    if (g.Key is { } k && textureSets.GetValueOrDefault(k) is { } set)
+                        Apply(set, ReachVia.SkinTexture, mesh, shape, g.Select(w => w.SkinArmor).Prepend(by), unsettled: false, clears: true);
                     else meshStands = true;
                 if (meshStands) Own(mesh, shape, ReachVia.Mesh, by);
             }
