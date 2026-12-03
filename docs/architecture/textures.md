@@ -52,12 +52,16 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
 - `DevInstanceTextureHeaderTests` (local, `HOUSECARL_DEV_INSTANCE`) — every loose texture not `VramInferred`, any format
   and either header: VRAM is its file less its header, none short and none with a chain's worth of bytes past it (an
   under-count), the total to 3 decimals; every vanilla `Skyrim - Textures0.bsa` entry's VRAM is its decompressed data.
-- `TextureDecodeTests` — each uncompressed format's texel, BC1 three-colour alpha, BC4 and BC5 channels, image order
-  and sizes, array slices, and every refusal sentence.
+- `TextureHeaderTests` also pins `LevelBytes`: every named format's levels sum to its chain, and the sizes follow the
+  `Format` a header names, however it was built.
+- `TextureDecodeTests` — each uncompressed format's texel, BC1 three-colour alpha, BC4 and BC5 channels, one block per
+  BC2, BC3, BC6H and BC7 format against texconv's decode (BC6H's alpha opaque), image order and sizes, a non-square
+  image's width and height, array slices, a BC mip under 4 texels taking one whole block, every `DecodeVerified` format
+  having a decoder, and every refusal sentence.
 - `DevInstanceTextureDecodeTests` (local, `HOUSECARL_DEV_INSTANCE` and `HOUSECARL_TEXCONV` = texconv.exe with
-  texdiag.exe beside it) — R26: one file per (format, header kind, cube) the dev instance holds (29 files, from the G1
-  census), every slice and mip against texconv's decode, the header facts against `texdiag info`, and `DecodeVerified`
-  equal to the formats that pass.
+  texdiag.exe beside it) — R26: one file per (format, header kind, cube) the G1 census lists on the dev instance's
+  enabled mods and vanilla archives (29 files), every slice and mip against texconv's decode, the header facts against
+  `texdiag info`, and `DecodeVerified` equal to the formats that pass.
 
 ## Where
 `src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`; the unsupported-format list in
