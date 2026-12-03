@@ -1028,7 +1028,7 @@ internal sealed partial class AssetLayers
             chosen = place.Sources[0];
         }
 
-        // A refusal over the folder's own copy says which copy was read and how to start again from the winner.
+        // A refusal over the folder's own copy says an into= edit builds on it, and how to start again from the winner.
         string Refusal(string error, bool fromOps = false) => IsIntoCopy(chosen) ? StartAgain(error, fromOps) : error;
 
         var (bytes, readErr) = view.ReadSource(chosen);
