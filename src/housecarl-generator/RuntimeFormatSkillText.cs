@@ -366,10 +366,10 @@ public static class RuntimeFormatSkillText
         return regions.Keys.Where(t => !opened.Contains(t)).ToList();
     }
 
-    /// <summary>Rewrite the regions in place under <paramref name="skillsDir"/>; returns how many files changed.</summary>
-    public static int Apply(string skillsDir, IReadOnlyDictionary<string, string> regions)
+    /// <summary>Rewrite the regions in place in <paramref name="files"/> under <paramref name="skillsDir"/>; returns how many files changed.</summary>
+    public static int Apply(string skillsDir, IReadOnlyList<string> files, IReadOnlyDictionary<string, string> regions)
     {
-        var texts = Files.ToDictionary(rel => rel, rel => File.ReadAllText(Path.Combine(skillsDir, rel)));
+        var texts = files.ToDictionary(rel => rel, rel => File.ReadAllText(Path.Combine(skillsDir, rel)));
         var unplaced = Unplaced(regions, texts.Values);
         if (unplaced.Count > 0) throw new InvalidOperationException($"no skill file holds region(s) {string.Join(", ", unplaced)}.");
         int changed = 0;
@@ -381,12 +381,12 @@ public static class RuntimeFormatSkillText
         return changed;
     }
 
-    /// <summary>The <c>skill-text [skillsDir]</c> mode: print the regions into the committed skill files.</summary>
+    /// <summary>The <c>skill-text [skillsDir]</c> mode: print the runtime-format and texture slot regions into the committed skill files.</summary>
     public static int Run(string[] args)
     {
         var dir = args.Length > 0 ? args[0] : Path.Combine(".claude", "skills");
         if (!Directory.Exists(dir)) { Console.Error.WriteLine($"no skills directory at '{Path.GetFullPath(dir)}'; run from the repo root or pass it."); return 2; }
-        int n = Apply(dir, Regions());
+        int n = Apply(dir, Files, Regions()) + TextureSlotSkillText.Apply(dir);
         Console.WriteLine($"skill-text: {n} file(s) rewritten under {Path.GetFullPath(dir)}.");
         return 0;
     }

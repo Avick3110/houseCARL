@@ -21,11 +21,12 @@ public sealed class AssetLinkDataPathTests : IDisposable
     // A folder named data below the first segment, kept, and one that would map onto an unrelated file if stripped.
     static readonly string[] DeepSlots = { DeepTex, @"mymod\data\textures\foo.dds", @"\" + Foo };
 
-    // The three forms one FaceGen NIF carries, an absent slot and one no Data path can be made of.
+    // The three forms one FaceGen NIF carries, an absent slot the face shader reads (3, its detail map) and one no Data
+    // path can be made of.
     static readonly string[] Slots =
     {
-        @"Actors\Character\Female\FemaleHead.dds", Msn, "", "", "", "",
-        @"data\" + Tint, @"textures\nowhere\ghost.dds", @"..\escape.dds",
+        @"Actors\Character\Female\FemaleHead.dds", Msn, "", @"textures\nowhere\ghost.dds", "", "",
+        @"data\" + Tint, "", @"..\escape.dds",
     };
 
     // Spelt out rather than read off AssetPathHint, so the test compiles against a build without the door.
@@ -113,7 +114,7 @@ public sealed class AssetLinkDataPathTests : IDisposable
         foreach (var (raw, data, exists) in new[]
         {
             (Slots[0], Head, true), (Msn, Msn, true), (Slots[6], Tint, true),
-            (Slots[7], @"textures\nowhere\ghost.dds", false),
+            (Slots[3], @"textures\nowhere\ghost.dds", false),
         })
         {
             var direct = _svc.AssetStatus(new[] { data }).Results[0].Hit!;

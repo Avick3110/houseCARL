@@ -167,7 +167,7 @@ public static class NifService
             for (int i = 0; i < ts.Textures.Count; i++)
             {
                 var c = ts.Textures[i]?.Content;
-                if (!string.IsNullOrEmpty(c)) textures.Add(new NifTexture(i, c, SlotName(i, shader)));
+                if (!string.IsNullOrEmpty(c)) textures.Add(new NifTexture(i, c, SlotUse(i, shader)));
             }
 
         var bones = nif.GetShapeBoneNames(shape) ?? new List<string>();
@@ -390,34 +390,12 @@ public static class NifService
                                      members.Select(mb => (uint)mb).ToList(), (uint)remainder);
     }
 
-    /// <summary>The SEMANTIC name of a BSShaderTextureSet slot, from the shader TYPE and FLAGS rather than the index,
-    /// or null rather than a best guess. SKYRIM LAYOUT ONLY, and that gate is load-bearing: contract in
+    /// <summary>What a BSShaderTextureSet slot is on this shape, read from the slot table by shader TYPE, FLAGS and the
+    /// PBR bit; null off the Skyrim layout. SKYRIM LAYOUT ONLY, and that gate is load-bearing: contract in
     /// docs/architecture/nif.md, pinned by NifShaderDecodeTests.EverySlotIsUnnamedOnANonSkyrimLayout.</summary>
-    internal static string? SlotName(int slot, INiShader shader) =>
-        shader.Type != ShaderHelper.ShaderGameType.SK ? null : slot switch
-    {
-        0 => "Diffuse",                                          // universal across every shader type
-        1 => "Normal",                                           // universal (model-space when the MSN flag is set — the flag list says which)
-        2 => shader.HasGlowmap ? "GlowMap"
-           : shader.HasSoftlight ? "SoftLighting"
-           : shader.IsTypeSkinTint || shader.IsTypeFaceTint ? "SubsurfaceTint"
-           : null,
-        3 => shader.Parallax || shader.IsTypeParallax || shader.IsTypeParallaxOcclusion ? "Height" : null,
-        4 => EnvMapped(shader) ? "Environment" : null,
-        5 => EnvMapped(shader) ? "EnvironmentMask" : null,
-        6 => shader.IsTypeMultiLayerParallax ? "InnerLayer"
-           : shader.IsTypeFaceTint || shader.IsTypeSkinTint || shader.IsTypeHairTint ? "TintMask"
-           : null,
-        7 => shader.HasBacklight ? "BacklightMask"
-           : shader.ModelSpace ? "Specular"                      // MSN meshes carry specular in 7 (the normal's alpha is used up)
-           : null,
-        _ => null,                                               // beyond the Skyrim slot set — say nothing
-    };
-
-    /// <summary>Whether this shader environment-maps at all — the condition slots 4 and 5 both hang on.</summary>
-    static bool EnvMapped(INiShader shader)
-        => shader.HasEnvironmentMapping || shader.HasEyeEnvironmentMapping
-        || shader.IsTypeEnvironmentMap || shader.IsTypeEyeEnvironmentMap;
+    internal static TextureSlotUse? SlotUse(int slot, INiShader shader) =>
+        shader.Type != ShaderHelper.ShaderGameType.SK ? null
+        : TextureSlotTable.Shipped.Use(slot, shader.ShaderType_SK_FO4, (uint)shader.ShaderFlags_SSPF1, (uint)shader.ShaderFlags_SSPF2);
 
     /// <summary>Pre-order the NiNode hierarchy, depth-annotated; a reference-identity visited set terminates a malformed cycle.</summary>
     static List<NifNode> BuildNodeTree(NifFile nif, bool isSe)
@@ -1091,9 +1069,13 @@ public sealed record NifAlpha(
     string TestFunction,
     byte Threshold);
 
-/// <summary>One embedded texture path at its BSShaderTextureSet slot index; <see cref="SlotName"/> is null where the
-/// shader does not determine it, and the index is always kept alongside. See <c>NifService.SlotName</c>.</summary>
-public sealed record NifTexture(int Slot, string Path, string? SlotName = null);
+/// <summary>One embedded texture path at its BSShaderTextureSet slot index, with what the slot table says the slot is
+/// on this shape (<see cref="Use"/>; null off the Skyrim layout). See <c>NifService.SlotUse</c>.</summary>
+public sealed record NifTexture(int Slot, string Path, TextureSlotUse? Use = null)
+{
+    /// <summary>The slot's meaning where the shader reads it, else null.</summary>
+    public string? SlotName => Use?.Name;
+}
 
 /// <summary>One shape's shader property. <see cref="GameType"/> is which game's layout nifly read it as, which selects
 /// the flag words; <see cref="ShaderType"/> and the two flag words are null where no field carries them.

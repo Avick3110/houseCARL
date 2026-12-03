@@ -596,17 +596,22 @@ static class AssetWire
     internal static void AppendLinksNotRead(StringBuilder sb, string err) => sb.Append("  links: not read — ").Append(err).Append('\n');
 
     /// <summary>One file a mesh names, as both asset_status links= and nif_inspect's paths section print it: the kind,
-    /// where in the mesh (with the slot's name when asked and known), the string as stored, then the Data path with its
-    /// winner, ABSENT with the reason a hidden copy gives, or why the string names no Data path.</summary>
+    /// where in the mesh (with the slot table's label when asked), the string as stored, then the Data path with its
+    /// winner, ABSENT with the reason a hidden copy gives, or why the string names no Data path. A slot the shape's
+    /// shader never loads is "not read", never ABSENT.</summary>
     internal static void AppendLink(StringBuilder sb, ResolvedNifLink l, bool slotName)
     {
         sb.Append("    ").Append(l.Link.Kind.Token()).Append(" — ").Append(l.Link.Where);
-        if (slotName && l.Link.SlotName is { } name) sb.Append(" (").Append(name).Append(')');
+        if (slotName && l.Link.Slot is { } slot) sb.Append(" (").Append(slot.Label).Append(')');
         sb.Append(": `").Append(l.Link.Raw).Append("`\n");
         if (l.Link.Error is { } le) { sb.Append("      data path: none — ").Append(le).Append('\n'); return; }
-        sb.Append("      data path: ").Append(l.Link.DataPath).Append("  ")
-          .Append(l.Hit is { Exists: true, Winner: { } w } ? "WINS: " + Provider(w)
-                  : l.Hit?.Hidden is { } h ? "ABSENT — " + h.Sentence() : "ABSENT").Append('\n');
+        sb.Append("      data path: ").Append(l.Link.DataPath).Append("  ");
+        if (l.Hit is { Exists: true, Winner: { } w }) sb.Append("WINS: ").Append(Provider(w));
+        else if (l.Link.Slot is { Read: SlotRead.NotRead })
+            sb.Append("not read — this shape's shader never loads the slot, and nothing provides it")
+              .Append(l.Hit?.Hidden is { } nh ? ": " + nh.Sentence() : "");
+        else sb.Append(l.Hit?.Hidden is { } h ? "ABSENT — " + h.Sentence() : "ABSENT");
+        sb.Append('\n');
     }
 
     /// <summary>The named provider's standing on this path, on a provider= call only.</summary>

@@ -48,6 +48,9 @@
     <!-- The reach term's tables: the NPC template category per SPID filter field, the item field per KID filter form
          type, and KID's archetype and actor-value names (ReachFields). -->
     <EmbeddedResource Include="reach-fields.json" />
+    <!-- The texture slot table: which slot a lighting shape reads and what it holds, by shader type, flags and the
+         PBR bit (TextureSlots); printed into the texture-reference skill by the generator. -->
+    <EmbeddedResource Include="texture-slots.json" />
   </ItemGroup>
 
 </Project>
