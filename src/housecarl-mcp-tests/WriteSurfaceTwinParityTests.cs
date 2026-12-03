@@ -156,6 +156,17 @@ public sealed class TwinRenderSweep : IDisposable
                                                  CompileRenderFixtures.Plan(), chose), "{}");
         foreach (var render in PlaceSourceRefusalRenders(fx.Root)) Observe(render, "{}");
         foreach (var render in CopyOutcomeRenders()) Observe(render, "{}");
+        Observe(NifSetIntoUnopenedCopyRender(), "{}");
+    }
+
+    /// <summary>The real nif_set service refusing an into= folder's own copy that is not a mesh.</summary>
+    static string NifSetIntoUnopenedCopyRender()
+    {
+        using var w = new NifSetInstance(NifSetMeshes.Guard());
+        var ops = new[] { new NifSetOp(NifSetOpKind.SetScale, "GuardShape", Scale: 2f) };
+        var first = w.Svc.NifSet(NifSetInstance.MeshRel, ops, null, "W2", null, false, false);
+        File.WriteAllBytes(Path.Combine(first.OutputModFolder!, NifSetInstance.MeshRel), new byte[] { 1, 2, 3 });
+        return NifSetWire.Render(w.Svc.NifSet(NifSetInstance.MeshRel, ops, null, null, Path.GetFileName(first.OutputModFolder!), false, false));
     }
 
     void Observe(string text, string json)
