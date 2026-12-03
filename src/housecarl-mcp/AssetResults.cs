@@ -451,6 +451,10 @@ public sealed record NifInspectBatchData(
 /// <summary>A nif_set result's kind: the in-place consent prompt, a refusal (nothing written, unless a write landed and failed its size check), or a verified write.</summary>
 public enum NifSetState { Consent, Refused, Written }
 
+/// <summary>What a default-lane nif_set did to the destination folder's own copy: none was there (or it held the same
+/// bytes), it was the copy edited, or another copy was edited and written over it.</summary>
+public enum NifFolderCopy { None, Edited, Replaced }
+
 /// <summary>The data behind housecarl_nif_set: the VFS resolution joined to the verified write outcome, described by exactly one of <see cref="Report"/>, a named <see cref="Error"/> (nothing written, unless a write landed and failed its size check), and <see cref="NeedsAcknowledge"/>, the in-place first-touch consent prompt.</summary>
 public sealed record NifSetResult(
     string RelPath,
@@ -502,9 +506,12 @@ public sealed record NifSetResult(
     /// "may merely be unscanned" hedge has a folder to point at; empty when every root read.</summary>
     public IReadOnlyList<string> RootFailures { get; init; } = Array.Empty<string>();
 
-    public static NifSetResult OkNewFolder(string rel, NifProvider edited, IReadOnlyList<NifProvider> providers, bool ambiguous,
+    /// <summary>On the default lane, what became of a copy the destination folder already held at this path.</summary>
+    public NifFolderCopy FolderCopy { get; init; }
+
+    public static NifSetResult OkNewFolder(string rel, NifProvider edited, IReadOnlyList<NifProvider> providers, bool ambiguous, bool editedIsWinner,
         HousecarlCore.NifSetReport report, string modFolder, bool freshFolder, string? winner, IReadOnlyList<string> warnings, string profileName)
-        => new(rel, edited, providers, ambiguous, report, null, false, null, false, true, modFolder, null, winner, warnings, profileName)
+        => new(rel, edited, providers, ambiguous, report, null, false, null, false, editedIsWinner, modFolder, null, winner, warnings, profileName)
             { FreshFolder = freshFolder };
 
     public static NifSetResult OkInPlace(string rel, NifProvider edited, IReadOnlyList<NifProvider> providers, bool ambiguous, bool editedIsWinner,

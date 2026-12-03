@@ -234,7 +234,8 @@ public static class NifTools
          "the facegen head-mesh repairs are its main use. To make a different existing copy win instead of editing " +
          "one, use " + ToolNames.Place + ".\n\n" +
          "It resolves the paths= mesh through Mod Organizer 2's VFS to the winning copy, or to the copy source_provider= " +
-         "names, applies the op, and checks that only the op's blocks/header changed (sharers: see op=), that a reload reads the new " +
+         "names, or, with into= and no source_provider=, to that folder's own copy when it holds one, so a second " +
+         "edit builds on the first. It applies the op and checks that only the op's blocks/header changed (sharers: see op=), that a reload reads the new " +
          "value, and that the census and SE stream are intact. A failed check writes nothing and says why. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
@@ -246,7 +247,7 @@ public static class NifTools
          "the winner. Data " +
          "values only: never geometry, vertices or .dds pixels.\n\n" +
          "Select — paths= (the one mesh) x target= (what inside it the op edits).\n" +
-         "Source — source_provider= (empty = the VFS winner).\n" +
+         "Source — source_provider= (empty = the VFS winner, or the into= folder's own copy).\n" +
          "Act — op= names the write; its operands are new_name=, flags=, scale=, body_part_id= [+ partition_index=], " +
          "alpha_flags= / alpha_threshold=, path= [+ texture_slot=] (set_path with no slot is the header-string " +
          "form), and shader_value= + value=.\n" +
@@ -317,11 +318,13 @@ public static class NifTools
         [Description("set_shader_value: the new value: one number for a scalar ('30'), or three comma-separated components for a colour ('1,0.5,0.25'). Colours and alpha are conventionally 0-1, not 0-255; a value outside that is written as asked, with a warning.")] string value = "",
         [Description("Optional. Edit a specific provider's copy instead of the VFS winner: " +
                      ProviderNameSentence + "; a copy the game is not loading is stated on the default lane and " +
-                     "refused by in_place, unless the value is already there (see op=). Empty = the winner.")]
+                     "refused by in_place, unless the value is already there (see op=). Empty = the winner, or the " +
+                     "into= folder's own copy when it holds this mesh; '" + AssetSourceChoice.WinnerToken + "' starts " +
+                     "again from the winner.")]
             string source_provider = "",
         [Description("Optional. Base name for the new mod folder the edited mesh is written into (default 'houseCARL_NifEdit'); auto-suffixed if taken. Refused with into=; ignored with in_place=true.")]
             string patch = "",
-        [Description("Optional. Write into an existing houseCARL-owned mod folder instead of a fresh one. Not with in_place.")]
+        [Description("Optional. Write into an existing houseCARL-owned mod folder instead of a fresh one. When it already holds this mesh, its copy is the one edited; a copy source_provider= names replaces it instead, and the answer says so. Not with in_place.")]
             string into = "",
         [Description("Optional, default false. Overwrite the chosen loose copy (the winner, or the copy source_provider= names) where it sits instead of writing a new folder, with no backup; editing a shadowed copy leaves the game loading the winner. Needs acknowledge=true on the first in-place edit of a mesh. Omit to write a new override and leave the original untouched.")]
             bool in_place = false,
@@ -816,10 +819,14 @@ static class NifSetWire
         }
 
         // success.
-        if (d.Edited is not null) sb.Append("  edited copy: ").Append(d.Edited.Text).Append('\n');
-        if (d.Edited?.Provenance is { } prov) sb.Append("  [!] ").Append(prov).Append(".\n");
+        if (d.Edited is not null)
+            sb.Append("  edited copy: ").Append(d.Edited.Text)
+              .Append(d.FolderCopy == NifFolderCopy.Edited ? " — the into= folder's own copy, so this edit builds on it" : "").Append('\n');
+        // The folder's own copy was not named as a source, so the off-order provenance line would misstate why it was read.
+        if (d.FolderCopy != NifFolderCopy.Edited && d.Edited?.Provenance is { } prov) sb.Append("  [!] ").Append(prov).Append(".\n");
         AppendProviders(sb, d.Providers);
-        if (d.Ambiguous)
+        // On the default lane the note holds only when the winner is the copy edited; the in-place lane's answer is left as it was.
+        if (d.Ambiguous && (d.InPlace || d.EditedIsWinner))
             sb.Append("  note: more than one source provides this mesh — the winner above was edited (loose beats BSA). Pass source_provider= to edit another copy.\n");
 
         var report = d.Report!;   // Written carries a report
@@ -852,6 +859,7 @@ static class NifSetWire
             // An into= call did not create this folder, so it must not be announced as a new one.
             sb.Append(d.FreshFolder ? "\n  wrote the verified mesh into a new mod folder: " : "\n  wrote the verified mesh into the mod folder: ")
               .Append(d.OutputModFolder).Append('\n');
+            if (d.FolderCopy == NifFolderCopy.Replaced) sb.Append("  replaced: ").Append(WriteSentences.Twins.FileReplacedOwnFolder).Append('\n');
             var folderName = Path.GetFileName(d.OutputModFolder) is { Length: > 0 } f ? f : "the new folder";
             // The folder's modlist.txt standing decides what is still owed; docs/architecture/assets.md has the table.
             var enableNeed = ModListStanding.EnableFor(d.FolderState);
@@ -866,7 +874,7 @@ static class NifSetWire
                 // The folder the mesh just landed in is the winner: an into= re-edit, already enabled and already on top.
                 sb.Append("  ALREADY WINS: '")
                   .Append(Path.GetFileName(d.OutputModFolder) is { Length: > 0 } own ? own : "the patch folder")
-                  .Append("' already provided this mesh and is enabled, so the edited copy replaces its own earlier copy and keeps winning — nothing to enable or sort.\n");
+                  .Append("' already provided this mesh and is enabled, so the edited copy keeps winning — nothing to enable or sort.\n");
             else if (d.WinnerLosesOnEnable)
                 // A BSA or the game's Data folder is the bottom of the root list: any enabled mod's loose copy beats it.
                 sb.Append(enableNeed == StepNeed.No
