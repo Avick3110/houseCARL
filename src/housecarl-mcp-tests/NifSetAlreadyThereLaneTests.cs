@@ -126,7 +126,8 @@ public sealed class NifSetAlreadyThereLaneTests
     {
         var op = typeof(NifTools).GetMethod(nameof(NifTools.NifSet))!.GetParameters().Single(p => p.Name == "op")
             .GetCustomAttribute<DescriptionAttribute>()!.Description;
-        Assert.Contains("A value the target already reads is answered as already there, naming the copy read, and nothing is written.", op);
+        Assert.Contains("A value the target already reads is refused as already there, with nothing written; the refusal names "
+                        + "the copy read, except set_path's header-string form, which names none.", op);
     }
 
     [Fact]

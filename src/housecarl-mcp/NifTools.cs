@@ -268,8 +268,9 @@ public static class NifTools
                      "the same block: each of them changes too, as in NifSkope, and the answer names each (" +
                      ToolNames.NifInspect + " sections=shapes lists a shape's shared blocks). An op that does not apply to " +
                      "what target= names, such as set_partition on a shape with no BSDismember skin instance, is " +
-                     "refused with nothing written. A value the target already reads is answered as already there, naming " +
-                     "the copy read, and nothing is written.")]
+                     "refused with nothing written. A value the target already reads is refused as already there, with " +
+                     "nothing written; the refusal names the copy read, except set_path's header-string form, which " +
+                     "names none.")]
             string op,
         [Description("What the op edits, as " + ToolNames.NifInspect + " shows it. For most ops the name of a " +
                      "shape or node; for a rename the old name; for set_path without texture_slot the header string " +
@@ -316,7 +317,7 @@ public static class NifTools
         [Description("set_shader_value: the new value: one number for a scalar ('30'), or three comma-separated components for a colour ('1,0.5,0.25'). Colours and alpha are conventionally 0-1, not 0-255; a value outside that is written as asked, with a warning.")] string value = "",
         [Description("Optional. Edit a specific provider's copy instead of the VFS winner: " +
                      ProviderNameSentence + "; a copy the game is not loading is stated on the default lane and " +
-                     "refused by in_place. Empty = the winner.")]
+                     "refused by in_place, unless the value is already there (see op=). Empty = the winner.")]
             string source_provider = "",
         [Description("Optional. Base name for the new mod folder the edited mesh is written into (default 'houseCARL_NifEdit'); auto-suffixed if taken. Refused with into=; ignored with in_place=true.")]
             string patch = "",

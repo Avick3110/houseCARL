@@ -198,7 +198,7 @@ OFFSET-IMMUNE gates before its bytes are returned:
    so a value accepted in memory and never serialized is caught even if the write gate ever mis-answers.
 
 Cannot verify means will not write: a layout the diff cannot recover REFUSES rather than passing silently. Both gates
-are `internal` so a probe can feed them a collateral change and a no-op write directly.
+are `internal` so a probe can feed them a collateral change and a write that did not take directly.
 
 Block ids are resolved only AFTER the save, because nifly's save re-sorts the block list into its own canonical tree
 order — a mesh whose on-disk order was not already that order is renumbered, and a gate comparing the right block at
@@ -311,8 +311,8 @@ worse.
 - *The Skyrim-layout gate*: `NifShaderDecodeTests` and `NifInspectRenderTests` — the FO4-layout Glossiness default
   `ReallyReads` cannot see, and a texture slot nothing determines stays unnamed rather than getting a plausible label
   (`NifShaderDecodeTests.AnUndeterminedSlotStaysUnnamed`).
-- *The two write gates*: both gates are fed a collateral change and a no-op write directly, which
-  `NifSetVerifyGateTests` does — gate 1 refuses the collateral change and gate 2 the no-op; `NifSetRefusalTests` pins
+- *The two write gates*: both gates are fed a collateral change and a write that did not take directly, which
+  `NifSetVerifyGateTests` does — gate 1 refuses the collateral change and gate 2 the write that did not take; `NifSetRefusalTests` pins
   the refusals — a target not found or ambiguous, an op that cannot apply, and a non-SE stream.
 - *The two write gates*: `NifSetBlockOrderTests.SetPathWritesOnAMeshWhoseStoredBlockOrderIsNotTheSaveOrder` — block
   ids are resolved after the save's re-sort; `TheFixtureMeshStoresItsTextureSetAtADifferentIdThanASaveGivesIt` in the
