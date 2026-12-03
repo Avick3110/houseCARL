@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-03
-covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs]
+covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs, src/housecarl-core/TextureReach.cs, src/housecarl-core/TextureReachHarvest.cs, src/housecarl-core/NifShapeTextures.cs, src/housecarl-mcp/TextureReachRun.cs]
 ---
 # Textures
 
@@ -87,7 +87,39 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   whole order (`under=["textures/**"]`, `*all`, `vram:true`, `to_file=`) on the dev instance, 2026-12-03: 62,116 paths,
   79,356 copies (44,889 archived), no error row, in 236 s with a peak working set of 2.07 GiB
   (`DevInstanceTextureFormBudgetTests` prints these).
-- **Not here yet.** Slot use and reached-by (step 5's reach), `bsa_binding_uncertain`, pixel facts and images.
+- **Not here yet.** Slot use and reached-by (reach, below, is built but no answer carries it), `bsa_binding_uncertain`
+  on a row, pixel facts and images.
+
+## Reach
+`TextureReach` says which shapes and slots reach each texture, and the textures of each reached shape: built per call
+from what the call read, nothing held between calls. No tool answers with it yet; which variant ships, and how a caller
+asks for it, is Aaron's pick (step 5's numbers are in the plan).
+- **What reaches.** Every winning record (`TextureReachHarvest.Of`: a generic walk, no per-type list) gives the meshes
+  it names with their alternate textures, the textures it lists outright (`Record`), and, for a texture-set record,
+  its fields by mesh slot (`TextureSet`; the field to signature map is read off Mutagen's own write of a texture set,
+  then mapped through the slot table's TX00-TX07 order). A SkyPatcher target's replayed copy stands in for its winner.
+  BOS is not read: a swap's target is itself a winning record, so it is in already.
+- **Meshes.** Each named mesh's winning copy gives its shapes (`NifShapeTextures`): a lighting shader's texture-set
+  slots (`Mesh`), an effect shader's source and greyscale textures by site, and each slot's use by the slot table from
+  the shape's shader type and flags. An alternate texture matched to a shape by name (case ignored) puts its
+  texture-set record's fields in that shape's slots for that record only (`AlternateTexture`); a missing set leaves the
+  mesh's own. Records sharing a use are one row.
+- **Not reached.** Meshes and textures the engine finds by convention (FaceGen) or that scripts, skeletons or another
+  mesh load; a mesh nothing provides or that will not read is in `Meshes` with its error and gives no row.
+- **Binding.** `bsa_binding_uncertain` is set on a use whose mesh or texture answer changes under the wider `X*.bsa`
+  rule (`ArchiveDiscovery.WiderBound`): an archive only that rule loads holds the path, and nothing provides it now
+  or its winner is an archive at that archive's rank or below.
+- **Scope.** Given mod folders, reach reads only their own plugins' records (the winning version of each) and the
+  meshes they name, plus the meshes those folders win; every row then says `OutsideScopeNotChecked`.
+- **Lighter reads, each held equal to its heavy twin on the dev instance.** A texture header off the copy's head and
+  length (`AssetView.ReadHead`): a loose file reads 148 bytes; an archive entry is read as Mutagen's entry stream, so
+  a stored entry reads its head straight off the file, an SSE (v105) compressed entry decodes LZ4 frame blocks only
+  until the head is in hand, and an LE (v104) zlib entry inflates only that far. A mesh off its header and its shape,
+  shader and texture-set blocks (`NifShapeTextures.Light`), every other block skipped by its stored size (seeked over
+  on a loose file, read past in an archive stream), stopping after the last block it needs; a mesh not 20.2.0.7 user
+  12 stream 83 or 100, a shape kind it does not lay out, or bytes that do not lay out as stated are read whole through
+  NiflySharp (`Heavy`). Records of the types whose getter can hold an asset link (`RecordTypes`), winners only, with the
+  walk pruned to properties that can (`MayHoldAssets`; an `object` property is no modelled field and is skipped).
 
 ## Pinned by
 - `TextureHeaderTests` — every format name, header kind, cube, sRGB, alpha, chain, each validity fact, RGB24, the VRAM
@@ -114,6 +146,12 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
 - `DevInstanceTextureFormBudgetTests` (local) — the whole-order call above: fewer than 1 in 100 copies an error row,
   archived copies read, peak working set (sampled and the process's own) under 16 GB and time under 10 minutes, all
   printed.
+
+- `TextureReachTests` — the texture-set field order, an alternate texture on one shape for one record, an unread slot,
+  a null-material type, effect sites, both directions, the binding and scope marks; the light mesh read equal to the
+  whole parse (SE and LE, seekable or not), the pruned walk to the whole walk, an archive head to the whole entry.
+- `DevInstanceTextureReachTests` (local) — every `Skyrim.ccc` plugin a layer ships, `_ResourcePack.esl` and the masters
+  in the order with their archives active; each lighter read's whole-order answer equal to the heavy one's.
 
 ## Where
 `src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`; the unsupported-format list in

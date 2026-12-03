@@ -26,9 +26,9 @@ internal static class TextureCostProbe
     const int PngPaths = 50;
 
     sealed record Copy(int Path, PlacementSource Source);
-    sealed record Phase(string Name, double Seconds, long PeakBytes, Dictionary<string, object> Facts);
+    internal sealed record Phase(string Name, double Seconds, long PeakBytes, Dictionary<string, object> Facts);
 
-    static readonly List<Phase> Phases = new();
+    internal static readonly List<Phase> Phases = new();
 
     public static int Run(string[] args)
     {
@@ -441,7 +441,7 @@ internal static class TextureCostProbe
     // ---------------------------------------------------------------------------------------------------------------
 
     /// <summary>Run one phase, timing it and sampling the process working set every 25 ms after a full collection; data earlier phases still hold counts in the peak.</summary>
-    static void Time(string name, Action<Dictionary<string, object>> body)
+    internal static void Time(string name, Action<Dictionary<string, object>> body)
     {
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         var facts = new Dictionary<string, object>();
@@ -472,7 +472,7 @@ internal static class TextureCostProbe
             Console.WriteLine($"    {k} = {(v is Dictionary<string, object> d ? string.Join(", ", d.Select(kv => $"{kv.Key} {kv.Value}")) : v)}");
     }
 
-    static string Gb(long b) => $"{b / (1024.0 * 1024 * 1024):N2} GB";
+    internal static string Gb(long b) => $"{b / (1024.0 * 1024 * 1024):N2} GB";
 
     /// <summary>The mod a copy belongs to: a loose copy's root, a packed copy's mod folder (its archive name when it has none).</summary>
     static string OwnerOf(PlacementSource s) => s.Kind == AssetKind.Loose ? s.ProviderName : s.OwningMod ?? s.ProviderName;

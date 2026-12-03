@@ -1,0 +1,293 @@
+using HousecarlCore;
+using HousecarlGenerator;
+using Mutagen.Bethesda;
+using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Records;
+using Mutagen.Bethesda.Skyrim;
+using Mutagen.Bethesda.Skyrim.Assets;
+using Mutagen.Bethesda.Plugins.Assets;
+using NiflySharp;
+using NiflySharp.Blocks;
+using NiflySharp.Enums;
+using Xunit;
+
+namespace HousecarlMcpTests;
+
+/// <summary>Texture reach (#1505) on synthetic worlds: the texture-set field order, an alternate texture swapping one
+/// shape's set, a slot the shader never reads, a null-material type, an effect shader, the archive-binding and scope
+/// marks; and each lighter read equal to its heavy twin (mesh, record walk, archive head).</summary>
+[Trait("tier", "unit")]
+public sealed class TextureReachTests
+{
+    static readonly ModKey Mod = ModKey.FromFileName("HcReach.esp");
+
+    // ---- meshes authored in memory ----
+
+    /// <summary>One lighting shape: name, shader type, flag words and a path per slot (null leaves a slot empty).</summary>
+    sealed record Lit(string Name, BSLightingShaderType Type, uint F1, uint F2, string?[] Slots, bool Geometry = false);
+
+    static byte[] Mesh(uint stream, params Lit[] shapes) => Mesh(stream, shapes, effect: null);
+
+    static byte[] Mesh(uint stream, Lit[] shapes, (string Name, string Source, string Grey)? effect)
+    {
+        var f = new NifFile();
+        f.Create(new NiVersion { FileVersion = NiVersion.ToFile("20.2.0.7"), UserVersion = 12, StreamVersion = stream }, withRootNode: true);
+        var root = f.GetRootNodes().First();
+        root.Name = new NiStringRef("Root");
+        foreach (var s in shapes)
+        {
+            var shader = new BSLightingShaderProperty
+            {
+                Type = NiflySharp.Helpers.ShaderHelper.ShaderGameType.SK,
+                ShaderType_SK_FO4 = s.Type,
+                ShaderFlags_SSPF1 = (SkyrimShaderPropertyFlags1)s.F1,
+                ShaderFlags_SSPF2 = (SkyrimShaderPropertyFlags2)s.F2,
+            };
+            var set = new BSShaderTextureSet { Textures = s.Slots.Select(p => new NiString4(p ?? "", false)).ToList() };
+            set.NumTextures = (uint)set.Textures.Count;
+            shader.TextureSetRef = new NiBlockRef<BSShaderTextureSet>(f.AddBlock(set));
+            var shaderRef = new NiBlockRef<BSShaderProperty>(f.AddBlock(shader));
+            NiObject shape = s.Geometry ? new NiTriShape { Name = new NiStringRef(s.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = shaderRef }
+                                        : new BSTriShape { Name = new NiStringRef(s.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = shaderRef };
+            root.Children.AddBlockRef(f.AddBlock(shape));
+        }
+        if (effect is { } e)
+        {
+            var shape = new BSTriShape { Name = new NiStringRef(e.Name), Flags_ui = 0xE, Scale = 1f };
+            var fx = new BSEffectShaderProperty
+            {
+                Type = NiflySharp.Helpers.ShaderHelper.ShaderGameType.SK,
+                SourceTexture = new NiString4(e.Source, false),
+                GreyscaleTexture = new NiString4(e.Grey, false),
+            };
+            shape.ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(f.AddBlock(fx));
+            root.Children.AddBlockRef(f.AddBlock(shape));
+        }
+        using var ms = new MemoryStream();
+        if (f.Save(ms) != 0) throw new InvalidOperationException("authoring the reach mesh failed to save");
+        return ms.ToArray();
+    }
+
+    static string?[] Slots(string stem, int count = 9) => Enumerable.Range(0, count).Select(i => (string?)$@"textures\{stem}\s{i}.dds").ToArray();
+
+    static MeshShapes Read(byte[] bytes) => new(NifShapeTextures.Heavy(bytes).Shapes, null);
+
+    static TextureReach Reach(IEnumerable<ReachRecord> records, IReadOnlyDictionary<string, byte[]> meshes,
+                              IReadOnlyDictionary<FormKey, ReachRecord>? sets = null, Func<string, bool>? uncertain = null, bool scoped = false)
+        => TextureReach.Build(records, sets ?? new Dictionary<FormKey, ReachRecord>(),
+                              m => meshes.TryGetValue(m, out var b) ? Read(b) : new MeshShapes(null, "nothing provides the mesh"),
+                              uncertain ?? (_ => false), scoped);
+
+    static FormKey Key(uint id) => new(Mod, id);
+
+    // ---- texture-set field order ----
+
+    [Fact]
+    public void ATextureSetsFieldsReachTheirMeshSlotsInRecordOrder()
+    {
+        var ts = new TextureSet(Key(0x800), SkyrimRelease.SkyrimSE)
+        {
+            Diffuse = new AssetLink<SkyrimTextureAssetType>(@"t\tx00.dds"),
+            NormalOrGloss = new AssetLink<SkyrimTextureAssetType>(@"t\tx01.dds"),
+            EnvironmentMaskOrSubsurfaceTint = new AssetLink<SkyrimTextureAssetType>(@"t\tx02.dds"),
+            GlowOrDetailMap = new AssetLink<SkyrimTextureAssetType>(@"t\tx03.dds"),
+            Height = new AssetLink<SkyrimTextureAssetType>(@"t\tx04.dds"),
+            Environment = new AssetLink<SkyrimTextureAssetType>(@"t\tx05.dds"),
+            Multilayer = new AssetLink<SkyrimTextureAssetType>(@"t\tx06.dds"),
+            BacklightMaskOrSpecular = new AssetLink<SkyrimTextureAssetType>(@"t\tx07.dds"),
+        };
+        var r = TextureReachHarvest.Of(ts, prune: true, out _)!;
+        // PGPatcher's TXST map (texture-slots.json): TX02 fills slot 5, TX03 slot 2, TX04 slot 3, TX05 slot 4.
+        var want = new Dictionary<string, int> { ["tx00"] = 0, ["tx01"] = 1, ["tx02"] = 5, ["tx03"] = 2, ["tx04"] = 3, ["tx05"] = 4, ["tx06"] = 6, ["tx07"] = 7 };
+        Assert.Equal(want.OrderBy(kv => kv.Value).Select(kv => (kv.Value, $@"textures\t\{kv.Key}.dds")),
+                     r.TextureSetSlots.OrderBy(s => s.Slot).Select(s => (s.Slot, s.Texture)));
+        Assert.Empty(r.Textures);   // a field is reached as its slot, not again as a listed path
+
+        var uses = Reach(new[] { r }, new Dictionary<string, byte[]>()).Of(@"textures\t\tx02.dds");
+        Assert.Equal((ReachVia.TextureSet, (int?)5, (FormKey?)ts.FormKey), (uses.Single().Via, uses.Single().Slot, uses.Single().TextureSet));
+    }
+
+    // ---- alternate texture ----
+
+    [Fact]
+    public void AnAlternateTextureSwapsOnlyItsNamedShapesSetForItsRecord()
+    {
+        const string nif = @"meshes\reach\pair.nif";
+        var mesh = Mesh(100, new Lit("Swapped", BSLightingShaderType.Default, 0, 0, Slots("nifa", 2)),
+                             new Lit("Kept", BSLightingShaderType.Default, 0, 0, Slots("nifb", 2)));
+        var txst = new ReachRecord(Key(0x900), Array.Empty<ReachModel>(), Array.Empty<string>(),
+                                   new[] { (0, @"textures\swap\d.dds"), (1, @"textures\swap\n.dds") });
+        var withAlt = new ReachRecord(Key(0x801), new[] { new ReachModel(nif, new[] { new ReachAlternate("swapped", 0, txst.Key) }) },
+                                      Array.Empty<string>(), Array.Empty<(int, string)>());
+        var plain = new ReachRecord(Key(0x802), new[] { new ReachModel(nif, Array.Empty<ReachAlternate>()) }, Array.Empty<string>(), Array.Empty<(int, string)>());
+        var reach = Reach(new[] { withAlt, plain }, new Dictionary<string, byte[]> { [nif] = mesh }, new Dictionary<FormKey, ReachRecord> { [txst.Key] = txst });
+
+        var swapped = reach.Of(@"textures\swap\d.dds").Single();
+        Assert.Equal((ReachVia.AlternateTexture, "Swapped", (int?)0, (FormKey?)txst.Key), (swapped.Via, swapped.Shape, swapped.Slot, swapped.TextureSet));
+        Assert.Equal(new[] { withAlt.Key }, swapped.Records);
+        Assert.Equal(new[] { plain.Key }, reach.Of(@"textures\nifa\s0.dds").Single().Records);          // the mesh's own set, for the record that swaps nothing
+        Assert.Equal(new[] { withAlt.Key, plain.Key }, reach.Of(@"textures\nifb\s0.dds").Single().Records); // the other shape keeps its set for both
+    }
+
+    [Fact]
+    public void TheHarvestReadsAModelsAlternateTextures()
+    {
+        var arma = new ArmorAddon(Key(0x803), SkyrimRelease.SkyrimSE);
+        arma.WorldModel = new GenderedItem<Model?>(new Model
+        {
+            File = new AssetLink<SkyrimModelAssetType>(@"reach\arm.nif"),
+            AlternateTextures = new() { new AlternateTexture { Name = "Body", Index = 2, NewTexture = Key(0x900).ToLink<ITextureSetGetter>() } },
+        }, null);
+        foreach (var prune in new[] { false, true })
+        {
+            var r = TextureReachHarvest.Of(arma, prune, out _)!;
+            var m = r.Models.Single();
+            Assert.Equal(@"meshes\reach\arm.nif", m.Mesh);
+            Assert.Equal(new ReachAlternate("Body", 2, Key(0x900)), m.Alternates.Single());
+        }
+    }
+
+    // ---- what the slot table says ----
+
+    [Fact]
+    public void ASlotTheShaderNeverReadsIsReachedButNotRead()
+    {
+        const string nif = @"meshes\reach\default.nif";
+        var reach = Reach(new[] { Model(0x804, nif) }, new Dictionary<string, byte[]> { [nif] = Mesh(100, new Lit("S", BSLightingShaderType.Default, 0, 0, Slots("def"))) });
+        Assert.Equal(SlotRead.NotRead, reach.Of(@"textures\def\s4.dds").Single().Use!.Read);   // a Default shape reads no environment map
+        Assert.Equal("Diffuse", reach.Of(@"textures\def\s0.dds").Single().Use!.Name);
+    }
+
+    [Fact]
+    public void ANullMaterialTypeLeavesItsUpperSlotsUnsettled()
+    {
+        const string nif = @"meshes\reach\tree.nif";
+        var reach = Reach(new[] { Model(0x805, nif) }, new Dictionary<string, byte[]> { [nif] = Mesh(100, new Lit("T", BSLightingShaderType.TreeAnim, 0, 0, Slots("tree"))) });
+        Assert.Equal(SlotRead.Unsettled, reach.Of(@"textures\tree\s2.dds").Single().Use!.Read);
+        Assert.Equal(SlotRead.Read, reach.Of(@"textures\tree\s0.dds").Single().Use!.Read);
+    }
+
+    [Fact]
+    public void AnEffectShadersTexturesAreReachedBySite()
+    {
+        const string nif = @"meshes\reach\fx.nif";
+        var mesh = Mesh(100, Array.Empty<Lit>(), ("Fx", @"textures\fx\src.dds", @"textures\fx\grey.dds"));
+        var reach = Reach(new[] { Model(0x806, nif) }, new Dictionary<string, byte[]> { [nif] = mesh });
+        var src = reach.Of(@"textures\fx\src.dds").Single();
+        Assert.Equal((NifShapeTextures.EffectSource, (int?)null, (TextureSlotUse?)null), (src.Site, src.Slot, src.Use));
+        Assert.Equal(NifShapeTextures.EffectGreyscale, reach.Of(@"textures\fx\grey.dds").Single().Site);
+    }
+
+    [Fact]
+    public void BothDirectionsAgree()
+    {
+        const string nif = @"meshes\reach\two.nif";
+        var reach = Reach(new[] { Model(0x807, nif) }, new Dictionary<string, byte[]> { [nif] = Mesh(100, new Lit("A", BSLightingShaderType.Default, 0, 0, Slots("two", 2))) });
+        var shape = reach.ByShape().Single();
+        Assert.Equal((nif, (int?)0), shape.Key);
+        foreach (var u in shape) Assert.Contains(u, reach.Of(u.Texture));
+    }
+
+    [Fact]
+    public void ARowCarriesTheBindingAndScopeMarks()
+    {
+        const string nif = @"meshes\reach\mark.nif";
+        var meshes = new Dictionary<string, byte[]> { [nif] = Mesh(100, new Lit("A", BSLightingShaderType.Default, 0, 0, Slots("mark", 2))) };
+        var reach = Reach(new[] { Model(0x808, nif) }, meshes, uncertain: p => p == @"textures\mark\s1.dds", scoped: true);
+        Assert.False(reach.Of(@"textures\mark\s0.dds").Single().BsaBindingUncertain);
+        Assert.True(reach.Of(@"textures\mark\s1.dds").Single().BsaBindingUncertain);
+        Assert.All(reach.Uses, u => Assert.True(u.OutsideScopeNotChecked));
+        Assert.True(Reach(new[] { Model(0x808, nif) }, meshes, uncertain: p => p == nif).Uses.All(u => u.BsaBindingUncertain));   // the mesh's answer marks every use through it
+        Assert.All(Reach(new[] { Model(0x808, nif) }, meshes).Uses, u => Assert.False(u.OutsideScopeNotChecked));
+    }
+
+    static ReachRecord Model(uint id, string nif) => new(Key(id), new[] { new ReachModel(nif, Array.Empty<ReachAlternate>()) }, Array.Empty<string>(), Array.Empty<(int, string)>());
+
+    // ---- each lighter read equals its heavy twin ----
+
+    [Theory]
+    [InlineData(100u)]
+    [InlineData(83u)]
+    public void TheLightMeshReadEqualsTheWholeParse(uint stream)
+    {
+        var bytes = Mesh(stream,
+                         new[]
+                         {
+                             new Lit("Tri", BSLightingShaderType.EnvironmentMap, 0x80, 0x10, Slots("light", 6)),
+                             new Lit("Geom", BSLightingShaderType.FaceTint, 0x1000, 0, new[] { @"textures\g\d.dds", null, @"textures\g\t.dds" }, Geometry: true),
+                         },
+                         ("Fx", @"textures\fx\a.dds", @"textures\fx\b.dds"));
+        if (stream == 83)   // an LE mesh holds no BSTriShape: author every lighting shape as NiTriShape
+            bytes = Mesh(stream, new[] { new Lit("Geom", BSLightingShaderType.FaceTint, 0x1000, 0, new[] { @"textures\g\d.dds", null, @"textures\g\t.dds" }, Geometry: true) }, null);
+        var heavy = NifShapeTextures.Heavy(bytes).Shapes!;
+        var seek = NifShapeTextures.Light(new MemoryStream(bytes))!;
+        var stream_ = NifShapeTextures.Light(new NoSeek(bytes))!;
+        Assert.NotEmpty(heavy);
+        Assert.Equal(heavy.Select(s => s.Key()), seek.Select(s => s.Key()));
+        Assert.Equal(heavy.Select(s => s.Key()), stream_.Select(s => s.Key()));
+    }
+
+    [Fact]
+    public void TheLightMeshReadDeclinesAMeshOffTheSkyrimLayouts()
+        => Assert.Null(NifShapeTextures.Light(new MemoryStream(NifInspectFixtures.BuildSyntheticSe(streamVersion: 130))));
+
+    [Fact]
+    public void ThePrunedRecordWalkEqualsTheWholeWalk()
+    {
+        var mod = new SkyrimMod(Mod, SkyrimRelease.SkyrimSE);
+        var armor = mod.Armors.AddNew("HcArmor");
+        armor.WorldModel = new GenderedItem<ArmorModel?>(new ArmorModel { Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"a\m.nif") } },
+                                                         new ArmorModel { Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"a\f.nif") } });
+        var efsh = mod.EffectShaders.AddNew("HcFx");
+        efsh.FillTexture = new AssetLink<SkyrimTextureAssetType>(@"fx\fill.dds");
+        var stat = mod.Statics.AddNew("HcStatic");
+        stat.Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"s\s.nif") };
+        foreach (var rec in new Mutagen.Bethesda.Plugins.Records.IMajorRecordGetter[] { armor, efsh, stat })
+        {
+            var whole = TextureReachHarvest.Of(rec, prune: false, out _)!;
+            var pruned = TextureReachHarvest.Of(rec, prune: true, out _)!;
+            Assert.Equal(Describe(whole), Describe(pruned));
+        }
+        Assert.Equal(@"textures\fx\fill.dds", TextureReachHarvest.Of(efsh, true, out _)!.Textures.Single());
+        Assert.Contains(typeof(IArmorGetter), TextureReachHarvest.RecordTypes);
+        Assert.DoesNotContain(typeof(IKeywordGetter), TextureReachHarvest.RecordTypes);   // a keyword can list no path, so the light harvest skips its group
+    }
+
+    static string Describe(ReachRecord r) => string.Join(";", r.Models.Select(m => m.Mesh + "/" + string.Join(",", m.Alternates))) + "|" + string.Join(";", r.Textures)
+                                            + "|" + string.Join(";", r.TextureSetSlots);
+
+    [Theory]
+    [InlineData(105u, BsaBuilder.Compressed)]   // SSE, compressed by default: an LZ4 frame
+    [InlineData(105u, 0u)]                      // SSE, stored
+    [InlineData(104u, 0u)]                      // LE, stored (BsaBuilder writes no zlib entry)
+    public void TheArchiveHeadReadEqualsTheWholeEntry(uint version, uint compress)
+    {
+        var data = new byte[200_000];
+        new Random(5).NextBytes(data);
+        "DDS "u8.CopyTo(data);
+        var dir = Path.Combine(Path.GetTempPath(), "hc-reach-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var bsa = Path.Combine(dir, "Head.bsa");
+            File.WriteAllBytes(bsa, BsaBuilder.Build(version, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames | compress,
+                                                     new[] { (@"textures\head", new[] { ("t.dds", data) }) }));
+            using var assets = AssetResolver.Build("", "", dir, Array.Empty<string>(), new[] { new ActiveArchive(bsa, "Head.esp", 0) });
+            var view = assets.Capture();
+            var source = view.ResolveForPlacement(@"textures\head\t.dds").Sources.Single();
+            var (whole, _) = view.ReadSource(source);
+            var (head, length, error) = view.ReadHead(source, TextureHeader.HeadLength);
+            Assert.Null(error);
+            Assert.Equal(whole!.LongLength, length);
+            Assert.Equal(whole[..TextureHeader.HeadLength], head);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    /// <summary>A stream that will not seek, as an archive entry's unpacking stream will not.</summary>
+    sealed class NoSeek(byte[] b) : MemoryStream(b, false)
+    {
+        public override bool CanSeek => false;
+        public override long Seek(long offset, SeekOrigin loc) => throw new NotSupportedException();
+    }
+}
