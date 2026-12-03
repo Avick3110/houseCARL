@@ -23,7 +23,7 @@ public sealed class TextureReachTests
     // ---- meshes authored in memory ----
 
     /// <summary>One lighting shape: name, shader type, flag words and a path per slot (null leaves a slot empty).</summary>
-    sealed record Lit(string Name, BSLightingShaderType Type, uint F1, uint F2, string?[] Slots, bool Geometry = false);
+    sealed record Lit(string Name, BSLightingShaderType Type, uint F1, uint F2, string?[] Slots, bool Geometry = false, bool Particle = false);
 
     static byte[] Mesh(uint stream, params Lit[] shapes) => Mesh(stream, shapes, effect: null);
 
@@ -46,20 +46,23 @@ public sealed class TextureReachTests
             set.NumTextures = (uint)set.Textures.Count;
             shader.TextureSetRef = new NiBlockRef<BSShaderTextureSet>(f.AddBlock(set));
             var shaderRef = new NiBlockRef<BSShaderProperty>(f.AddBlock(shader));
-            NiObject shape = s.Geometry ? new NiTriShape { Name = new NiStringRef(s.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = shaderRef }
+            NiObject shape = s.Particle ? new NiParticleSystem { Name = new NiStringRef(s.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = shaderRef }
+                           : s.Geometry ? new NiTriShape { Name = new NiStringRef(s.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = shaderRef }
                                         : new BSTriShape { Name = new NiStringRef(s.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = shaderRef };
             root.Children.AddBlockRef(f.AddBlock(shape));
         }
         if (effect is { } e)
         {
-            var shape = new BSTriShape { Name = new NiStringRef(e.Name), Flags_ui = 0xE, Scale = 1f };
             var fx = new BSEffectShaderProperty
             {
                 Type = NiflySharp.Helpers.ShaderHelper.ShaderGameType.SK,
                 SourceTexture = new NiString4(e.Source, false),
                 GreyscaleTexture = new NiString4(e.Grey, false),
             };
-            shape.ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(f.AddBlock(fx));
+            var fxRef = new NiBlockRef<BSShaderProperty>(f.AddBlock(fx));
+            NiObject shape = stream < 100   // an LE mesh holds no BSTriShape
+                ? new NiTriShape { Name = new NiStringRef(e.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = fxRef }
+                : new BSTriShape { Name = new NiStringRef(e.Name), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = fxRef };
             root.Children.AddBlockRef(f.AddBlock(shape));
         }
         using var ms = new MemoryStream();
@@ -208,7 +211,9 @@ public sealed class TextureReachTests
     public void BothDirectionsAgree()
     {
         const string nif = @"meshes\reach\two.nif";
-        var reach = Reach(new[] { Model(0x807, nif) }, new Dictionary<string, byte[]> { [nif] = Mesh(100, new Lit("A", BSLightingShaderType.Default, 0, 0, Slots("two", 2))) });
+        var rec = Model(0x807, nif) with { Textures = new[] { @"textures\two\listed.dds" } };   // a listed path has no shape
+        var reach = Reach(new[] { rec }, new Dictionary<string, byte[]> { [nif] = Mesh(100, new Lit("A", BSLightingShaderType.Default, 0, 0, Slots("two", 2))) });
+        Assert.Single(reach.Of(@"textures\two\listed.dds"));
         var shape = reach.ByShape().Single();
         Assert.Equal((nif, (int?)0), shape.Key);
         foreach (var u in shape) Assert.Contains(u, reach.Of(u.Texture));
@@ -239,14 +244,17 @@ public sealed class TextureReachTests
                          {
                              new Lit("Tri", BSLightingShaderType.EnvironmentMap, 0x80, 0x10, Slots("light", 6)),
                              new Lit("Geom", BSLightingShaderType.FaceTint, 0x1000, 0, new[] { @"textures\g\d.dds", null, @"textures\g\t.dds" }, Geometry: true),
+                             new Lit("Sparks", BSLightingShaderType.Default, 0, 0, Slots("spark", 2), Particle: true),
                          },
                          ("Fx", @"textures\fx\a.dds", @"textures\fx\b.dds"));
         if (stream == 83)   // an LE mesh holds no BSTriShape: author every lighting shape as NiTriShape
-            bytes = Mesh(stream, new[] { new Lit("Geom", BSLightingShaderType.FaceTint, 0x1000, 0, new[] { @"textures\g\d.dds", null, @"textures\g\t.dds" }, Geometry: true) }, null);
+            bytes = Mesh(stream, new[] { new Lit("Geom", BSLightingShaderType.FaceTint, 0x1000, 0, new[] { @"textures\g\d.dds", null, @"textures\g\t.dds" }, Geometry: true) },
+                         ("Fx", @"textures\fx\a.dds", @"textures\fx\b.dds"));
         var heavy = NifShapeTextures.Heavy(bytes).Shapes!;
         var seek = NifShapeTextures.Light(new MemoryStream(bytes))!;
         var stream_ = NifShapeTextures.Light(new NoSeek(bytes))!;
-        Assert.NotEmpty(heavy);
+        Assert.Contains(heavy, s => s.Effect.Count == 2);   // the effect shape, LE and SE
+        if (stream == 100) Assert.Contains(heavy, s => s.Shape == "Sparks" && s.Slots.Count == 2);
         Assert.Equal(heavy.Select(s => s.Key()), seek.Select(s => s.Key()));
         Assert.Equal(heavy.Select(s => s.Key()), stream_.Select(s => s.Key()));
     }
@@ -283,29 +291,51 @@ public sealed class TextureReachTests
     [Theory]
     [InlineData(105u, BsaBuilder.Compressed)]   // SSE, compressed by default: an LZ4 frame
     [InlineData(105u, 0u)]                      // SSE, stored
-    [InlineData(104u, 0u)]                      // LE, stored (BsaBuilder writes no zlib entry)
+    [InlineData(104u, 0u)]                      // LE, stored
     public void TheArchiveHeadReadEqualsTheWholeEntry(uint version, uint compress)
+        => HeadAndWhole(version, compress, (whole, head) =>
+        {
+            Assert.Null(head.Error);
+            Assert.Equal(whole.Bytes!.LongLength, head.Length);
+            Assert.Equal(whole.Bytes[..TextureHeader.HeadLength], head.Head);
+        });
+
+    /// <summary>Pins unchanged behaviour: Mutagen's LE (v104) zlib entry stream throws on its Length, so neither the whole
+    /// read nor the head read of a compressed LE entry reads; both say why, in the same sentence.</summary>
+    [Fact]
+    public void AnLeCompressedEntryReadsNeitherWholeNorHead()
+        => HeadAndWhole(104u, BsaBuilder.Compressed, (whole, head) =>
+        {
+            Assert.Null(whole.Bytes);
+            Assert.Null(head.Head);
+            Assert.Contains("Length is not supported", whole.Error);
+            Assert.Equal(whole.Error, head.Error);
+        });
+
+    static void HeadAndWhole(uint version, uint compress, Action<(byte[]? Bytes, string? Error), (byte[]? Head, long Length, string? Error)> check)
     {
-        var data = new byte[200_000];
-        new Random(5).NextBytes(data);
+        // Patterned, so a compressed entry's blocks are compressed, not stored (random bytes would not compress).
+        var data = Enumerable.Range(0, 200_000).Select(i => (byte)(i % 97 ^ i / 1000)).ToArray();
         "DDS "u8.CopyTo(data);
         var dir = Path.Combine(Path.GetTempPath(), "hc-reach-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
         {
             var bsa = Path.Combine(dir, "Head.bsa");
-            File.WriteAllBytes(bsa, BsaBuilder.Build(version, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames | compress,
-                                                     new[] { (@"textures\head", new[] { ("t.dds", data) }) }));
+            var archive = BsaBuilder.Build(version, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames | compress,
+                                           new[] { (@"textures\head", new[] { ("t.dds", data) }) });
+            if (compress != 0) Assert.True(archive.Length < data.Length / 2, "the entry is stored compressed");
+            File.WriteAllBytes(bsa, archive);
             using var assets = AssetResolver.Build("", "", dir, Array.Empty<string>(), new[] { new ActiveArchive(bsa, "Head.esp", 0) });
             var view = assets.Capture();
             var source = view.ResolveForPlacement(@"textures\head\t.dds").Sources.Single();
-            var (whole, _) = view.ReadSource(source);
-            var (head, length, error) = view.ReadHead(source, TextureHeader.HeadLength);
-            Assert.Null(error);
-            Assert.Equal(whole!.LongLength, length);
-            Assert.Equal(whole[..TextureHeader.HeadLength], head);
+            check(view.ReadSource(source), view.ReadHead(source, TextureHeader.HeadLength));
         }
-        finally { Directory.Delete(dir, true); }
+        finally
+        {
+            GC.Collect(); GC.WaitForPendingFinalizers();   // a failed LE zlib read leaves its file handle to the finalizer
+            Directory.Delete(dir, true);
+        }
     }
 
     /// <summary>A stream that will not seek, as an archive entry's unpacking stream will not.</summary>

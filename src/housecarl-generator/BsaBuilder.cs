@@ -22,13 +22,14 @@ public static class BsaBuilder
     /// <summary>Author a byte-exact little-endian BSA — the standard header -> folder records -> folder
     /// blocks -> file-name block -> file data layout Mutagen's reader parses. Folder names (and their header length)
     /// are written only with <see cref="HasFolderNames"/>; the file-name block is written whatever the flags. With
-    /// <see cref="Compressed"/> on a v105 archive each file is stored as its length then an LZ4 frame, as SE stores it.</summary>
+    /// <see cref="Compressed"/> each file is stored as its length then its bytes compressed: an LZ4 frame on v105, as SE
+    /// stores it, a zlib stream on v104, as LE does.</summary>
     public static byte[] Build(uint version, uint archiveFlags, (string Folder, (string Name, byte[] Data)[] Files)[] folders)
     {
-        if ((archiveFlags & Compressed) != 0 && version != 105)
-            throw new ArgumentException("BsaBuilder compresses only v105 (LZ4) archives.", nameof(version));
+        if ((archiveFlags & Compressed) != 0 && version != 105 && version != 104)
+            throw new ArgumentException("BsaBuilder compresses only v104 (zlib) and v105 (LZ4) archives.", nameof(version));
         if ((archiveFlags & Compressed) != 0)
-            folders = folders.Select(f => (f.Folder, f.Files.Select(x => (x.Name, Lz4Stored(x.Data))).ToArray())).ToArray();
+            folders = folders.Select(f => (f.Folder, f.Files.Select(x => (x.Name, version == 105 ? Lz4Stored(x.Data) : ZlibStored(x.Data))).ToArray())).ToArray();
         int frSize = version == 105 ? 24 : 16;
         bool named = (archiveFlags & HasFolderNames) != 0;               // without the flag no folder name is written
         uint folderCount = (uint)folders.Length;
@@ -100,6 +101,15 @@ public static class BsaBuilder
         using var ms = new MemoryStream();
         ms.Write(BitConverter.GetBytes((uint)data.Length));
         using (var lz = K4os.Compression.LZ4.Streams.LZ4Stream.Encode(ms, leaveOpen: true)) lz.Write(data);
+        return ms.ToArray();
+    }
+
+    /// <summary>One file as a compressed v104 archive stores it: its length, then its bytes as a zlib stream.</summary>
+    static byte[] ZlibStored(byte[] data)
+    {
+        using var ms = new MemoryStream();
+        ms.Write(BitConverter.GetBytes((uint)data.Length));
+        using (var z = new System.IO.Compression.ZLibStream(ms, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true)) z.Write(data);
         return ms.ToArray();
     }
 
