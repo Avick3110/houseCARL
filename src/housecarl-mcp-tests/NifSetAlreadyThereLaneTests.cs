@@ -71,12 +71,14 @@ public sealed class NifSetAlreadyThereLaneTests
         using var w = new NifSetInstance(Mesh);
         var into = Path.Combine(w.Root, "inst", "mods", "My Fixes");
         Directory.CreateDirectory(into);
+        OutputLocations.WriteOwnerMeta(into, "");
         File.WriteAllText(Path.Combine(into, "keep.txt"), "kept");
+        var files = Directory.GetFiles(into, "*", SearchOption.AllDirectories).Order().ToArray();
 
         var r = w.Svc.NifSet(MeshRel, SameFlags(), null, null, "My Fixes", inPlace: false, acknowledge: false);
 
         Assert.Contains("already reads 0x400000E", r.Error);
-        Assert.Equal(new[] { Path.Combine(into, "keep.txt") }, Directory.GetFiles(into, "*", SearchOption.AllDirectories));
+        Assert.Equal(files, Directory.GetFiles(into, "*", SearchOption.AllDirectories).Order().ToArray());
     }
 
     [Fact]
@@ -140,7 +142,9 @@ public sealed class NifSetAlreadyThereLaneTests
     public void IntoAnExistingFolderAnswersInFull()
     {
         using var w = new NifSetInstance(Mesh);
-        Directory.CreateDirectory(Path.Combine(w.Root, "inst", "mods", "My Fixes"));
+        var into = Path.Combine(w.Root, "inst", "mods", "My Fixes");
+        Directory.CreateDirectory(into);
+        OutputLocations.WriteOwnerMeta(into, "");
 
         var r = w.Svc.NifSet(MeshRel, SameFlags(), null, null, "My Fixes", inPlace: false, acknowledge: false);
 
