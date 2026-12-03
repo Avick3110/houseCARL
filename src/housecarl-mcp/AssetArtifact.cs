@@ -47,16 +47,17 @@ internal static class AssetArtifact
         var (manifest, err) = writer.Save(target, ToolNames.AssetStatus, query, identity: "path",
                                           lane.Schema, sort: lane.Sort,
                                           total: d.Selected, epoch: order?.Epoch ?? "", notes: notes,
-                                          epochUncovered: [lane.Uncovered], excludedPlugins: order?.ExcludedPlugins);
+                                          epochUncovered: [lane.Uncovered], excludedPlugins: order?.ExcludedPlugins,
+                                          identityRepeats: lane.PathRepeats);
         return err is not null
             ? (null, err)
             : (new SpillInfo(target.Path, manifest!, reason) { EpochUnavailable = noEpochBecause }, null);
     }
 
     /// <summary>What one lane puts in the shared result file: its rows, its own notes (the shared ones follow), its
-    /// row_schema, its sort, and the §2.1 coverage stamp's one entry.</summary>
+    /// row_schema, its sort, the §2.1 coverage stamp's one entry, and whether a path has several rows.</summary>
     internal sealed record ArtifactLane(Action<ResultArtifact.Writer> Rows, IReadOnlyList<string> Notes,
-                                        IReadOnlyList<string> Schema, string Sort, string Uncovered);
+                                        IReadOnlyList<string> Schema, string Sort, string Uncovered, bool PathRepeats = false);
 
     /// <summary>The base lane: one row per resolved path.</summary>
     static ArtifactLane BaseLane(AssetStatusData d)

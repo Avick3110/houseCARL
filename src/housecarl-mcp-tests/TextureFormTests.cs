@@ -294,6 +294,19 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.Equal(1, doc.GetProperty("non_dds_paths").GetInt32());
     }
 
+    /// <summary>A texture file of every copy, re-entered as paths=@file, reads each path once.</summary>
+    [Fact]
+    public void ATextureFileReEntersEachPathOnce()
+    {
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, "copies.jsonl");
+        AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, source_provider: "*all", to_file: file, project: Texture);
+        Assert.Equal(5, File.ReadAllLines(file).Length);   // the manifest and four copies
+        var doc = Doc(AssetTools.AssetStatus(w.Svc, new[] { "@" + file }, source_provider: "*all", project: Texture));
+        Assert.Equal(1, doc.GetProperty("accounting").GetProperty("total").GetInt32());
+        Assert.Equal(4, doc.GetProperty("rows").GetArrayLength());
+    }
+
     /// <summary>A max_chars cut renders whole paths only: every rendered path carries all its copies, 'rendered'
     /// counts paths, and the window spills to a file.</summary>
     [Fact]
