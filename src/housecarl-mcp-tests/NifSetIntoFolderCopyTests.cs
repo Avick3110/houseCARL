@@ -334,6 +334,17 @@ public sealed class NifSetIntoFolderCopyTests(ITestOutputHelper log)
         Assert.Equal("FaceMod", r.Edited!.Name);
     }
 
+    // A value the folder's copy already reads is answered as already there, without the start-again sentence.
+    [Fact]
+    public void AValueTheFolderCopyAlreadyReadsIsNotSentToTheWinner()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        var r = Into(w, folder, Flags());
+        Assert.Contains("already reads", r.Error);
+        Assert.DoesNotContain(AssetSourceChoice.WinnerToken, r.Error);
+    }
+
     [Fact]
     public void AnOperandTheWinnerRefusesTooDoesNotSendTheCallerToIt()
     {
