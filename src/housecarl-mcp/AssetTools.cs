@@ -86,7 +86,8 @@ public static class AssetTools
         [Description(FileExclusion.Text + " With a walk, it narrows the selection the walk seeds from.")]
             ListArg? exclude = null,
         [Description("Optional. On every .nif row that resolves, list the files the winning copy names, each with the " +
-                     "Data path it maps to and that path's winner, each file once at its first site (one line per kind " +
+                     "Data path it maps to and that path's winner or ABSENT ('not read' instead of ABSENT for a " +
+                     "texture-set slot the shape's shader never loads), each file once at its first site (one line per kind " +
                      "and stored string, matched ignoring case): texture-set slots, effect-shader textures, and the root node's " +
                      "'HDT Skinned Mesh Physics Object' (the HDT-SMP physics XML, Data-relative) and 'BODYTRI' " +
                      "(meshes-relative) string extra data. With provider=, the links are still the winning copy's, " +

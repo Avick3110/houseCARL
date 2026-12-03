@@ -87,11 +87,14 @@ public static class NifTools
                      "the BSDismember partitions (decoded to SBP_* names); 'alpha' the alpha property (blend / test / " +
                      "threshold), with '(shared with ...)' naming the other shapes on a shared block; 'paths' one line per site, in the line " + ToolNames.AssetStatus +
                      " links=true prints (which lists each file once, at its first site): each texture-set slot " +
-                     "holding a non-blank string (with its name where the shader determines it), each effect-shader " +
+                     "holding a non-blank string (with the slot's label on a Skyrim-layout shader: its name where the " +
+                     "shader reads it, 'unsettled' where no source settles whether it does, 'not read' where it never " +
+                     "loads it), each effect-shader " +
                      "texture, and the root node's own HDT-SMP physics XML and BODYTRI strings (not a child node's, " +
                      "a behaviour graph or a sky-shader texture; the first two are in 'strings'), under each " +
-                     "the Data path it names with the load order's winner or ABSENT (with the reason when MO2 hides the " +
-                     "copy), or, when it names none, why; the links are read from the copy read, and each standing is the " +
+                     "the Data path it names with the load order's winner, ABSENT (with the reason when MO2 hides the " +
+                     "copy), or, at a 'not read' slot nothing provides, 'not read' rather than ABSENT, or, when it names " +
+                     "none, why; the links are read from the copy read, and each standing is the " +
                      "load order's; " +
                      "'shader' the shader property (block type, '(shared with ...)' as for alpha, the shader type such as SkinTint / FaceTint / " +
                      "HairTint / EnvironmentMap / Parallax, the SLSF1+SLSF2 flags by name, and on a Skyrim-layout " +
@@ -621,7 +624,7 @@ static class NifWire
         if (!nif.Shapes.Any(has)) sb.Append("  (none)\n");
     }
 
-    /// <summary>The paths section: each site NifLinks reads in the copy read, in the line asset_status links= prints, with the slot's name where the shader gives one.</summary>
+    /// <summary>The paths section: each site NifLinks reads in the copy read, in the line asset_status links= prints, with the slot table's label.</summary>
     static void RenderPaths(StringBuilder sb, NifInspectData d)
     {
         sb.Append("\n--- paths (each site: texture-set slots, effect-shader textures, the root node's own HDT-SMP and BODYTRI strings; a child node's extra data is under 'strings') ---\n")
