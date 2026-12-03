@@ -998,8 +998,11 @@ internal sealed partial class AssetLayers
         // Whether a copy is the into= folder's own, however it was picked.
         bool IsIntoCopy(PlacementSource s) => intoName is not null && AssetSourceSelection.NameMatches(s, intoName);
         // A refusal over the folder's copy says how to start again from the winner, only where '*winner' reads another copy.
-        string StartAgain(string error)
-            => place.Sources.Count > 0 && !IsIntoCopy(place.Sources[0]) ? error + " " + WriteSentences.NifIntoFolderCopyRead : error;
+        // An error from the ops says so only when the winner's copy takes them.
+        string StartAgain(string error, bool fromOps = false)
+            => place.Sources.Count > 0 && !IsIntoCopy(place.Sources[0])
+               && (!fromOps || view.ReadSource(place.Sources[0]) is ({ } wb, _) && NifService.Set(wb, ops).Error is null)
+                ? error + " " + WriteSentences.NifIntoFolderCopyRead : error;
 
         // Pick the copy to read/edit: source_provider='s, else the into= folder's own copy, else the VFS winner, answered ahead of the ABSENT return.
         var own = string.IsNullOrWhiteSpace(sourceProvider) && intoName is not null ? IntoFolderCopy(view, place, rel, intoName) : default;
@@ -1026,7 +1029,7 @@ internal sealed partial class AssetLayers
         }
 
         // A refusal over the folder's own copy says which copy was read and how to start again from the winner.
-        string Refusal(string error) => IsIntoCopy(chosen) ? StartAgain(error) : error;
+        string Refusal(string error, bool fromOps = false) => IsIntoCopy(chosen) ? StartAgain(error, fromOps) : error;
 
         var (bytes, readErr) = view.ReadSource(chosen);
         if (bytes is null)
@@ -1044,7 +1047,7 @@ internal sealed partial class AssetLayers
         if (outcome.Unchanged)
             return NifSetResult.Fail(outcome.Error + $" Compared against the copy read: {chosenProv.Text}."
                 + (editedIsWinner ? "" : $" That copy is not the one the game loads; to make it win, use {ToolNames.Place}."), providers, profileName);
-        if (outcome.Error is not null) return NifSetResult.Fail(Refusal(outcome.Error), providers, profileName);
+        if (outcome.Error is not null) return NifSetResult.Fail(Refusal(outcome.Error, fromOps: true), providers, profileName);
         var editedBytes = outcome.WrittenBytes!;
         var report = outcome.Report!;
 
