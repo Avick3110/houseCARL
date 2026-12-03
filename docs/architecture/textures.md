@@ -78,7 +78,9 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   xLODGen's `.btr` ship in ordinary mods too). The server instructions' generated-output sentence is printed from the
   same list.
 - **Cost.** One copy is read at a time; no copy's bytes outlive its read and nothing is held between calls. Over the
-  whole order (`under=["textures/**"]`, `*all`, `vram:true`, `to_file=`) the measured cost is in the PR of #1506.
+  whole order (`under=["textures/**"]`, `*all`, `vram:true`, `to_file=`) on the dev instance, 2026-12-03: 62,116 paths,
+  79,356 copies (44,889 archived), no error row, in 236 s with a peak working set of 2.07 GiB
+  (`DevInstanceTextureFormBudgetTests` prints these).
 - **Not here yet.** Slot use and reached-by (step 5's reach), `bsa_binding_uncertain`, pixel facts and images.
 
 ## Pinned by
