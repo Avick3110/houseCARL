@@ -60,6 +60,7 @@ public sealed class TextureSlotSourceTests
         Assert.All(t.Slots.SelectMany(s => s.Reads.Concat(s.Unsettled)).Concat(t.UnsettledTypes), r => Assert.False(string.IsNullOrWhiteSpace(r.Source)));
         Assert.All(t.Slots.SelectMany(s => s.Unsettled).Concat(t.UnsettledTypes), r => Assert.False(string.IsNullOrWhiteSpace(r.Why)));
         Assert.All(t.Slots.Where(s => s.Universal is not null || s.Reads.Count == 0), s => Assert.False(string.IsNullOrWhiteSpace(s.Source)));
+        Assert.False(string.IsNullOrWhiteSpace(t.NifScanSource));
     }
 }
 

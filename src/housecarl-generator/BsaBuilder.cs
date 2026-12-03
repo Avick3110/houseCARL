@@ -2,12 +2,13 @@ using System.Text;
 
 namespace HousecarlGenerator;
 
-/// <summary>Authors byte-exact uncompressed BSA archives in memory, so a probe or a test can exercise the real read
+/// <summary>Authors byte-exact BSA archives in memory, so a probe or a test can exercise the real read
 /// path without BSArch and without a checked-in binary. Shared by BsaExtractTests and the pack read-back tests.</summary>
 public static class BsaBuilder
 {
     public const uint HasFolderNames = 0x0001;
     public const uint HasFileNames = 0x0002;
+    public const uint Compressed = 0x0004;
 
     /// <summary>Deterministic per-file body (varying content + length), so a mis-mapped name/offset is caught.</summary>
     public static byte[] Bytes(string tag, int len)
@@ -20,9 +21,12 @@ public static class BsaBuilder
 
     /// <summary>Author a byte-exact uncompressed little-endian BSA — the standard header -> folder records -> folder
     /// blocks -> file-name block -> file data layout Mutagen's reader parses. Folder names (and their header length)
-    /// are written only with <see cref="HasFolderNames"/>; the file-name block is written whatever the flags.</summary>
+    /// are written only with <see cref="HasFolderNames"/>; the file-name block is written whatever the flags. With
+    /// <see cref="Compressed"/> on a v105 archive each file is stored as its length then an LZ4 frame, as SE stores it.</summary>
     public static byte[] Build(uint version, uint archiveFlags, (string Folder, (string Name, byte[] Data)[] Files)[] folders)
     {
+        if ((archiveFlags & Compressed) != 0)
+            folders = folders.Select(f => (f.Folder, f.Files.Select(x => (x.Name, Lz4Stored(x.Data))).ToArray())).ToArray();
         int frSize = version == 105 ? 24 : 16;
         bool named = (archiveFlags & HasFolderNames) != 0;               // without the flag no folder name is written
         uint folderCount = (uint)folders.Length;
@@ -72,7 +76,7 @@ public static class BsaBuilder
             foreach (var (_, data) in files)
             {
                 bw.Write(0UL);                 // file name hash
-                bw.Write((uint)data.Length);   // size field — uncompressed, no toggle bit
+                bw.Write((uint)data.Length);   // size field — the stored length, no toggle bit
                 bw.Write((uint)dataCursor);    // absolute data offset
                 dataCursor += data.Length;
                 dataOrder.Add(data);
@@ -85,6 +89,15 @@ public static class BsaBuilder
         foreach (var d in dataOrder) bw.Write(d);
 
         bw.Flush();
+        return ms.ToArray();
+    }
+
+    /// <summary>One file as a compressed v105 archive stores it: its length, then its bytes as an LZ4 frame.</summary>
+    static byte[] Lz4Stored(byte[] data)
+    {
+        using var ms = new MemoryStream();
+        ms.Write(BitConverter.GetBytes((uint)data.Length));
+        using (var lz = K4os.Compression.LZ4.Streams.LZ4Stream.Encode(ms, leaveOpen: true)) lz.Write(data);
         return ms.ToArray();
     }
 

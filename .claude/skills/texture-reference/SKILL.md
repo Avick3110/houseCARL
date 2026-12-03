@@ -73,6 +73,12 @@ A texture-set record's fields map to mesh slots in this order (PG PGMutagen.cs 1
 The record's field labels are not mesh slots: TX02 (environment mask) lands in mesh slot 5 and TX05 (environment)
 in slot 4. Read a record's slot through this map before applying the table.
 
+## Texture formats
+
+<!-- generated:texture.formats -->
+DDS formats NifScan says SSE does not support, by DXGI name or, where Microsoft maps none, D3D9 name: `B5G6R5_UNORM`, `X1R5G5B5` (NS: formats unsupported by SSE, R5G6B5 and others, crash the game; -fixdds converts to R8G8B8 or A8R8G8B8, the only uncompressed formats it calls supported. MSL: R5G6B5 maps to B5G6R5_UNORM; X1R5G5B5 maps to no DXGI format). What such a file does in game is not settled by any engine source.
+<!-- end generated:texture.formats -->
+
 ## Sources
 
 <!-- generated:texture.sources -->
@@ -82,4 +88,6 @@ in slot 4. Read a record's slot through this map before applying the table.
 - **NX**: niftools nif.xml (slot names, shader types, flag bits).
 - **PG**: PGPatcher PGMutagen.cs and RecordEdits.cpp (TXST field to NIF slot map).
 - **TPBR**: alandtse open-shaders wiki, True PBR (the PBR flag needs the Default shader type).
+- **NS**: NifScan v0.3.2 by zilav, Nexus Skyrim 75916 (its checked issues and its -fixdds conversion).
+- **MSL**: Microsoft, Legacy formats: map DX9 formats to DX10/DX11 (which DXGI format each D3D9 format maps to, or none).
 <!-- end generated:texture.sources -->
