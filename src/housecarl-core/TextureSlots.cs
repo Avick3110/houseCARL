@@ -54,7 +54,8 @@ public sealed record TextureSlotTable(
     string PbrFlag, string PbrType, string PbrSource, string PbrOtherType,
     IReadOnlyList<SlotRule> UnsettledTypes,
     IReadOnlyList<SlotRow> Slots,
-    IReadOnlyList<(string Field, int Slot)> Txst, string TxstSource)
+    IReadOnlyList<(string Field, int Slot)> Txst, string TxstSource,
+    IReadOnlyList<string> NifScanUnsupported, string NifScanSource)
 {
     static TextureSlotTable? _shipped;
     static readonly TextureSlotUse NotRead = new(SlotRead.NotRead, null), Unsettled = new(SlotRead.Unsettled, null);
@@ -107,13 +108,15 @@ public sealed record TextureSlotTable(
         var root = doc.RootElement;
         var pbr = root.GetProperty("pbr");
         var txst = root.GetProperty("txst");
+        var nifScan = root.GetProperty("nifscanUnsupported");
         return new TextureSlotTable(
             root.GetProperty("sources").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!),
             Text(pbr, "flag"), Text(pbr, "type"), Text(pbr, "source"), Text(pbr, "otherType"),
             root.GetProperty("unsettledTypes").EnumerateArray().Select(Rule).ToList(),
             root.GetProperty("slots").EnumerateArray().Select(Row).ToList(),
             txst.GetProperty("fields").EnumerateArray().Select(f => (Text(f, "field"), f.GetProperty("slot").GetInt32())).ToList(),
-            Text(txst, "source"));
+            Text(txst, "source"),
+            nifScan.GetProperty("formats").EnumerateArray().Select(f => f.GetString()!).ToList(), Text(nifScan, "source"));
     }
 
     static SlotRow Row(JsonElement e)

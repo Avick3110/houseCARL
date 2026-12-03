@@ -15,6 +15,7 @@ public static class TextureSlotSkillText
     {
         ["texture.slots"] = Slots(t),
         ["texture.txst"] = Txst(t),
+        ["texture.formats"] = $"DDS formats NifScan says SSE does not support, by DXGI name or, where Microsoft maps none, D3D9 name: {string.Join(", ", t.NifScanUnsupported.Select(f => $"`{f}`"))} ({t.NifScanSource}). What such a file does in game is not settled by any engine source.",
         ["texture.sources"] = string.Join("\n", t.Sources.Select(kv => $"- **{kv.Key}**: {kv.Value}.")),
     };
 

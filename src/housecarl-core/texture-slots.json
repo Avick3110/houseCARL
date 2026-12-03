@@ -1,12 +1,18 @@
 {
-"_about": "Which texture-set slot of a Skyrim SE lighting shape the engine reads, and what it holds, by shader type, flags and the True PBR bit. TextureSlots.cs reads it for nif_inspect's slot names; the generator's skill-text mode prints it into the texture-reference skill (docs/architecture/nif.md, Slot table). Every rule names its source; a meaning no source settles is 'unsettled', never guessed. Types and flags are spelled as NiflySharp names them (SLSF1.x / SLSF2.x).",
+"_about": "Which texture-set slot of a Skyrim SE lighting shape the engine reads, and what it holds, by shader type, flags and the True PBR bit. TextureSlots.cs reads it for nif_inspect's slot names; the generator's skill-text mode prints it into the texture-reference skill (docs/architecture/nif.md, Slot table). Every rule names its source; a meaning no source settles is 'unsettled', never guessed. Types and flags are spelled as NiflySharp names them (SLSF1.x / SLSF2.x). nifscanUnsupported names the DDS formats NifScan says SSE does not support, as TextureHeader names them (the DXGI name, or the D3D9 name where none); TextureHeader.cs reads it.",
 "sources": {
   "NK": "Nukem9 skyrimse-test, BSLightingShader.cpp (decompiled SE lighting shader: which slot is bound to which register, per technique)",
   "CL": "CommonLibSSE-NG, BSLightingShaderMaterial*.h and BSLightingShaderMaterialBase.cpp CreateMaterial (the material class per shader type and its texture members), BSTextureSet.h",
   "CS": "Community Shaders, Lighting.hlsl and TruePBR.cpp / BSLightingShaderMaterialPBR.h (the reimplemented vanilla shader and True PBR)",
   "NX": "niftools nif.xml (slot names, shader types, flag bits)",
   "PG": "PGPatcher PGMutagen.cs and RecordEdits.cpp (TXST field to NIF slot map)",
-  "TPBR": "alandtse open-shaders wiki, True PBR (the PBR flag needs the Default shader type)"
+  "TPBR": "alandtse open-shaders wiki, True PBR (the PBR flag needs the Default shader type)",
+  "NS": "NifScan v0.3.2 by zilav, Nexus Skyrim 75916 (its checked issues and its -fixdds conversion)",
+  "MSL": "Microsoft, Legacy formats: map DX9 formats to DX10/DX11 (which DXGI format each D3D9 format maps to, or none)"
+},
+"nifscanUnsupported": {
+  "formats": ["B5G6R5_UNORM", "X1R5G5B5"],
+  "source": "NS: formats unsupported by SSE, R5G6B5 and others, crash the game; -fixdds converts to R8G8B8 or A8R8G8B8, the only uncompressed formats it calls supported. MSL: R5G6B5 maps to B5G6R5_UNORM; X1R5G5B5 maps to no DXGI format"
 },
 "pbr": {
   "flag": "SLSF2.Unused01",
