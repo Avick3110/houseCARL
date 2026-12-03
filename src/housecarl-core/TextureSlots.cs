@@ -72,8 +72,6 @@ public sealed record TextureSlotTable(
         var sources = root.GetProperty("sources").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
         var pbr = root.GetProperty("pbr");
         var slots = root.GetProperty("slots").EnumerateArray().Select(Row).ToList();
-        for (int i = 0; i < slots.Count; i++)
-            if (slots[i].Slot != i) throw new InvalidOperationException($"texture slot table: row {i} is slot {slots[i].Slot}; rows run 0, 1, 2 in order.");
         var txst = root.GetProperty("txst");
         var table = new TextureSlotTable(sources,
             Text(pbr, "flag"), Text(pbr, "type"), Text(pbr, "source"), Text(pbr, "otherType"),
