@@ -89,6 +89,7 @@ internal static class TextureReachRun
                 f["npcs"] = facts.Npcs.Count;
                 f["faces_baked"] = bodies.Faces.Count(x => x.FaceGen is not null);
                 f["faces_runtime"] = bodies.Faces.Count(x => x.FaceGen is null);
+                f["faces_runtime_assumed"] = bodies.Faces.Count(x => x.Unsettled);
                 f["wearers"] = bodies.Wearers.Count;
             });
 

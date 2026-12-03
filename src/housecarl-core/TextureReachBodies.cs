@@ -10,8 +10,9 @@ namespace HousecarlCore;
 // contract in docs/architecture/textures.md, Reach.
 
 /// <summary>One face an NPC draws: a face root's baked FaceGen mesh (<see cref="FaceGen"/>), or, for a head the engine
-/// builds at runtime (no FaceGen, or its file absent), the root's head texture set and its face head part's mesh.</summary>
-public sealed record ReachFace(FormKey Npc, string? FaceGen, FormKey? HeadTexture, string? FaceMesh);
+/// builds at runtime (no FaceGen, or its file absent), the root's head texture set and its face head part's mesh;
+/// <see cref="Unsettled"/> when the head is only assumed runtime-built (the root has no FaceGen pair).</summary>
+public sealed record ReachFace(FormKey Npc, string? FaceGen, FormKey? HeadTexture, string? FaceMesh, bool Unsettled = false);
 
 /// <summary>An armour addon's skin facts: the races it serves, its biped slots, and per sex its world mesh and skin
 /// texture set.</summary>
@@ -127,8 +128,9 @@ public sealed class ReachBodyFacts
             {
                 if (preprocessedHeads && root.Mesh is { } m && provided(m)) { faces.Add(new ReachFace(npc, TextureReach.PathKey(m), null, null)); continue; }
                 // No bake to draw: the engine builds the root's head at runtime, its face shape taking the root's head texture set.
+                // Settled for the INI off or a pair whose file nothing provides; a root with no pair is assumed (textures.md, Heads).
                 if (_npcs.TryGetValue(root.Root, out var rn) && rn.HeadTexture is { } ftst && FaceMesh(rn) is { } head)
-                    faces.Add(new ReachFace(npc, null, ftst, head));
+                    faces.Add(new ReachFace(npc, null, ftst, head, preprocessedHeads && root.Gap != FaceGap.None));
             }
 
         var wearers = _races.Where(r => r.Value.Skin is not null).Select(r => new ReachWearer(r.Key, r.Value.Skin!.Value))

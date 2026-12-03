@@ -113,10 +113,12 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   (`NpcFace.Of`, Traits templates followed, as the facegen check reads them), and a root's FaceGen mesh, when
   something provides it, is read as any mesh (`FaceGen`), reached by the NPC and so by every NPC templated on it; the
   face shape's slot 6 is its facetint. A baked NPC's `HeadTexture` and its head parts' `TextureSet` do not reach the
-  bake. A head the engine builds at runtime (a root with no FaceGen pair, or one whose file nothing provides; every
-  head when the INI the profile runs the game on, `GameIni.For`, sets `[General] bUseFaceGenPreprocessedHeads=0`) takes
-  the root's `HeadTexture` on the Face Tint shapes of its Face head part's mesh (the NPC's own, else its race's
-  default for its sex) (`HeadTexture`). A head part's `TextureSet` fills every shape of its own mesh not matched by an
+  bake. A head the engine builds at runtime (a root whose FaceGen file nothing provides; every head when the INI the
+  profile runs the game on, `GameIni.For`, sets `[General] bUseFaceGenPreprocessedHeads=0`) takes the root's
+  `HeadTexture` on the Face Tint shapes of its Face head part's mesh (the NPC's own, else its race's default for its
+  sex) (`HeadTexture`). A root the face door gives no pair (no race, race not read, a race without FaceGenHead, ACBS
+  0x100, Traits with no Template, a link that threw) is assumed runtime-built, which no source settles: its rows are
+  marked `EngineRuleUnsettled`. A head part's `TextureSet` fills every shape of its own mesh not matched by an
   alternate (`HeadPartTextureSet`); settled on a one-shape mesh, the only kind vanilla has, `EngineRuleUnsettled` on a
   mesh of several. Both kinds of row are `RuntimeHead`: only a runtime-built head (the player's, a RaceMenu preset's,
   a missing bake's) draws them. Which of a head's two sets wins (the NPC's over the face part's) is per NPC and not

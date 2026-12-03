@@ -154,7 +154,7 @@ public sealed class TextureReach
             else if (face.FaceMesh is { } head && face.HeadTexture is { } ftst && textureSets.GetValueOrDefault(ftst) is { } set
                      && Mesh(head).Shapes is { } shapes)
                 foreach (var shape in shapes.Where(s => s.IsFace))
-                    Apply(set, ReachVia.HeadTexture, head, shape, new[] { face.Npc }, unsettled: false);
+                    Apply(set, ReachVia.HeadTexture, head, shape, new[] { face.Npc }, face.Unsettled);
         }
 
         // A row's mark is known only once every record has reached it, so it is set here, not when the row is made.
