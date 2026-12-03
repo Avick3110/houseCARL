@@ -75,13 +75,15 @@ public static class HostConfig
                           + "Code once so it writes the file again, or fix the place named below, then run setup again.",
             (true, false) => file + " does not read as TOML, so setup stopped before changing anything — fix the place "
                            + "named below, then run setup again.",
-            (false, true) => file + " would not load in Claude Code with houseCARL's entry in it, so setup stopped "
-                           + "before changing anything — fix the place named below, then run setup again.",
+            (false, true) => file + " would not load in Claude Code with houseCARL's entry as setup would write it, so "
+                           + "setup stopped before changing anything — what the reader says below is of that text, not "
+                           + "of the file as it is now, so register houseCARL in it by hand.",
             (false, false) => file + " would not load in Codex with houseCARL's table added, so setup stopped before "
                             + "changing anything — write houseCARL's entry, and any server written inline ({ ... }) or "
                             + "as dotted keys, as its own [mcp_servers.<name>] table, then run setup again.",
         };
-        List<string> detail = [path, "The reader says: " + (reading.Error ?? "its houseCARL entry would not run " + command)];
+        string says = brokenBefore ? "The reader says: " : "The reader says, of the file as setup would write it: ";
+        List<string> detail = [path, says + (reading.Error ?? "its houseCARL entry would not run " + command)];
         if (!json && before is not null && new TomlFile(before).TableHeads(name) is { Count: > 1 } heads)
             detail.Add("houseCARL's table is in it " + heads.Count + " times, at lines "
                        + string.Join(" and ", heads.Select(h => h + 1)) + "; setup's Uninstall for Codex takes them all out.");

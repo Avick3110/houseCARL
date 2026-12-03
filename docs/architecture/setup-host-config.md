@@ -26,7 +26,8 @@ Every text setup would write is first read back the way the host reads it (`Host
   run: exit 1, nothing written or copied, and one sentence naming the file, what stopped it and what to do, with the
   reader's complaint under it (its line and column; the file's own text between backticks is not printed, as a value
   can be a token). A file that did not load before is said to be already unreadable, and its own complaint is the one
-  printed; for Claude Code the sentence says to start Claude Code once. A Codex file holding houseCARL's table more than
+  printed; for Claude Code the sentence says to start Claude Code once. For a file that did load, the complaint is said
+  to be of the text setup would write, whose lines can run past the file's. A Codex file holding houseCARL's table more than
   once names their lines. With `--both`, one host stopping stops both, and the host that would load is named as one to
   install alone. The text is worked out and read back again at the write, after the copy: a stop there writes nothing
   to the file and says the folders were already replaced.

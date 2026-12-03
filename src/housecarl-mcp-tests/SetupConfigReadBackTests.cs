@@ -229,6 +229,21 @@ public sealed class SetupConfigReadBackTests
         Assert.DoesNotContain("tok-secret", said);
     }
 
+    // r1 #22: a file that loads and is stopped only by the text setup would write is not sent to fix a place in it.
+    [Theory]
+    [InlineData(SetupProgram.Target.Codex, "mcp_servers = { other = { command = \"x\" } }\n")]
+    [InlineData(SetupProgram.Target.Claude, "{\"mcp\\u0053ervers\": {}}")]
+    public void AStopMadeBySetupsTextSaysTheTextIsSetups(SetupProgram.Target target, string start)
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(target == SetupProgram.Target.Codex ? Toml(box.Home) : ClaudeJson(box.Home), start);
+
+        var stop = Install(box, target).Stopped.Single().Stopped!;
+
+        Assert.StartsWith("The reader says, of the file as setup would write it: ", stop.Detail[1]);
+        Assert.DoesNotContain("fix the place", stop.Sentence);
+    }
+
     [Theory]
     [MemberData(nameof(WillNotLoad))]
     public void AConfigTheHostWouldNotLoadStopsTheRunWithNothingChanged(
