@@ -10,7 +10,7 @@ namespace HousecarlMcpTests;
 public sealed class TextureHeaderTests
 {
     /// <summary>A DDS header: DX10 when <paramref name="dxgi"/> is set, else legacy by FourCC or by bit count and masks.</summary>
-    static byte[] Dds(int w, int h, int mips = 1, uint? dxgi = null, string? fourCc = null,
+    internal static byte[] Dds(int w, int h, int mips = 1, uint? dxgi = null, string? fourCc = null,
         (uint Bits, uint R, uint G, uint B, uint A)? masks = null, bool cube = false, uint arraySize = 1, int depth = 0)
     {
         var b = new byte[dxgi is null ? 128 : 148];
