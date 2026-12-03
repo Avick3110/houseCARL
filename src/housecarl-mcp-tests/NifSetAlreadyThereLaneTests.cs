@@ -121,6 +121,40 @@ public sealed class NifSetAlreadyThereLaneTests
         Assert.Equal(before, ModFolders(inst));
     }
 
+    const string SameFlagsOnFaceMod = "SetFlags on 'GuardShape' already reads 0x400000E — nothing to change. Nothing was written. "
+                                      + "Compared against the copy read: \"FaceMod\" (loose).";
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InPlaceOnTheWinnerAnswersInFull(bool acknowledge)
+    {
+        using var w = new NifSetInstance(Mesh);
+
+        var r = w.Svc.NifSet(MeshRel, SameFlags(), null, null, null, inPlace: true, acknowledge: acknowledge);
+
+        Assert.Equal(SameFlagsOnFaceMod, r.Error);
+    }
+
+    [Fact]
+    public void IntoAnExistingFolderAnswersInFull()
+    {
+        using var w = new NifSetInstance(Mesh);
+        Directory.CreateDirectory(Path.Combine(w.Root, "inst", "mods", "My Fixes"));
+
+        var r = w.Svc.NifSet(MeshRel, SameFlags(), null, null, "My Fixes", inPlace: false, acknowledge: false);
+
+        Assert.Equal(SameFlagsOnFaceMod, r.Error);
+    }
+
+    [Fact]
+    public void TheToolAnswerCarriesTheCopyRead()
+    {
+        using var w = new NifSetInstance(Mesh);
+        var text = NifTools.NifSet(w.Svc, paths: new[] { MeshRel }, op: "set_flags", target: "GuardShape", flags: "0x400000E");
+        Assert.Contains(SameFlagsOnFaceMod, text);
+    }
+
     [Fact]
     public void TheToolTextSaysAValueAlreadyThereWritesNothing()
     {
