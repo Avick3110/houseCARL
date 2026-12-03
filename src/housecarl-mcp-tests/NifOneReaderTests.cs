@@ -15,6 +15,8 @@ public sealed class NifOneReaderTests : IDisposable
     const string Cape = @"meshes\hc\cape.nif";
     const string Bare = @"meshes\hc\bare.nif";
     const string Unread = @"meshes\hc\unread.nif";
+    const string Unsettled = @"meshes\hc\unsettled.nif";
+    const string HiddenRead = @"meshes\hc\hiddenread.nif";
     const string Nowhere = @"textures\hc\nowhere.dds";
     const string Fo4 = @"meshes\hc\fo4.nif";
     const string Diffuse = @"textures\hc\cape.dds";
@@ -35,6 +37,9 @@ public sealed class NifOneReaderTests : IDisposable
         PlaceInstance.Loose(top, Cape, Mesh(new[] { Diffuse, Normal, "\n", "  ", Shared, Hidden }, Shared, Smp, BodyTri));
         PlaceInstance.Loose(top, Bare, Mesh(Array.Empty<string>(), null, null, null));
         PlaceInstance.Loose(top, Unread, Mesh(new[] { Diffuse, Normal, "", "", Nowhere }, null, null, null));
+        // Glow_Map without the Glow type leaves slot 2 unsettled; no slot file is placed.
+        PlaceInstance.Loose(top, Unsettled, NifInspectFixtures.BuildSlotShape("Default", "SLSF2.Glow_Map"));
+        PlaceInstance.Loose(top, HiddenRead, Mesh(new[] { Hidden }, null, null, null));
         foreach (var rel in new[] { Diffuse, Shared, Smp, @"meshes\" + BodyTri, Hidden })
             PlaceInstance.Loose(top, rel, "x"u8.ToArray());
         var lower = _p.Mod("Lower");
@@ -165,6 +170,35 @@ public sealed class NifOneReaderTests : IDisposable
                         + "  not read — this shape's shader never loads the slot, and nothing provides it\n", paths, StringComparison.Ordinal);
         Assert.Contains("data path: " + Nowhere + "  not read — ", Links(Unread), StringComparison.Ordinal);
         Assert.Contains("texture slot 1 (Normal): `" + Normal + "`\n      data path: " + Normal + "  ABSENT\n", paths, StringComparison.Ordinal);
+    }
+
+    /// <summary>A slot no source settles, naming no file, is ABSENT on both surfaces: only a slot the shader never loads
+    /// says "not read".</summary>
+    [Fact]
+    public void AnUnsettledSlotNamingNoFileIsAbsentOnBothSurfaces()
+    {
+        const string s2 = @"textures\slot\s2.dds";
+        Assert.Contains("texture slot 2 (unsettled): `" + s2 + "`\n      data path: " + s2 + "  ABSENT\n", Paths(Unsettled), StringComparison.Ordinal);
+        Assert.Contains("data path: " + s2 + "  ABSENT\n", Links(Unsettled), StringComparison.Ordinal);
+    }
+
+    /// <summary>A hidden file at a slot the shader reads prints the same ABSENT sentence on both surfaces.</summary>
+    [Fact]
+    public void AHiddenFileAtAReadSlotPrintsTheSameAbsentSentenceOnBothSurfaces()
+    {
+        var paths = Paths(HiddenRead);
+        Assert.Contains("texture slot 0 (Diffuse): `" + Hidden + "`\n      data path: " + Hidden + "  ABSENT — hidden by MO2", paths, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(Regex.Match(paths, Regex.Escape(Hidden) + "  ABSENT — [^\n]*").Value,
+                     Regex.Match(Links(HiddenRead), Regex.Escape(Hidden) + "  ABSENT — [^\n]*").Value);
+    }
+
+    /// <summary>An unsettled later site outranks an unread first site of the same file.</summary>
+    [Fact]
+    public void AFileKeptOnceTakesAnUnsettledSiteOverAnUnreadOne()
+    {
+        NifLink Site(int slot, SlotRead read) => new($"shape 'S' texture slot {slot}", Nowhere, NifLinkKind.Texture, Nowhere, null, new TextureSlotUse(read, null));
+        var kept = Assert.Single(NifLinks.FirstSites(new[] { Site(4, SlotRead.NotRead), Site(2, SlotRead.Unsettled) }));
+        Assert.Equal(SlotRead.Unsettled, kept.Slot!.Read);
     }
 
     /// <summary>links= keeps a file once at its first site, but a later site that reads it keeps it read: an unread first

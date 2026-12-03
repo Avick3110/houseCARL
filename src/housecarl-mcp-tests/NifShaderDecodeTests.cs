@@ -160,6 +160,24 @@ public sealed class NifShaderDecodeTests
     public void ASlotKeepsTheNameItShippedWith(string type, string flags, int slot, string label)
         => Assert.Equal(Expected(slot, label), SlotLine(type, flags, slot));
 
+    /// <summary>Each type a rule lists, each held alone, and the orders the table relies on: slot 2's GlowShader rule
+    /// before its flag rules, and the universal slots 0-1 before the types with no slot material.</summary>
+    [Theory]
+    [InlineData("ParallaxOcc", "", 3, "Height")]
+    [InlineData("EnvironmentMap", "", 4, "Environment")]
+    [InlineData("EyeEnvmap", "", 5, "EnvironmentMask")]
+    [InlineData("LODObjects", "SLSF2.Soft_Lighting", 2, "unsettled")]
+    [InlineData("LODObjectsHD", "SLSF2.Soft_Lighting", 2, "unsettled")]
+    [InlineData("Cloud", "SLSF2.Soft_Lighting", 2, "unsettled")]
+    [InlineData("MultitextureLandscape", "SLSF2.Back_Lighting", 7, "unsettled")]
+    [InlineData("LODLandscapeNoise", "SLSF2.Back_Lighting", 7, "unsettled")]
+    [InlineData("MultitextureLandscapeLODBlend", "SLSF2.Back_Lighting", 7, "unsettled")]
+    [InlineData("GlowShader", "SLSF2.Soft_Lighting", 2, "GlowMap")]           // the type rule before the flag rules
+    [InlineData("TreeAnim", "", 0, "Diffuse")]                                // slots 0-1 read on every type
+    [InlineData("LODLandscape", "", 1, "Normal")]
+    public void ARuleHoldsEachTypeItListsAndItsPlaceInOrder(string type, string flags, int slot, string label)
+        => Assert.Equal(Expected(slot, label), SlotLine(type, flags, slot));
+
     // probe: "the FO4-layout mesh parses clean" + "the fixture really is read as the FO4 layout"
     [Fact]
     public void TheStream130MeshParsesCleanAsTheFo4Layout()
