@@ -30,7 +30,7 @@ public static class TextureDecode
     {
         if (h.HeaderKind is null) return "It is not a DDS texture, so it has no pixels to read.";
         if (h.Format is not { } format || !DecodeVerified.Contains(format))
-            return $"Its format {h.Format ?? h.LegacyFormat ?? "is unknown and"} has no decode checked against texconv, so its pixels are not read.";
+            return $"Its format {h.Format ?? "is unknown and"} has no decode checked against texconv, so its pixels are not read.";
         if (h.Validity.Contains(TextureValidity.DataShort))
             return "It holds fewer bytes than its header's mip chain, so its pixels are not read.";
         if (h.Depth > 1) return "It is a volume texture, which has no decode checked against texconv, so its pixels are not read.";
