@@ -997,10 +997,13 @@ internal sealed partial class AssetLayers
         var intoName = intoFolder is { } f ? OutputLocations.FolderNameOf(f.ModFolder) : null;
         // Whether a copy is the into= folder's own, however it was picked.
         bool IsIntoCopy(PlacementSource s) => intoName is not null && AssetSourceSelection.NameMatches(s, intoName);
+        // A refusal over the folder's copy says how to start again from the winner, only where '*winner' reads another copy.
+        string StartAgain(string error)
+            => place.Sources.Count > 0 && !IsIntoCopy(place.Sources[0]) ? error + " " + WriteSentences.NifIntoFolderCopyRead : error;
 
         // Pick the copy to read/edit: source_provider='s, else the into= folder's own copy, else the VFS winner, answered ahead of the ABSENT return.
         var own = string.IsNullOrWhiteSpace(sourceProvider) && intoName is not null ? IntoFolderCopy(view, place, rel, intoName) : default;
-        if (own.Error is not null) return NifSetResult.Fail(own.Error + " " + WriteSentences.NifIntoFolderCopyRead, providers, profileName);
+        if (own.Error is not null) return NifSetResult.Fail(StartAgain(own.Error), providers, profileName);
         PlacementSource chosen;
         if (!string.IsNullOrWhiteSpace(sourceProvider))
         {
@@ -1023,7 +1026,7 @@ internal sealed partial class AssetLayers
         }
 
         // A refusal over the folder's own copy says which copy was read and how to start again from the winner.
-        string Refusal(string error) => IsIntoCopy(chosen) ? error + " " + WriteSentences.NifIntoFolderCopyRead : error;
+        string Refusal(string error) => IsIntoCopy(chosen) ? StartAgain(error) : error;
 
         var (bytes, readErr) = view.ReadSource(chosen);
         if (bytes is null)

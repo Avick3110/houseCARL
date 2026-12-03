@@ -270,6 +270,44 @@ public sealed class NifSetIntoFolderCopyTests(ITestOutputHelper log)
     }
 
     [Fact]
+    public void AFolderOnTopWhoseCopyIsNotAMeshDoesNotSendTheCallerToTheSameCopy()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        File.WriteAllBytes(CopyIn(w, folder), "not a mesh"u8.ToArray());
+        WriteModlist(w, "+" + folder, "+FaceMod");
+        var r = Into(w, folder, Scale());
+        Assert.Contains("Nothing was written", r.Error);
+        Assert.DoesNotContain(AssetSourceChoice.WinnerToken, r.Error);
+    }
+
+    [Fact]
+    public void AnUntickedFolderWhoseCopyIsNotAMeshSendsTheCallerToTheWinnerWhichEdits()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        File.WriteAllBytes(CopyIn(w, folder), "not a mesh"u8.ToArray());
+        WriteModlist(w, "-" + folder, "+FaceMod");
+        Assert.Contains(WriteSentences.NifIntoFolderCopyRead, Into(w, folder, Scale()).Error);
+        var r = Into(w, folder, Scale(), source: AssetSourceChoice.WinnerToken);
+        Assert.Null(r.Error);
+        Assert.Equal("FaceMod", r.Edited!.Name);
+    }
+
+    [Fact]
+    public void AnUnreadableFolderWithNoWinnerDoesNotSendTheCallerToOne()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        File.Delete(CopyIn(w, folder));
+        File.Delete(w.LoosePath);
+        File.WriteAllBytes(Path.Combine(ModsDir(w), folder, "Broken.bsa"), Enumerable.Repeat((byte)0xFF, 64).ToArray());
+        var r = Into(w, folder, Scale());
+        Assert.Contains("could not read '" + folder + "', the into= folder", r.Error);
+        Assert.DoesNotContain(AssetSourceChoice.WinnerToken, r.Error);
+    }
+
+    [Fact]
     public void AFolderCopyThatWillNotReadRefusesAndIsLeftByteIdentical()
     {
         using var w = new NifSetInstance(Guard());
