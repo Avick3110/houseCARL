@@ -338,6 +338,50 @@ public sealed class TextureReachTests
         }
     }
 
+    // ---- one call over a synthetic instance ----
+
+    /// <summary>HcTr.esp's misc item names a loose mesh; a SkyPatcher line that filters by mod name (no listed target)
+    /// gives it a mesh that HcTr.bsa and the wider-only HcTr - Meshes.bsa both hold, at the plugin's one rank.</summary>
+    static TextureReach ReachOverInstance()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hc-reach-run-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var instance = SyntheticInstance.Create(root);
+            var mod = new SkyrimMod(ModKey.FromFileName("HcTr.esp"), SkyrimRelease.SkyrimSE);
+            var misc = mod.MiscItems.AddNew("HcTrMisc");
+            misc.Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\a.nif") };
+            SyntheticInstance.WriteMod(instance, "HcTr", mod);
+            var dir = Path.Combine(instance, "mods", "HcTr");
+            Directory.CreateDirectory(Path.Combine(dir, "meshes", "reach"));
+            File.WriteAllBytes(Path.Combine(dir, "meshes", "reach", "a.nif"), Mesh(100, new Lit("A", BSLightingShaderType.Default, 0, 0, Slots("a", 1))));
+            var c = Mesh(100, new Lit("C", BSLightingShaderType.Default, 0, 0, Slots("c", 1)));
+            foreach (var bsa in new[] { "HcTr.bsa", "HcTr - Meshes.bsa" })
+                File.WriteAllBytes(Path.Combine(dir, bsa), BsaBuilder.Build(105, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames,
+                                                                           new[] { (@"meshes\reach", new[] { ("c.nif", c) }) }));
+            SkyPatcherSwitchesFile.Write(dir);
+            var ini = Path.Combine(dir, "SKSE", "Plugins", "SkyPatcher", "misc");
+            Directory.CreateDirectory(ini);
+            File.WriteAllText(Path.Combine(ini, "reach.ini"), "filterByModNames=HcTr.esp:model=reach/c.nif\r\n");
+            SyntheticInstance.WriteProfile(instance, new[] { "# header", "+HcTr" }, new[] { "# header", "HcTr.esp" }, new[] { "*HcTr.esp" });
+            using var svc = HousecarlMcp.LoadOrderService.WithInstance(instance, 0, new UserConfigStore(Path.Combine(root, "user.json")));
+            return HousecarlMcp.TextureReachRun.Build(svc, new HousecarlMcp.TextureReachRun.Options(true));
+        }
+        finally { try { Directory.Delete(root, true); } catch { /* temp */ } }
+    }
+
+    [Fact]
+    public void ASkyPatcherLineWithNoListedTargetSetsTheMeshReachReads()
+    {
+        var reach = ReachOverInstance();
+        Assert.Equal(new[] { new FormKey(ModKey.FromFileName("HcTr.esp"), 0x800) }, reach.Of(@"textures\c\s0.dds").Single().Records);
+        Assert.Empty(reach.Of(@"textures\a\s0.dds"));   // the replayed copy stands in for the winner
+    }
+
+    [Fact]
+    public void AnArchiveWinnerAtTheWiderArchivesRankIsBindingUncertain()
+        => Assert.True(ReachOverInstance().Of(@"textures\c\s0.dds").Single().BsaBindingUncertain);
+
     /// <summary>A stream that will not seek, as an archive entry's unpacking stream will not.</summary>
     sealed class NoSeek(byte[] b) : MemoryStream(b, false)
     {
