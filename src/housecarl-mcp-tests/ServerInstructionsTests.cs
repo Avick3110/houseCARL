@@ -45,6 +45,11 @@ public sealed class ServerInstructionsTests
             "tool's description.");
     }
 
+    /// <summary>The generated-output fact is printed from the one list the texture form's tag reads.</summary>
+    [Fact]
+    public void TheGeneratedOutputFactIsTheListsSentence() =>
+        Assert.Contains(HousecarlCore.GeneratedOutput.Sentence, _s.PublishedInstructions);
+
     [Theory]
     [InlineData("RUNTIME DISTRIBUTION LAYERS")]
     [InlineData("NOTHING houseCARL WRITES WINS UNTIL IT IS ENABLED")]
