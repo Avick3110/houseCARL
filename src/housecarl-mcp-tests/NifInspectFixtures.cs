@@ -87,6 +87,39 @@ static class NifInspectFixtures
         return ms.ToArray();
     }
 
+    /// <summary>A one-shape SE mesh whose lighting shader has shader type <paramref name="type"/> and the flags named in
+    /// <paramref name="flags"/> ("SLSF1.X|SLSF2.Y", NiflySharp's names), with a path in each of the nine slots.</summary>
+    public static byte[] BuildSlotShape(string type, string flags)
+    {
+        var f = new NifFile();
+        f.Create(new NiVersion { FileVersion = NiVersion.ToFile("20.2.0.7"), UserVersion = 12, StreamVersion = 100 }, withRootNode: true);
+        var root = f.GetRootNodes().First();
+        root.Name = new NiStringRef("SlotRoot"); root.Flags_ui = 0xE;
+        uint f1 = 0, f2 = 0;
+        foreach (var token in flags.Split('|', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var (word, name) = (token[..5], token[6..]);
+            if (word == "SLSF1") f1 |= (uint)Enum.Parse<NiflySharp.Enums.SkyrimShaderPropertyFlags1>(name);
+            else f2 |= (uint)Enum.Parse<NiflySharp.Enums.SkyrimShaderPropertyFlags2>(name);
+        }
+        var shader = new BSLightingShaderProperty
+        {
+            Type = NiflySharp.Helpers.ShaderHelper.ShaderGameType.SK,
+            ShaderType_SK_FO4 = Enum.Parse<NiflySharp.Enums.BSLightingShaderType>(type),
+            ShaderFlags_SSPF1 = (NiflySharp.Enums.SkyrimShaderPropertyFlags1)f1,
+            ShaderFlags_SSPF2 = (NiflySharp.Enums.SkyrimShaderPropertyFlags2)f2,
+        };
+        var texSet = new BSShaderTextureSet { Textures = Enumerable.Range(0, 9).Select(i => new NiString4($@"textures\slot\s{i}.dds", false)).ToList() };
+        texSet.NumTextures = (uint)texSet.Textures.Count;
+        shader.TextureSetRef = new NiBlockRef<BSShaderTextureSet>(f.AddBlock(texSet));
+        var shape = new BSTriShape { Name = new NiStringRef("SlotShape"), Flags_ui = 0xE, Scale = 1f };
+        shape.ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(f.AddBlock(shader));
+        root.Children.AddBlockRef(f.AddBlock(shape));
+        using var ms = new MemoryStream();
+        if (f.Save(ms) != 0) throw new InvalidOperationException("authoring the slot-shape mesh failed to save");
+        return ms.ToArray();
+    }
+
     /// <summary>A minimal SE mesh whose one shape is a BSDynamicTriShape (no flag default of its own in nif.xml),
     /// carrying the facegen hairline's alpha: flags 0x12EE (test on, blend off), threshold 180.</summary>
     public static byte[] BuildDynamicShapeMesh()
