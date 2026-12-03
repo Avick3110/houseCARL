@@ -29,12 +29,15 @@ internal static class HostRead
         internal bool HoldsNone => Reads && Entries == 0;
     }
 
+    /// <summary>Claude Code's reader has no depth limit of its own; .NET's default stops at 64.</summary>
+    private static readonly JsonDocumentOptions AnyDepth = new() { MaxDepth = int.MaxValue };
+
     /// <summary>~/.claude.json as Claude Code reads it.</summary>
     internal static Reading Json(string text, string name)
     {
         try
         {
-            using JsonDocument doc = JsonDocument.Parse(text);
+            using JsonDocument doc = JsonDocument.Parse(text, AnyDepth);
             if (doc.RootElement.ValueKind != JsonValueKind.Object) return new("the file is not a JSON object", 0, null);
 
             JsonElement? servers = null;
