@@ -1,13 +1,14 @@
 ---
 updated: 2026-12-03
-covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs]
+covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs]
 ---
 # Textures
 
 ## What it is
 `TextureHeader` reads what a DDS file's header states and the VRAM its whole mip chain takes, from bytes alone: the
 first 148 bytes and the length of a loose file, or the whole entry a BSA read returns. No tool answers with it yet; the
-texture form and the textures check family build on it. It holds nothing between calls and decodes no pixels.
+texture form and the textures check family build on it. It holds nothing between calls and decodes no pixels;
+`TextureDecode` (below) does.
 
 ## Contracts
 - Format is the DXGI name Microsoft's legacy-formats page maps the file's format to, or the D3D9 name where it lists
@@ -24,16 +25,39 @@ texture form and the textures check family build on it. It holds nothing between
   `SideOver16384`; `NifScanUnsupported`, the formats `texture-slots.json` lists under `nifscanUnsupported` with their
   source; `UnknownFormat`, which carries no VRAM. What each does in game is unsettled.
 
+## Decode
+`TextureDecode` turns a file's bytes in memory into pixels: one `DecodedImage` per slice (cube face or array item) and
+mip, slice by slice and each slice's mips from the top, decoded lazily one at a time as the caller enumerates them. It
+writes no file and holds nothing between calls. BC formats go through BCnEncoder.NET; uncompressed formats are read here.
+- 8-bit-or-narrower formats give `Rgba8` (four bytes a texel); 16-bit and BC6H give `RgbaFloat` (four floats a texel).
+- Channels are those of the DXGI format the game loads: a channel the format lacks is 0, a missing alpha opaque. So
+  BC4 and L8 (R8) fill red only, BC5 and A8L8 (R8G8, luminance in red, alpha in green) red and green. texconv copies a
+  red-only format's red into green and blue when it widens to RGBA; houseCARL does not.
+- 5- and 6-bit channels widen to 8 bits by repeating their high bits (texconv's result); BC1 index 3 in three-colour
+  mode is transparent black; sRGB formats are their stored values, no colour conversion.
+- `DecodeVerified` lists the formats whose decode matched texconv's on the dev instance, every mip: BC1-BC7 (BC4 and
+  BC5 unsigned only), the sRGB BC3 and BC7, R16G16B16A16 float and UNORM, R8G8B8A8, B8G8R8A8, B8G8R8X8, R8G8B8,
+  B5G6R5, X1R5G5B5, A8L8 and R8 (L8). Tolerance: 0 for uncompressed and BC7, 2/255 for BC1-BC5, 1 half-float ULP
+  for BC6H; measured worst was 1/255 for BC1-BC4 and 0 elsewhere.
+- `Refusal` gives the one sentence pixel work says instead: not a DDS, a format not on `DecodeVerified`, fewer bytes
+  than the chain, a volume texture. `Decode` throws with that sentence.
+
 ## Pinned by
 - `TextureHeaderTests` — every format name, header kind, cube, sRGB, alpha, chain, each validity fact, RGB24, the VRAM
   arithmetic, and a compressed archive entry's figure against its stored size.
 - `DevInstanceTextureHeaderTests` (local, `HOUSECARL_DEV_INSTANCE`) — every loose texture not `VramInferred`, any format
   and either header: VRAM is its file less its header, none short and none with a chain's worth of bytes past it (an
   under-count), the total to 3 decimals; every vanilla `Skyrim - Textures0.bsa` entry's VRAM is its decompressed data.
+- `TextureDecodeTests` — each uncompressed format's texel, BC1 three-colour alpha, BC4 and BC5 channels, image order
+  and sizes, array slices, and every refusal sentence.
+- `DevInstanceTextureDecodeTests` (local, `HOUSECARL_DEV_INSTANCE` and `HOUSECARL_TEXCONV` = texconv.exe with
+  texdiag.exe beside it) — R26: one file per (format, header kind, cube) the dev instance holds (29 files, from the G1
+  census), every slice and mip against texconv's decode, the header facts against `texdiag info`, and `DecodeVerified`
+  equal to the formats that pass.
 
 ## Where
-`src/housecarl-core/TextureHeader.cs`; the unsupported-format list in `src/housecarl-core/texture-slots.json`, printed
-into the texture-reference skill.
+`src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`; the unsupported-format list in
+`src/housecarl-core/texture-slots.json`, printed into the texture-reference skill.
 
 ## Related
 - `nif.md` — the slot table the format list shares a file with.
