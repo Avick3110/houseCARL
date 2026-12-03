@@ -68,11 +68,12 @@ public sealed class SetupConfigReadBackTests
         return doc.RootElement.GetProperty("mcpServers").GetProperty("housecarl").GetProperty("command").GetString();
     }
 
-    /// <summary>Every file under a folder with a hash of its bytes.</summary>
+    /// <summary>Every file under a folder with a hash of its bytes, and every folder.</summary>
     static Dictionary<string, string> Snapshot(string dir)
         => Directory.Exists(dir)
-            ? Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
-                .ToDictionary(f => Path.GetRelativePath(dir, f), f => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))))
+            ? Directory.GetFileSystemEntries(dir, "*", SearchOption.AllDirectories)
+                .ToDictionary(f => Path.GetRelativePath(dir, f),
+                    f => File.Exists(f) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))) : "folder")
             : [];
 
     static void AssertSame(Dictionary<string, string> before, Dictionary<string, string> after)
@@ -327,6 +328,69 @@ public sealed class SetupConfigReadBackTests
         Assert.Equal(SetupProgram.InstallOutcome.ConfigWillNotLoad, r.Outcome);
         Assert.False(r.RefusedBeforeAnyCopy);
         Assert.Equal("model = \n", File.ReadAllText(Path.Combine(codexHome, "config.toml")));
+        // The Claude step before it was written.
+        Assert.Equal(ClaudeExe(box.Home), ClaudeCommand(ClaudeJson(box.Home)));
+    }
+
+    // r1 #19: the Claude write is worked out again too. ~/.claude.json is a hard link to a file the Claude copy writes
+    // over, so the copy breaks it between the check and the write.
+    [Fact]
+    public void AClaudeJsonChangedAfterTheCheckStopsAtTheWrite()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(ClaudeJson(box.Home), "{}");
+        SetupInstallerSandbox.WriteFile(Path.Combine(box.Src, "claude.json"), "{\"a\":1,}");
+        string linked = Path.Combine(SetupProgram.ClaudeSkillsDest(box.Home), "claude.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(linked)!);
+        using (var mk = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe",
+                   $"/c mklink /H \"{linked}\" \"{ClaudeJson(box.Home)}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true }))
+            mk!.WaitForExit();
+        Assert.True(File.Exists(linked), "the hard link was not made");
+
+        SetupProgram.InstallResult r = Install(box, SetupProgram.Target.Claude);
+
+        Assert.Equal(SetupProgram.InstallOutcome.ConfigWillNotLoad, r.Outcome);
+        Assert.False(r.RefusedBeforeAnyCopy);
+        Assert.Equal("{\"a\":1,}", File.ReadAllText(ClaudeJson(box.Home)));
+    }
+
+    // r1 #21: in a file left open no setting is named, even when the open bracket is in the table setup replaces and
+    // the file loads afterwards.
+    [Fact]
+    public void NoSettingIsNamedWhenTheOpenBracketWasInTheReplacedTable()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(Toml(box.Home),
+            "[mcp_servers.housecarl]\ncommand = [\n\n" + Other + "\n[mcp_servers.housecarl.c2VjcmV0dG9rZW4]\n");
+
+        SetupProgram.InstallResult r = Install(box, SetupProgram.Target.Codex);
+
+        Assert.Equal(SetupProgram.InstallOutcome.Installed, r.Outcome);
+        Assert.Empty(Assert.Single(r.Registrations).Kept);
+    }
+
+    // r1 #17: a replaced table keeps the blank line between it and the next server.
+    [Fact]
+    public void AReplacedTableKeepsTheBlankLineAfterIt()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(Toml(box.Home), "[mcp_servers.housecarl]\nurl = 'u'\n\n" + Other);
+
+        Install(box, SetupProgram.Target.Codex);
+
+        Assert.Equal("[mcp_servers.housecarl]\ncommand = '" + CodexExe(box.Home) + "'\n\n" + Other, File.ReadAllText(Toml(box.Home)));
+    }
+
+    // r1 #18: the mcpServers member setup adds before the file's first member is followed by a comma and that member.
+    [Fact]
+    public void AnAddedMcpServersIsFollowedByTheFirstMemberAsItWas()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(ClaudeJson(box.Home), "{\"a\":1}");
+
+        Install(box, SetupProgram.Target.Claude);
+
+        Assert.EndsWith("},\"a\":1}", File.ReadAllText(ClaudeJson(box.Home)));
     }
 
     [Fact]
