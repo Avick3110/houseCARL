@@ -266,7 +266,7 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
     public void AFileThatIsNotDdsHasNoRowAndIsCounted()
     {
         var doc = Doc(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, project: Texture));
-        Assert.Equal(1, doc.GetProperty("not_dds").GetInt32());
+        Assert.Equal(1, doc.GetProperty("non_dds_paths").GetInt32());
         Assert.DoesNotContain(doc.GetProperty("rows").EnumerateArray(), r => r.GetProperty("path").GetString()!.EndsWith(".txt"));
         Assert.Equal(6, doc.GetProperty("accounting").GetProperty("total").GetInt32());
     }
@@ -291,7 +291,7 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
                                              to_file: Path.Combine(_dir, "head.jsonl"), project: Texture));
         Assert.Equal("texture", doc.GetProperty("form").GetString());
         Assert.Equal("*all", doc.GetProperty("copies").GetString());
-        Assert.Equal(1, doc.GetProperty("not_dds").GetInt32());
+        Assert.Equal(1, doc.GetProperty("non_dds_paths").GetInt32());
     }
 
     /// <summary>A max_chars cut renders whole paths only: every rendered path carries all its copies, 'rendered'

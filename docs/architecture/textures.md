@@ -54,7 +54,7 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   `texture`, is refused; so are `format="text"`, `walk=`, `links=` and `counts_only=`, each in one sentence. An unset
   format answers JSON. Selection (`paths`, `under`, `formids`, `provider`, `exclude`), `limit`/`offset` and `to_file=`
   are the tool's own; `limit` and `offset` count paths, and a path's copies are rendered together or not at all.
-- **Which paths.** Only `.dds` paths get rows; the rest of the selection is counted in `not_dds` and left out of the
+- **Which paths.** Only `.dds` paths get rows; the rest of the selection is counted in `non_dds_paths` and left out of the
   window, so a page holds textures only.
 - **Which copies.** `source_provider=` `*winner` (or unset) reads the winning copy, an active provider's name its copy
   (winner-first among a mod's own copies, as `AssetSourceSelection.NameMatches` matches), `*all` every provider's,
@@ -105,7 +105,7 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   enabled mods and vanilla archives (29 files), every slice and mip against texconv's decode, the header facts against
   `texdiag info`, and `DecodeVerified` equal to the formats that pass.
 - `TextureFormTests` — each refusal sentence, the default answer unchanged, the header facts, VRAM only when asked,
-  the caveats, the copy poles, identity across loose and archived copies, the generated tag (none in overwrite or Data), `not_dds`, paging by path,
+  the caveats, the copy poles, identity across loose and archived copies, the generated tag (none in overwrite or Data), `non_dds_paths`, paging by path,
   every key and `row_schema` entry from `TextureFields`, and the generated-output sentence; an archived copy that will
   not read (its error, `identical_to` null, its twin's `[]`), `provider_mod` of a loose and a Data copy, the result
   file's shared and per-column notes, the to_file= head, a `max_chars` cut rendering whole paths, and the

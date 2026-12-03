@@ -13,7 +13,7 @@ internal static class TextureJson
     {
         w.WriteString("form", "texture");
         w.WriteString("copies", t.Ask.Token);
-        w.WriteNumber("not_dds", t.NotDds);
+        w.WriteNumber("non_dds_paths", t.NotDds);
     }
 
     /// <summary>Every row of the path at <paramref name="index"/> in the answer.</summary>
