@@ -103,15 +103,18 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   slots (`Mesh`), an effect shader's source and greyscale textures by site, and each slot's use by the slot table from
   the shape's shader type and flags. An alternate texture matched to a shape by name (case ignored) puts its
   texture-set record's fields in that shape's slots for that record only (`AlternateTexture`); a missing set leaves the
-  mesh's own. Records sharing a use are one row. A texture set put on a shape fills the slots by the TX00-TX07 map; a
-  slot it leaves empty keeps the shape's own path, as a row of that set marked `EngineRuleUnsettled` (assumed, not
-  proven). The rules below are the research's rule table (`dev/lanes/texture-skin-face/research.md`); none rests on
-  decompiled engine code.
+  mesh's own. Records sharing a use are one row. A texture set put on a shape fills the slots by the TX00-TX07 map.
+  A slot it leaves empty where the shape has a path is assumed, not proven: a head set keeps the shape's path there
+  (as the CK bake does), a row of that set marked `EngineRuleUnsettled`; a skin set clears it (every plugin that
+  applies skin sets clears the material first), and that set's rows on the shape are marked `EngineRuleUnsettled`.
+  The rules below are the knowledge note `knowledge/engine/texture-sets-on-shapes.md` (authoria-domain-knowledge) and
+  the research's rule table (`dev/lanes/texture-skin-face/research.md`); none rests on decompiled engine code.
 - **Heads.** A FaceGen-baked head draws its bake: each NPC's face roots come through the one face door
   (`NpcFace.Of`, Traits templates followed, as the facegen check reads them), and a root's FaceGen mesh, when
   something provides it, is read as any mesh (`FaceGen`), reached by the NPC and so by every NPC templated on it; the
   face shape's slot 6 is its facetint. A baked NPC's `HeadTexture` and its head parts' `TextureSet` do not reach the
-  bake. A head the engine builds at runtime (a root with no FaceGen pair, or one whose file nothing provides) takes
+  bake. A head the engine builds at runtime (a root with no FaceGen pair, or one whose file nothing provides; every
+  head when the INI the profile runs the game on, `GameIni.For`, sets `[General] bUseFaceGenPreprocessedHeads=0`) takes
   the root's `HeadTexture` on the Face Tint shapes of its Face head part's mesh (the NPC's own, else its race's
   default for its sex) (`HeadTexture`). A head part's `TextureSet` fills every shape of its own mesh not matched by an
   alternate (`HeadPartTextureSet`); settled on a one-shape mesh, the only kind vanilla has, `EngineRuleUnsettled` on a
@@ -129,7 +132,8 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
 - **Not reached.** Meshes and textures the engine finds by convention (other than FaceGen) or that scripts, skeletons
   or another mesh load; a race's default face texture set (`HeadData` `DefaultFaceTexture`); an addon's first-person
   mesh's skin shapes, which keep their own paths; a mesh nothing provides or that will not read is in `Meshes` with its
-  error and gives no row. Wearers are read off each NPC's own `Race` and `WornArmor`, not through its template.
+  error and gives no row. Wearers are read off each NPC's own `Race` and `WornArmor`, not through its template. An NPC
+  with a RaceMenu preset has a runtime-built head, but no load order says which have one: reach counts its bake.
 - **Binding.** `bsa_binding_uncertain` is set on a use whose mesh or texture answer changes under the wider `X*.bsa`
   rule (`ArchiveDiscovery.WiderBound`): an archive only that rule loads holds the path, and nothing provides it now
   or its winner is an archive at that archive's rank or below.
@@ -176,10 +180,11 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   whole parse (SE and LE, seekable or not), the pruned walk to the whole walk, an archive head to the whole entry.
   `TextureReachBodiesTests.cs` (same class): a FaceGen mesh reached by its NPC and the NPCs templated on it, facetint
   in slot 6; a baked NPC's head texture set reaching nothing; a runtime head (absent file, a race that bakes none, a
-  templated NPC) taking its root's set on Face Tint shapes, the NPC's own face part or the race default; a head part's
-  set on several shapes unsettled; an addon's skin set on skin shapes only (type and flag), by sex; a worn addon
-  taking each wearer's set (race and NPC skin, slot and race match); the mesh standing where no set comes; a worn
-  addon's own set and an empty field marked unsettled, the mark kept across records.
+  templated NPC, preprocessed heads off) taking its root's set on Face Tint shapes, the NPC's own face part or the race
+  default; a head part's set on several shapes unsettled, its empty field keeping the mesh's path; an addon's skin set
+  on skin shapes only (type and flag), by sex; a worn addon taking each wearer's set (race and NPC skin, slot and race
+  match); the mesh standing where no set comes; a worn addon's own set marked unsettled, the mark kept across records;
+  a skin set's empty field clearing the slot, its rows marked.
 - `DevInstanceTextureReachTests` (local) — every `Skyrim.ccc` plugin a layer ships, `_ResourcePack.esl` and the masters
   in the order with their archives active; each lighter read's whole-order answer equal to the heavy one's; a Nord's
   iron cuirass reaching the skin set only on skin shapes, Ulfric's face reaching his FaceGen paths and not his head
