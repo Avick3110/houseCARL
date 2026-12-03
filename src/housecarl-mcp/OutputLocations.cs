@@ -70,7 +70,11 @@ internal sealed class OutputLocations
 
     /// <summary>The standing of the mod folder at <paramref name="folderPath"/> in the profile's modlist.txt, by the folder's own name.</summary>
     internal static ModListStanding StandingOf(Mo2Roots roots, string folderPath)
-        => ReadModList(roots).StandingOf(Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+        => ReadModList(roots).StandingOf(FolderNameOf(folderPath));
+
+    /// <summary>A mod folder's own name from its path, the name the order and the off-order lane know it by.</summary>
+    internal static string FolderNameOf(string folderPath)
+        => Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
 
     /// <summary>The profile's modlist.txt, or <see cref="Mo2ModList.Unread"/> when it cannot be read.</summary>
     static Mo2ModList ReadModList(Mo2Roots roots)
@@ -390,7 +394,7 @@ internal sealed class OutputLocations
     /// <summary>The stem a mod folder carries: the inverse of <see cref="ModFolderName"/> where one applies, else the folder's own name.</summary>
     static string FolderStem(string folderPath)
     {
-        var name = Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        var name = FolderNameOf(folderPath);
         const string prefix = "houseCARL - ";
         return name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? name[prefix.Length..] : name;
     }

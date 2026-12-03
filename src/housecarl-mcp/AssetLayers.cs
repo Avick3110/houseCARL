@@ -995,8 +995,8 @@ internal sealed partial class AssetLayers
         }
 
         // Pick the copy to read/edit: source_provider='s, else the into= folder's own copy, else the VFS winner, answered ahead of the ABSENT return.
-        var own = string.IsNullOrWhiteSpace(sourceProvider) && intoFolder is { } f ? IntoFolderCopy(view, place, rel, FolderName(f)) : default;
-        if (own.Error is not null) return NifSetResult.Fail(own.Error, providers, profileName);
+        var own = string.IsNullOrWhiteSpace(sourceProvider) && intoFolder is { } f ? IntoFolderCopy(view, place, rel, OutputLocations.FolderNameOf(f.ModFolder)) : default;
+        if (own.Error is not null) return NifSetResult.Fail(own.Error + " " + WriteSentences.NifIntoFolderCopyRead, providers, profileName);
         PlacementSource chosen;
         if (!string.IsNullOrWhiteSpace(sourceProvider))
         {
@@ -1024,8 +1024,8 @@ internal sealed partial class AssetLayers
         var (bytes, readErr) = view.ReadSource(chosen);
         if (bytes is null)
         {
-            var why = readErr ?? "could not read the resolved mesh bytes.";
-            return NifSetResult.Fail(own.Source is null ? why : Refusal(why.TrimEnd('.') + ". Nothing was written."), providers, profileName);
+            var why = readErr ?? "could not read the resolved mesh bytes";
+            return NifSetResult.Fail(Refusal(why.TrimEnd('.') + ". Nothing was written."), providers, profileName);
         }
 
         // ---- apply and verify (pure; nothing is written unless this returns verified bytes) ----
@@ -1107,7 +1107,7 @@ internal sealed partial class AssetLayers
             && string.Equals(winSrc.ProviderName, AssetResolver.OverwriteLayerName, StringComparison.OrdinalIgnoreCase);
         // The folder just written into is already the winner — an into= re-edit. Sorting it above itself is not an instruction.
         bool winnerIsDestination = winSrc is not null
-            && string.Equals(winSrc.ProviderName, FolderName(rf), StringComparison.OrdinalIgnoreCase);
+            && string.Equals(winSrc.ProviderName, OutputLocations.FolderNameOf(rf.ModFolder), StringComparison.OrdinalIgnoreCase);
         // A BSA or the game's Data folder loses to any enabled mod's loose copy, at any priority.
         bool winnerLosesOnEnable = winSrc is not null && !winnerIsDestination
             && (winSrc.Kind == AssetKind.Bsa
@@ -1125,10 +1125,6 @@ internal sealed partial class AssetLayers
     const string NifEditStem = "houseCARL_NifEdit";
     static readonly OutputLocations.RiderNaming NifEditNaming = new("patch", Noun: "edited mesh");
 
-    /// <summary>A mod folder's own name, the name the order and the off-order lane know it by.</summary>
-    static string FolderName(OutputLocations.RiderFolder rf)
-        => Path.GetFileName(rf.ModFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-
     /// <summary>The into= folder's own copy of <paramref name="rel"/> through the one source policy, the order first and
     /// then the folder on disk; neither field set when it holds none or MO2 hides it, and a refusal when it would not read.</summary>
     static (PlacementSource? Source, string? Error) IntoFolderCopy(AssetResolver.AssetView view, PlacementResolution place, string rel, string folder)
@@ -1137,7 +1133,7 @@ internal sealed partial class AssetLayers
         if (pick.Verdict == AssetSourceVerdict.Selected) return (pick.Source, null);
         if (pick.OffOrderReason != OffOrderReason.FolderUnreadable) return (null, null);
         return (null, $"could not read '{folder}', the into= folder, for its copy of '{rel}' ('{pick.OffOrderUnreadableName}': "
-                    + $"{pick.OffOrderUnreadableCause}). Nothing was written. {WriteSentences.NifIntoFolderCopyRead}");
+                    + $"{pick.OffOrderUnreadableCause}). Nothing was written.");
     }
 
     /// <summary>Merge the write report's notes with the asset-layer warnings and an optional extra, so a disclosure cannot vanish by riding the other lane's list.</summary>
@@ -1236,7 +1232,7 @@ internal sealed partial class AssetLayers
             && string.Equals(winnerSrc.ProviderName, AssetResolver.OverwriteLayerName, StringComparison.OrdinalIgnoreCase);
         // The destination folder is ALREADY the winner — a re-place. Sorting it above itself is not an instruction.
         bool winnerIsDestination = winnerSrc is not null
-            && string.Equals(winnerSrc.ProviderName, Path.GetFileName(outDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
+            && string.Equals(winnerSrc.ProviderName, OutputLocations.FolderNameOf(outDir),
                              StringComparison.OrdinalIgnoreCase);
         // The other end of the root list: a placed loose copy beats a BSA or Data on enable, at any mod priority.
         bool winnerLosesOnEnable = winnerSrc is not null && !winnerIsDestination
