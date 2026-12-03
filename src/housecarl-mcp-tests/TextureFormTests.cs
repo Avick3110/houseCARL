@@ -347,6 +347,22 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.Contains(every, n => n.StartsWith("'identical_to'"));
     }
 
+    /// <summary>project='s description, from its row list on, with its vram member's, names every field-table key.</summary>
+    [Fact]
+    public void TheDescriptionNamesEveryRowKey()
+    {
+        static string Said(System.Reflection.ICustomAttributeProvider p) =>
+            p.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
+             .Cast<System.ComponentModel.DescriptionAttribute>().Single().Description;
+        var project = Said(typeof(AssetTools).GetMethod(nameof(AssetTools.AssetStatus))!.GetParameters().Single(p => p.Name == "project"));
+        int at = project.IndexOf("Each row:", StringComparison.Ordinal);
+        Assert.True(at >= 0, project);
+        var text = project[at..] + " " + Said(typeof(AssetTools.AssetProject).GetProperty(nameof(AssetTools.AssetProject.vram))!);
+        foreach (var key in TextureFields.All.Select(f => f.Key))
+            Assert.True(System.Text.RegularExpressions.Regex.IsMatch(text, $@"(?<![a-z_]){key}(?![a-z_])"),
+                        $"the description does not name '{key}': {text}");
+    }
+
     /// <summary>Pins unchanged behaviour: the server instructions' generated-output sentence, now printed from the list.</summary>
     [Fact]
     public void TheGeneratedOutputSentenceIsTheOneTheServerAlwaysGave() =>
