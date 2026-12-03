@@ -19,7 +19,7 @@ public static class BsaBuilder
         return b;
     }
 
-    /// <summary>Author a byte-exact uncompressed little-endian BSA — the standard header -> folder records -> folder
+    /// <summary>Author a byte-exact little-endian BSA — the standard header -> folder records -> folder
     /// blocks -> file-name block -> file data layout Mutagen's reader parses. Folder names (and their header length)
     /// are written only with <see cref="HasFolderNames"/>; the file-name block is written whatever the flags. With
     /// <see cref="Compressed"/> on a v105 archive each file is stored as its length then an LZ4 frame, as SE stores it.</summary>
