@@ -53,7 +53,8 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
 - **Surface.** `project` absent is the answer `asset_status` always gave. `project` without `form`, or a form other than
   `texture`, is refused; so are `format="text"`, `walk=`, `links=` and `counts_only=`, each in one sentence. An unset
   format answers JSON. Selection (`paths`, `under`, `formids`, `provider`, `exclude`), `limit`/`offset` and `to_file=`
-  are the tool's own; `limit` and `offset` count paths, and a path's copies are rendered together or not at all.
+  are the tool's own; `limit` and `offset` count paths, and a path's copies are rendered together or not at all. The
+  result file stamps `identity_repeats`, so `paths=@file` re-enters each path once (output-and-artifacts.md).
 - **Which paths.** Only `.dds` paths get rows; the rest of the selection is counted in `non_dds_paths` and left out of the
   window, so a page holds textures only.
 - **Which copies.** `source_provider=` `*winner` (or unset) reads the winning copy, an active provider's name its copy
@@ -109,7 +110,7 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   every key and `row_schema` entry from `TextureFields`, and the generated-output sentence; an archived copy that will
   not read (its error, `identical_to` null, its twin's `[]`), `provider_mod` of a loose and a Data copy, the result
   file's shared and per-column notes, the to_file= head, a `max_chars` cut rendering whole paths, and the
-  description naming every key. `ModsFolderUnreadableTests` — a copy pole that may sit in an unopened folder.
+  description naming every key, and a result file re-entering each path once. `ModsFolderUnreadableTests` — a copy pole that may sit in an unopened folder.
 - `DevInstanceTextureFormBudgetTests` (local) — the whole-order call above: fewer than 1 in 100 copies an error row,
   archived copies read, peak working set (sampled and the process's own) under 16 GB and time under 10 minutes, all
   printed.

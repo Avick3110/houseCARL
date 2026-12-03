@@ -48,6 +48,7 @@ internal static class TextureJson
             writer => { foreach (var rows in t.Rows) foreach (var row in rows) writer.WriteRow((w, _) => TextureFields.WriteRow(w, row, t.Ask)); },
             notes, keys,
             "paths= in the order given, then formids=, then under= matches sorted; each path's copies winner first",
-            "the MO2 VFS layer and the texture files: every row is read off mod folders and archives");
+            "the MO2 VFS layer and the texture files: every row is read off mod folders and archives",
+            PathRepeats: true);
     }
 }

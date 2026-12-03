@@ -89,11 +89,12 @@ public static class ResultArtifact
         /// <param name="notes">Response-level statements the ROWS depend on for their meaning, stated once here rather than per row.</param>
         /// <param name="epochUncovered">The verdict classes <paramref name="epoch"/> does NOT describe (SPEC §2.1); non-empty stamps <c>epoch_covers_all_inputs: false</c>.</param>
         /// <param name="excludedPlugins">Plugins the build lost to a load failure, from the response's own <c>OrderStamp</c>; non-empty stamps <c>order_degraded: true</c>.</param>
+        /// <param name="identityRepeats">Several rows carry one identity value; stamps <c>identity_repeats: true</c>.</param>
         public (Manifest? Manifest, string? Error) Save(
             ArtifactTarget target, string tool, IReadOnlyList<KeyValuePair<string, string>> query, string? identity,
             IReadOnlyList<string> rowSchema, string sort, int total, string epoch,
             IReadOnlyList<string>? notes = null, IReadOnlyList<string>? epochUncovered = null,
-            IReadOnlyList<string>? excludedPlugins = null)
+            IReadOnlyList<string>? excludedPlugins = null, bool identityRepeats = false)
         {
             // The cut rows' statement rides line 1 with the rest, since line 1 is all a caller reads before trusting the file.
             if (Cuts.Sentence(ManifestNames) is { } cut) notes = (notes ?? Array.Empty<string>()).Append(cut).ToList();
@@ -105,7 +106,7 @@ public static class ResultArtifact
                                         epochUncovered,
                                         excludedPlugins is { Count: > 0 } ? excludedPlugins : null,
                                         Cuts.Count, Cuts.Count > 0 ? Cuts.Budget : null, Cuts.Count > 0 ? Cuts.FormIds : null)
-                           { CutNote = Cuts.Sentence() };
+                           { CutNote = Cuts.Sentence(), IdentityRepeats = identityRepeats };
             target.EnsureUnwritten();   // a target is single-use; writing one twice is a bug, not an IO failure
             try
             {
@@ -151,6 +152,9 @@ public static class ResultArtifact
         /// not written to the file, whose <see cref="Notes"/> carry the longer one.</summary>
         public string? CutNote { get; init; }
 
+        /// <summary>Several rows carry one identity value (one row per copy of a path), so re-entry takes each value once.</summary>
+        public bool IdentityRepeats { get; init; }
+
         /// <summary>Does <see cref="Epoch"/> describe everything these rows were read off? Null when the producing lane made no coverage claim.</summary>
         public bool? EpochCoversAllInputs => EpochUncovered is null ? null : EpochUncovered.Count == 0;
 
@@ -166,6 +170,7 @@ public static class ResultArtifact
             foreach (var kv in Query) w.WriteString(kv.Key, kv.Value);
             w.WriteEndObject();
             if (Identity is null) w.WriteNull("identity"); else w.WriteString("identity", Identity);
+            if (IdentityRepeats) w.WriteBoolean("identity_repeats", true);
             w.WriteStartArray("row_schema");
             foreach (var c in RowSchema) w.WriteStringValue(c);
             w.WriteEndArray();
@@ -250,6 +255,7 @@ public static class ResultArtifact
                                 $"Re-run the producing query without group_by= (or with to_file=) to get a per-record artifact.");
 
         var tokens = new List<string>(manifest.RowCount);
+        var seen = manifest.IdentityRepeats ? new HashSet<string>(StringComparer.Ordinal) : null;
         int lineNo = 1, errorRows = 0;
         foreach (var line in EnumerateLines(content))
         {
@@ -263,7 +269,8 @@ public static class ResultArtifact
                 if (!doc.RootElement.TryGetProperty(manifest.Identity, out var idProp) || idProp.ValueKind != JsonValueKind.String)
                     return (null, null, $"artifact '{path}': row on line {lineNo} carries no '{manifest.Identity}' identity value — " +
                                         $"the file does not match its own manifest (was it edited?). Regenerate it from the producing query.");
-                tokens.Add(idProp.GetString()!);
+                var token = idProp.GetString()!;
+                if (seen is null || seen.Add(token)) tokens.Add(token);
             }
             catch (JsonException ex)
             {
@@ -328,7 +335,8 @@ public static class ResultArtifact
                         typeCounts,
                         r.TryGetProperty("epoch", out var e) ? e.GetString() ?? "?" : "?",
                         r.TryGetProperty("created", out var cr) ? cr.GetString() ?? "?" : "?",
-                        notes, uncovered, excluded),
+                        notes, uncovered, excluded)
+                    { IdentityRepeats = r.TryGetProperty("identity_repeats", out var ir) && ir.ValueKind == JsonValueKind.True },
                     null);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
