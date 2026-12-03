@@ -74,7 +74,9 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   of them does or the path has one provider. A copy that cannot be read is an error row with `identical_to` null, and
   is left out of every other row's list, so a copy whose only twin would not read shows `[]`; that row's `error` says why.
 - **Generated tag.** `generated` names the tool from `GeneratedOutput.Marked` whose plugin or marker file sits at the
-  root of the folder the copy ships from (the mod folder of a loose file, the folder of an archive). TexGen, xLODGen and
+  root of the folder the copy ships from (the mod folder of a loose file, the folder of an archive). A copy in MO2's
+  overwrite or the game's Data folder is never tagged: every tool writes there, so a generator's plugin left there does
+  not make the other files its output, and real generator output left there goes untagged. TexGen, xLODGen and
   Synthesis are listed but never tagged: no file only they write marks their output (TexGen's billboard `.txt` and
   xLODGen's `.btr` ship in ordinary mods too). The server instructions' generated-output sentence is printed from the
   same list.
@@ -101,7 +103,7 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   enabled mods and vanilla archives (29 files), every slice and mip against texconv's decode, the header facts against
   `texdiag info`, and `DecodeVerified` equal to the formats that pass.
 - `TextureFormTests` — each refusal sentence, the default answer unchanged, the header facts, VRAM only when asked,
-  the caveats, the copy poles, identity across loose and archived copies, the generated tag, `not_dds`, paging by path,
+  the caveats, the copy poles, identity across loose and archived copies, the generated tag (none in overwrite or Data), `not_dds`, paging by path,
   every key and `row_schema` entry from `TextureFields`, and the generated-output sentence; an archived copy that will
   not read (its error, `identical_to` null, its twin's `[]`), `provider_mod` of a loose and a Data copy, the result
   file's shared and per-column notes, the to_file= head, a `max_chars` cut rendering whole paths, and the
