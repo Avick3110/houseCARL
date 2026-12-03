@@ -1,1 +1,0 @@
-- **`nif_set into=` a folder already holding the mesh now edits that folder's copy, so a second edit keeps the first.** Check by editing one mesh with `patch=`, then again `into=` the folder that call made: the answer says the edit builds on its copy.

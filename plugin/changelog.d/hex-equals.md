@@ -1,1 +1,0 @@
-- **`records` `where=` `=`, `!=`, `in` and `not in` read `0x` hex on an integer field as its bits and an eight-digit number there as a number, and refuse values it cannot hold.** STAT `MajorRecordFlagsRaw = 0x4` finds what `= 4` finds.

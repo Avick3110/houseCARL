@@ -1,1 +1,0 @@
-- **Scoped scan rows carry the EditorID of the copy `where=` tested, whatever `fields_source=` shows; a scoped EditorID zero now points at `where_source="winner"`.** Check: scope to Skyrim.esm, `fields_source="winner"`, form `fields`: `editorid = StaffFireball` names row 029B82 StaffFireball; its winner's EditorID gives 0 and the note.

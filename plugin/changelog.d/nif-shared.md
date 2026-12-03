@@ -1,1 +1,0 @@
-- **`nif_set` now names every other shape an edit changed when the named shape shares its texture set, alpha, shader or skin block with them (a hair and its hairline), and `nif_inspect sections=shapes` lists each shape's shared blocks (`sections=alpha` and `sections=shader` name the other shapes too).** Check: the answer's "also changed:" line.

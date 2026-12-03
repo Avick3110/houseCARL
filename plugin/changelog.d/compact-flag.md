@@ -1,1 +1,0 @@
-- **New `housecarl_esl_flag` flags a finished houseCARL patch light without moving a FormID; `esl=false` makes it a full plugin again.** Check: a write into a patch that fits ends with the offer to flag it.

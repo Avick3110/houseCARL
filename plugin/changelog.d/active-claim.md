@@ -1,1 +1,0 @@
-- **Write tools name only the MO2 step still owed: an off-order compact is not "already active", an `into=` folder that is already enabled is not told to enable it, and one already above the winner is not told to sort it.** Check with `nif_set into=` an enabled folder.

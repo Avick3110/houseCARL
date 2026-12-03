@@ -1,1 +1,0 @@
-- **`nif_set` asked for a value the mesh already holds now says it already reads that way and writes nothing: no new mod folder, no in-place overwrite, no consent asked.** Check: set a shape's scale to the value `nif_inspect` prints; the answer names the copy it compared against.

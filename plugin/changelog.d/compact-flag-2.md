@@ -1,1 +1,0 @@
-- **A write that would take a light (ESL) houseCARL patch past its window, giving it an own record outside the FormIDs a light plugin holds, is now refused, the file unchanged, naming `housecarl_esl_flag source=... esl=false` to rebuild it as a full plugin first.**

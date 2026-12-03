@@ -1,1 +1,0 @@
-- **A `to_file=` result's `row_schema` now lists the keys its rows carry: plain when every row has the key, `key?` when only some do (`error?`, `winner?`), so a key once marked or listed may now be plain or gone. A file with no rows lists the tool's usual columns.** Check: `nif_inspect` on one mesh that reads plus one missing path lists `error?`.
