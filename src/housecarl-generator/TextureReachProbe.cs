@@ -7,8 +7,8 @@ namespace HousecarlGenerator;
 /// <summary>
 /// MEASURE (texture sight plan, step 5; #1505): texture reach with the lighter reads on a live instance, read only.
 /// (i) the whole order: every texture copy's header, then reach (harvest, SkyPatcher, texture sets, meshes + index);
-/// (ii) a named selection (the named mod's textures) looked up in that whole-order reach; (iii) the same selection with
-/// reach scoped to its own mod, for each named mod. Each phase with its time and peak working set.
+/// (ii) a named selection (the named mod's textures) looked up in that whole-order reach, for each named mod. Each
+/// phase with its time and peak working set.
 /// Mode "equal" instead builds reach and reads every header both ways, heavy and light, and writes every difference.
 /// Run (release build): dotnet run --project src/housecarl-generator -c Release --no-build -- texture-reach
 ///   &lt;instance&gt; &lt;outDir&gt; &lt;corpus.json&gt; measure|equal &lt;mod&gt;...
@@ -53,22 +53,13 @@ internal static class TextureReachProbe
                 f["copies"] = heads.Count;
                 f["errors"] = heads.Values.Count(v => v.StartsWith("error", StringComparison.Ordinal));
             });
-            var reach = TextureReachRun.Build(svc, new TextureReachRun.Options(true, null, (n, body) => TextureCostProbe.Time("i. reach: " + n, body)));
+            var reach = TextureReachRun.Build(svc, new TextureReachRun.Options(true, (n, body) => TextureCostProbe.Time("i. reach: " + n, body)));
             Summary(reach, "whole");
             foreach (var mod in mods)
             {
                 var textures = ModTextures(host, mod);
                 TextureCostProbe.Time($"ii. named selection in the whole-order reach: {mod}", f => Lookup(reach, textures, f));
             }
-        }
-        foreach (var mod in mods)
-        {
-            using var svc = Service(inst, outDir);
-            ILoadOrderHost host = svc;
-            TextureCostProbe.Time($"iii. setup: index + asset build ({mod})", _ => host.CapturePinAndAssets(null));
-            var textures = ModTextures(host, mod);
-            var scoped = TextureReachRun.Build(svc, new TextureReachRun.Options(true, new[] { mod }, (n, body) => TextureCostProbe.Time($"iii. scoped reach ({mod}): " + n, body)));
-            TextureCostProbe.Time($"iii. named selection in the scoped reach: {mod}", f => Lookup(scoped, textures, f));
         }
         Console.WriteLine();
         Console.WriteLine($"total {total.Elapsed.TotalSeconds:N1} s; process peak working set: {TextureCostProbe.Gb(Process.GetCurrentProcess().PeakWorkingSet64)}");
@@ -101,7 +92,6 @@ internal static class TextureReachProbe
         f["paths_reached"] = reached;
         f["uses"] = uses;
         f["record_links"] = records;
-        f["outside_not_checked"] = reach.Scoped;
     }
 
     static int Equal(string inst, string outDir)

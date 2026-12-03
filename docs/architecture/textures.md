@@ -92,8 +92,8 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
 
 ## Reach
 `TextureReach` says which shapes and slots reach each texture, and the textures of each reached shape: built per call
-from what the call read, nothing held between calls. No tool answers with it yet; which variant ships, and how a caller
-asks for it, is Aaron's pick (step 5's numbers are in the plan).
+from what the call read, nothing held between calls, always over the whole order. No tool answers with it yet; how a
+caller asks for it is the wiring step's (step 5's numbers are in the plan).
 - **What reaches.** Every winning record (`TextureReachHarvest.Of`: a generic walk, no per-type list) gives the meshes
   it names with their alternate textures, the textures it lists outright (`Record`), and, for a texture-set record,
   its fields by mesh slot (`TextureSet`; the field to signature map is read off Mutagen's own write of a texture set,
@@ -109,8 +109,6 @@ asks for it, is Aaron's pick (step 5's numbers are in the plan).
 - **Binding.** `bsa_binding_uncertain` is set on a use whose mesh or texture answer changes under the wider `X*.bsa`
   rule (`ArchiveDiscovery.WiderBound`): an archive only that rule loads holds the path, and nothing provides it now
   or its winner is an archive at that archive's rank or below.
-- **Scope.** Given mod folders, reach reads only their own plugins' records (the winning version of each) and the
-  meshes they name, plus the meshes those folders win; every row then says `OutsideScopeNotChecked`.
 - **Lighter reads, each held equal to its heavy twin on the dev instance.** A texture header off the copy's head and
   length (`AssetView.ReadHead`): a loose file reads 148 bytes; an archive entry is read as Mutagen's entry stream, so
   a stored entry reads its head straight off the file, an SSE (v105) compressed entry decodes LZ4 frame blocks only
@@ -148,7 +146,7 @@ asks for it, is Aaron's pick (step 5's numbers are in the plan).
   printed.
 
 - `TextureReachTests` — the texture-set field order, an alternate texture on one shape for one record, an unread slot,
-  a null-material type, effect sites, both directions, the binding and scope marks; the light mesh read equal to the
+  a null-material type, effect sites, both directions, the binding mark; the light mesh read equal to the
   whole parse (SE and LE, seekable or not), the pruned walk to the whole walk, an archive head to the whole entry.
 - `DevInstanceTextureReachTests` (local) — every `Skyrim.ccc` plugin a layer ships, `_ResourcePack.esl` and the masters
   in the order with their archives active; each lighter read's whole-order answer equal to the heavy one's.
