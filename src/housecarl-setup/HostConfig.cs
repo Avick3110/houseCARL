@@ -358,8 +358,9 @@ public static class HostConfig
 
         List<string> lines = toml.Lines;
         List<TomlFile.Key> keys = toml.KeysOf(table);
-        if (keys.Find(k => k.Is("command")) is { } key
-            && TomlFile.StringAt(lines[key.Line], key.ValueStart) is { } was && RunsHouseCarl(was.Value))
+        // The command is the TOML reader's when the file reads, so Codex's own '''...''' is read as Codex reads it.
+        if (keys.Find(k => k.Is("command")) is { } key && TomlFile.StringAt(lines[key.Line], key.ValueStart) is { } at
+            && (HostRead.Toml(text, name) is { Reads: true } read ? read.Command : at.Value) is { } was && RunsHouseCarl(was))
         {
             List<string> kept = keys.Select(k => k.Parts[0]).Where(k => k != "command")
                 .Concat(toml.SubtableNames(name)).ToList();
@@ -367,8 +368,8 @@ public static class HostConfig
                 && TomlFile.StripComment(lines[k.Line][k.ValueStart..]).Trim() == "false");
 
             string line = lines[key.Line];
-            if (was.Value != command)
-                lines[key.Line] = string.Concat(line.AsSpan(0, key.ValueStart), value, line.AsSpan(was.End));
+            if (was != command)
+                lines[key.Line] = string.Concat(line.AsSpan(0, key.ValueStart), value, line.AsSpan(at.End));
             return Decided(string.Concat(lines), Did.Registered, kept, off);
         }
 

@@ -103,6 +103,33 @@ public sealed class SetupConfigReadBackTests
             Assert.Equal("x", ((TomlTable)((TomlTable)ReadToml(Toml(home))["mcp_servers"])["other"])["command"]);
     }
 
+    // r1 #1, #2: Codex's own entry is houseCARL's: only the command's value changes, and its settings stay. {0} is the
+    // old path as it is, {1} with its backslashes escaped, {2} also with TOML 1.1's \xHH, which JSON does not have.
+    [Theory]
+    [InlineData("'''{0}'''")]
+    [InlineData("\"\"\"{1}\"\"\"")]
+    [InlineData("\"{2}\"")]
+    public void CodexsOwnSpellingOfTheEntryKeepsItsSettings(string spelled)
+    {
+        using var box = Box();
+        string home = Path.Combine(box.Root, "o'neil");
+        string old = Path.Combine(home, "old", "housecarl-mcp.exe");
+        string escaped = old.Replace(@"\", @"\\");
+        string was = "command = " + string.Format(spelled, old, escaped, escaped.Replace("housecarl-mcp", @"\x68ousecarl-mcp")) + "\n";
+        const string rest = "args = [\"--x\"]\nenabled = false\n\n[mcp_servers.housecarl.env]\nA = \"1\"\n";
+        SetupInstallerSandbox.WriteFile(Toml(home), "[mcp_servers.housecarl]\n" + was + rest);
+
+        SetupProgram.InstallResult r = Install(box, SetupProgram.Target.Codex, home);
+
+        var reg = Assert.Single(r.Registrations);
+        Assert.Equal(HousecarlSetup.HostConfig.Did.Registered, reg.Did);
+        Assert.Equal(["args", "enabled", "env"], reg.Kept);
+        Assert.True(reg.TurnedOff);
+        Assert.Equal("[mcp_servers.housecarl]\ncommand = \"" + CodexExe(home).Replace(@"\", @"\\") + "\"\n" + rest,
+            File.ReadAllText(Toml(home)));
+        Assert.Equal(CodexExe(home), (string?)CodexEntry(Toml(home))!["command"]);
+    }
+
     [Fact]
     public void AnApostropheIsWrittenInABasicString()
     {

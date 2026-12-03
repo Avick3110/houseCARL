@@ -322,7 +322,6 @@ public sealed class SetupSettingsTests
     {
         "url = \"http://127.0.0.1:1/mcp\"\ntool_timeout_sec = 600\n",
         "command = \"cmd\"\nargs = [\"/c\", \"housecarl-mcp.exe\"]\n",
-        "command = '''C:\\x\\housecarl-mcp.exe'''\n",
         "command = \"\"\"\nC:\\\\x\\\\housecarl-mcp.exe\"\"\"\n",
         "command = \"C:\\x\\housecarl-mcp.exe\"\n",
         "command = 'C:\\o'neil\\housecarl-mcp.exe'\n",
