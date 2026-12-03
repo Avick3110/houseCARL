@@ -32,11 +32,11 @@ internal static class TextureCostProbe
 
     public static int Run(string[] args)
     {
-        if (args.Length < 2) { Console.WriteLine("usage: texture-cost <instance> <outDir> [corpus.json]"); return 2; }
+        if (args.Length < 3) { Console.WriteLine("usage: texture-cost <instance> <outDir> <corpus.json>"); return 2; }
         var inst = args[0];
         var outDir = Path.GetFullPath(args[1]);
         // The BOS read looks EditorIDs up by type, which needs the corpus.
-        if (args.Length > 2) CorpusRulebook.CorpusPath = Path.GetFullPath(args[2]);
+        CorpusRulebook.CorpusPath = Path.GetFullPath(args[2]);
         Directory.CreateDirectory(outDir);
         var mods = Path.Combine(inst, "mods");
         if (Directory.Exists(mods)
