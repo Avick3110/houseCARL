@@ -111,9 +111,9 @@ than a blank when read wrong:
 - a value accessor may be layout-dispatched, reading a field only some games' streams carry. Glossiness is the live
   case — served before FO4, Smoothness from FO4 on — so on an FO4 layout it returns its `nif.xml` constructor default
   (80) whatever the mesh holds. `ReallyReads` keys on block TYPE and structurally cannot see that.
-- the `Has*` / `IsType*` helpers used to name texture slots return `true` UNCONDITIONALLY for a layout where nifly does
-  not model the concept. On an FO4-layout block with an all-zero flag word, `HasSoftlight`, `HasBacklight` and
-  `Parallax` are all true.
+- the `Has*` / `IsType*` helpers return `true` UNCONDITIONALLY for a layout where nifly does not model the concept.
+  On an FO4-layout block with an all-zero flag word, `HasSoftlight`, `HasBacklight` and `Parallax` are all true. So
+  slot naming does not call them: it reads the raw shader type and both SSPF flag words, on an SK layout only.
 
 The shader TYPE is read wrong in two more ways, each also answering a confident `Default` rather than a blank, and each
 is why one line of `ShaderTypeName` cannot be removed. WRONG BLOCK: a `BSEffectShaderProperty` serializes no shader
@@ -125,8 +125,9 @@ with no type field of its own reports null and the renderer says so plainly.
 
 So houseCARL's claim is scoped to its own coverage: it interprets a SKYRIM shader. The lighting values and the slot
 semantics are reported only on an SK-layout block, and `nif_inspect` reads non-SE meshes on purpose, so this is
-reachable rather than theoretical. The DECLINE is stated, not just performed — a bare `tex[2]:` is otherwise ambiguous
-between "this Skyrim shader does not determine slot 2" and "this layout is not modelled at all" — and the reason names
+reachable rather than theoretical. The DECLINE is stated, not just performed — an SK-layout slot always carries a label
+(a name, `unsettled` or `not read`), so a bare `tex[2]:` means "this layout is not modelled at all", and the caveat line
+says so rather than leaving the reader to infer it — and the reason names
 scope rather than blaming the library, since several of those values would read fine elsewhere. Slot semantics cannot
 be reflected out of the library at all (nifly models slots as a bare path list; the meanings are an engine convention),
 so they come from the slot table below. The index is always printed beside the label, because the index is what
@@ -142,7 +143,7 @@ the slot's name where the shader reads it, `unsettled` where no source settles i
 loads it. The rules follow the shader TYPE, because the engine's material class does (CommonLib `CreateMaterial`); a
 flag set without the type that uses it (Glow_Map, Parallax, an environment flag) is `unsettled`, never named, since
 what the engine does when type and flag disagree is open. Types with no lighting material (Tree Anim, LOD objects,
-Cloud) and the landscape types are `unsettled` past slot 1. Each rule carries its source, and a rule no verified
+Cloud) and the landscape types are `unsettled` on slots 2 to 7; slot 8 is `not read` on every type, checked first. Each rule carries its source, and a rule no verified
 source backs is not in the table. Types and flags are NiflySharp's enum names, checked when the table loads: a name
 it does not know fails the load, naming it.
 
