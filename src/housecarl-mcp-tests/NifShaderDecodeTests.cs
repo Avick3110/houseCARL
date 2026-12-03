@@ -22,7 +22,7 @@ public sealed class NifShaderDecodeTests
     static NifShader EffectShader => Effect.Inspect!.Shapes.Single(s => s.Name == "EffectShape").Shader
         ?? throw new Xunit.Sdk.XunitException("no shader on the effect shape");
 
-    static string? Slot(NifShape s, int n) => s.Textures.FirstOrDefault(t => t.Slot == n)?.SlotName;
+    static string? Slot(NifShape s, int n) => s.Textures.FirstOrDefault(t => t.Slot == n)?.Use?.Name;
 
     // probe: "shader block + game layout + TYPE enum read"
     [Fact]
@@ -171,7 +171,7 @@ public sealed class NifShaderDecodeTests
     public void EverySlotIsUnnamedOnANonSkyrimLayout()
     {
         Assert.NotEmpty(Fo4Shape.Textures);
-        Assert.All(Fo4Shape.Textures, t => Assert.Null(t.SlotName));
+        Assert.All(Fo4Shape.Textures, t => Assert.Null(t.Use));
     }
 
     // probe: "NOT-SKYRIM — every lighting value is DECLINED on a non-SK layout" (glossiness would read the constant 80)
