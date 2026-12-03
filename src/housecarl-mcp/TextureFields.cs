@@ -22,7 +22,7 @@ internal static partial class TextureFields
         new("wins", null, (r, _) => r.Wins),
         new("provider_count", null, (r, _) => r.ProviderCount),
         new("generated", null, (r, _) => r.Generated),
-        new("size_bytes", "bytes", (r, _) => r.Header?.Bytes),
+        new("size_bytes", "bytes (an archived copy's unpacked length)", (r, _) => r.Header?.Bytes),
         new("header_kind", null, (r, _) => r.Header?.HeaderKind?.ToString().ToLowerInvariant()),
         new("format", null, (r, _) => r.Header?.Format),
         new("legacy_format", null, (r, _) => r.Header?.LegacyFormat),
