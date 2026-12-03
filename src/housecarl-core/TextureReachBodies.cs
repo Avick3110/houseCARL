@@ -6,12 +6,11 @@ namespace HousecarlCore;
 
 // TextureReachBodies — what texture reach reads off NPCs, races, armour and head parts beyond the meshes they name:
 // each NPC's face (its baked FaceGen mesh, or the head texture set a runtime-built head takes), each armour addon's
-// skin facts, the skin armors and their wearers. The engine rules are research texture-skin-face's rule table;
-// contract in docs/architecture/textures.md, Reach.
+// skin facts, the skin armors and their wearers. The engine rules and their sources: docs/architecture/textures.md, Reach.
 
-/// <summary>One face an NPC draws: a face root's baked FaceGen mesh (<see cref="FaceGen"/>), or, for a head the engine
-/// builds at runtime (no FaceGen, or its file absent), the root's head texture set and its face head part's mesh;
-/// <see cref="Unsettled"/> when the head is only assumed runtime-built (the root has no FaceGen pair).</summary>
+/// <summary>One face an NPC draws for one root: the root's provided FaceGen mesh (<see cref="FaceGen"/>), or, for a head
+/// built at runtime (preprocessed heads off, no FaceGen pair, or its file absent), the root's head texture set and its
+/// face head part's mesh; <see cref="Unsettled"/> when the head is only assumed runtime-built (the root has no FaceGen pair).</summary>
 public sealed record ReachFace(FormKey Npc, string? FaceGen, FormKey? HeadTexture, string? FaceMesh, bool Unsettled = false);
 
 /// <summary>An armour addon's skin facts: the races it serves, its biped slots, and per sex its world mesh and skin

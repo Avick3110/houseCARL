@@ -87,9 +87,10 @@ internal static class TextureReachRun
                 bodies = facts.Resolve(k => door.Of(k, Body(k)).Roots, mesh => assets.ResolveForPlacement(mesh).Sources.Count > 0, preprocessed);
                 f["preprocessed_heads"] = $"{preprocessed} ({(pre is null ? "unset, engine default 1" : pre.Trim())}, {ini})";
                 f["npcs"] = facts.Npcs.Count;
-                f["faces_baked"] = bodies.Faces.Count(x => x.FaceGen is not null);
-                f["faces_runtime"] = bodies.Faces.Count(x => x.FaceGen is null);
-                f["faces_runtime_assumed"] = bodies.Faces.Count(x => x.Unsettled);
+                // Faces are (NPC, root) pairs; a runtime one only where the root has a head texture set and a Face part mesh.
+                f["npc_roots_baked"] = bodies.Faces.Count(x => x.FaceGen is not null);
+                f["npc_roots_runtime_with_set"] = bodies.Faces.Count(x => x.FaceGen is null);
+                f["npc_roots_runtime_assumed"] = bodies.Faces.Count(x => x.Unsettled);
                 f["wearers"] = bodies.Wearers.Count;
             });
 
