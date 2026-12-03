@@ -47,9 +47,9 @@ public sealed class DevInstanceTextureReachTests(ITestOutputHelper output) : IDi
         Assert.True(plugins >= 6, "the dev instance ships the masters and _ResourcePack.esl at least");
     }
 
-    /// <summary>The lighter reads against the heavy ones over the whole order: reach row for row (records of the types
-    /// that can list a path, winners only, pruned walk, light mesh read, against every record version, the whole walk
-    /// and the whole parse), and every texture copy's header off its head against off its whole bytes.</summary>
+    /// <summary>The lighter reads against the heavy ones over the whole order, both winners only: reach row for row
+    /// (records of the types that can list a path, pruned walk, light mesh read, against records of every type, the
+    /// whole walk and the whole parse), and every texture copy's header off its head against off its whole bytes.</summary>
     [DevInstanceFact]
     public void EachLighterReadGivesTheHeavyReadsAnswer()
     {

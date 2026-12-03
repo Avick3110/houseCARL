@@ -113,14 +113,16 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   rule (`ArchiveDiscovery.WiderBound`): an archive only that rule loads holds the path, and nothing provides it now
   or its winner is an archive at that archive's rank or below.
 - **Lighter reads, each held equal to its heavy twin on the dev instance.** A texture header off the copy's head and
-  length (`AssetView.ReadHead`): a loose file reads 148 bytes; an archive entry is read as Mutagen's entry stream, so
-  a stored entry reads its head straight off the file, an SSE (v105) compressed entry decodes LZ4 frame blocks only
-  until the head is in hand, and an LE (v104) zlib entry inflates only that far. A mesh off its header and its shape,
-  shader and texture-set blocks (`NifShapeTextures.Light`), every other block skipped by its stored size (seeked over
-  on a loose file, read past in an archive stream), stopping after the last block it needs; a mesh not 20.2.0.7 user
-  12 stream 83 or 100, a shape kind it does not lay out, or bytes that do not lay out as stated are read whole through
-  NiflySharp (`Heavy`). Records of the types whose getter can hold an asset link (`RecordTypes`), winners only, with the
-  walk pruned to properties that can (`MayHoldAssets`; an `object` property is no modelled field and is skipped).
+  length (`AssetView.ReadHead`): a loose file is opened with a 4096-byte buffer (`AssetView.OpenSource`) and its first
+  148 bytes taken; an archive entry is read as Mutagen's entry stream (`ArchiveReader.OpenEntry`), so a stored entry
+  reads its head straight off the file, an SSE (v105) compressed entry decodes LZ4 frame blocks only until the head is
+  in hand, and an LE (v104) zlib entry inflates only that far. A mesh off its header and its shape, shader and
+  texture-set blocks (`NifShapeTextures.Light`), every other block skipped by its stored size (seeked over where the
+  stream seeks, read past where it does not, as in a compressed archive entry), stopping after the last block it
+  needs; a mesh not 20.2.0.7 user 12 stream 83 or 100, a shape kind it does not lay out, or bytes that do not lay out
+  as stated are read whole through NiflySharp (`Heavy`). Records of the types whose getter can hold an asset link
+  (`RecordTypes`), with the walk pruned to properties that can (`MayHoldAssets`; an `object` property is no modelled
+  field and is skipped). Heavy and light both read winners only; they differ by the record types read and the pruning.
 
 ## Pinned by
 - `TextureHeaderTests` — every format name, header kind, cube, sRGB, alpha, chain, each validity fact, RGB24, the VRAM
@@ -147,7 +149,6 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
 - `DevInstanceTextureFormBudgetTests` (local) — the whole-order call above: fewer than 1 in 100 copies an error row,
   archived copies read, peak working set (sampled and the process's own) under 16 GB and time under 10 minutes, all
   printed.
-
 - `TextureReachTests` — the texture-set field order, an alternate texture on one shape for one record, an unread slot,
   a null-material type, effect sites, both directions, the binding mark; the light mesh read equal to the
   whole parse (SE and LE, seekable or not), the pruned walk to the whole walk, an archive head to the whole entry.
@@ -158,7 +159,9 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
 `src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`; the unsupported-format list in
 `src/housecarl-core/texture-slots.json`, printed into the texture-reference skill; the form in
 `src/housecarl-mcp/TextureForm.cs` (copies and identity), `TextureFields.cs` (the table) and `TextureJson.cs` (head, rows, result file), entered from `AssetTools.AssetStatus` and
-`AssetLayers.AssetStatus`; the generator list in `src/housecarl-core/GeneratedOutput.cs`.
+`AssetLayers.AssetStatus`; the generator list in `src/housecarl-core/GeneratedOutput.cs`. Reach in
+`src/housecarl-core/TextureReach.cs` (the index), `TextureReachHarvest.cs` (one record's reach), `NifShapeTextures.cs`
+(a mesh's shapes, heavy and light) and `src/housecarl-mcp/TextureReachRun.cs` (one call's reads over the instance).
 
 ## Related
 - `nif.md` — the slot table the format list shares a file with.
