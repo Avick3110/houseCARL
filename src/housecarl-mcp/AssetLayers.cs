@@ -60,12 +60,13 @@ internal sealed partial class AssetLayers
         var captured = capture.Captured;
         var view = captured.View; var warnings = captured.Warnings; var profileName = captured.ProfileName;
         // A copy pole naming no provider would read every row as not provided, so it is refused by name, as provider= is.
-        if (texture is { Copies: TextureCopies.Named, Named: { } copyOf } && !view.HasProvider(copyOf))
+        if (texture is { Copies: TextureCopies.Named, Named: { } copyOf }
+            && FileSelection.UnknownProvider(capture, copyOf, "source_provider",
+                   $"error: source_provider='{copyOf}' is not a provider in the active order; name an " +
+                   "enabled mod folder, 'overwrite', 'Data' or an active archive's filename, or pass '" +
+                   AssetSourceChoice.WinnerToken + "' or '" + AssetSourceChoice.AllToken + "'.") is { } unknownCopy)
             return new AssetStatusData(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures,
-                                       view.ReadIncomplete, warnings, profileName,
-                                       Refusal: $"error: source_provider='{copyOf}' is not a provider in the active order; name an " +
-                                                "enabled mod folder, 'overwrite', 'Data' or an active archive's filename, or pass '" +
-                                                AssetSourceChoice.WinnerToken + "' or '" + AssetSourceChoice.AllToken + "'.");
+                                       view.ReadIncomplete, warnings, profileName, Refusal: unknownCopy);
         // The bound is on what this call RESOLVES: a window's walk runs to the end, while a whole-selection resolve stops the enumeration the moment it would cross it.
         bool wholeIsResolved = wholeSelection || limit <= 0;
         var chosen = FileSelection.Select(capture, relPaths, under, provider, wholeIsResolved ? MaxAssetPaths : null, exclude: exclude);

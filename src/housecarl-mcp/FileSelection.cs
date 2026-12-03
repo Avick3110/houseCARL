@@ -47,6 +47,18 @@ internal static class FileSelection
     /// caller words the stop. <paramref name="filesOnDisk"/>: the caller reads files on disk beside the selection, which
     /// are explicit paths to the whole-provider test. <paramref name="exclude"/> then removes what it names from every
     /// row, an explicit path's included.</summary>
+    /// <summary>The refusal for a provider name <paramref name="capture"/>'s view does not have, or null when it has it:
+    /// off a mod folder that would not open the name may be in it, so it is not called wrong; else <paramref name="absent"/>.</summary>
+    internal static string? UnknownProvider(SelectionCapture capture, string name, string input, string absent)
+    {
+        if (capture.Captured.View.HasProvider(name)) return null;
+        return HousecarlCore.Mo2LoadOrder.UnopenedModFolders(capture.Captured.EnabledMods, capture.Captured.Roots.ModsDir) is { Count: > 0 } unopened
+            ? $"error: {input} '{name}' is in no folder houseCARL could open, and {unopened.Count} " +
+              $"enabled mod folder(s) could not be opened ({HousecarlCore.Mo2LoadOrder.Named(unopened)}): " +
+              "it may be in one of them. Make those folders readable and run this again."
+            : absent;
+    }
+
     internal static FileSelectionResult Select(
         SelectionCapture capture,
         IReadOnlyList<string> relPaths,
@@ -59,18 +71,10 @@ internal static class FileSelection
         var (view, seeds, faces, noOrder) = (capture.Captured.View, capture.Seeds, capture.Faces, capture.NoOrder);
         provider = provider?.Trim() is { Length: > 0 } named ? named : null;
         // A provider the build does not have would walk nothing and read every row as not provided, so it is refused by name.
-        // Off a mod folder that would not open, the provider may be in it, so the name is not called wrong.
-        if (provider is not null && !view.HasProvider(provider)
-            && HousecarlCore.Mo2LoadOrder.UnopenedModFolders(capture.Captured.EnabledMods, capture.Captured.Roots.ModsDir) is { Count: > 0 } unopened)
-            return new FileSelectionResult(Array.Empty<SelectedFile>(), Array.Empty<string>(), provider,
-                                           Refusal: $"error: provider '{provider}' is in no folder houseCARL could open, and {unopened.Count} " +
-                                                    $"enabled mod folder(s) could not be opened ({HousecarlCore.Mo2LoadOrder.Named(unopened)}): " +
-                                                    "it may be in one of them. Make those folders readable and run this again.");
-        if (provider is not null && !view.HasProvider(provider))
-            return new FileSelectionResult(Array.Empty<SelectedFile>(), Array.Empty<string>(), provider,
-                                           Refusal: $"error: provider '{provider}' is not in the active load order — name an " +
-                                                    "enabled mod folder, 'overwrite', 'Data' or an active archive's filename, " +
-                                                    "as a row's providers line spells it.");
+        if (provider is not null && UnknownProvider(capture, provider, "provider",
+                $"error: provider '{provider}' is not in the active load order — name an enabled mod folder, 'overwrite', " +
+                "'Data' or an active archive's filename, as a row's providers line spells it.") is { } refused)
+            return new FileSelectionResult(Array.Empty<SelectedFile>(), Array.Empty<string>(), provider, Refusal: refused);
         var notes = new List<string>();
         var selected = new List<SelectedFile>(relPaths.Count);
         for (int i = 0; i < relPaths.Count; i++) selected.Add(new SelectedFile(relPaths[i] ?? "", null, null, null, Given: i));   // explicit paths first, in the order given, never deduped
