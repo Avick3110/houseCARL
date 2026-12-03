@@ -202,6 +202,15 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.DoesNotContain('\n', error);
     }
 
+    /// <summary>Pins unchanged behaviour: an archive's copy is also named by the mod folder that ships it.</summary>
+    [Fact]
+    public void AnArchivesCopyIsNamedByItsOwningMod()
+    {
+        var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, source_provider: "ArcMod", project: Texture)));
+        Assert.Equal(TextureFormWorld.Archive, row.GetProperty("provider").GetString());
+        Assert.False(row.GetProperty("wins").GetBoolean());
+    }
+
     /// <summary>Pins unchanged behaviour: a loose copy's provider_mod is its mod folder, and a copy in the game's Data
     /// folder names 'Data'.</summary>
     [Fact]

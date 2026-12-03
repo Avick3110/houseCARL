@@ -94,6 +94,16 @@ public sealed class DecompileSelectionTests : IDisposable
         Assert.Contains(@"not the winning copy (""Fix"" (loose) wins)", r);
     }
 
+    /// <summary>Pins unchanged behaviour: '*all' is the texture form's token alone; here it is a provider name no one has.</summary>
+    [Fact]
+    public void SourceProviderAllIsNoPoleOutsideTheTextureForm()
+    {
+        var r = DecompileTools.DecompileScript(_svc, paths: new[] { "scripts/hcdsshared.pex" }, source_provider: "*all", out_path: _out);
+
+        Assert.False(File.Exists(Path.Combine(_out, "HcDsShared.psc")), r);
+        Assert.Contains("*all", r);
+    }
+
     [Fact]
     public void SourceProviderReachesADisabledModsScript()
     {
