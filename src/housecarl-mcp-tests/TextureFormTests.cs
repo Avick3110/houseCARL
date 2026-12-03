@@ -273,6 +273,17 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.Contains("An ABSENT row is authoritative only where the response's read-failure and discovery alarms were empty; " +
                         "the manifest's query echo names whether they were.", FileNotes(null, Texture));
 
+    /// <summary>A column's note is in the file only when its rows hold that column.</summary>
+    [Fact]
+    public void AColumnsNoteIsInTheFileOnlyWhenItsRowsHoldIt()
+    {
+        var plain = FileNotes(null, Texture);
+        Assert.DoesNotContain(plain, n => n.StartsWith("'vram_bytes'") || n.StartsWith("'identical_to'"));
+        var every = FileNotes("*all", TextureVram);
+        Assert.Contains(every, n => n.StartsWith("'vram_bytes'"));
+        Assert.Contains(every, n => n.StartsWith("'identical_to'"));
+    }
+
     /// <summary>Pins unchanged behaviour: the server instructions' generated-output sentence, now printed from the list.</summary>
     [Fact]
     public void TheGeneratedOutputSentenceIsTheOneTheServerAlwaysGave() =>

@@ -25,20 +25,25 @@ internal static class TextureJson
     /// <summary>The texture lane of asset_status's result file: one row per copy, columns from <see cref="TextureFields"/>.</summary>
     internal static AssetArtifact.ArtifactLane Lane(TextureAnswer t)
     {
+        var keys = TextureFields.Keys(t.Ask);
         var notes = new List<string>
         {
             "One row per copy of a texture path the call read ('copies' in the query: the winner, one provider, or every " +
             "provider); 'wins' marks the copy the game uses. Facts are the DDS header's; nothing here decodes pixels.",
             TextureFields.UnitsNote(t.Ask),
-            "'vram_bytes' is the whole mip chain installed in video memory, not what is resident in game: a runtime " +
-            "downscaler lowers it. 'caveats' says so per row, and names each validity fact whose in-game effect is unsettled.",
-            "'identical_to' (every copy read) names the other providers of the path whose bytes equal this copy's; empty " +
-            "when it differs from every one.",
-            $"'total' counts the selected texture paths and 'row_count' their copies; {t.NotDds} selected path(s) were not .dds files and have no row.",
+            "'caveats' names each validity fact whose in-game effect is unsettled.",
         };
+        // A column's note only where the rows hold that column.
+        if (keys.Contains("vram_bytes"))
+            notes.Add("'vram_bytes' is the whole mip chain installed in video memory, not what is resident in game: a runtime " +
+                      "downscaler lowers it; 'caveats' says so per row.");
+        if (keys.Contains("identical_to"))
+            notes.Add("'identical_to' (every copy read) names the other providers of the path whose bytes equal this copy's; empty " +
+                      "when it differs from every one.");
+        notes.Add($"'total' counts the selected texture paths and 'row_count' their copies; {t.NotDds} selected path(s) were not .dds files and have no row.");
         return new AssetArtifact.ArtifactLane(
             writer => { foreach (var rows in t.Rows) foreach (var row in rows) writer.WriteRow((w, _) => TextureFields.WriteRow(w, row, t.Ask)); },
-            notes, TextureFields.Keys(t.Ask),
+            notes, keys,
             "paths= in the order given, then formids=, then under= matches sorted; each path's copies winner first",
             "the MO2 VFS layer and the texture files: every row is read off mod folders and archives");
     }
