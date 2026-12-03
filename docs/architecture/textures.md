@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-03
-covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs, src/housecarl-core/TextureReach.cs, src/housecarl-core/TextureReachHarvest.cs, src/housecarl-core/NifShapeTextures.cs, src/housecarl-mcp/TextureReachRun.cs]
+covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs, src/housecarl-core/TextureReach.cs, src/housecarl-core/TextureReachHarvest.cs, src/housecarl-core/TextureReachBodies.cs, src/housecarl-core/NifShapeTextures.cs, src/housecarl-mcp/TextureReachRun.cs]
 ---
 # Textures
 
@@ -103,12 +103,33 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   slots (`Mesh`), an effect shader's source and greyscale textures by site, and each slot's use by the slot table from
   the shape's shader type and flags. An alternate texture matched to a shape by name (case ignored) puts its
   texture-set record's fields in that shape's slots for that record only (`AlternateTexture`); a missing set leaves the
-  mesh's own. A head part's `TextureSet` puts that record's fields in every shape of the head part's mesh not
-  matched by an alternate, in place of the mesh's own set (`HeadPartTextureSet`); which shapes and slots the engine
-  fills is in no repo file, so each such row says `EngineRuleUnsettled`. A texture set an armour addon (ARMA
-  `SkinTexture`) or an NPC (NPC_ `HeadTexture`) links reaches no shape. Records sharing a use are one row.
-- **Not reached.** Meshes and textures the engine finds by convention (FaceGen) or that scripts, skeletons or another
-  mesh load; a mesh nothing provides or that will not read is in `Meshes` with its error and gives no row.
+  mesh's own. Records sharing a use are one row. A texture set put on a shape fills the slots by the TX00-TX07 map; a
+  slot it leaves empty keeps the shape's own path, as a row of that set marked `EngineRuleUnsettled` (assumed, not
+  proven). The rules below are the research's rule table (`dev/lanes/texture-skin-face/research.md`); none rests on
+  decompiled engine code.
+- **Heads.** A FaceGen-baked head draws its bake: each NPC's face roots come through the one face door
+  (`NpcFace.Of`, Traits templates followed, as the facegen check reads them), and a root's FaceGen mesh, when
+  something provides it, is read as any mesh (`FaceGen`), reached by the NPC and so by every NPC templated on it; the
+  face shape's slot 6 is its facetint. A baked NPC's `HeadTexture` and its head parts' `TextureSet` do not reach the
+  bake. A head the engine builds at runtime (a root with no FaceGen pair, or one whose file nothing provides) takes
+  the root's `HeadTexture` on the Face Tint shapes of its Face head part's mesh (the NPC's own, else its race's
+  default for its sex) (`HeadTexture`). A head part's `TextureSet` fills every shape of its own mesh not matched by an
+  alternate (`HeadPartTextureSet`); settled on a one-shape mesh, the only kind vanilla has, `EngineRuleUnsettled` on a
+  mesh of several. Both kinds of row are `RuntimeHead`: only a runtime-built head (the player's, a RaceMenu preset's,
+  a missing bake's) draws them. Which of a head's two sets wins (the NPC's over the face part's) is per NPC and not
+  resolved: each row says what its own record gives.
+- **Skin.** An armour addon's `SkinTexture` (male, female) fills the skin shapes of its world mesh for that sex:
+  Skin Tint type with SLSF1 `FaceGen_RGB_Tint` (`SkinTexture`); other shapes keep their own paths. An addon a skin
+  armor lists (an NPC's `WornArmor`, else its race's `Skin`) takes only its own set. A worn addon with no set for a sex
+  takes each wearer's: a wearer is a race with a skin armor (every race's, and every NPC's own beside its race), the
+  addon must serve the race (`Race` or `AdditionalRaces`), and the set is the first of the skin armor's addons sharing
+  a biped slot and serving the race; the row's records are the worn addon and the skin armor. Where a wearer's skin
+  gives no set, or no one wears the addon, the mesh's own paths stand. A worn addon's own set beating a wearer's
+  different one is assumed, so its rows are `EngineRuleUnsettled` when a wearer's skin gives another set.
+- **Not reached.** Meshes and textures the engine finds by convention (other than FaceGen) or that scripts, skeletons
+  or another mesh load; a race's default face texture set (`HeadData` `DefaultFaceTexture`); an addon's first-person
+  mesh's skin shapes, which keep their own paths; a mesh nothing provides or that will not read is in `Meshes` with its
+  error and gives no row. Wearers are read off each NPC's own `Race` and `WornArmor`, not through its template.
 - **Binding.** `bsa_binding_uncertain` is set on a use whose mesh or texture answer changes under the wider `X*.bsa`
   rule (`ArchiveDiscovery.WiderBound`): an archive only that rule loads holds the path, and nothing provides it now
   or its winner is an archive at that archive's rank or below.
@@ -153,15 +174,24 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
 - `TextureReachTests` — the texture-set field order, an alternate texture on one shape for one record, an unread slot,
   a null-material type, effect sites, both directions, the binding mark; the light mesh read equal to the
   whole parse (SE and LE, seekable or not), the pruned walk to the whole walk, an archive head to the whole entry.
+  `TextureReachBodiesTests.cs` (same class): a FaceGen mesh reached by its NPC and the NPCs templated on it, facetint
+  in slot 6; a baked NPC's head texture set reaching nothing; a runtime head (absent file, a race that bakes none, a
+  templated NPC) taking its root's set on Face Tint shapes, the NPC's own face part or the race default; a head part's
+  set on several shapes unsettled; an addon's skin set on skin shapes only (type and flag), by sex; a worn addon
+  taking each wearer's set (race and NPC skin, slot and race match); the mesh standing where no set comes; a worn
+  addon's own set and an empty field marked unsettled, the mark kept across records.
 - `DevInstanceTextureReachTests` (local) — every `Skyrim.ccc` plugin a layer ships, `_ResourcePack.esl` and the masters
-  in the order with their archives active; each lighter read's whole-order answer equal to the heavy one's.
+  in the order with their archives active; each lighter read's whole-order answer equal to the heavy one's; a Nord's
+  iron cuirass reaching the skin set only on skin shapes, Ulfric's face reaching his FaceGen paths and not his head
+  texture set.
 
 ## Where
 `src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`; the unsupported-format list in
 `src/housecarl-core/texture-slots.json`, printed into the texture-reference skill; the form in
 `src/housecarl-mcp/TextureForm.cs` (copies and identity), `TextureFields.cs` (the table) and `TextureJson.cs` (head, rows, result file), entered from `AssetTools.AssetStatus` and
 `AssetLayers.AssetStatus`; the generator list in `src/housecarl-core/GeneratedOutput.cs`. Reach in
-`src/housecarl-core/TextureReach.cs` (the index), `TextureReachHarvest.cs` (one record's reach), `NifShapeTextures.cs`
+`src/housecarl-core/TextureReach.cs` (the index), `TextureReachHarvest.cs` (one record's reach),
+`TextureReachBodies.cs` (faces, skin facts and wearers off NPCs, races, armour and head parts), `NifShapeTextures.cs`
 (a mesh's shapes, heavy and light) and `src/housecarl-mcp/TextureReachRun.cs` (one call's reads over the instance).
 
 ## Related
