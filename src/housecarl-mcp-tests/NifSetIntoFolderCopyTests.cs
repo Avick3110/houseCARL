@@ -215,6 +215,47 @@ public sealed class NifSetIntoFolderCopyTests(ITestOutputHelper log)
         Assert.Equal(SecondScale, shape.Scale);
     }
 
+    /// <summary>Asserts the answer says the edit built on the folder's own copy, and nothing of a replaced or off-order one.</summary>
+    static void SaysItBuiltOnTheFolderCopy(NifSetResult r)
+    {
+        Assert.Null(r.Error);
+        Assert.Equal(NifFolderCopy.Edited, r.FolderCopy);
+        var text = NifSetWire.Render(r);
+        Assert.Contains("the into= folder's own copy, so this edit builds on it", text);
+        Assert.DoesNotContain("replaced:", text);
+        Assert.DoesNotContain("[!] read from", text);
+    }
+
+    [Fact]
+    public void NamingTheUnlistedIntoFolderBuildsOnItsCopy()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        SaysItBuiltOnTheFolderCopy(Into(w, folder, Scale(), source: folder));
+        BothOnDisk(w, folder);
+    }
+
+    [Fact]
+    public void TheWinnerPoleOverTheIntoFolderOnTopBuildsOnItsCopy()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        WriteModlist(w, "+" + folder, "+FaceMod");
+        SaysItBuiltOnTheFolderCopy(Into(w, folder, Scale(), source: AssetSourceChoice.WinnerToken));
+        BothOnDisk(w, folder);
+    }
+
+    [Fact]
+    public void ANamedIntoFolderCopyThatIsNotAMeshSaysHowToStartAgain()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        File.WriteAllBytes(CopyIn(w, folder), "not a mesh"u8.ToArray());
+        var r = Into(w, folder, Scale(), source: folder);
+        Assert.Contains("Nothing was written", r.Error);
+        Assert.Contains(WriteSentences.NifIntoFolderCopyRead, r.Error);
+    }
+
     [Fact]
     public void AFolderCopyThatIsNotAMeshRefusesAndIsLeftByteIdentical()
     {

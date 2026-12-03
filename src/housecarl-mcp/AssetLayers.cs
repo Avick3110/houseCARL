@@ -994,8 +994,12 @@ internal sealed partial class AssetLayers
             catch (InvalidOperationException ex) { return NifSetResult.Fail(ex.Message, providers, profileName); }
         }
 
+        var intoName = intoFolder is { } f ? OutputLocations.FolderNameOf(f.ModFolder) : null;
+        // Whether a copy is the into= folder's own, however it was picked.
+        bool IsIntoCopy(PlacementSource s) => intoName is not null && AssetSourceSelection.NameMatches(s, intoName);
+
         // Pick the copy to read/edit: source_provider='s, else the into= folder's own copy, else the VFS winner, answered ahead of the ABSENT return.
-        var own = string.IsNullOrWhiteSpace(sourceProvider) && intoFolder is { } f ? IntoFolderCopy(view, place, rel, OutputLocations.FolderNameOf(f.ModFolder)) : default;
+        var own = string.IsNullOrWhiteSpace(sourceProvider) && intoName is not null ? IntoFolderCopy(view, place, rel, intoName) : default;
         if (own.Error is not null) return NifSetResult.Fail(own.Error + " " + WriteSentences.NifIntoFolderCopyRead, providers, profileName);
         PlacementSource chosen;
         if (!string.IsNullOrWhiteSpace(sourceProvider))
@@ -1019,7 +1023,7 @@ internal sealed partial class AssetLayers
         }
 
         // A refusal over the folder's own copy says which copy was read and how to start again from the winner.
-        string Refusal(string error) => own.Source is null ? error : error + " " + WriteSentences.NifIntoFolderCopyRead;
+        string Refusal(string error) => IsIntoCopy(chosen) ? error + " " + WriteSentences.NifIntoFolderCopyRead : error;
 
         var (bytes, readErr) = view.ReadSource(chosen);
         if (bytes is null)
@@ -1113,7 +1117,7 @@ internal sealed partial class AssetLayers
             && (winSrc.Kind == AssetKind.Bsa
                 || string.Equals(winSrc.ProviderName, AssetResolver.DataLayerName, StringComparison.OrdinalIgnoreCase));
         // What became of a copy the folder already held, from the pick and from what the write found there.
-        var folderCopy = own.Source is not null ? NifFolderCopy.Edited
+        var folderCopy = IsIntoCopy(chosen) ? NifFolderCopy.Edited
                        : prior == PriorFile.Replaced ? NifFolderCopy.Replaced
                        : NifFolderCopy.None;
         return NifSetResult.OkNewFolder(rel, chosenProv, providers, place.Ambiguous, editedIsWinner, report, rf.ModFolder, rf.CreatedFresh, winner, MergeWarnings(report.Warnings, warnings, null), profileName)
