@@ -32,9 +32,8 @@ internal sealed class ArchiveReader(Action? opened = null)
     internal byte[]? ReadEntry(string archivePath, string entryPath) => Find(archivePath, entryPath)?.GetBytes();
 
     /// <summary>One entry as a stream that unpacks as it is read, and its unpacked length; null when the archive does not
-    /// hold it; THROWS when the archive cannot be read. An uncompressed entry is read straight off the file; an SSE
-    /// archive's compressed entry is an LZ4 frame decoded a block at a time, an LE archive's a zlib stream inflated as it
-    /// is read, so reading a head unpacks only as far as the head.</summary>
+    /// hold it; THROWS when the archive cannot be read, and on an LE archive's compressed entry. Contract in
+    /// docs/architecture/textures.md, Reach.</summary>
     internal (Stream Stream, long Length)? OpenEntry(string archivePath, string entryPath)
     {
         if (Find(archivePath, entryPath) is not { } entry) return null;
