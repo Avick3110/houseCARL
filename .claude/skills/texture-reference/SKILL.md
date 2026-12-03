@@ -25,13 +25,14 @@ The table below is the one houseCARL's slot labels come from. Each slot is one o
 - **unsettled**: no source settles whether it is read (most often a flag set without the shader type that uses it,
   where what the engine does is open). Say it is unsettled; do not guess either way.
 
-Types and flags are spelled as NiflySharp names them, as a mesh's shader section prints them: shader types `Default`, `GlowShader`,
-`FaceTint`, `MultiLayerParallax`, ...; flags `SLSF1.<name>` and `SLSF2.<name>` (nif.xml's bit names).
+Types and flags are spelled as NiflySharp names them: shader types `Default`, `GlowShader`, `FaceTint`,
+`MultiLayerParallax`, ..., as a mesh's shader section prints them; flags `SLSF1.<name>` and `SLSF2.<name>` (nif.xml's
+bit names), where the shader section prints the bare `<name>` on its `SLSF1 0x...:` or `SLSF2 0x...:` line.
 
 ## The slot table
 
 <!-- generated:texture.slots -->
-| Slot | nif.xml name | Read as (first match wins) | Unsettled when | True PBR |
+| Slot | nif.xml name | Read as (first match wins, before Unsettled when) | Unsettled when | True PBR |
 |---|---|---|---|---|
 | 0 | Diffuse | **Diffuse**, on every shader type (NK 656-669) | — | same |
 | 1 | Normal/Gloss | **Normal**, on every shader type (NK 656-669) | — | same |
@@ -43,9 +44,9 @@ Types and flags are spelled as NiflySharp names them, as a mesh's shader section
 | 7 | Backlight / Specular | **BacklightMask** when flag `SLSF2.Back_Lighting` (NK 639-643; CL Base specularBackLighting); **Specular** when flag `SLSF1.Specular` and `SLSF1.Model_Space_Normals` (NK 601-617; CS Lighting.hlsl 1406-1408) | flag `SLSF1.Model_Space_Normals`: model-space normals without the Specular flag: the decompiled shader binds slot 7 only with both, Community Shaders declares its sampler under model-space normals alone (NK 601-617; CS Lighting.hlsl 440-482) | Features0 |
 | 8 | (unused) | never (CL BSTextureSet.h kUnused08) | — | not read |
 
-A slot no rule reads is **not read**: the shader never loads it, so a path there is inert and a missing file there is no fault.
+Within a row the read rules come first, in order, and the first match names the slot; the Unsettled column applies only when no read rule matches. A slot neither column matches is **not read**: the shader never loads it, so a path there is inert and a missing file there is no fault.
 
-Before the rows, two cases decide every slot from 2 to 7:
+Before the rows, 3 cases decide every slot from 2 to 7:
 
 - **True PBR**: flag `SLSF2.Unused01` on shader type `Default` reads each slot as the True PBR column says (CS TruePBR.cpp 640 (SLSF2 bit 23, engine bit 55 kMenuScreen); TPBR (Default type)). On any other type the slot is unsettled: Community Shaders makes the PBR material from the flag on any type, but the True PBR guide says the type must be Default.
 - **`TreeAnim`, `LODObjects`, `LODObjectsHD`, `Cloud`**: unsettled, because CreateMaterial makes no lighting material for this shader type, so which of slots 2 to 7 it reads is not traced (CL BSLightingShaderMaterialBase.cpp CreateMaterial (null for 12, 13, 15, 17)).
