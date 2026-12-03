@@ -94,6 +94,11 @@ if (-not $PluginTreeOnly) {
   if ($LASTEXITCODE -ne 0) { throw "publish failed (exit $LASTEXITCODE)" }
   $Exe = Join-Path $ServerDir 'housecarl-mcp.exe'
   if (-not (Test-Path $Exe)) { throw "server exe not produced at $Exe" }
+  # the texture PNG writer's native library: SkiaSharp loads it beside the exe, and a publish that drops it fails only at the first image
+  $SkiaNative = Join-Path $ServerDir 'libSkiaSharp.dll'
+  if (-not (Test-Path $SkiaNative)) { throw "libSkiaSharp.dll not published at $SkiaNative; check the SkiaSharp.NativeAssets.Win32 reference" }
+  # the native package also publishes its 80 MB symbol file, which no user needs
+  Remove-Item (Join-Path $ServerDir 'libSkiaSharp.pdb') -Force -ErrorAction SilentlyContinue
 
   # strip dev-only appsettings.json (carries absolute dev paths - must not ship)
   Get-ChildItem $ServerDir -Filter 'appsettings*.json' -ErrorAction SilentlyContinue | Remove-Item -Force
@@ -308,6 +313,7 @@ Write-Host ("Assembled plugin: {0}" -f $DistRoot)
 Write-Host ("  files: {0}   size: {1:N1} MB   skills: {2}" -f $fileCount, $totalMB, $skillCount)
 Write-Host ("  exe:         {0}" -f (Test-Path $Exe))
 Write-Host ("  corpus:      {0}" -f (Test-Path (Join-Path $ServerDir 'corpus.json')))
+Write-Host ("  skia native: {0}" -f (Test-Path $SkiaNative))
 Write-Host ("  manifest:    {0}" -f (Test-Path (Join-Path $DistRoot '.claude-plugin\plugin.json')))
 Write-Host ("  setup util:  {0}   ({1})" -f (Test-Path $SetupExe), (Split-Path $SetupExe -Leaf))
 Write-Host ("  start-here:  {0}" -f (Test-Path (Join-Path $PkgRoot 'START-HERE.txt')))
