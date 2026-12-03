@@ -97,8 +97,8 @@ if (-not $PluginTreeOnly) {
   # the texture PNG writer's native library: SkiaSharp loads it beside the exe, and a publish that drops it fails only at the first image
   $SkiaNative = Join-Path $ServerDir 'libSkiaSharp.dll'
   if (-not (Test-Path $SkiaNative)) { throw "libSkiaSharp.dll not published at $SkiaNative; check the SkiaSharp.NativeAssets.Win32 reference" }
-  # the native package also publishes its 80 MB symbol file, which no user needs
-  Remove-Item (Join-Path $ServerDir 'libSkiaSharp.pdb') -Force -ErrorAction SilentlyContinue
+  # third-party symbol files (SkiaSharp's native one is 80 MB) help no user; houseCARL's own stay for stack traces
+  Get-ChildItem $ServerDir -Filter '*.pdb' | Where-Object { $_.Name -notlike 'housecarl-*' } | Remove-Item -Force
 
   # strip dev-only appsettings.json (carries absolute dev paths - must not ship)
   Get-ChildItem $ServerDir -Filter 'appsettings*.json' -ErrorAction SilentlyContinue | Remove-Item -Force

@@ -16,8 +16,7 @@ public sealed class DevInstanceTextureHeaderTests(ITestOutputHelper output)
     public void EveryLooseBcOr32BitTexturesVramIsItsFileLessItsHeader()
     {
         var paths = Mo2Instance.Resolve(DevInstanceFactAttribute.Instance!);
-        var mods = File.ReadLines(Path.Combine(paths.ProfileDir, "modlist.txt"))
-            .Where(l => l.StartsWith('+') && !l.EndsWith("_separator")).Select(l => l[1..]);
+        var mods = Mo2LoadOrder.ReadComposition(paths.ProfileDir).EnabledMods;
         var head = new byte[TextureHeader.HeadLength];
         long counted = 0, vram = 0, data = 0;
         var longer = new List<string>();

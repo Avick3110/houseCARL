@@ -34,7 +34,6 @@ public enum TextureValidity
 public sealed record TextureHeader(
     long Bytes,
     DdsHeaderKind? HeaderKind,
-    int HeaderBytes,
     string? Format,
     string? LegacyFormat,
     int Width,
@@ -42,7 +41,6 @@ public sealed record TextureHeader(
     int Depth,
     int ArraySize,
     int Mips,
-    MipChain? Chain,
     bool Cubemap,
     bool Srgb,
     AlphaStorage? Alpha,
@@ -55,6 +53,14 @@ public sealed record TextureHeader(
 
     const int LegacyLength = 128;
     const int MaxSide = 16384;
+
+    static readonly HashSet<string> NifScanUnsupported = new(TextureSlotTable.Shipped.NifScanUnsupported);
+
+    /// <summary>The header's own length: 148 with the DX10 extension, 128 without, 0 when not a DDS.</summary>
+    public int HeaderBytes => HeaderKind switch { DdsHeaderKind.Dx10 => HeadLength, DdsHeaderKind.Legacy => LegacyLength, _ => 0 };
+
+    /// <summary>How far the mip chain goes; null when not a DDS.</summary>
+    public MipChain? Chain => HeaderKind is null ? null : ChainOf(Width, Height, Mips);
 
     /// <summary>The facts of a whole file's bytes (a BSA entry as read, decompressed).</summary>
     public static TextureHeader Read(byte[] file) => Read(file, file.LongLength);
@@ -102,20 +108,21 @@ public sealed record TextureHeader(
         if (fmt is null) validity.Add(TextureValidity.UnknownFormat);
         else
         {
-            vram = ChainBytes(fmt, w, h, depth, mips, inMemory: true) * slices;
-            if (ChainBytes(fmt, w, h, depth, mips, inMemory: false) * slices > length - headerBytes) validity.Add(TextureValidity.DataShort);
+            vram = ChainBytes(fmt, w, h, depth, mips, fmt.MemoryBits) * slices;
+            long onDisk = fmt.FileBits == fmt.MemoryBits ? vram.Value : ChainBytes(fmt, w, h, depth, mips, fmt.FileBits) * slices;
+            if (onDisk > length - headerBytes) validity.Add(TextureValidity.DataShort);
             if (fmt.BlockBytes > 0 && (w % 4 != 0 || h % 4 != 0)) validity.Add(TextureValidity.BcNotMultipleOf4);
-            if (TextureSlotTable.Shipped.NifScanUnsupported.Contains(fmt.Name)) validity.Add(TextureValidity.NifScanUnsupported);
+            if (NifScanUnsupported.Contains(fmt.Name)) validity.Add(TextureValidity.NifScanUnsupported);
         }
         if (w > MaxSide || h > MaxSide) validity.Add(TextureValidity.SideOver16384);
 
-        return new TextureHeader(length, dx10 ? DdsHeaderKind.Dx10 : DdsHeaderKind.Legacy, headerBytes,
-            fmt?.Name, legacyName, w, h, depth, (int)arraySize, mips, ChainOf(w, h, mips),
+        return new TextureHeader(length, dx10 ? DdsHeaderKind.Dx10 : DdsHeaderKind.Legacy,
+            fmt?.Name, legacyName, w, h, depth, (int)arraySize, mips,
             cube, fmt?.Srgb ?? false, fmt?.Alpha, vram, fmt?.NoDxgi ?? false, validity);
     }
 
     static TextureHeader Unread(long length, TextureValidity why)
-        => new(length, null, 0, null, null, 0, 0, 0, 0, 0, null, false, false, null, null, false, [why]);
+        => new(length, null, null, null, 0, 0, 0, 0, 0, false, false, null, null, false, [why]);
 
     /// <summary>Full when the chain reaches 1×1; vanilla-complete when it reaches where the shorter side is 2.</summary>
     static MipChain ChainOf(int w, int h, int mips)
@@ -128,8 +135,8 @@ public sealed record TextureHeader(
     static int Log2(int v) => 31 - int.LeadingZeroCount(v);
 
     /// <summary>One slice's bytes over the chain: 4×4 blocks for BC (a level under 4 pads to one block), rows unpadded
-    /// otherwise, at the file's size per texel or the in-memory one.</summary>
-    static long ChainBytes(DdsFormat f, int w, int h, int d, int mips, bool inMemory)
+    /// otherwise, at <paramref name="bits"/> per texel.</summary>
+    static long ChainBytes(DdsFormat f, int w, int h, int d, int mips, int bits)
     {
         long total = 0;
         for (int i = 0; i < mips; i++)
@@ -137,7 +144,7 @@ public sealed record TextureHeader(
             long mw = Math.Max(1, w >> i), mh = Math.Max(1, h >> i), md = Math.Max(1, d >> i);
             total += md * (f.BlockBytes > 0
                 ? ((mw + 3) / 4) * ((mh + 3) / 4) * f.BlockBytes
-                : (mw * (inMemory ? f.MemoryBits : f.FileBits) + 7) / 8 * mh);
+                : (mw * bits + 7) / 8 * mh);
         }
         return total;
     }
@@ -153,6 +160,7 @@ public sealed record TextureHeader(
 
     static DdsFormat Bc(string name, int block, AlphaStorage alpha, bool srgb = false) => new(name, block, 0, 0, alpha, srgb);
     static DdsFormat Raw(string name, int bits, AlphaStorage alpha, bool srgb = false) => new(name, 0, bits, bits, alpha, srgb);
+    static DdsFormat NoDxgi(string name, int fileBits, int memoryBits, AlphaStorage alpha) => new(name, 0, fileBits, memoryBits, alpha, NoDxgi: true);
 
     // DXGI formats by number (dxgiformat.h), those a DDS for SE is known to carry plus their common neighbours.
     static readonly Dictionary<uint, DdsFormat> Dxgi = new()
@@ -211,15 +219,15 @@ public sealed record TextureHeader(
         ("A8R8G8B8", 32, 0xff0000, 0xff00, 0xff, 0xff000000, Dxgi[87]),
         ("X8R8G8B8", 32, 0xff0000, 0xff00, 0xff, 0, Dxgi[88]),
         ("A8B8G8R8", 32, 0xff, 0xff00, 0xff0000, 0xff000000, Dxgi[28]),
-        ("X8B8G8R8", 32, 0xff, 0xff00, 0xff0000, 0, Raw("X8B8G8R8", 32, AlphaStorage.None) with { NoDxgi = true }),
+        ("X8B8G8R8", 32, 0xff, 0xff00, 0xff0000, 0, NoDxgi("X8B8G8R8", 32, 32, AlphaStorage.None)),
         ("A2B10G10R10", 32, 0x3ff, 0xffc00, 0x3ff00000, 0xc0000000, Dxgi[24]),
         ("G16R16", 32, 0xffff, 0xffff0000, 0, 0, Dxgi[35]),
-        ("R8G8B8", 24, 0xff0000, 0xff00, 0xff, 0, new DdsFormat("R8G8B8", 0, 24, 32, AlphaStorage.None, NoDxgi: true)),
+        ("R8G8B8", 24, 0xff0000, 0xff00, 0xff, 0, NoDxgi("R8G8B8", 24, 32, AlphaStorage.None)),
         ("R5G6B5", 16, 0xf800, 0x7e0, 0x1f, 0, Dxgi[85]),
         ("A1R5G5B5", 16, 0x7c00, 0x3e0, 0x1f, 0x8000, Dxgi[86]),
-        ("X1R5G5B5", 16, 0x7c00, 0x3e0, 0x1f, 0, Raw("X1R5G5B5", 16, AlphaStorage.None) with { NoDxgi = true }),
+        ("X1R5G5B5", 16, 0x7c00, 0x3e0, 0x1f, 0, NoDxgi("X1R5G5B5", 16, 16, AlphaStorage.None)),
         ("A4R4G4B4", 16, 0xf00, 0xf0, 0xf, 0xf000, Dxgi[115]),
-        ("A8L8", 16, 0xff, 0, 0, 0xff00, Raw("A8L8", 16, AlphaStorage.Full) with { NoDxgi = true }),
+        ("A8L8", 16, 0xff, 0, 0, 0xff00, NoDxgi("A8L8", 16, 16, AlphaStorage.Full)),
         ("L16", 16, 0xffff, 0, 0, 0, Dxgi[56]),
         ("L8", 8, 0xff, 0, 0, 0, Dxgi[61]),
         ("A8", 8, 0, 0, 0, 0xff, Dxgi[65]),
