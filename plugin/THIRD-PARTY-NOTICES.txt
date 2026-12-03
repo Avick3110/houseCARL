@@ -114,6 +114,13 @@ MIT License
   here so the determination does not have to be re-derived. It reaches the package
   as a dependency of GameFinder and NexusMods.Paths.
 
+  SkiaSharp.NativeAssets.Win32 ships server/libSkiaSharp.dll, Microsoft's native
+  build of Skia. That library incorporates third-party code under its own terms
+  (BSD-style, Apache-2.0, the FreeType, libpng, zlib and ICU licences, and others):
+  Skia, ANGLE, HarfBuzz, FreeType, libpng, zlib, expat, libjpeg-turbo, libwebp,
+  ICU, sfntly and more. The package's own notice for that code ships unchanged
+  beside it as server/libSkiaSharp-THIRD-PARTY-NOTICES.txt.
+
   --- generated: MIT components ---
   CommunityToolkit.HighPerformance                          8.4.0
   DynamicData                                               9.4.31
