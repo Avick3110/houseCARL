@@ -117,8 +117,18 @@ public sealed record TextureHeader(
 
         return new TextureHeader(length, dx10 ? DdsHeaderKind.Dx10 : DdsHeaderKind.Legacy,
             fmt?.Name, legacyName, w, h, depth, (int)arraySize, mips,
-            cube, fmt?.Srgb ?? false, fmt?.Alpha, vram, fmt?.NoDxgi ?? false, validity);
+            cube, fmt?.Srgb ?? false, fmt?.Alpha, vram, fmt?.NoDxgi ?? false, validity) { Pixel = fmt };
     }
+
+    DdsFormat? Pixel { get; init; }
+
+    /// <summary>Faces × array items: the images each mip level has.</summary>
+    public int Slices => (Cubemap ? 6 : 1) * ArraySize;
+
+    /// <summary>The bytes one slice's mip level takes in the file (a 2D level); null for an unknown format.</summary>
+    internal int? LevelBytes(int mip) => Pixel is { } f
+        ? (int)ChainBytes(f, Math.Max(1, Width >> mip), Math.Max(1, Height >> mip), 1, 1, f.FileBits)
+        : null;
 
     static TextureHeader Unread(long length, TextureValidity why)
         => new(length, null, null, null, 0, 0, 0, 0, 0, false, false, null, null, false, [why]);

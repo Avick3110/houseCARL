@@ -45,59 +45,59 @@ public static class TextureDecode
         return DecodeUnchecked(file, header);
     }
 
-    /// <summary>Decode a file of any format with a decoder, checked against texconv or not: the R26 test's way in.</summary>
+    /// <summary>Decode a file of any format with a decoder, checked against texconv or not: the R26 test's way in. Level
+    /// sizes come from the header's own format, so the walk and the DataShort fact agree.</summary>
     internal static IEnumerable<DecodedImage> DecodeUnchecked(byte[] file, TextureHeader header)
     {
-        var f = Formats[header.Format!];
-        int slices = (header.Cubemap ? 6 : 1) * header.ArraySize;
-        long at = header.HeaderBytes;
-        for (int s = 0; s < slices; s++)
+        var level = Formats[header.Format!];
+        int at = header.HeaderBytes;
+        for (int s = 0; s < header.Slices; s++)
             for (int m = 0; m < header.Mips; m++)
             {
-                int w = Math.Max(1, header.Width >> m), h = Math.Max(1, header.Height >> m);
-                int size = f.LevelBytes(w, h);
-                yield return f.Decode(file.AsMemory((int)at, size), w, h) with { Slice = s, Mip = m };
+                int w = Math.Max(1, header.Width >> m), h = Math.Max(1, header.Height >> m), size = header.LevelBytes(m)!.Value;
+                var (rgba8, rgbaFloat) = level(new Level(file, at, size, w, h));
+                yield return new DecodedImage(s, m, w, h, rgba8, rgbaFloat);
                 at += size;
             }
     }
 
-    /// <summary>How one format's level is laid out and decoded: 4×4 blocks of <c>Block</c> bytes, or rows of
-    /// <c>Texel</c> bytes with no padding.</summary>
-    sealed record Layout(int Block, int Texel, Func<ReadOnlyMemory<byte>, int, int, DecodedImage> Decode)
+    /// <summary>One mip level's bytes in the file and its size in texels.</summary>
+    readonly record struct Level(byte[] File, int At, int Size, int Width, int Height)
     {
-        public int LevelBytes(int w, int h) => Block > 0 ? (w + 3) / 4 * ((h + 3) / 4) * Block : w * h * Texel;
+        public ReadOnlySpan<byte> Bytes => File.AsSpan(At, Size);
+        public MemoryStream Stream() => new(File, At, Size, writable: false);
     }
 
-    static readonly Dictionary<string, Layout> Formats = new()
+    static readonly Dictionary<string, Func<Level, (byte[]?, float[]?)>> Formats = new()
     {
-        ["BC1_UNORM"] = Bc(CompressionFormat.Bc1WithAlpha, 8),
-        ["BC2_UNORM"] = Bc(CompressionFormat.Bc2, 16),
-        ["BC3_UNORM"] = Bc(CompressionFormat.Bc3, 16),
-        ["BC3_UNORM_SRGB"] = Bc(CompressionFormat.Bc3, 16),
-        ["BC4_UNORM"] = Bc(CompressionFormat.Bc4, 8),
-        ["BC5_UNORM"] = Bc(CompressionFormat.Bc5, 16),
+        ["BC1_UNORM"] = Bc(CompressionFormat.Bc1WithAlpha),
+        ["BC2_UNORM"] = Bc(CompressionFormat.Bc2),
+        ["BC3_UNORM"] = Bc(CompressionFormat.Bc3),
+        ["BC3_UNORM_SRGB"] = Bc(CompressionFormat.Bc3),
+        ["BC4_UNORM"] = Bc(CompressionFormat.Bc4),
+        ["BC5_UNORM"] = Bc(CompressionFormat.Bc5),
         ["BC6H_UF16"] = BcHdr(CompressionFormat.Bc6U),
         ["BC6H_SF16"] = BcHdr(CompressionFormat.Bc6S),
-        ["BC7_UNORM"] = Bc(CompressionFormat.Bc7, 16),
-        ["BC7_UNORM_SRGB"] = Bc(CompressionFormat.Bc7, 16),
-        ["R16G16B16A16_FLOAT"] = Floats(8, (s, o) => { for (int c = 0; c < 4; c++) o[c] = (float)BinaryPrimitives.ReadHalfLittleEndian(s[(2 * c)..]); }),
-        ["R16G16B16A16_UNORM"] = Floats(8, (s, o) => { for (int c = 0; c < 4; c++) o[c] = BinaryPrimitives.ReadUInt16LittleEndian(s[(2 * c)..]) * (1f / 65535f); }),
-        ["R8G8B8A8_UNORM"] = Bytes(4, (s, o) => s.CopyTo(o)),
-        ["B8G8R8A8_UNORM"] = Bytes(4, (s, o) => { o[0] = s[2]; o[1] = s[1]; o[2] = s[0]; o[3] = s[3]; }),
-        ["B8G8R8X8_UNORM"] = Bytes(4, (s, o) => { o[0] = s[2]; o[1] = s[1]; o[2] = s[0]; o[3] = 255; }),
-        ["R8G8B8"] = Bytes(3, (s, o) => { o[0] = s[2]; o[1] = s[1]; o[2] = s[0]; o[3] = 255; }),
-        ["B5G6R5_UNORM"] = Bytes(2, (s, o) =>
+        ["BC7_UNORM"] = Bc(CompressionFormat.Bc7),
+        ["BC7_UNORM_SRGB"] = Bc(CompressionFormat.Bc7),
+        ["R16G16B16A16_FLOAT"] = Floats((s, o) => { for (int c = 0; c < 4; c++) o[c] = (float)BinaryPrimitives.ReadHalfLittleEndian(s[(2 * c)..]); }),
+        ["R16G16B16A16_UNORM"] = Floats((s, o) => { for (int c = 0; c < 4; c++) o[c] = BinaryPrimitives.ReadUInt16LittleEndian(s[(2 * c)..]) * (1f / 65535f); }),
+        ["R8G8B8A8_UNORM"] = l => (l.Bytes.ToArray(), null),
+        ["B8G8R8A8_UNORM"] = Bytes((s, o) => { o[0] = s[2]; o[1] = s[1]; o[2] = s[0]; o[3] = s[3]; }),
+        ["B8G8R8X8_UNORM"] = Bytes((s, o) => { o[0] = s[2]; o[1] = s[1]; o[2] = s[0]; o[3] = 255; }),
+        ["R8G8B8"] = Bytes((s, o) => { o[0] = s[2]; o[1] = s[1]; o[2] = s[0]; o[3] = 255; }),
+        ["B5G6R5_UNORM"] = Bytes((s, o) =>
         {
             int v = BinaryPrimitives.ReadUInt16LittleEndian(s);
             o[0] = Five(v >> 11); o[1] = Six(v >> 5 & 63); o[2] = Five(v & 31); o[3] = 255;
         }),
-        ["X1R5G5B5"] = Bytes(2, (s, o) =>
+        ["X1R5G5B5"] = Bytes((s, o) =>
         {
             int v = BinaryPrimitives.ReadUInt16LittleEndian(s);
             o[0] = Five(v >> 10 & 31); o[1] = Five(v >> 5 & 31); o[2] = Five(v & 31); o[3] = 255;
         }),
-        ["A8L8"] = Bytes(2, (s, o) => { o[0] = s[0]; o[1] = s[1]; o[2] = 0; o[3] = 255; }),       // loaded as R8G8_UNORM
-        ["R8_UNORM"] = Bytes(1, (s, o) => { o[0] = s[0]; o[1] = 0; o[2] = 0; o[3] = 255; }),
+        ["A8L8"] = Bytes((s, o) => { o[0] = s[0]; o[1] = s[1]; o[2] = 0; o[3] = 255; }),       // loaded as R8G8_UNORM
+        ["R8_UNORM"] = Bytes((s, o) => { o[0] = s[0]; o[1] = 0; o[2] = 0; o[3] = 255; }),
     };
 
     // A 5- or 6-bit channel as 8 bits by repeating its high bits, as texconv expands them.
@@ -105,44 +105,35 @@ public static class TextureDecode
     static byte Six(int v) => (byte)(v << 2 | v >> 4);
 
     // BCnEncoder leaves the channels BC4 and BC5 lack at 0 and alpha opaque, as the game loads them (TextureDecodeTests).
-    static Layout Bc(CompressionFormat format, int block) => new(block, 0, (data, w, h) =>
+    static Func<Level, (byte[]?, float[]?)> Bc(CompressionFormat format) => l =>
     {
-        var texels = new BcDecoder().DecodeRaw(Stream(data), w, h, format);
-        return new DecodedImage(0, 0, w, h, MemoryMarshal.AsBytes(texels.AsSpan()).ToArray(), null);
-    });
+        var texels = new BcDecoder().DecodeRaw(l.Stream(), l.Width, l.Height, format);
+        return (MemoryMarshal.AsBytes(texels.AsSpan()).ToArray(), null);
+    };
 
-    static Layout BcHdr(CompressionFormat format) => new(16, 0, (data, w, h) =>
+    static Func<Level, (byte[]?, float[]?)> BcHdr(CompressionFormat format) => l =>
     {
-        var texels = new BcDecoder().DecodeRawHdr(Stream(data), w, h, format);
+        var texels = new BcDecoder().DecodeRawHdr(l.Stream(), l.Width, l.Height, format);
         var rgba = new float[texels.Length * 4];
         for (int i = 0; i < texels.Length; i++)
         {
             rgba[4 * i] = texels[i].r; rgba[4 * i + 1] = texels[i].g; rgba[4 * i + 2] = texels[i].b; rgba[4 * i + 3] = 1f;
         }
-        return new DecodedImage(0, 0, w, h, null, rgba);
-    });
+        return (null, rgba);
+    };
 
-    delegate void ByteTexel(ReadOnlySpan<byte> source, Span<byte> rgba);
-    delegate void FloatTexel(ReadOnlySpan<byte> source, Span<float> rgba);
+    delegate void Texel<T>(ReadOnlySpan<byte> source, Span<T> rgba);
 
-    static Layout Bytes(int texel, ByteTexel one) => new(0, texel, (data, w, h) =>
+    static Func<Level, (byte[]?, float[]?)> Bytes(Texel<byte> one) => l => (Texels(l, one), null);
+    static Func<Level, (byte[]?, float[]?)> Floats(Texel<float> one) => l => (null, Texels(l, one));
+
+    /// <summary>A level of uncompressed texels, rows unpadded, each widened to four channels.</summary>
+    static T[] Texels<T>(Level l, Texel<T> one)
     {
-        var src = data.Span;
-        var rgba = new byte[w * h * 4];
-        for (int i = 0; i < w * h; i++) one(src.Slice(i * texel, texel), rgba.AsSpan(i * 4, 4));
-        return new DecodedImage(0, 0, w, h, rgba, null);
-    });
-
-    static Layout Floats(int texel, FloatTexel one) => new(0, texel, (data, w, h) =>
-    {
-        var src = data.Span;
-        var rgba = new float[w * h * 4];
-        for (int i = 0; i < w * h; i++) one(src.Slice(i * texel, texel), rgba.AsSpan(i * 4, 4));
-        return new DecodedImage(0, 0, w, h, null, rgba);
-    });
-
-    static MemoryStream Stream(ReadOnlyMemory<byte> data)
-        => MemoryMarshal.TryGetArray(data, out var seg)
-            ? new MemoryStream(seg.Array!, seg.Offset, seg.Count, writable: false)
-            : new MemoryStream(data.ToArray(), writable: false);
+        var src = l.Bytes;
+        int n = l.Width * l.Height, stride = src.Length / n;
+        var rgba = new T[n * 4];
+        for (int i = 0; i < n; i++) one(src.Slice(i * stride, stride), rgba.AsSpan(i * 4, 4));
+        return rgba;
+    }
 }
