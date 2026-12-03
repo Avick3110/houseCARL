@@ -198,7 +198,7 @@ public static class AssetTools
                      "facts of each selected .dds file, one row per copy read, in JSON only (format=\"text\" is refused; a " +
                      "selected path that is not .dds has no row and is counted in not_dds). source_provider= picks the copies. " +
                      "Each row: path, provider, provider_kind, provider_mod, wins, provider_count, generated (the tool whose output folder ships " +
-                     "the copy, told by a plugin or marker file at that folder's root; null otherwise), size_bytes (an archived copy's unpacked length), header_kind, " +
+                     "the copy, told by a plugin or marker file at that folder's root; null otherwise, and in overwrite or Data), size_bytes (an archived copy's unpacked length), header_kind, " +
                      "format, legacy_format, width_px, height_px, depth_px, array_size, mips, mip_chain (full, vanilla_complete, truncated), " +
                      "cubemap, srgb, alpha_storage (what the format can hold: none, one_bit, full), validity (zero_bytes, not_dds, " +
                      "data_short, bc_not_multiple_of_4, side_over_16384, nif_scan_unsupported, unknown_format), caveats, and error on a " +

@@ -31,8 +31,10 @@ public sealed class TextureFormWorld : IDisposable
     public const string Nowhere = @"textures\hc\nowhere.dds";
     /// <summary>Shipped by TexHigh (wins) and, the same bytes, by BadTex.bsa, whose entry will not decompress.</summary>
     public const string Broken = @"textures\other\broken.dds";
-    /// <summary>A loose file in the game's own Data folder.</summary>
+    /// <summary>A loose file in the game's own Data folder, which also holds Requiem for the Indifferent.esp.</summary>
     public const string InData = @"textures\other\indata.dds";
+    /// <summary>A loose file in MO2's overwrite folder, which also holds PGPatcher.esp.</summary>
+    public const string InOverwrite = @"textures\gen\inoverwrite.dds";
 
     public const string BadArchive = "BadTex.bsa";
 
@@ -115,6 +117,10 @@ public sealed class TextureFormWorld : IDisposable
         Directory.CreateDirectory(Path.Combine(mods, "BadArc"));
         System.IO.File.WriteAllBytes(Path.Combine(mods, "BadArc", BadArchive), bad[..^8]);
         Put(Path.Combine(Root, "game"), "Data", InData, Dxt1(16, 0x77));
+        // Generator plugins left in the two layers every tool writes to: neither tags the copies there.
+        System.IO.File.WriteAllText(Path.Combine(data, "Requiem for the Indifferent.esp"), "");
+        Put(instance, "overwrite", InOverwrite, Dxt1(16, 0x88));
+        System.IO.File.WriteAllText(Path.Combine(instance, "overwrite", "PGPatcher.esp"), "");
 
         FaceNpcPlugin.Write(data, "HcTex.esp");
         FaceNpcPlugin.Write(data, "BadTex.esp");

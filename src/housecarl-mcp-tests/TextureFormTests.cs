@@ -243,6 +243,17 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.Equal("DynDOLOD", archived.GetProperty("generated").GetString());
     }
 
+    /// <summary>A generator plugin left in overwrite or the game's Data folder does not tag the copies there.</summary>
+    [Fact]
+    public void ACopyInOverwriteOrDataIsNeverTagged()
+    {
+        var overwrite = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.InOverwrite }, project: Texture)));
+        Assert.Equal("overwrite", overwrite.GetProperty("provider").GetString());
+        Assert.Equal(JsonValueKind.Null, overwrite.GetProperty("generated").ValueKind);
+        var data = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.InData }, project: Texture)));
+        Assert.Equal(JsonValueKind.Null, data.GetProperty("generated").ValueKind);
+    }
+
     [Fact]
     public void AFileThatIsNotDdsHasNoRowAndIsCounted()
     {

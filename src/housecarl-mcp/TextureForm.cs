@@ -140,9 +140,11 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
         return SHA256.HashData(fs);
     }
 
-    /// <summary>The generator whose output folder this copy ships from: an archive's folder, or the root a loose file sits under.</summary>
+    /// <summary>The generator whose output folder this copy ships from: an archive's folder, or the root a loose file sits
+    /// under; never overwrite or the game's Data folder, which hold every tool's files.</summary>
     string? Tag(PlacementSource s)
     {
+        if (AssetResolver.IsReservedLayerName((s.Kind == AssetKind.Bsa ? s.OwningMod : s.ProviderName) ?? "")) return null;
         var root = s.Kind == AssetKind.Bsa
             ? System.IO.Path.GetDirectoryName(s.ArchivePath)
             : Mo2ModMeta.ModRootForLooseFile(s.LooseFilePath!, s.EntryPath);
