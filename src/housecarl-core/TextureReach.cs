@@ -82,16 +82,16 @@ public sealed class TextureReach
             foreach (var r in by) row.Records.Add(r);
         }
 
-        void Own(string mesh, ShapeTextures shape, ReachVia via, FormKey by)
+        void Own(string mesh, ShapeTextures shape, ReachVia via, params FormKey[] by)
         {
             foreach (var (slot, raw) in shape.Slots)
-                if (TextureKey(raw) is { } t) Add(t, via, mesh, shape, slot, null, null, new[] { by });
+                if (TextureKey(raw) is { } t) Add(t, via, mesh, shape, slot, null, null, by);
         }
 
-        void Effects(string mesh, ShapeTextures shape, ReachVia via, FormKey by)
+        void Effects(string mesh, ShapeTextures shape, ReachVia via, params FormKey[] by)
         {
             foreach (var (site, raw) in shape.Effect)
-                if (TextureKey(raw) is { } t) Add(t, via, mesh, shape, null, site, null, new[] { by });
+                if (TextureKey(raw) is { } t) Add(t, via, mesh, shape, null, site, null, by);
         }
 
         // A texture-set record's fields in their slots on one shape. A slot the set leaves empty where the shape has a path
@@ -139,22 +139,24 @@ public sealed class TextureReach
             }
         }
 
-        foreach (var face in bodies.Faces)
+        // Faces by what they draw, so each bake, and each runtime head's mesh and set, is walked once with all its NPCs.
+        foreach (var g in bodies.Faces.GroupBy(f => (f.FaceGen, f.FaceMesh, f.HeadTexture)))
         {
-            if (face.FaceGen is { } bake)
+            var npcs = g.Select(f => f.Npc).ToArray();
+            if (g.Key.FaceGen is { } bake)
             {
                 // The baked head: every shape as the bake wrote it, the face shape's slot 6 its facetint.
                 if (Mesh(bake).Shapes is not { } shapes) continue;
                 foreach (var shape in shapes)
                 {
-                    Own(bake, shape, ReachVia.FaceGen, face.Npc);
-                    Effects(bake, shape, ReachVia.FaceGen, face.Npc);
+                    Own(bake, shape, ReachVia.FaceGen, npcs);
+                    Effects(bake, shape, ReachVia.FaceGen, npcs);
                 }
             }
-            else if (face.FaceMesh is { } head && face.HeadTexture is { } ftst && textureSets.GetValueOrDefault(ftst) is { } set
+            else if (g.Key.FaceMesh is { } head && g.Key.HeadTexture is { } ftst && textureSets.GetValueOrDefault(ftst) is { } set
                      && Mesh(head).Shapes is { } shapes)
                 foreach (var shape in shapes.Where(s => s.IsFace))
-                    Apply(set, ReachVia.HeadTexture, head, shape, new[] { face.Npc }, face.Unsettled);
+                    Apply(set, ReachVia.HeadTexture, head, shape, npcs, g.Any(f => f.Unsettled));
         }
 
         // A row's mark is known only once every record has reached it, so it is set here, not when the row is made.
