@@ -114,6 +114,33 @@ public sealed class TextureHeaderTests
         Assert.Equal((legacy, name), (t.LegacyFormat, t.Format));
     }
 
+    // Pins unchanged behaviour: each level's size sums to the chain the file holds, every named format.
+    [Theory, MemberData(nameof(DxgiNames))]
+    public void ADx10FormatsLevelsSumToItsChain(uint dxgi, string name) => LevelsSumToTheChain(Dds(64, 32, 7, dxgi: dxgi), name);
+
+    [Theory, MemberData(nameof(MaskNames))]
+    public void ALegacyMaskFormatsLevelsSumToItsChain(uint bits, uint r, uint g, uint b, uint a, string legacy, string name)
+        => LevelsSumToTheChain(Dds(64, 32, 7, masks: (bits, r, g, b, a)), name);
+
+    static void LevelsSumToTheChain(byte[] head, string name)
+    {
+        var t = Whole(head);
+        Assert.Equal(name, t.Format);
+        Assert.Equal(t.Bytes - t.HeaderBytes, Enumerable.Range(0, t.Mips).Sum(m => (long)t.LevelBytes(m)!.Value));
+    }
+
+    [Fact]
+    public void LevelSizesFollowTheFormatAHeaderNamesHoweverItWasBuilt()
+    {
+        var bc4 = TextureHeader.Read(Dds(4, 4, dxgi: 80), long.MaxValue);
+        Assert.Equal(8, bc4.LevelBytes(0));
+        Assert.Equal(16, (bc4 with { Format = "BC5_UNORM" }).LevelBytes(0));
+        var built = new TextureHeader(164, DdsHeaderKind.Dx10, "R8G8B8A8_UNORM", null, 2, 2, 1, 1, 1, false, false,
+            AlphaStorage.Full, 16, false, []);
+        Assert.Equal(16, built.LevelBytes(0));
+        Assert.Null((built with { Format = "NOT_A_FORMAT" }).LevelBytes(0));
+    }
+
     [Fact]
     public void AnAlphaMaskWithoutTheAlphaFlagDoesNotCount()
     {
