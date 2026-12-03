@@ -26,8 +26,9 @@ texture form and the textures check family build on it. It holds nothing between
 ## Pinned by
 - `TextureHeaderTests` — every format name, header kind, cube, sRGB, alpha, chain, each validity fact, RGB24, the VRAM
   arithmetic, and a compressed archive entry's figure against its stored size.
-- `DevInstanceTextureHeaderTests` (local, `HOUSECARL_DEV_INSTANCE`) — every loose BC or 32-bit texture's VRAM is its file
-  less its header, none short; every vanilla `Skyrim - Textures0.bsa` entry's VRAM is its decompressed data.
+- `DevInstanceTextureHeaderTests` (local, `HOUSECARL_DEV_INSTANCE`) — every loose texture not `VramInferred`, any format
+  and either header: VRAM is its file less its header, none short; every vanilla `Skyrim - Textures0.bsa` entry's VRAM
+  is its decompressed data.
 
 ## Where
 `src/housecarl-core/TextureHeader.cs`; the unsupported-format list in `src/housecarl-core/texture-slots.json`, printed
