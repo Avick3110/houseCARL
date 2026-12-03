@@ -8,9 +8,9 @@ namespace HousecarlCore;
 public enum NifLinkKind { Texture, Smp, BodyTri }
 
 /// <summary>One file a mesh names: where in the mesh (<paramref name="Where"/>), the string as stored, its kind, and
-/// the Data path it names, or why it names none. On a texture-set slot, <paramref name="SlotName"/> is the slot's name
-/// where the shader determines it (<see cref="NifService.SlotName"/>), else null.</summary>
-public sealed record NifLink(string Where, string Raw, NifLinkKind Kind, string? DataPath, string? Error, string? SlotName = null);
+/// the Data path it names, or why it names none. On a texture-set slot of a Skyrim-layout shader, <paramref name="Slot"/>
+/// is what the slot table says the slot is (<see cref="NifService.SlotUse"/>), else null.</summary>
+public sealed record NifLink(string Where, string Raw, NifLinkKind Kind, string? DataPath, string? Error, TextureSlotUse? Slot = null);
 
 /// <summary>The file-to-file references of one mesh: every texture-set slot, every effect-shader texture, and the root
 /// node's <c>HDT Skinned Mesh Physics Object</c> and <c>BODYTRI</c> string extra data. Each string goes through the one
@@ -51,11 +51,11 @@ public static class NifLinks
     static List<NifLink> Collect(NifFile nif)
     {
         var links = new List<NifLink>();
-        void Add(string where, string? raw, NifLinkKind kind, string? slotName = null)
+        void Add(string where, string? raw, NifLinkKind kind, TextureSlotUse? slot = null)
         {
             if (string.IsNullOrWhiteSpace(raw)) return;
-            try { links.Add(new NifLink(where, raw, kind, DataPathOf(raw, kind), null, slotName)); }
-            catch (ArgumentException ex) { links.Add(new NifLink(where, raw, kind, null, ex.Message, slotName)); }
+            try { links.Add(new NifLink(where, raw, kind, DataPathOf(raw, kind), null, slot)); }
+            catch (ArgumentException ex) { links.Add(new NifLink(where, raw, kind, null, ex.Message, slot)); }
         }
 
         // FSMP reads only the root node's own extra data (hdtDefaultBBP.cpp scanBBP), so only the roots are read.
@@ -76,7 +76,7 @@ public static class NifLinks
             var shader = nif.GetShader(shape);
             if (shader?.TextureSetRef is not null && nif.GetBlock(shader.TextureSetRef) is BSShaderTextureSet ts)
                 for (int i = 0; i < ts.Textures.Count; i++)
-                    Add($"shape '{name}' texture slot {i}", ts.Textures[i]?.Content, NifLinkKind.Texture, NifService.SlotName(i, shader));
+                    Add($"shape '{name}' texture slot {i}", ts.Textures[i]?.Content, NifLinkKind.Texture, NifService.SlotUse(i, shader));
             if (shader is BSEffectShaderProperty fx)
             {
                 Add($"shape '{name}' effect source texture", fx.SourceTexture?.Content, NifLinkKind.Texture);

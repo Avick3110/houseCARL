@@ -135,7 +135,7 @@ Dialogue records have bookkeeping that a byte-valid insert does not satisfy: [do
 
 ## Skills
 
-Seven skills ship with the plugin: `/housecarl:<name>` in Claude Code, `$<name>` in Codex. Each is a `SKILL.md` and a `references/` tree. Reference corpora are read by grep, never loaded whole. Four of the seven — `mutagen-reference`, `papyrus-reference`, `spid-authoring`, `kid-authoring` — carry a `references/index.jsonl` mapping a name to the file that holds it; the two generated corpora carry the line as well.
+Eight skills ship with the plugin: `/housecarl:<name>` in Claude Code, `$<name>` in Codex. Each is a `SKILL.md`, and all but `texture-reference` carry a `references/` tree. Reference corpora are read by grep, never loaded whole. Four of the eight — `mutagen-reference`, `papyrus-reference`, `spid-authoring`, `kid-authoring` — carry a `references/index.jsonl` mapping a name to the file that holds it; the two generated corpora carry the line as well.
 
 | Skill | Carries |
 |---|---|
@@ -146,6 +146,7 @@ Seven skills ship with the plugin: `/housecarl:<name>` in Claude Code, `$<name>`
 | `kid-authoring` | KID 4.1.0 `_KID.ini` grammar. |
 | `open-animation-replacer` | OAR 3.0.0 `config.json` / `user.json` conditions, submod priorities, DAR `_conditions.txt` conversion. |
 | `skse-plugin-authoring` | Native SKSE plugin DLLs on CommonLibSSE-NG: lifecycle, event sinks, trampoline and Address Library hooks, native Papyrus functions, SE + AE + VR from one DLL. |
+| `texture-reference` | Which texture slot of a Skyrim SE mesh shape the game reads and what it holds, by shader type, flags and the True PBR bit, each rule with its engine source; the texture-set record to mesh slot map. Printed from the table `nif_inspect`'s slot labels read. |
 
 Dialogue and facegen are not skills. Their tools carry the bookkeeping, and the measured facts are in [docs/dialogue.md](docs/dialogue.md) and [docs/facegen.md](docs/facegen.md), cited from the tool descriptions.
 

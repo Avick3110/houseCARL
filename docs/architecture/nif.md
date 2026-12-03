@@ -129,9 +129,27 @@ reachable rather than theoretical. The DECLINE is stated, not just performed —
 between "this Skyrim shader does not determine slot 2" and "this layout is not modelled at all" — and the reason names
 scope rather than blaming the library, since several of those values would read fine elsewhere. Slot semantics cannot
 be reflected out of the library at all (nifly models slots as a bare path list; the meanings are an engine convention),
-so `SlotName` is a small explicit interpreter, each arm keyed to the flag or type that decides it, returning null
-rather than a best guess. The index is always printed beside the name, because the index is what `nif_set`'s
-`texture_slot=` takes.
+so they come from the slot table below. The index is always printed beside the label, because the index is what
+`nif_set`'s `texture_slot=` takes.
+
+### Slot table
+
+`src/housecarl-core/texture-slots.json`, embedded and read by `TextureSlotTable` (`TextureSlots.cs`), says per slot
+what a Skyrim lighting shape reads there, from its shader type, both flag words and the True PBR bit (SLSF2 bit 23,
+`Unused01` in NiflySharp, on the `Default` type). `NifService.SlotUse` asks it for each slot of an SK-layout shader
+(off the layout it answers null and the slot prints bare, as above), and every surface prints the answer's label:
+the slot's name where the shader reads it, `unsettled` where no source settles it, `not read` where the shader never
+loads it. The rules follow the shader TYPE, because the engine's material class does (CommonLib `CreateMaterial`); a
+flag set without the type that uses it (Glow_Map, Parallax, an environment flag) is `unsettled`, never named, since
+what the engine does when type and flag disagree is open. Types with no lighting material (Tree Anim, LOD objects,
+Cloud) and the landscape types are `unsettled` past slot 1. Each rule carries its source, and a rule no verified
+source backs is not in the table. Types and flags are NiflySharp's enum names, checked when the table loads: a name
+it does not know fails the load, naming it.
+
+The generator's `skill-text` mode prints the table into the `texture-reference` skill's marked regions
+(`TextureSlotSkillText`); `TextureSlotSourceTests` holds the committed text equal to a fresh print. Pinned by
+`NifShaderDecodeTests.ASlotPrintsTheSlotTablesMeaning` (one row per rule that changed a shipped label) and
+`ASlotKeepsTheNameItShippedWith`, and on the dev instance by `DevInstanceSlotTests` (`HOUSECARL_DEV_INSTANCE`).
 
 The `paths` section is the mesh's links as `NifLinks` reads them, the one reader `asset_status links=` and the walk
 use (slots, effect-shader textures, the root's SMP and `BODYTRI` strings; [assets.md](assets.md), A mesh's links).
@@ -142,7 +160,9 @@ order's winner, `ABSENT` (with the hidden copy's sentence when MO2 hides it), or
 (`Actors\…`, `textures\…`, `data\textures\…`) name the winner a direct `asset_status` call on the mapped path names.
 Two differences from `links=`, both deliberate: `paths` lists every site, so a file at two slots (or an effect texture
 and a slot) is two lines, because `texture_slot=` names a slot; `links=` and the walk keep each file once at its first
-site (`NifLinks.FirstSites`). And `paths` adds the slot's name where the shader determines it. A null, empty or
+site (`NifLinks.FirstSites`). And `paths` adds the slot table's label. On both surfaces a slot the shader never loads
+that names no file prints `not read — this shape's shader never loads the slot, and nothing provides it`, never
+`ABSENT`, because a missing file there changes nothing in game; a file there still prints its winner. A null, empty or
 whitespace-only string is no link on either surface. The section first says whose copy the links came from (the
 `read from:` copy, a `source_provider=` copy included) and that each standing is the load order's: each Data path
 resolves against the load order, never against the named copy's own mod. None of `asset_status`'s per-path ABSENT hedges rides a link line,
@@ -309,8 +329,8 @@ worse.
   unmarshalable one via a stand-in type, and the flag decode's gap and combo-peel behaviour is pinned rather than
   assumed (`NifShaderDecodeTests.AnUnnamedBitIsAResidualMaskAndAComboPeelsBeforeItsParts`).
 - *The Skyrim-layout gate*: `NifShaderDecodeTests` and `NifInspectRenderTests` — the FO4-layout Glossiness default
-  `ReallyReads` cannot see, and a texture slot nothing determines stays unnamed rather than getting a plausible label
-  (`NifShaderDecodeTests.AnUndeterminedSlotStaysUnnamed`).
+  `ReallyReads` cannot see, and a texture slot the shader does not read gets no name, only `not read`
+  (`NifShaderDecodeTests.AnUndeterminedSlotStaysUnnamed`, `NifInspectRenderTests.NamedSlotsRenderWithTheirNameAndAnUnreadSlotSaysSo`).
 - *The two write gates*: both gates are fed a collateral change and a write that did not take directly, which
   `NifSetVerifyGateTests` does — gate 1 refuses the collateral change and gate 2 the write that did not take; `NifSetRefusalTests` pins
   the refusals — a target not found or ambiguous, an op that cannot apply, and a non-SE stream.
@@ -344,7 +364,7 @@ worse.
 ## Where
 
 `src/housecarl-core/NifService.cs` is the format layer: `Inspect`, `Set`, `ReallyReads`, `ReallyWrites`,
-`DecodeFlagWord`, `SlotName`, and the two gates `VerifyBlockContent` and `VerifyReadBack`.
+`DecodeFlagWord`, `SlotUse` (from the slot table in `TextureSlots.cs`), and the two gates `VerifyBlockContent` and `VerifyReadBack`.
 `src/housecarl-mcp/NifTools.cs` is the tool front. Tools: `housecarl_nif_inspect`, `housecarl_nif_set`.
 `src/housecarl-mcp/NifBatch.cs` is `nif_inspect`'s transport: the window, census, json rows, spill and `to_file=`.
 `src/housecarl-mcp/MeshSelection.cs` is its selection (`SelectMeshes`) and its one-mesh read (`InspectMesh`).

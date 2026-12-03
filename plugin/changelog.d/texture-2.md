@@ -1,0 +1,1 @@
+- **`nif_inspect` names texture slots from one sourced table, shipped as the new `texture-reference` skill: face slot 3 is `Detail`, MLP slots 4-5 are named, an unread slot prints `not read`, never ABSENT, and a flag without its shader type `unsettled`.** Check: `nif_inspect sections=["shapes","paths"]` on a FaceGen head.

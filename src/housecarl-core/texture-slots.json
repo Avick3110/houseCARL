@@ -1,0 +1,103 @@
+{
+"_about": "Which texture-set slot of a Skyrim SE lighting shape the engine reads, and what it holds, by shader type, flags and the True PBR bit. TextureSlots.cs reads it for nif_inspect's slot names; the generator's skill-text mode prints it into the texture-reference skill (docs/architecture/nif.md, Slot table). Every rule names its source; a meaning no source settles is 'unsettled', never guessed. Types and flags are spelled as NiflySharp names them (SLSF1.x / SLSF2.x).",
+"sources": {
+  "NK": "Nukem9 skyrimse-test, BSLightingShader.cpp (decompiled SE lighting shader: which slot is bound to which register, per technique)",
+  "CL": "CommonLibSSE-NG, BSLightingShaderMaterial*.h and BSLightingShaderMaterialBase.cpp CreateMaterial (the material class per shader type and its texture members), BSTextureSet.h",
+  "CS": "Community Shaders, Lighting.hlsl and TruePBR.cpp / BSLightingShaderMaterialPBR.h (the reimplemented vanilla shader and True PBR)",
+  "NX": "niftools nif.xml (slot names, shader types, flag bits)",
+  "PG": "PGPatcher PGMutagen.cs and RecordEdits.cpp (TXST field to NIF slot map)",
+  "TPBR": "alandtse open-shaders wiki, True PBR (the PBR flag needs the Default shader type)"
+},
+"pbr": {
+  "flag": "SLSF2.Unused01",
+  "type": "Default",
+  "source": "CS TruePBR.cpp 640 (SLSF2 bit 23, engine bit 55 kMenuScreen); TPBR (Default type)",
+  "otherType": "Community Shaders makes the PBR material from the flag on any type, but the True PBR guide says the type must be Default"
+},
+"unsettledTypes": [
+  {
+    "types": ["TreeAnim", "LODObjects", "LODObjectsHD", "Cloud"],
+    "why": "CreateMaterial makes no lighting material for this shader type, so which of slots 2 to 7 it reads is not traced",
+    "source": "CL BSLightingShaderMaterialBase.cpp CreateMaterial (null for 12, 13, 15, 17)"
+  },
+  {
+    "types": ["MultitextureLandscape", "LODLandscape", "LODLandscapeNoise", "MultitextureLandscapeLODBlend"],
+    "why": "a landscape material holds its layers from texture-set records, not from the mesh's slots 2 to 7",
+    "source": "CL BSLightingShaderMaterialLandscape.h"
+  }
+],
+"slots": [
+  { "slot": 0, "nifxml": "Diffuse", "universal": "Diffuse", "source": "NK 656-669" },
+  { "slot": 1, "nifxml": "Normal/Gloss", "universal": "Normal", "source": "NK 656-669" },
+  { "slot": 2, "nifxml": "Glow / Skin / Hair / Rim light",
+    "read": [
+      { "name": "GlowMap", "types": ["GlowShader"], "source": "NK 352; CL Glowmap material" },
+      { "name": "SoftLighting", "flags": ["SLSF2.Soft_Lighting"], "source": "NK 627-630; CL Base rimSoftLighting" },
+      { "name": "SubsurfaceTint", "types": ["FaceTint"], "source": "NK 370; CL Facegen subsurface" },
+      { "name": "RimLighting", "flags": ["SLSF2.Rim_Lighting"], "source": "NK 627-630; CL Base rimSoftLighting" }
+    ],
+    "unsettled": [
+      { "flags": ["SLSF2.Glow_Map"], "why": "the Glow_Map flag without the Glow shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type; nifly needs type and flag" }
+    ],
+    "pbr": { "name": "Emissive", "source": "CS BSLightingShaderMaterialPBR.h" } },
+  { "slot": 3, "nifxml": "Height/Parallax",
+    "read": [
+      { "name": "Height", "types": ["Parallax", "ParallaxOcc"], "source": "NK 360, 404; CL Parallax and ParallaxOcc height" },
+      { "name": "Detail", "types": ["FaceTint"], "source": "NK 369; CL Facegen detail; NX FaceTint Detail(TS4)" }
+    ],
+    "unsettled": [
+      { "flags": ["SLSF1.Parallax"], "why": "the Parallax flag without a parallax shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type; NX marks the flag Unused?" },
+      { "flags": ["SLSF1.Parallax_Occlusion"], "why": "the Parallax_Occlusion flag without a parallax shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type" },
+      { "flags": ["SLSF1.Facegen_Detail_Map"], "why": "the Facegen_Detail_Map flag without the Face Tint shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type" }
+    ],
+    "pbr": { "name": "Displacement", "source": "CS BSLightingShaderMaterialPBR.h" } },
+  { "slot": 4, "nifxml": "Environment",
+    "read": [
+      { "name": "Environment", "types": ["EnvironmentMap", "EyeEnvmap", "MultiLayerParallax"], "source": "NK 337, 518, 559; CL Envmap, Eye and MultiLayerParallax env" }
+    ],
+    "unsettled": [
+      { "types": ["Snow", "SparkleSnow"], "why": "Community Shaders declares slots 4 and 5 under snow, but the snow material holds no texture", "source": "CS Lighting.hlsl 453-456; CL Snow material" },
+      { "flags": ["SLSF1.Environment_Mapping"], "why": "an environment flag without an environment-mapped shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type; nifly needs type and flag" },
+      { "flags": ["SLSF1.Eye_Environment_Mapping"], "why": "an environment flag without an environment-mapped shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type" },
+      { "flags": ["SLSF2.Multi_Layer_Parallax"], "why": "the Multi_Layer_Parallax flag without its shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type" }
+    ],
+    "pbr": null },
+  { "slot": 5, "nifxml": "Environment Mask",
+    "read": [
+      { "name": "EnvironmentMask", "types": ["EnvironmentMap", "EyeEnvmap", "MultiLayerParallax"], "source": "NK 338, 519, 560; CL Envmap, Eye and MultiLayerParallax envMask" }
+    ],
+    "unsettled": [
+      { "types": ["Snow", "SparkleSnow"], "why": "Community Shaders declares slots 4 and 5 under snow, but the snow material holds no texture", "source": "CS Lighting.hlsl 453-456; CL Snow material" },
+      { "flags": ["SLSF1.Environment_Mapping"], "why": "an environment flag without an environment-mapped shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type; nifly needs type and flag" },
+      { "flags": ["SLSF1.Eye_Environment_Mapping"], "why": "an environment flag without an environment-mapped shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type" },
+      { "flags": ["SLSF2.Multi_Layer_Parallax"], "why": "the Multi_Layer_Parallax flag without its shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type" }
+    ],
+    "pbr": { "name": "RMAOS", "source": "CS BSLightingShaderMaterialPBR.h; Lighting.hlsl 1326" } },
+  { "slot": 6, "nifxml": "Multilayer / Tint",
+    "read": [
+      { "name": "InnerLayer", "types": ["MultiLayerParallax"], "source": "NK 506; CL MultiLayerParallax layer" },
+      { "name": "TintMask", "types": ["FaceTint"], "source": "NK 368; CL Facegen tint; NX FaceTint Tint(TS7)" }
+    ],
+    "unsettled": [
+      { "flags": ["SLSF2.Multi_Layer_Parallax"], "why": "the Multi_Layer_Parallax flag without its shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type" }
+    ],
+    "pbr": { "name": "Features1", "source": "CS BSLightingShaderMaterialPBR.h" } },
+  { "slot": 7, "nifxml": "Backlight / Specular",
+    "read": [
+      { "name": "BacklightMask", "flags": ["SLSF2.Back_Lighting"], "source": "NK 639-643; CL Base specularBackLighting" },
+      { "name": "Specular", "flags": ["SLSF1.Specular", "SLSF1.Model_Space_Normals"], "source": "NK 601-617; CS Lighting.hlsl 1406-1408" }
+    ],
+    "unsettled": [
+      { "flags": ["SLSF1.Model_Space_Normals"], "why": "model-space normals without the Specular flag: the decompiled shader binds slot 7 only with both, Community Shaders declares its sampler under model-space normals alone", "source": "NK 601-617; CS Lighting.hlsl 440-482" }
+    ],
+    "pbr": { "name": "Features0", "source": "CS BSLightingShaderMaterialPBR.h" } },
+  { "slot": 8, "nifxml": "(unused)", "read": [], "unsettled": [], "pbr": null, "source": "CL BSTextureSet.h kUnused08" }
+],
+"txst": {
+  "source": "PG PGMutagen.cs 1264-1271; CL BSTextureSet.h (enum names follow record order); paths are relative to Textures\\",
+  "fields": [
+    { "field": "TX00", "slot": 0 }, { "field": "TX01", "slot": 1 }, { "field": "TX02", "slot": 5 }, { "field": "TX03", "slot": 2 },
+    { "field": "TX04", "slot": 3 }, { "field": "TX05", "slot": 4 }, { "field": "TX06", "slot": 6 }, { "field": "TX07", "slot": 7 }
+  ]
+}
+}

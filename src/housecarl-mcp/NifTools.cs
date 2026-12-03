@@ -633,12 +633,12 @@ static class NifWire
         if (links.Count == 0) sb.Append("  (the mesh names no file)\n");
     }
 
-    /// <summary>One texture slot line; the index is always printed and the semantic name rides alongside rather than
-    /// replacing it, because the index is what nif_set's texture_slot= takes.</summary>
+    /// <summary>One texture slot line; the index is always printed and the slot table's label (a name, unsettled or not
+    /// read) rides alongside rather than replacing it, because the index is what nif_set's texture_slot= takes.</summary>
     static void AppendTexture(StringBuilder sb, NifTexture t)
     {
         sb.Append("    tex[").Append(t.Slot).Append(']');
-        if (t.SlotName is not null) sb.Append(" (").Append(t.SlotName).Append(')');
+        if (t.Use is { } use) sb.Append(" (").Append(use.Label).Append(')');
         sb.Append(": ").Append(t.Path).Append('\n');
     }
 
