@@ -202,6 +202,18 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.DoesNotContain('\n', error);
     }
 
+    /// <summary>Pins unchanged behaviour: a loose copy's provider_mod is its mod folder, and a copy in the game's Data
+    /// folder names 'Data'.</summary>
+    [Fact]
+    public void ALooseCopysProviderModIsItsFolder()
+    {
+        var mod = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, project: Texture)));
+        Assert.Equal("TexHigh", mod.GetProperty("provider_mod").GetString());
+        var data = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.InData }, project: Texture)));
+        Assert.Equal("Data", data.GetProperty("provider").GetString());
+        Assert.Equal("Data", data.GetProperty("provider_mod").GetString());
+    }
+
     /// <summary>One provider has nothing to compare: identical_to is empty, and only '*all' writes it.</summary>
     [Fact]
     public void ASoleProviderIsIdenticalToNothingAndOnlyEveryCopyCarriesTheKey()
