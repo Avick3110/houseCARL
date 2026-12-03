@@ -187,6 +187,21 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.Equal(Row(rows, "TexHigh").GetProperty("size_bytes").GetInt64(), Row(rows, "TexOther").GetProperty("size_bytes").GetInt64());
     }
 
+    /// <summary>An archived copy that will not read is an error row, its identical_to null, its error one line ending in
+    /// one period; its byte-identical twin's identical_to is over the copies that read, so it is empty.</summary>
+    [Fact]
+    public void ACopyThatWouldNotReadIsAnErrorRowAndItsTwinComparesOnlyWithCopiesThatRead()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Broken }, source_provider: "*all", project: Texture));
+        Assert.Empty(Strings(Row(rows, "TexHigh").GetProperty("identical_to")));
+        var failed = Row(rows, TextureFormWorld.BadArchive);
+        Assert.Equal(JsonValueKind.Null, failed.GetProperty("identical_to").ValueKind);
+        Assert.Equal(JsonValueKind.Null, failed.GetProperty("size_bytes").ValueKind);
+        var error = failed.GetProperty("error").GetString()!;
+        Assert.Equal($"could not read archive '{TextureFormWorld.BadArchive}': Unexpected end of stream. Data might be corrupted.", error);
+        Assert.DoesNotContain('\n', error);
+    }
+
     /// <summary>One provider has nothing to compare: identical_to is empty, and only '*all' writes it.</summary>
     [Fact]
     public void ASoleProviderIsIdenticalToNothingAndOnlyEveryCopyCarriesTheKey()

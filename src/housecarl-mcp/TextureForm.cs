@@ -130,7 +130,7 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
             }
         }
         var (bytes, err) = view.ReadSource(s);
-        if (bytes is null) return new CopyRead(s, null, null, err + ".");
+        if (bytes is null) return new CopyRead(s, null, null, Guard.Flatten(err!));
         return new CopyRead(s, TextureHeader.Read(bytes), identity ? SHA256.HashData(bytes) : null, null);
     }
 

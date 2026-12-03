@@ -29,6 +29,12 @@ public sealed class TextureFormWorld : IDisposable
     public const string GeneratedArchived = @"textures\hc\dyn_lod.dds";
     /// <summary>A path nothing provides.</summary>
     public const string Nowhere = @"textures\hc\nowhere.dds";
+    /// <summary>Shipped by TexHigh (wins) and, the same bytes, by BadTex.bsa, whose entry will not decompress.</summary>
+    public const string Broken = @"textures\other\broken.dds";
+    /// <summary>A loose file in the game's own Data folder.</summary>
+    public const string InData = @"textures\other\indata.dds";
+
+    public const string BadArchive = "BadTex.bsa";
 
     public const string PgOutput = "PGPatcher Output";
     public const string DynOutput = "DynDOLOD Output";
@@ -101,12 +107,22 @@ public sealed class TextureFormWorld : IDisposable
             BsaBuilder.Build(105, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames,
                 [(@"textures\hc", [("dyn_lod.dds", Dxt1(16, 0x55))])]));
 
+        // A compressed archive cut short inside its one entry's LZ4 frame: its table reads, its entry does not.
+        var broken = Dxt1(16, 0x66);
+        Put(mods, "TexHigh", Broken, broken);
+        var bad = BsaBuilder.Build(105, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames | BsaBuilder.Compressed,
+                                   [(@"textures\other", [("broken.dds", broken)])]);
+        Directory.CreateDirectory(Path.Combine(mods, "BadArc"));
+        System.IO.File.WriteAllBytes(Path.Combine(mods, "BadArc", BadArchive), bad[..^8]);
+        Put(Path.Combine(Root, "game"), "Data", InData, Dxt1(16, 0x77));
+
         FaceNpcPlugin.Write(data, "HcTex.esp");
-        System.IO.File.WriteAllText(Path.Combine(profile, "loadorder.txt"), "# header\r\nHcTex.esp\r\nDynDOLOD.esp\r\n");
-        System.IO.File.WriteAllText(Path.Combine(profile, "plugins.txt"), "*HcTex.esp\r\n*DynDOLOD.esp\r\n");
+        FaceNpcPlugin.Write(data, "BadTex.esp");
+        System.IO.File.WriteAllText(Path.Combine(profile, "loadorder.txt"), "# header\r\nHcTex.esp\r\nBadTex.esp\r\nDynDOLOD.esp\r\n");
+        System.IO.File.WriteAllText(Path.Combine(profile, "plugins.txt"), "*HcTex.esp\r\n*BadTex.esp\r\n*DynDOLOD.esp\r\n");
         // Listed first = higher priority.
         System.IO.File.WriteAllText(Path.Combine(profile, "modlist.txt"),
-            "# header\r\n+" + PgOutput + "\r\n+" + DynOutput + "\r\n+TexHigh\r\n+TexLow\r\n+TexOther\r\n+ArcMod\r\n");
+            "# header\r\n+" + PgOutput + "\r\n+" + DynOutput + "\r\n+TexHigh\r\n+TexLow\r\n+TexOther\r\n+ArcMod\r\n+BadArc\r\n");
         System.IO.File.WriteAllText(Path.Combine(profile, "Skyrim.ini"), "[Archive]\r\nsResourceArchiveList=\r\n");
         Svc = LoadOrderService.WithInstance(instance, 0, new UserConfigStore(Path.Combine(Root, "houseCARL.user.json")));
     }
