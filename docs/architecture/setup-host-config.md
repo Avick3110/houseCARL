@@ -19,12 +19,13 @@ Every text setup would write is first read back the way the host reads it (`Host
   fresh one and the run says so: a wrapper, a `url` with no command, a Claude entry that holds a key twice, a Codex
   `command` over lines.
 - The read-back: the file parses as the host parses it (JSON with no comment or trailing comma, a key written twice
-  allowed and the last one counting, for Claude Code; TOML 1.1 through Tomlyn's strict parser, a key defined twice
-  refused, for Codex) and holds exactly one houseCARL entry whose `command` is the exe being installed. A removal's
-  read-back is that no houseCARL entry is left.
+  allowed, for Claude Code; TOML 1.1 through Tomlyn's strict parser, a key defined twice refused, for Codex) and holds
+  exactly one houseCARL entry whose `command` is the exe being installed. A root key written twice counts as its last;
+  houseCARL's name written twice in `mcpServers` is two entries, so it fails. A removal's read-back is that no
+  houseCARL entry is left.
 - An install works out both hosts' texts beside the lock check, before anything is copied. A text that fails stops the
   run: exit 1, nothing written or copied, and one sentence naming the file, what stopped it and what to do, with the
-  reader's complaint under it (its line and column; the file's own text between backticks is not printed, as a value
+  reader's complaint under it (its line, and its column, or for JSON the byte in the line; the file's own text between backticks is not printed, as a value
   can be a token). A file that did not load before is said to be already unreadable, and its own complaint is the one
   printed; for Claude Code the sentence says to start Claude Code once. For a file that did load, the complaint is said
   to be of the text setup would write, whose lines can run past the file's. A Codex file holding houseCARL's table more than
@@ -51,11 +52,13 @@ Every text setup would write is first read back the way the host reads it (`Host
   settings by key name, never a value, and none by name in a `config.toml` that leaves a bracket or triple quote open;
   the copy's real name; and, for a kept `enabled = false`, that houseCARL is still turned off in Codex.
 - The removal's plan reads no config, so it says what happens if the entry is there; its summary says what was done.
-- A removal takes the entry, its settings with it: on Codex every table and array of tables at or below
-  `[mcp_servers.housecarl]`, wherever it sits (a doubled table among them). It is written when what is left loads with
-  no houseCARL entry, or when the file did not load before either, and then the summary says it still does not load. An
-  entry setup does not take (written inline or as dotted keys) is left, the file is not written, and the summary and a
-  note say it was not removed.
+- A removal takes the entry, its settings with it: on Codex every table at or below `[mcp_servers.housecarl]` and every
+  array of tables below it, wherever each sits (a doubled table among them), with blank and comment lines between two
+  of them; an array of tables at `[[mcp_servers.housecarl]]` itself is not taken. It is written when what is left loads
+  with no houseCARL entry, or when the file did not load before either, and then the summary says it still does not
+  load. An entry setup does not take is left, the file is not written, and the summary and a note say it was not
+  removed: on Codex one written inline, as dotted keys, as `[[mcp_servers.housecarl]]` or with an escape in its name; on
+  Claude Code one in an `mcpServers` setup cannot read, whether or not the file loaded before.
 
 ## Known limits
 - The settings of a replaced entry are not kept and not named, `enabled = false` among them; the copy holds them. On
@@ -64,8 +67,10 @@ Every text setup would write is first read back the way the host reads it (`Host
 - A kept `enabled_tools` or `disabled_tools` that names 1.x tools is kept as it is.
 - A Codex table with both houseCARL's exe and a `url`, which Codex refuses, keeps the `url`: the read-back is TOML and
   the entry's command, not Codex's own check of a server's settings.
-- A Codex entry written inline or as dotted keys, or an inline `mcp_servers`, is not edited: the install stops at it
-  and says to write the entry as a `[mcp_servers.<name>]` table; the removal leaves it and says so.
+- A Codex entry written inline, as dotted keys, as `[[mcp_servers.housecarl]]` or with an escape in its name, or an
+  inline `mcp_servers`, is not edited: the install stops at it and says to write each server as its own
+  `[mcp_servers.<name>]` table and houseCARL's as one plain `[mcp_servers.housecarl]`; the removal leaves it and says
+  so.
 - The read-back is Tomlyn's TOML 1.1 and .NET's JSON reader, not Codex's or Claude Code's own: a file one of them
   reads differently from the host is refused or let through on the reader's word.
 

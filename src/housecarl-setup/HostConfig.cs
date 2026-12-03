@@ -71,16 +71,17 @@ public static class HostConfig
         string file = System.IO.Path.GetFileName(path);
         string sentence = (brokenBefore, json) switch
         {
-            (true, true) => file + " does not read as JSON, so setup stopped before changing anything — start Claude "
-                          + "Code once so it writes the file again, or fix the place named below, then run setup again.",
-            (true, false) => file + " does not read as TOML, so setup stopped before changing anything — fix the place "
-                           + "named below, then run setup again.",
+            (true, true) => file + " does not read as a JSON object, so setup did not write to it — start Claude Code "
+                          + "once so it writes the file again, or fix what the reader says below, then run setup again.",
+            (true, false) => file + " does not read as TOML, so setup did not write to it — fix the place named below, "
+                           + "then run setup again.",
             (false, true) => file + " would not load in Claude Code with houseCARL's entry as setup would write it, so "
-                           + "setup stopped before changing anything — what the reader says below is of that text, not "
-                           + "of the file as it is now, so register houseCARL in it by hand.",
-            (false, false) => file + " would not load in Codex with houseCARL's table added, so setup stopped before "
-                            + "changing anything — write houseCARL's entry, and any server written inline ({ ... }) or "
-                            + "as dotted keys, as its own [mcp_servers.<name>] table, then run setup again.",
+                           + "setup did not write to it — what the reader says below is of that text, not of the file "
+                           + "as it is now, so register houseCARL in it by hand.",
+            (false, false) => file + " would not load in Codex with houseCARL's table added, so setup did not write to "
+                            + "it — write each server, inline ({ ... }) or as dotted keys, as its own [mcp_servers.<name>] "
+                            + "table, and houseCARL's as one [mcp_servers." + name + "] table, not [[mcp_servers." + name
+                            + "]] and with no escape in its name, then run setup again.",
         };
         string says = brokenBefore ? "The reader says: " : "The reader says, of the file as setup would write it: ";
         List<string> detail = [path, says + (reading.Error ?? "its houseCARL entry would not run " + command)];
@@ -166,8 +167,8 @@ public static class HostConfig
             HostRead.Reading reading = HostRead.Json(text, name);
             return reading.Reads && !reading.Runs(command)
                 ? new Registration(path, Did.Registered, null, encoding, null, [], false, new Stop(
-                    System.IO.Path.GetFileName(path) + " holds something setup cannot edit, so setup stopped before "
-                    + "changing anything — fix the place named below, then run setup again.",
+                    System.IO.Path.GetFileName(path) + " holds something setup cannot edit, so setup did not write to "
+                    + "it — fix the place named below, then run setup again.",
                     [path, ex.Message]))
                 : Decide(path, text, text, encoding, Did.Registered, [], true, name, command);
         }

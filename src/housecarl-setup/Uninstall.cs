@@ -363,7 +363,8 @@ public static class Uninstall
         if (!File.Exists(configTomlPath)) return new Removal(ConfigEdit.FileMissing);
         var (text, encoding) = HostConfig.Read(configTomlPath);
         return ReadBack(configTomlPath, text, RemoveTomlTable(text, name), encoding, t => HostRead.Toml(t, name),
-            "written inline ({ ... }) or as dotted keys, which setup does not edit");
+            "written in a form setup does not edit: inline ({ ... }), as dotted keys, as [[mcp_servers." + name
+            + "]] or with an escape in its name");
     }
 
     /// <summary>
@@ -394,10 +395,9 @@ public static class Uninstall
     }
 
     /// <summary>
-    /// Drop the [mcp_servers.&lt;name&gt;] table and any of its subtables, the mirror of
-    /// <see cref="HostConfig.ForCodex"/>, or null when the file carries no such table. Line-based, and each line
-    /// keeps its own terminator, so the file's newline style, mixed or not, and its trailing state are what they
-    /// were. Blank lines and comments between our last key and the next header are the next table's, and stay.
+    /// Drop every block <see cref="TomlFile.Blocks"/> finds, or null when it finds none
+    /// (docs/architecture/setup-host-config.md). Line-based, and each line keeps its own terminator, so the file's
+    /// newline style, mixed or not, and its trailing state are what they were.
     ///
     /// A table the insert APPENDED to the end of the file was written after a blank line, and one it wrote into
     /// a file it created was written under a comment line. Those go with the table when the table is last in the
