@@ -103,7 +103,10 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   slots (`Mesh`), an effect shader's source and greyscale textures by site, and each slot's use by the slot table from
   the shape's shader type and flags. An alternate texture matched to a shape by name (case ignored) puts its
   texture-set record's fields in that shape's slots for that record only (`AlternateTexture`); a missing set leaves the
-  mesh's own. Records sharing a use are one row.
+  mesh's own. A head part's `TextureSet` puts that record's fields in every shape of the head part's mesh not
+  matched by an alternate, in place of the mesh's own set (`HeadPartTextureSet`); which shapes and slots the engine
+  fills is in no repo file, so each such row says `EngineRuleUnsettled`. A texture set an armour addon (ARMA
+  `SkinTexture`) or an NPC (NPC_ `HeadTexture`) links reaches no shape. Records sharing a use are one row.
 - **Not reached.** Meshes and textures the engine finds by convention (FaceGen) or that scripts, skeletons or another
   mesh load; a mesh nothing provides or that will not read is in `Meshes` with its error and gives no row.
 - **Binding.** `bsa_binding_uncertain` is set on a use whose mesh or texture answer changes under the wider `X*.bsa`

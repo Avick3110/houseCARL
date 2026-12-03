@@ -59,6 +59,7 @@ public sealed class DevInstanceTextureReachTests(ITestOutputHelper output) : IDi
         Assert.Equal(heavy.Meshes.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => $"{m.Key}|{m.Value}"),
                      light.Meshes.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => $"{m.Key}|{m.Value}"));
         Assert.Equal(heavy.Uses.Select(u => u.Key()), light.Uses.Select(u => u.Key()));
+        Assert.Contains(light.Uses, u => u.Via == ReachVia.HeadPartTextureSet);   // vanilla's eye head parts carry a texture set
         var view = ((ILoadOrderHost)svc).CaptureAssets().View;
         var hh = TextureReachRun.ReadHeaders(view, light: false);
         var lh = TextureReachRun.ReadHeaders(view, light: true);
