@@ -64,7 +64,7 @@ public sealed class SetupConfigReadBackTests
     /// <summary>~/.claude.json as Claude Code reads it, and the command of its houseCARL entry.</summary>
     static string? ClaudeCommand(string path)
     {
-        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path));
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { MaxDepth = 1000 });
         return doc.RootElement.GetProperty("mcpServers").GetProperty("housecarl").GetProperty("command").GetString();
     }
 
@@ -164,6 +164,18 @@ public sealed class SetupConfigReadBackTests
     {
         using var box = Box();
         SetupInstallerSandbox.WriteFile(ClaudeJson(box.Home), start);
+
+        Assert.Equal(SetupProgram.InstallOutcome.Installed, Install(box, SetupProgram.Target.Claude).Outcome);
+
+        Assert.Equal(ClaudeExe(box.Home), ClaudeCommand(ClaudeJson(box.Home)));
+    }
+
+    // r1 #5: Claude Code reads a file nested past .NET's default depth of 64, so setup does too.
+    [Fact]
+    public void ADeeplyNestedClaudeJsonInstalls()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(ClaudeJson(box.Home), "{\"deep\": " + new string('[', 70) + new string(']', 70) + "}");
 
         Assert.Equal(SetupProgram.InstallOutcome.Installed, Install(box, SetupProgram.Target.Claude).Outcome);
 

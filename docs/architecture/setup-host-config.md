@@ -18,8 +18,8 @@ Every text setup would write is first read back the way the host reads it (`Host
   hand and a basic string with an escape JSON does not have (`\U`, `\e`, `\x`) is not. Any other entry is replaced by a
   fresh one and the run says so: a wrapper, a `url` with no command, a Claude entry that holds a key twice, a Codex
   `command` over lines.
-- The read-back: the file parses as the host parses it (JSON with no comment or trailing comma, a key written twice
-  allowed, for Claude Code; TOML 1.1 through Tomlyn's strict parser, a key defined twice refused, for Codex) and holds
+- The read-back: the file parses as the host parses it (JSON nested to any depth, with no comment or trailing comma, a key
+  written twice allowed, for Claude Code; TOML 1.1 through Tomlyn's strict parser, a key defined twice refused, for Codex) and holds
   exactly one houseCARL entry whose `command` is the exe being installed. A root key written twice counts as its last;
   houseCARL's name written twice in `mcpServers` is two entries, so it fails. A removal's read-back is that no
   houseCARL entry is left.
