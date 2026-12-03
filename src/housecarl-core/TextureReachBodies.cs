@@ -53,9 +53,9 @@ public sealed class ReachBodies
         Faces = faces;
         Addons = addons;
         SkinArmors = skinArmors;
-        Wearers = wearers;
+        Wearers = wearers.Distinct().ToList();
         SkinAddons = skinArmors.Values.SelectMany(a => a).ToHashSet();
-        _byRace = wearers.Distinct().ToLookup(w => w.Race);
+        _byRace = Wearers.ToLookup(w => w.Race);
     }
 
     /// <summary>The texture-set records the faces and addons name, for the caller to read.</summary>
@@ -134,7 +134,7 @@ public sealed class ReachBodyFacts
         var wearers = _races.Where(r => r.Value.Skin is not null).Select(r => new ReachWearer(r.Key, r.Value.Skin!.Value))
                             .Concat(_npcs.Values.Where(n => n.Race is not null && n.Skin is not null)
                                                 .Select(n => new ReachWearer(n.Race!.Value, n.Skin!.Value)))
-                            .Distinct().ToList();
+                            .ToList();
         var skins = wearers.Select(w => w.SkinArmor).Distinct()
                            .ToDictionary(k => k, k => _armors.GetValueOrDefault(k) ?? (IReadOnlyList<FormKey>)Array.Empty<FormKey>());
         return new ReachBodies(faces, _addons, skins, wearers);
@@ -155,10 +155,5 @@ public sealed class ReachBodyFacts
     static FormKey? Link(IFormLinkGetter<IMajorRecordGetter>? link)
         => link?.FormKeyNullable is { IsNull: false } k ? k : null;
 
-    static string? MeshOf(ISimpleModelGetter? model)
-    {
-        string? rel = null;
-        try { rel = model?.File.DataRelativePath.Path; } catch { /* an unset link */ }
-        return string.IsNullOrWhiteSpace(rel) ? null : TextureReach.PathKey(rel);
-    }
+    static string? MeshOf(ISimpleModelGetter? model) => TextureReachHarvest.Path(model?.File);
 }
