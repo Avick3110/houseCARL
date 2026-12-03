@@ -162,7 +162,8 @@ Two differences from `links=`, both deliberate: `paths` lists every site, so a f
 and a slot) is two lines, because `texture_slot=` names a slot; `links=` and the walk keep each file once at its first
 site (`NifLinks.FirstSites`). And `paths` adds the slot table's label. On both surfaces a slot the shader never loads
 that names no file prints `not read — this shape's shader never loads the slot, and nothing provides it`, never
-`ABSENT`, because a missing file there changes nothing in game; a file there still prints its winner. A null, empty or
+`ABSENT`, because a missing file there changes nothing in game; a file there still prints its winner. Where `links=` keeps a file once, the kept site carries the most-read use among its sites (`NifLinks.FirstSites`), so
+an unread first site never hides a read one. A null, empty or
 whitespace-only string is no link on either surface. The section first says whose copy the links came from (the
 `read from:` copy, a `source_provider=` copy included) and that each standing is the load order's: each Data path
 resolves against the load order, never against the named copy's own mod. None of `asset_status`'s per-path ABSENT hedges rides a link line,
