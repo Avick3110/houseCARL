@@ -101,9 +101,13 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   `texdiag info`, and `DecodeVerified` equal to the formats that pass.
 - `TextureFormTests` — each refusal sentence, the default answer unchanged, the header facts, VRAM only when asked,
   the caveats, the copy poles, identity across loose and archived copies, the generated tag, `not_dds`, paging by path,
-  every key and `row_schema` entry from `TextureFields`, and the generated-output sentence.
-- `DevInstanceTextureFormBudgetTests` (local) — the whole-order call above: peak working set under 16 GB and time under
-  10 minutes, both printed.
+  every key and `row_schema` entry from `TextureFields`, and the generated-output sentence; an archived copy that will
+  not read (its error, `identical_to` null, its twin's `[]`), `provider_mod` of a loose and a Data copy, the result
+  file's shared and per-column notes, the to_file= head, a `max_chars` cut rendering whole paths, and the
+  description naming every key. `ModsFolderUnreadableTests` — a copy pole that may sit in an unopened folder.
+- `DevInstanceTextureFormBudgetTests` (local) — the whole-order call above: fewer than 1 in 100 copies an error row,
+  archived copies read, peak working set (sampled and the process's own) under 16 GB and time under 10 minutes, all
+  printed.
 
 ## Where
 `src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`; the unsupported-format list in
