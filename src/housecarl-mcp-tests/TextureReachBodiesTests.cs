@@ -72,18 +72,23 @@ public sealed partial class TextureReachTests
 
     /// <summary>Race R1 wears skin armor S1 (a hands addon, an addon for race R2, then the body addon NA1 serving R1
     /// through its additional races); NPC N1 of R1 wears its own skin S2. Worn W (null sets) and W2 (its own male set)
-    /// serve R1; W3 serves R3, which no one wears.</summary>
+    /// serve R1; W3 serves R3, which no one wears. Race R4's skin S4 gives SkinA, and W6, serving R4, has SkinA too.</summary>
     static TextureReach SkinWorld()
     {
-        FormKey r1 = Key(0xB01), r2 = Key(0xB02), r3 = Key(0xB03), def = Key(0xB09);
+        FormKey r1 = Key(0xB01), r2 = Key(0xB02), r3 = Key(0xB03), r4 = Key(0xB04), def = Key(0xB09);
         var race1 = new Race(r1, SkyrimRelease.SkyrimSE);
         race1.Skin.SetTo(Key(0xC01));
+        var race4 = new Race(r4, SkyrimRelease.SkyrimSE);
+        race4.Skin.SetTo(Key(0xC04));
         var npc = new Npc(Key(0xD01), SkyrimRelease.SkyrimSE);
         npc.Race.SetTo(r1);
         npc.WornArmor.SetTo(Key(0xC02));
         var bodies = new IMajorRecordGetter[]
         {
-            race1, new Race(r2, SkyrimRelease.SkyrimSE), new Race(r3, SkyrimRelease.SkyrimSE), npc,
+            race1, new Race(r2, SkyrimRelease.SkyrimSE), new Race(r3, SkyrimRelease.SkyrimSE), race4, npc,
+            Armour(0xC04, Key(0xE05)),
+            Addon(0xE05, r4, BipedObjectFlag.Body, @"reach\naked4.nif", null, SkinA.Key, null),
+            Addon(0xF06, r4, BipedObjectFlag.Body, @"reach\worn4.nif", null, SkinA.Key, null),             // its own set, the same as its wearer's
             Armour(0xC01, Key(0xE04), Key(0xE02), Key(0xE01)),
             Armour(0xC02, Key(0xE03)),
             Addon(0xE04, r1, BipedObjectFlag.Hands, @"reach\hands.nif", null, SkinHands.Key, null),
@@ -165,6 +170,14 @@ public sealed partial class TextureReachTests
     }
 
     [Fact]
+    public void AWornAddonsOwnSetTheSameAsEveryWearersIsSettled()
+    {
+        var same = Row(SkinWorld(), @"textures\skina\d.dds", "worn4", "Body")!;
+        Assert.Equal(new[] { Key(0xF06) }, same.Records);
+        Assert.Equal((ReachVia.SkinTexture, false), (same.Via, same.EngineRuleUnsettled));
+    }
+
+    [Fact]
     public void AnEmptyFieldOfASkinSetClearsTheMeshsPathAssumedSoMarked()
     {
         var reach = SkinWorld();
@@ -211,24 +224,25 @@ public sealed partial class TextureReachTests
         var faceDef = new HeadPart(Key(0x301), SkyrimRelease.SkyrimSE) { Type = HeadPart.TypeEnum.Face, Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\face.nif") } };
         var faceOwn = new HeadPart(Key(0x302), SkyrimRelease.SkyrimSE) { Type = HeadPart.TypeEnum.Face, Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\faceown.nif") } };
         var eyes = new HeadPart(Key(0x303), SkyrimRelease.SkyrimSE) { Type = HeadPart.TypeEnum.Eyes, Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\eyes.nif") } };
-        Race R(uint id, bool faceGen)
+        var faceFem = new HeadPart(Key(0x304), SkyrimRelease.SkyrimSE) { Type = HeadPart.TypeEnum.Face, Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\facef.nif") } };
+        HeadData Head(HeadPart face)
         {
-            var r = new Race(Key(id), SkyrimRelease.SkyrimSE) { Flags = faceGen ? Race.Flag.FaceGenHead : 0 };
             var head = new HeadData();
             head.HeadParts.Add(new HeadPartReference { Number = 0, Head = eyes.FormKey.ToNullableLink<IHeadPartGetter>() });
-            head.HeadParts.Add(new HeadPartReference { Number = 0, Head = faceDef.FormKey.ToNullableLink<IHeadPartGetter>() });
-            r.HeadData = new GenderedItem<HeadData?>(head, null);
-            return r;
+            head.HeadParts.Add(new HeadPartReference { Number = 0, Head = face.FormKey.ToNullableLink<IHeadPartGetter>() });
+            return head;
         }
+        Race R(uint id, bool faceGen)
+            => new(Key(id), SkyrimRelease.SkyrimSE) { Flags = faceGen ? Race.Flag.FaceGenHead : 0, HeadData = new GenderedItem<HeadData?>(Head(faceDef), Head(faceFem)) };
         Race rf = R(0x201, true), rn = R(0x202, false);
         var bodies = new IMajorRecordGetter[]
         {
-            faceDef, faceOwn, eyes, rf, rn,
+            faceDef, faceOwn, eyes, faceFem, rf, rn,
             FaceNpc(0x101, 0x201), FaceNpc(0x102, 0x201, Key(0x101)), FaceNpc(0x103, 0x201, null, faceOwn.FormKey), FaceNpc(0x104, 0x202),
         };
-        ((Npc)bodies[6]).HeadTexture.Clear();   // P2's own field is not its face: its template root's is
+        bodies.OfType<Npc>().Single(n => n.FormKey == Key(0x102)).HeadTexture.Clear();   // P2's own field is not its face: its template root's is
         return Reach(bodies.Concat(more), new[] { FtA }, m =>
-            m.Contains("facegeom") ? Bake : m == @"meshes\reach\face.nif" ? FaceMesh("face") : m == @"meshes\reach\faceown.nif" ? FaceMesh("faceown") : null,
+            m.Contains("facegeom") ? Bake : m.StartsWith(@"meshes\reach\face") ? FaceMesh(Path.GetFileNameWithoutExtension(m)) : null,
             provided: m => baked.Any(id => m.Contains(id.ToString("X8"), StringComparison.OrdinalIgnoreCase)), preprocessed);
     }
 
@@ -301,6 +315,102 @@ public sealed partial class TextureReachTests
     {
         var reach = FaceWorld();   // no FaceGen file at all: P1 and P2 are runtime heads too
         Assert.Equal(new[] { Key(0x101), Key(0x102), Key(0x104) }, Row(reach, @"textures\fta\d.dds", "face", "Head")!.Records);
+    }
+
+    [Fact]
+    public void AFemaleRuntimeHeadTakesHerRacesFemaleDefaultFace()
+    {
+        var p6 = FaceNpc(0x106, 0x201);
+        p6.Configuration.Flags |= NpcConfiguration.Flag.Female;
+        var reach = FaceWorld(true, new[] { p6 }, 0x101);
+        Assert.Equal(new[] { Key(0x106) }, Row(reach, @"textures\fta\d.dds", "facef", "Head")!.Records);
+        Assert.DoesNotContain(Key(0x106), Row(reach, @"textures\fta\d.dds", "face", "Head")!.Records);
+    }
+
+    [Fact]
+    public void AnNpcTemplatedOnALeveledListDrawsTheFaceOfEveryRoot()
+    {
+        var list = new LeveledNpc(Key(0x401), SkyrimRelease.SkyrimSE) { Entries = new() };
+        foreach (var root in new[] { 0x101u, 0x103u })
+            list.Entries.Add(new LeveledNpcEntry { Data = new LeveledNpcEntryData { Level = 1, Count = 1, Reference = Key(root).ToLink<INpcSpawnGetter>() } });
+        var p7 = FaceNpc(0x107, 0x201, list.FormKey);
+        var reach = FaceWorld(true, new IMajorRecordGetter[] { list, p7 }, 0x101);
+        Assert.Contains(Key(0x107), reach.Of(@"textures\tint\p1.dds").Single().Records);                        // P1's bake
+        Assert.Equal(new[] { Key(0x103), Key(0x107) }, Row(reach, @"textures\fta\d.dds", "faceown", "Head")!.Records);   // P3's runtime head
+    }
+
+    // ---- faces over a synthetic instance ----
+
+    /// <summary>HcTf.esp: race RF bakes FaceGen, RN does not, both with the same default Face part; N (RF) has its bake
+    /// file; M (RN) has none and a SkyPatcher line gives it RF. Both take head texture set FT. The profile's Skyrim.ini
+    /// sets bUseFaceGenPreprocessedHeads to <paramref name="preprocessed"/>.</summary>
+    static (TextureReach Reach, FormKey N, FormKey M) FacesOverInstance(string preprocessed)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hc-reach-face-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var instance = SyntheticInstance.Create(root);
+            var mod = new SkyrimMod(ModKey.FromFileName("HcTf.esp"), SkyrimRelease.SkyrimSE);
+            var ft = mod.TextureSets.AddNew("HcTfFt");
+            ft.Diffuse = new AssetLink<SkyrimTextureAssetType>(@"tf\d.dds");
+            var face = mod.HeadParts.AddNew("HcTfFace");
+            face.Type = HeadPart.TypeEnum.Face;
+            face.Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\face.nif") };
+            Race R(string eid, Race.Flag flags)
+            {
+                var r = mod.Races.AddNew(eid);
+                r.Flags = flags;
+                var head = new HeadData();
+                head.HeadParts.Add(new HeadPartReference { Number = 0, Head = face.FormKey.ToNullableLink<IHeadPartGetter>() });
+                r.HeadData = new GenderedItem<HeadData?>(head, null);
+                return r;
+            }
+            Npc P(string eid, Race race)
+            {
+                var n = mod.Npcs.AddNew(eid);
+                n.Race.SetTo(race);
+                n.HeadTexture.SetTo(ft);
+                return n;
+            }
+            var rf = R("HcTfRf", Race.Flag.FaceGenHead);
+            var (npcN, npcM) = (P("HcTfN", rf), P("HcTfM", R("HcTfRn", 0)));
+            SyntheticInstance.WriteMod(instance, "HcTf", mod);
+            var dir = Path.Combine(instance, "mods", "HcTf");
+            Directory.CreateDirectory(Path.Combine(dir, "meshes", "reach"));
+            File.WriteAllBytes(Path.Combine(dir, "meshes", "reach", "face.nif"), FaceMesh("face"));
+            var geom = Path.Combine(dir, "meshes", "actors", "character", "facegendata", "facegeom", "HcTf.esp");
+            Directory.CreateDirectory(geom);
+            File.WriteAllBytes(Path.Combine(geom, $"{npcN.FormKey.ID:X8}.nif"), Bake);
+            SkyPatcherSwitchesFile.Write(dir);
+            var ini = Path.Combine(dir, "SKSE", "Plugins", "SkyPatcher", "npc");
+            Directory.CreateDirectory(ini);
+            File.WriteAllText(Path.Combine(ini, "faces.ini"), $"filterByNpcs=HcTf.esp|{npcM.FormKey.ID:X}:race=HcTf.esp|{rf.FormKey.ID:X}\r\n");
+            SyntheticInstance.WriteProfile(instance, new[] { "# header", "+HcTf" }, new[] { "# header", "HcTf.esp" }, new[] { "*HcTf.esp" });
+            File.WriteAllText(Path.Combine(instance, "profiles", "Default", "Skyrim.ini"), $"[General]\r\nbUseFaceGenPreprocessedHeads={preprocessed}\r\n");
+            using var svc = HousecarlMcp.LoadOrderService.WithInstance(instance, 0, new UserConfigStore(Path.Combine(root, "user.json")));
+            return (HousecarlMcp.TextureReachRun.Build(svc, new HousecarlMcp.TextureReachRun.Options(true)), npcN.FormKey, npcM.FormKey);
+        }
+        finally { try { Directory.Delete(root, true); } catch { /* temp */ } }
+    }
+
+    [Fact]
+    public void TheProfilesIniTurningPreprocessedHeadsOffBuildsABakedHeadAtRuntime()
+    {
+        var (on, n, _) = FacesOverInstance("1");
+        Assert.Contains(on.Uses, u => u.Via == ReachVia.FaceGen && u.Records.Contains(n));
+        var (off, n2, _) = FacesOverInstance("0");
+        Assert.DoesNotContain(off.Uses, u => u.Via == ReachVia.FaceGen);
+        Assert.Contains(n2, off.Of(@"textures\tf\d.dds").Single(u => u.Via == ReachVia.HeadTexture).Records);
+    }
+
+    [Fact]
+    public void ASkyPatcherRaceLineDecidesTheFaceDoorsGate()
+    {
+        var (reach, _, m) = FacesOverInstance("1");
+        // M's winner race bakes no FaceGen; its replayed race does, so its absent file leaves a settled runtime head.
+        var d = reach.Of(@"textures\tf\d.dds").Single(u => u.Via == ReachVia.HeadTexture);
+        Assert.False(d.EngineRuleUnsettled);
+        Assert.Equal(new[] { m }, d.Records);
     }
 
     // ---- head part sets: several shapes, an empty field ----
