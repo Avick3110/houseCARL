@@ -437,7 +437,9 @@ public sealed class SetupRunTextTests
         Ran ran = Setup(box, "--both");
 
         Assert.Equal(1, ran.ExitCode);
-        Assert.Contains("To install houseCARL for Claude Code alone, run setup again and pick only Claude Code, or pass --claude instead of --both.", ran.Err);
+        // The menu's "3" sets Both too, so the line names no --both (the menu cannot run with input redirected).
+        Assert.Contains("To install houseCARL for Claude Code alone, run setup again and pick only Claude Code, or run it with --claude.", ran.Err);
+        Assert.DoesNotContain("--both", ran.Err);
         Assert.False(File.Exists(ClaudeJson(box)));
     }
 
