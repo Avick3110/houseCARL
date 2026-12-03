@@ -16,7 +16,7 @@ namespace HousecarlMcpTests;
 /// <summary>Texture reach (#1505) on synthetic worlds: the texture-set field order, an alternate texture swapping one
 /// shape's set, a slot the shader never reads, a null-material type, an effect shader, the archive-binding mark; and each lighter read equal to its heavy twin (mesh, record walk, archive head).</summary>
 [Trait("tier", "unit")]
-public sealed class TextureReachTests
+public sealed partial class TextureReachTests
 {
     static readonly ModKey Mod = ModKey.FromFileName("HcReach.esp");
 
@@ -152,7 +152,7 @@ public sealed class TextureReachTests
     // ---- head part texture set ----
 
     [Fact]
-    public void AHeadPartsTextureSetFillsItsMeshsShapeInPlaceOfTheMeshsOwnMarkedUnsettled()
+    public void AHeadPartsTextureSetFillsItsOneShapeMeshInPlaceOfTheMeshsOwnOnARuntimeHead()
     {
         const string nif = @"meshes\reach\eyes.nif";
         var txst = new ReachRecord(Key(0x901), Array.Empty<ReachModel>(), Array.Empty<string>(),
@@ -169,10 +169,11 @@ public sealed class TextureReachTests
             var reach = Reach(new[] { r }, new Dictionary<string, byte[]> { [nif] = Mesh(100, new Lit("Eyes", BSLightingShaderType.EyeEnvmap, 0, 0, Slots("own", 2))) },
                               new Dictionary<FormKey, ReachRecord> { [txst.Key] = txst });
             var d = reach.Of(@"textures\eyes\d.dds").Single();
-            Assert.Equal((ReachVia.HeadPartTextureSet, "Eyes", (int?)0, (FormKey?)txst.Key, true), (d.Via, d.Shape, d.Slot, d.TextureSet, d.EngineRuleUnsettled));
+            // Settled on a one-shape mesh (q3); only a head built at runtime draws it, a baked head draws its bake (T1).
+            Assert.Equal((ReachVia.HeadPartTextureSet, "Eyes", (int?)0, (FormKey?)txst.Key, false, true),
+                         (d.Via, d.Shape, d.Slot, d.TextureSet, d.EngineRuleUnsettled, d.RuntimeHead));
             Assert.Equal(new[] { hdpt.FormKey }, d.Records);
             Assert.Empty(reach.Of(@"textures\own\s0.dds"));   // the mesh's own set is not reported for the head part
-            Assert.All(reach.Uses.Where(u => u.Via != ReachVia.HeadPartTextureSet), u => Assert.False(u.EngineRuleUnsettled));
         }
     }
 

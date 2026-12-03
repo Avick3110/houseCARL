@@ -1,11 +1,12 @@
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
+using Mutagen.Bethesda.Skyrim;
 
 namespace HousecarlMcp;
 
 // TextureReachRun — one call's texture reach over a live instance: the records (winners, SkyPatcher replayed), the
-// meshes they name, the texture-set records their alternates and head parts name, and the archive-binding check, read per call and
-// handed to TextureReach.Build. Not wired to any tool yet: the texture form and the textures check take it in later
+// meshes they name, each NPC's face and each armour addon's skin facts, the texture-set records all of these name, and the
+// archive-binding check, read per call and handed to TextureReach.Build. Not wired to any tool yet: the texture form and the textures check take it in later
 // steps. Contract in docs/architecture/textures.md, Reach.
 
 internal static class TextureReachRun
@@ -26,6 +27,9 @@ internal static class TextureReachRun
 
         var records = new Dictionary<FormKey, ReachRecord>();
         var textureSets = new Dictionary<FormKey, ReachRecord>();
+        var facts = new ReachBodyFacts();
+        var replayedNpcs = new Dictionary<FormKey, INpcGetter>();
+        ReachBodies bodies = null!;
         using (var session = pin.Resolver.OpenSession())
         {
             phase("harvest", f =>
@@ -57,6 +61,7 @@ internal static class TextureReachRun
                         if (r.Error is not null || r.IsUnpatchable || r.Copy is null) continue;
                         replayed++;
                         records.Remove(fk);
+                        if (r.Copy is INpcGetter npc) replayedNpcs[fk] = npc;
                         Keep(r.Copy);
                     }
                 });
@@ -64,10 +69,30 @@ internal static class TextureReachRun
                 f["replayed"] = replayed;
             });
 
+            phase("faces", f =>
+            {
+                // The face door over the winners, as the facegen check reads it (docs/facegen.md).
+                var reads = new RoundReads(keys => BodyGather.Winners(view, session, keys));
+                reads.Read(facts.Npcs.Where(k => !replayedNpcs.ContainsKey(k)));
+                INpcGetter? Body(FormKey k)
+                {
+                    if (replayedNpcs.TryGetValue(k, out var copy)) return copy;
+                    try { return reads.Get(k) as INpcGetter; } catch (Exception) { return null; }
+                }
+                reads.FaceInputs(facts.Npcs.Select(Body).OfType<INpcGetter>());
+                var door = new NpcFace(reads.Get);
+                bodies = facts.Resolve(k => door.Of(k, Body(k)).Roots, mesh => assets.ResolveForPlacement(mesh).Sources.Count > 0);
+                f["npcs"] = facts.Npcs.Count;
+                f["faces_baked"] = bodies.Faces.Count(x => x.FaceGen is not null);
+                f["faces_runtime"] = bodies.Faces.Count(x => x.FaceGen is null);
+                f["wearers"] = bodies.Wearers.Count;
+            });
+
             phase("texture sets", f =>
             {
                 var missing = records.Values.SelectMany(r => r.Models).SelectMany(m => m.Alternates).Select(a => a.TextureSet)
                                      .Concat(records.Values.Select(r => r.HeadPartTextureSet).OfType<FormKey>())
+                                     .Concat(bodies.TextureSets)
                                      .Where(k => !k.IsNull && !records.ContainsKey(k)).ToHashSet();
                 int fetched = 0;
                 OrderedGather.ForEachGroup(view, session, missing, (bodies, asked) =>
@@ -91,7 +116,7 @@ internal static class TextureReachRun
                 var m = ReadMesh(assets, mesh, o.Light, out bool wasLight);
                 if (wasLight) light++;
                 return m;
-            }, uncertain);
+            }, uncertain, bodies);
             f["meshes"] = reach.Meshes.Count;
             f["meshes_light"] = light;
             f["meshes_unread"] = reach.Meshes.Count(m => m.Value is not null);
@@ -102,6 +127,7 @@ internal static class TextureReachRun
 
         void Keep(IMajorRecordGetter body)
         {
+            facts.Add(body);
             if (TextureReachHarvest.Of(body, o.Light, out _) is { } r) records[r.Key] = r;
         }
     }
