@@ -997,8 +997,7 @@ internal sealed partial class AssetLayers
         var intoName = intoFolder is { } f ? OutputLocations.FolderNameOf(f.ModFolder) : null;
         // Whether a copy is the into= folder's own, however it was picked.
         bool IsIntoCopy(PlacementSource s) => intoName is not null && AssetSourceSelection.NameMatches(s, intoName);
-        // A refusal over the folder's copy says how to start again from the winner, only where '*winner' reads another copy.
-        // An error from the ops says so only when the winner's copy takes them.
+        // The start-again sentence, only where '*winner' reads another copy and, for an error from the ops, that copy takes them.
         string StartAgain(string error, bool fromOps = false)
             => place.Sources.Count > 0 && !IsIntoCopy(place.Sources[0])
                && (!fromOps || view.ReadSource(place.Sources[0]) is ({ } wb, _) && NifService.Set(wb, ops).Error is null)
