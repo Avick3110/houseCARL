@@ -21,14 +21,14 @@ public sealed partial class TextureReachTests
         => new(Key(id), Array.Empty<ReachModel>(), Array.Empty<string>(), slots);
 
     static TextureReach Reach(IEnumerable<IMajorRecordGetter> bodies, IEnumerable<ReachRecord> sets, Func<string, byte[]?> mesh,
-                              Func<string, bool>? provided = null)
+                              Func<string, bool>? provided = null, bool preprocessed = true)
     {
         var all = bodies.ToList();
         var facts = new ReachBodyFacts();
         foreach (var b in all) facts.Add(b);
         var byKey = all.ToDictionary(b => b.FormKey);
         var door = new NpcFace(k => byKey.GetValueOrDefault(k));
-        var resolved = facts.Resolve(k => door.Of(k, byKey[k]).Roots, provided ?? (_ => true));
+        var resolved = facts.Resolve(k => door.Of(k, byKey[k]).Roots, provided ?? (_ => true), preprocessed);
         var records = all.Select(b => TextureReachHarvest.Of(b, prune: true, out _)).OfType<ReachRecord>().ToList();
         return TextureReach.Build(records, sets.ToDictionary(s => s.Key),
                                   m => mesh(m) is { } b ? Read(b) : new MeshShapes(null, "nothing provides the mesh"), _ => false, resolved);
@@ -40,7 +40,7 @@ public sealed partial class TextureReachTests
     static ReachRecord SkinB => Set(0xA02, (0, @"textures\skinb\d.dds"), (1, @"textures\skinb\n.dds"));
     static ReachRecord SkinF => Set(0xA03, (0, @"textures\skinf\d.dds"));                         // slot 1 left empty
     static ReachRecord SkinHands => Set(0xA04, (0, @"textures\hands\d.dds"), (1, @"textures\hands\n.dds"));
-    static ReachRecord WornSet => Set(0xA05, (0, @"textures\worn\d.dds"));                       // slot 1 left empty
+    static ReachRecord WornSet => Set(0xA05, (0, @"textures\worn\d.dds"), (1, @"textures\worn\n.dds"));
 
     /// <summary>A body mesh: a skin shape (Skin Tint + FaceGen_RGB_Tint), a Skin Tint shape without the flag (3BA's
     /// genitals), and a Default shape carrying the flag.</summary>
@@ -165,13 +165,13 @@ public sealed partial class TextureReachTests
     }
 
     [Fact]
-    public void AnEmptyFieldOfASkinSetKeepsTheMeshsPathAssumedSoMarked()
+    public void AnEmptyFieldOfASkinSetClearsTheMeshsPathAssumedSoMarked()
     {
         var reach = SkinWorld();
-        var kept = Row(reach, @"textures\nakedfbody\s1.dds", "nakedf", "Body")!;
-        Assert.Equal((ReachVia.SkinTexture, (int?)1, (FormKey?)SkinF.Key, true), (kept.Via, kept.Slot, kept.TextureSet, kept.EngineRuleUnsettled));
-        Assert.False(Row(reach, @"textures\skinf\d.dds", "nakedf", "Body")!.EngineRuleUnsettled);
+        Assert.Null(Row(reach, @"textures\nakedfbody\s1.dds", "nakedf", "Body"));                // the field the set leaves empty clears it
         Assert.Null(Row(reach, @"textures\nakedfbody\s0.dds", "nakedf", "Body"));                // a filled field replaces it
+        Assert.True(Row(reach, @"textures\skinf\d.dds", "nakedf", "Body")!.EngineRuleUnsettled);  // the set's rows on that shape carry the mark
+        Assert.False(Row(reach, @"textures\skina\d.dds", "nakedm", "Body")!.EngineRuleUnsettled); // a set filling every used slot does not
     }
 
     // ---- faces ----
@@ -190,7 +190,9 @@ public sealed partial class TextureReachTests
     /// <summary>Race RF has FaceGen heads and a default face head part; RN has neither flag. P1 (RF, head texture set
     /// FtA) is baked; P2 draws P1's face through its Traits template; P3 (RF, its own face head part) has no FaceGen file;
     /// P4 is of RN, which bakes none. <paramref name="baked"/> says which NPC ids' FaceGen files exist.</summary>
-    static TextureReach FaceWorld(params uint[] baked)
+    static TextureReach FaceWorld(params uint[] baked) => FaceWorld(true, baked);
+
+    static TextureReach FaceWorld(bool preprocessed, params uint[] baked)
     {
         var faceDef = new HeadPart(Key(0x301), SkyrimRelease.SkyrimSE) { Type = HeadPart.TypeEnum.Face, Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\face.nif") } };
         var faceOwn = new HeadPart(Key(0x302), SkyrimRelease.SkyrimSE) { Type = HeadPart.TypeEnum.Face, Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\faceown.nif") } };
@@ -222,7 +224,7 @@ public sealed partial class TextureReachTests
         ((Npc)bodies[6]).HeadTexture.Clear();   // P2's own field is not its face: its template root's is
         return Reach(bodies, new[] { FtA }, m =>
             m.Contains("facegeom") ? Bake : m == @"meshes\reach\face.nif" ? FaceMesh("face") : m == @"meshes\reach\faceown.nif" ? FaceMesh("faceown") : null,
-            provided: m => baked.Any(id => m.Contains(id.ToString("X8"), StringComparison.OrdinalIgnoreCase)));
+            provided: m => baked.Any(id => m.Contains(id.ToString("X8"), StringComparison.OrdinalIgnoreCase)), preprocessed);
     }
 
     [Fact]
@@ -256,6 +258,15 @@ public sealed partial class TextureReachTests
         // A field the set leaves empty keeps the shape's path; the head part's own row for its mesh is apart.
         var kept = reach.Of(@"textures\faceown\s2.dds").Single(u => u.Via == ReachVia.HeadTexture);
         Assert.Equal(("Head", (FormKey?)FtA.Key, true, true), (kept.Shape, kept.TextureSet, kept.EngineRuleUnsettled, kept.RuntimeHead));
+    }
+
+    [Fact]
+    public void WithPreprocessedHeadsOffEveryHeadIsBuiltAtRuntime()
+    {
+        var reach = FaceWorld(false, 0x101, 0x103);   // bUseFaceGenPreprocessedHeads=0: the bakes exist but are not drawn
+        Assert.DoesNotContain(reach.Uses, u => u.Via == ReachVia.FaceGen);
+        Assert.Equal(new[] { Key(0x101), Key(0x102), Key(0x104) }, Row(reach, @"textures\fta\d.dds", "face", "Head")!.Records);
+        Assert.Equal(new[] { Key(0x103) }, Row(reach, @"textures\fta\d.dds", "faceown", "Head")!.Records);
     }
 
     [Fact]

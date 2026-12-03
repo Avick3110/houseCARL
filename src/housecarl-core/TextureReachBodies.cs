@@ -117,14 +117,15 @@ public sealed class ReachBodyFacts
     }
 
     /// <summary>The bodies' facts as reach applies them. <paramref name="rootsOf"/> gives an NPC's face roots (the
-    /// FaceGen door, <see cref="NpcFace.Of"/>); <paramref name="provided"/> says whether anything provides a FaceGen mesh.</summary>
-    public ReachBodies Resolve(Func<FormKey, IEnumerable<FaceRoot>> rootsOf, Func<string, bool> provided)
+    /// FaceGen door, <see cref="NpcFace.Of"/>); <paramref name="provided"/> says whether anything provides a FaceGen mesh;
+    /// <paramref name="preprocessedHeads"/> false (Skyrim.ini <c>bUseFaceGenPreprocessedHeads=0</c>) builds every head at runtime.</summary>
+    public ReachBodies Resolve(Func<FormKey, IEnumerable<FaceRoot>> rootsOf, Func<string, bool> provided, bool preprocessedHeads = true)
     {
         var faces = new List<ReachFace>();
         foreach (var npc in _npcs.Keys)
             foreach (var root in rootsOf(npc))
             {
-                if (root.Mesh is { } m && provided(m)) { faces.Add(new ReachFace(npc, TextureReach.PathKey(m), null, null)); continue; }
+                if (preprocessedHeads && root.Mesh is { } m && provided(m)) { faces.Add(new ReachFace(npc, TextureReach.PathKey(m), null, null)); continue; }
                 // No bake to draw: the engine builds the root's head at runtime, its face shape taking the root's head texture set.
                 if (_npcs.TryGetValue(root.Root, out var rn) && rn.HeadTexture is { } ftst && FaceMesh(rn) is { } head)
                     faces.Add(new ReachFace(npc, null, ftst, head));

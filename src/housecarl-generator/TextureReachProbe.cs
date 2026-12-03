@@ -71,7 +71,9 @@ internal static class TextureReachProbe
     {
         Console.WriteLine($"    [{label}] uses={reach.Uses.Count} textures={reach.Uses.Select(u => u.Texture).Distinct().Count()} meshes={reach.Meshes.Count} "
                           + $"uncertain={reach.Uses.Count(u => u.BsaBindingUncertain)} unread_slot={reach.Uses.Count(u => u.Use?.Read == SlotRead.NotRead)} "
-                          + $"unsettled_slot={reach.Uses.Count(u => u.Use?.Read == SlotRead.Unsettled)}");
+                          + $"unsettled_slot={reach.Uses.Count(u => u.Use?.Read == SlotRead.Unsettled)} unsettled_rule={reach.Uses.Count(u => u.EngineRuleUnsettled)} "
+                          + $"runtime_head={reach.Uses.Count(u => u.RuntimeHead)} "
+                          + string.Join(" ", reach.Uses.GroupBy(u => u.Via).OrderBy(g => g.Key).Select(g => $"{g.Key}={g.Count()}")));
     }
 
     /// <summary>The texture paths a mod folder provides (its loose files and the archives it owns).</summary>
