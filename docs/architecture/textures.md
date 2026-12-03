@@ -59,7 +59,8 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
 - **Which copies.** `source_provider=` `*winner` (or unset) reads the winning copy, an active provider's name its copy
   (winner-first among a mod's own copies, as `AssetSourceSelection.NameMatches` matches), `*all` every provider's,
   winner first. `*all` is a token only this form reads; elsewhere it stays an ordinary (absent) provider name. A name
-  no active provider has is refused; a provider that does not ship one path is an error row on that path, as is a path
+  no active provider has is refused through `FileSelection.UnknownProvider`, the door `provider=` uses, so while an
+  enabled mod folder would not open the refusal says the name may be in it; a provider that does not ship one path is an error row on that path, as is a path
   nothing provides.
 - **One table.** Every row is written from `TextureFields` (key, unit, getter, when asked): the inline rows, the
   result file's rows, its `row_schema` order and its units note. `vram_bytes` is written only under `vram:true`,
