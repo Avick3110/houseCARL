@@ -81,7 +81,11 @@ internal static class TextureReachRun
                 }
                 reads.FaceInputs(facts.Npcs.Select(Body).OfType<INpcGetter>());
                 var door = new NpcFace(reads.Get);
-                bodies = facts.Resolve(k => door.Of(k, Body(k)).Roots, mesh => assets.ResolveForPlacement(mesh).Sources.Count > 0);
+                // The INIs the profile runs the game on: with preprocessed heads off, the engine builds every head.
+                var (pre, ini) = GameIni.For(captured.Roots.ProfileDir).Value("General", "bUseFaceGenPreprocessedHeads");
+                bool preprocessed = pre?.Trim() != "0";
+                bodies = facts.Resolve(k => door.Of(k, Body(k)).Roots, mesh => assets.ResolveForPlacement(mesh).Sources.Count > 0, preprocessed);
+                f["preprocessed_heads"] = $"{preprocessed} ({(pre is null ? "unset, engine default 1" : pre.Trim())}, {ini})";
                 f["npcs"] = facts.Npcs.Count;
                 f["faces_baked"] = bodies.Faces.Count(x => x.FaceGen is not null);
                 f["faces_runtime"] = bodies.Faces.Count(x => x.FaceGen is null);

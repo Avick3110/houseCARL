@@ -16,7 +16,7 @@ public enum ReachVia { Mesh, AlternateTexture, TextureSet, Record, HeadPartTextu
 /// shader, and for a use with no shape); the texture-set record a swap or field comes from; the records that reach the
 /// use; <see cref="BsaBindingUncertain"/> when the answer for its mesh or texture changes between houseCARL's archive
 /// binding and the wider <c>X*.bsa</c> rule; <see cref="EngineRuleUnsettled"/> when the rule that puts it there is
-/// assumed, not settled (Contracts, textures.md); <see cref="RuntimeHead"/> when only a head the engine builds at
+/// assumed, not settled (Reach, textures.md); <see cref="RuntimeHead"/> when only a head the engine builds at
 /// runtime draws it (a head part's or NPC's head texture set: a baked FaceGen head draws its bake).</summary>
 public sealed record TextureUse(string Texture, ReachVia Via, string? Mesh, int? ShapeIndex, string? Shape, int? Slot, string? Site,
                                 TextureSlotUse? Use, FormKey? TextureSet, IReadOnlyList<FormKey> Records,
@@ -87,14 +87,18 @@ public sealed class TextureReach
                 if (TextureKey(raw) is { } t) Add(t, via, mesh, shape, slot, null, null, new[] { by });
         }
 
-        // A texture-set record's fields in their slots on one shape; a slot the set leaves empty keeps the shape's own
-        // path, an assumed rule (research texture-skin-face, T3 and q3), so that row is marked unsettled.
+        // A texture-set record's fields in their slots on one shape. A slot the set leaves empty where the shape has a path
+        // is assumed: a head set keeps the shape's path there (the bake does, q3), that row marked unsettled; a skin set
+        // clears it, as every plugin that applies skin sets does (knowledge note texture-sets-on-shapes), so the set's
+        // own rows on that shape are marked unsettled.
         void Apply(ReachRecord set, ReachVia via, string mesh, ShapeTextures shape, IEnumerable<FormKey> by, bool unsettled)
         {
-            var filled = new HashSet<int>();
-            foreach (var (slot, t) in set.TextureSetSlots) { filled.Add(slot); Add(t, via, mesh, shape, slot, null, set.Key, by, unsettled); }
-            foreach (var (slot, raw) in shape.Slots)
-                if (!filled.Contains(slot) && TextureKey(raw) is { } t) Add(t, via, mesh, shape, slot, null, set.Key, by, true);
+            var filled = set.TextureSetSlots.Select(s => s.Slot).ToHashSet();
+            var empty = shape.Slots.Where(s => !filled.Contains(s.Slot)).Select(s => (s.Slot, Texture: TextureKey(s.Path))).Where(s => s.Texture is not null).ToList();
+            bool clears = via == ReachVia.SkinTexture;
+            foreach (var (slot, t) in set.TextureSetSlots) Add(t, via, mesh, shape, slot, null, set.Key, by, unsettled || (clears && empty.Count > 0));
+            if (!clears)
+                foreach (var (slot, t) in empty) Add(t!, via, mesh, shape, slot, null, set.Key, by, true);
         }
 
         MeshShapes Mesh(string path)
