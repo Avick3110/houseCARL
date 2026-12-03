@@ -109,22 +109,25 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   applies skin sets clears the material first), and that set's rows on the shape are marked `EngineRuleUnsettled`.
   The rules below are the knowledge note `knowledge/engine/texture-sets-on-shapes.md` (authoria-domain-knowledge) and
   the research's rule table (`dev/lanes/texture-skin-face/research.md`); none rests on decompiled engine code.
-- **Heads.** A FaceGen-baked head draws its bake: each NPC's face roots come through the one face door
-  (`NpcFace.Of`, Traits templates followed, as the facegen check reads them), and a root's FaceGen mesh, when
-  something provides it, is read as any mesh (`FaceGen`), reached by the NPC and so by every NPC templated on it; the
-  face shape's slot 6 is its facetint. A baked NPC's `HeadTexture` and its head parts' `TextureSet` do not reach the
-  bake. A head the engine builds at runtime (a root whose FaceGen file nothing provides; every head when the INI the
-  profile runs the game on, `GameIni.For`, sets `[General] bUseFaceGenPreprocessedHeads=0`) takes the root's
-  `HeadTexture` on the Face Tint shapes of its Face head part's mesh (the NPC's own, else its race's default for its
-  sex) (`HeadTexture`). A root the face door gives no pair (no race, race not read, a race without FaceGenHead, ACBS
-  0x100, Traits with no Template, a link that threw) is assumed runtime-built, which no source settles: its rows are
-  marked `EngineRuleUnsettled`. A head part's `TextureSet` fills every shape of its own mesh not matched by an
-  alternate (`HeadPartTextureSet`); settled on a one-shape mesh, the only kind vanilla has, `EngineRuleUnsettled` on a
-  mesh of several. Both kinds of row are `RuntimeHead`: only a runtime-built head (the player's, a RaceMenu preset's,
-  a missing bake's) draws them. Which of a head's two sets wins (the NPC's over the face part's) is per NPC and not
-  resolved: each row says what its own record gives.
+- **Heads.** Each NPC's face roots come through the one face door (`NpcFace.Of`, Traits templates followed, as the
+  facegen check reads them), one face per NPC and root. A root's FaceGen mesh, when something provides it, is the
+  drawn bake, read as any mesh (`FaceGen`), reached by the NPC and so by every NPC templated on it; the face shape's
+  slot 6 is its facetint. Any provided bake counts: its shape names are not checked against the NPC's head parts. A
+  baked NPC's `HeadTexture` and its head parts' `TextureSet` do not reach the bake. A head the engine builds at runtime
+  (a root whose FaceGen file nothing provides; every head when the INI the profile runs the game on, `GameIni.For`,
+  sets `[General] bUseFaceGenPreprocessedHeads=0`) takes the root's `HeadTexture` on the Face Tint shapes of its Face
+  head part's mesh (the NPC's own, else its race's default for its sex) (`HeadTexture`); a root with no `HeadTexture`
+  or no Face head part mesh gives no row. A root the face door gives no pair (no race, race not read, a race without
+  FaceGenHead, ACBS 0x100, Traits with no Template, a link that threw) is assumed runtime-built, which no source
+  settles: its rows are marked `EngineRuleUnsettled`. A head part's `TextureSet` fills every shape of its own mesh not
+  matched by an alternate (`HeadPartTextureSet`); settled on a one-shape mesh, the only kind vanilla has,
+  `EngineRuleUnsettled` on a mesh of several. Both kinds of row are `RuntimeHead`: only a runtime-built head (the
+  player's, a RaceMenu preset's, a missing bake's, one whose bake's shape names do not match its head parts) draws
+  them. Which of a head's two sets wins (the NPC's over the face part's) is per NPC and not resolved: each row says
+  what its own record gives.
 - **Skin.** An armour addon's `SkinTexture` (male, female) fills the skin shapes of its world mesh for that sex:
-  Skin Tint type with SLSF1 `FaceGen_RGB_Tint` (`SkinTexture`); other shapes keep their own paths. An addon a skin
+  Skin Tint type with SLSF1 `FaceGen_RGB_Tint` (`SkinTexture`); other shapes keep their own paths, and an alternate
+  texture matched to a skin shape fills it in place of any skin set. An addon a skin
   armor lists (an NPC's `WornArmor`, else its race's `Skin`) takes only its own set. A worn addon with no set for a sex
   takes each wearer's: a wearer is a race with a skin armor (every race's, and every NPC's own beside its race), the
   addon must serve the race (`Race` or `AdditionalRaces`), and the set is the first of the skin armor's addons sharing
@@ -133,9 +136,10 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   different one is assumed, so its rows are `EngineRuleUnsettled` when a wearer's skin gives another set.
 - **Not reached.** Meshes and textures the engine finds by convention (other than FaceGen) or that scripts, skeletons
   or another mesh load; a race's default face texture set (`HeadData` `DefaultFaceTexture`); an addon's first-person
-  mesh's skin shapes, which keep their own paths; a mesh nothing provides or that will not read is in `Meshes` with its
-  error and gives no row. Wearers are read off each NPC's own `Race` and `WornArmor`, not through its template. An NPC
-  with a RaceMenu preset has a runtime-built head, but no load order says which have one: reach counts its bake.
+  mesh's skin shapes, which keep their own paths; an addon's skin texture swap lists (`NAM2`, `NAM3`); a mesh nothing
+  provides or that will not read is in `Meshes` with its error and gives no row. Wearers are read off each NPC's own
+  `Race` and `WornArmor`, not through its template. An NPC with a RaceMenu preset, or whose bake's shape names do not
+  match its head parts, has a runtime-built head, but reach does not tell them apart: it counts the bake.
 - **Binding.** `bsa_binding_uncertain` is set on a use whose mesh or texture answer changes under the wider `X*.bsa`
   rule (`ArchiveDiscovery.WiderBound`): an archive only that rule loads holds the path, and nothing provides it now
   or its winner is an archive at that archive's rank or below.
