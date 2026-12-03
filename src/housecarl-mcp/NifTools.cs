@@ -233,9 +233,8 @@ public static class NifTools
          "anything lands. The write counterpart to " + ToolNames.NifInspect + ", which reads the values this edits; " +
          "the facegen head-mesh repairs are its main use. To make a different existing copy win instead of editing " +
          "one, use " + ToolNames.Place + ".\n\n" +
-         "It resolves the paths= mesh through Mod Organizer 2's VFS to the winning copy, or to the copy source_provider= " +
-         "names, or, with into= and no source_provider=, to that folder's own copy when it holds one, so a second " +
-         "edit builds on the first. It applies the op and checks that only the op's blocks/header changed (sharers: see op=), that a reload reads the new " +
+         "It resolves the paths= mesh through MO2's VFS to the winning copy, or to the copy source_provider= " +
+         "names, applies the op, and checks that only the op's blocks/header changed (sharers: see op=), that a reload reads the new " +
          "value, and that the census and SE stream are intact. A failed check writes nothing and says why. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
@@ -247,7 +246,7 @@ public static class NifTools
          "the winner. Data " +
          "values only: never geometry, vertices or .dds pixels.\n\n" +
          "Select — paths= (the one mesh) x target= (what inside it the op edits).\n" +
-         "Source — source_provider= (empty = the VFS winner, or the into= folder's own copy).\n" +
+         "Source — source_provider= (empty = winner, or into='s own copy).\n" +
          "Act — op= names the write; its operands are new_name=, flags=, scale=, body_part_id= [+ partition_index=], " +
          "alpha_flags= / alpha_threshold=, path= [+ texture_slot=] (set_path with no slot is the header-string " +
          "form), and shader_value= + value=.\n" +
