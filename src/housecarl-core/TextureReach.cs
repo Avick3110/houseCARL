@@ -26,7 +26,7 @@ public sealed record TextureUse(string Texture, ReachVia Via, string? Mesh, int?
 
     /// <summary>Every fact as one line, so two builds compare row for row.</summary>
     public string Key() => $"{Texture}|{Via}|{Mesh}|{ShapeIndex}|{Shape}|{Slot}|{Site}|{Use?.Read}:{Use?.Name}|{TextureSet}|"
-                           + string.Join(",", Records) + $"|{BsaBindingUncertain}|{EngineRuleUnsettled}|{RuntimeHead}";
+                           + string.Join(",", Records) + $"|{BsaBindingUncertain}|{EngineRuleUnsettled}";
 }
 
 /// <summary>A mesh's shapes as one read gave them, or why it gave none (no provider, unreadable, will not parse).</summary>
