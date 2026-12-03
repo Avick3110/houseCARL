@@ -53,11 +53,19 @@ internal sealed partial class AssetLayers
         string? provider = null,
         bool links = false,
         FaceSources? faceSources = null,
-        FileExclusion? exclude = null)
+        FileExclusion? exclude = null,
+        TextureAsk? texture = null)
     {
         var capture = CaptureForSelection(seeds, faceSources);
         var captured = capture.Captured;
         var view = captured.View; var warnings = captured.Warnings; var profileName = captured.ProfileName;
+        // A copy pole naming no provider would read every row as not provided, so it is refused by name, as provider= is.
+        if (texture is { Copies: TextureCopies.Named, Named: { } copyOf } && !view.HasProvider(copyOf))
+            return new AssetStatusData(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures,
+                                       view.ReadIncomplete, warnings, profileName,
+                                       Refusal: $"error: source_provider='{copyOf}' is not a provider in the active order; name an " +
+                                                "enabled mod folder, 'overwrite', 'Data' or an active archive's filename, or pass '" +
+                                                AssetSourceChoice.WinnerToken + "' or '" + AssetSourceChoice.AllToken + "'.");
         // The bound is on what this call RESOLVES: a window's walk runs to the end, while a whole-selection resolve stops the enumeration the moment it would cross it.
         bool wholeIsResolved = wholeSelection || limit <= 0;
         var chosen = FileSelection.Select(capture, relPaths, under, provider, wholeIsResolved ? MaxAssetPaths : null, exclude: exclude);
@@ -75,6 +83,14 @@ internal sealed partial class AssetLayers
                                        RenderBudget.RefuseAssetPaths(new AssetPathBound(MaxAssetPaths), stoppedAt,
                                                                      wholeSelection, atLeast: true)!);
 
+        // The texture form reads .dds files only; the rest are counted, not windowed, so a page holds textures alone.
+        int notDds = 0;
+        if (texture is not null)
+        {
+            var kept = selected.Where(s => s.Error is not null || TextureCopyReader.IsTexture(s.Path ?? "")).ToList();
+            notDds = selected.Count - kept.Count;
+            selected = kept;
+        }
         var total = selected.Count;
         var start = wholeSelection ? 0 : Math.Min(Math.Max(offset, 0), total);
         var window = wholeSelection
@@ -127,12 +143,21 @@ internal sealed partial class AssetLayers
             }
             catch (ArgumentException ex) { results.Add(new AssetPathResult(p, null, ex.Message, null, sel.FormId)); }   // bad path → per-path note, never a batch failure
         }
+        // The texture form's copies, one path at a time off the same view, so a row never holds a copy's bytes.
+        TextureAnswer? textures = null;
+        if (texture is not null)
+        {
+            var reader = new TextureCopyReader(view, texture);
+            textures = new TextureAnswer(texture,
+                results.Select(r => r.Error is { } e ? [TextureCopyReader.Failed(r.RelPath, 0, e)] : reader.Read(r.RelPath)).ToList(),
+                notDds);
+        }
         // Root failures are read AFTER the reads that fill them; warnings and profile name are the capture's, pinned with the view.
         return new AssetStatusData(results, view.BsaFailures, view.RootFailures, view.ReadIncomplete,
                                    warnings, profileName,
                                    notes, total, Math.Max(offset, 0),    // the offset ASKED for, so a past-the-end page can say so
                                    Math.Max(limit, 0),                   // the limit ASKED for, so the next-page advice repeats it
-                                   Provider: provider);
+                                   Provider: provider, Texture: textures);
     }
 
     /// <summary>Each link's Data path resolved against the load order, whatever copy the links were read from: the one

@@ -46,7 +46,7 @@ public sealed record FaceGenSeed(string Token, FormKey? Key, string? Error)
     }
 }
 
-/// <summary>The data behind housecarl_asset_status: one <see cref="AssetPathResult"/> per queried path, the build-level caveats that make an Exists=false answer provisional, what each <c>under=</c> selector had to say, the paging window (a negative <see cref="Total"/> means nothing paged), <see cref="Refusal"/>, the declared-cost or unknown-provider refusal under which nothing was resolved and no other member carries an answer, and the <see cref="Provider"/> every row is read against.</summary>
+/// <summary>The data behind housecarl_asset_status: one <see cref="AssetPathResult"/> per queried path, the build-level caveats that make an Exists=false answer provisional, what each <c>under=</c> selector had to say, the paging window (a negative <see cref="Total"/> means nothing paged), <see cref="Refusal"/>, the declared-cost or unknown-provider refusal under which nothing was resolved and no other member carries an answer, the <see cref="Provider"/> every row is read against, and on a texture-form call <see cref="Texture"/>, the copies each path's rows are written from.</summary>
 public sealed record AssetStatusData(
     IReadOnlyList<AssetPathResult> Results,
     IReadOnlyList<string> BsaFailures,
@@ -61,7 +61,8 @@ public sealed record AssetStatusData(
     int Limit = 0,
     string? Refusal = null,
     string? Provider = null,
-    IReadOnlyList<string>? Notes = null)
+    IReadOnlyList<string>? Notes = null,
+    TextureAnswer? Texture = null)
 {
     /// <summary>The call's own notes (an input given that this lane does not use), counted in the accounting's notes=.</summary>
     public int NoteCount => (SelectorNotes?.Count ?? 0) + (Notes?.Count ?? 0);

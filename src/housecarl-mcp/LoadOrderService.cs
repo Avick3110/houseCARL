@@ -394,8 +394,8 @@ public sealed partial class LoadOrderService : IDisposable, IAssetHost, ICheckHo
     public AssetStatusData AssetStatus(IReadOnlyList<string> relPaths, IReadOnlyList<string>? under = null, int limit = 0, int offset = 0,
                                        IReadOnlyList<FaceGenSeed>? seeds = null, bool wholeSelection = false,
                                        string? provider = null, bool links = false, FaceSources? faceSources = null,
-                                       FileExclusion? exclude = null)
-        => _assetLayers.AssetStatus(relPaths, under, limit, offset, seeds, wholeSelection, provider, links, faceSources, exclude);
+                                       FileExclusion? exclude = null, TextureAsk? texture = null)
+        => _assetLayers.AssetStatus(relPaths, under, limit, offset, seeds, wholeSelection, provider, links, faceSources, exclude, texture);
     internal ScriptSelectionData SelectScripts(IReadOnlyList<string> relPaths, IReadOnlyList<string>? under, string? provider,
                                                FileExclusion? exclude = null)
         => _assetLayers.SelectScripts(relPaths, under, provider, exclude);

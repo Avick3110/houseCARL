@@ -118,9 +118,7 @@ static void AddMcp(IServiceCollection services, int? maxSchemaDepth)
             "until the user enables its mod in MO2. A NEW mod folder loads LAST, so enabling is the step, not sorting; " +
             "a write into an EXISTING mod keeps its priority and may need sorting above the winner. Read-backs " +
             "describe the WRITTEN FILE, not the load order. " +
-            "NEVER COPY GENERATED OUTPUT or build on it; its tool re-derives it: Requiem " +
-            "for the Indifferent.esp, PGPatcher.esp, PG_1.esp, DynDOLOD.esm, DynDOLOD.esp, Occlusion.esp, a folder " +
-            "holding NPC_Token.json or ParallaxGen_Diff.json, Synthesis, TexGen or xLODGen output. A mod that only " +
+            HousecarlCore.GeneratedOutput.Sentence + "A mod that only " +
             "NAMES a generator (… Resources, … Fixes) is an INPUT: patch it normally. " +
             "RUNTIME DISTRIBUTION LAYERS go by what RECEIVES the change: a spell, perk, item, keyword, outfit or " +
             "faction onto NPCs is SPID, best BY GROUP; a keyword onto ITEM RECORDS is KID; a record's OWN FIELDS, " +

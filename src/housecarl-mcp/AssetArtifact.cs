@@ -25,6 +25,7 @@ internal static class AssetArtifact
                                                            IReadOnlyList<KeyValuePair<string, string>> query,
                                                            string? noEpochBecause = null)
     {
+        if (d.Texture is { } texture) return TextureJson.Write(d, texture, target, reason, order, query, noEpochBecause);
         using var writer = new ResultArtifact.Writer();
         foreach (var r in d.Results) writer.WriteRow((w, _) => Row(w, r));
 
