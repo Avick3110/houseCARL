@@ -1,6 +1,7 @@
 using System.Linq;
 using HousecarlCore;
 using Xunit;
+using static HousecarlMcpTests.NifInspectFixtures;
 
 namespace HousecarlMcpTests;
 
@@ -88,6 +89,68 @@ public sealed class NifShaderDecodeTests
         Assert.Contains(SkShape.Textures, t => t.Slot == 4);
         Assert.Null(Slot(SkShape, 4));
     }
+
+    /// <summary>The shapes-section line nif_inspect prints for <paramref name="slot"/> of a one-shape mesh with that shader
+    /// type and flags.</summary>
+    static string SlotLine(string type, string flags, int slot)
+    {
+        var text = Render(FakeData(NifService.Inspect(NifInspectFixtures.BuildSlotShape(type, flags)).Inspect, null), new[] { "shapes" });
+        var line = text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith($"tex[{slot}]", StringComparison.Ordinal));
+        return line ?? throw new Xunit.Sdk.XunitException($"no tex[{slot}] line in:\n{text}");
+    }
+
+    static string Expected(int slot, string label) => $@"tex[{slot}] ({label}): textures\slot\s{slot}.dds";
+
+    /// <summary>The slot table's meaning where the shipped names were wrong, unnamed or guessed (#1502): each row
+    /// printed something else before the table.</summary>
+    [Theory]
+    [InlineData("FaceTint", "", 3, "Detail")]                                   // the face detail map
+    [InlineData("Default", "SLSF2.Rim_Lighting", 2, "RimLighting")]             // rim light alone reads slot 2
+    [InlineData("SkinTint", "", 6, "not read")]                                 // skin tint holds a colour, no texture
+    [InlineData("HairTint", "", 6, "not read")]                                 // hair tint holds a colour, no texture
+    [InlineData("SkinTint", "", 2, "not read")]                                 // no subsurface on skin tint
+    [InlineData("MultiLayerParallax", "", 4, "Environment")]                    // MLP holds env without an env flag
+    [InlineData("MultiLayerParallax", "", 5, "EnvironmentMask")]
+    [InlineData("GlowShader", "", 2, "GlowMap")]                                // the material follows the type
+    [InlineData("Default", "SLSF2.Glow_Map", 2, "unsettled")]                   // flag without type
+    [InlineData("Default", "SLSF1.Parallax", 3, "unsettled")]
+    [InlineData("Default", "SLSF1.Parallax_Occlusion", 3, "unsettled")]
+    [InlineData("Default", "SLSF1.Facegen_Detail_Map", 3, "unsettled")]
+    [InlineData("Default", "SLSF1.Environment_Mapping", 4, "unsettled")]
+    [InlineData("Default", "SLSF1.Eye_Environment_Mapping", 5, "unsettled")]
+    [InlineData("Default", "SLSF2.Multi_Layer_Parallax", 6, "unsettled")]
+    [InlineData("Default", "SLSF1.Model_Space_Normals", 7, "unsettled")]        // MSN without Specular: sources differ
+    [InlineData("Snow", "", 4, "unsettled")]                                    // snow declares 4/5, holds no texture
+    [InlineData("TreeAnim", "SLSF2.Soft_Lighting", 2, "unsettled")]             // no lighting material for the type
+    [InlineData("LODLandscape", "SLSF2.Back_Lighting", 7, "unsettled")]         // landscape layers come from records
+    [InlineData("Default", "SLSF2.Unused01", 2, "Emissive")]                    // True PBR
+    [InlineData("Default", "SLSF2.Unused01", 3, "Displacement")]
+    [InlineData("Default", "SLSF2.Unused01", 4, "not read")]
+    [InlineData("Default", "SLSF2.Unused01", 5, "RMAOS")]
+    [InlineData("Default", "SLSF2.Unused01", 6, "Features1")]
+    [InlineData("Default", "SLSF2.Unused01|SLSF2.Back_Lighting", 7, "Features0")]
+    [InlineData("EnvironmentMap", "SLSF2.Unused01", 4, "unsettled")]            // PBR flag off the Default type
+    [InlineData("Default", "", 4, "not read")]                                  // Default holds no env
+    [InlineData("Default", "", 8, "not read")]                                  // the ninth slot is never read
+    public void ASlotPrintsTheSlotTablesMeaning(string type, string flags, int slot, string label)
+        => Assert.Equal(Expected(slot, label), SlotLine(type, flags, slot));
+
+    /// <summary>Names the table keeps as they shipped; these pin unchanged behaviour and pass without the table too.</summary>
+    [Theory]
+    [InlineData("Default", "", 0, "Diffuse")]
+    [InlineData("Default", "", 1, "Normal")]
+    [InlineData("Parallax", "", 3, "Height")]
+    [InlineData("FaceTint", "", 6, "TintMask")]
+    [InlineData("FaceTint", "SLSF2.Soft_Lighting", 2, "SoftLighting")]
+    [InlineData("FaceTint", "SLSF2.Rim_Lighting", 2, "SubsurfaceTint")]
+    [InlineData("GlowShader", "SLSF2.Glow_Map", 2, "GlowMap")]
+    [InlineData("EyeEnvmap", "", 4, "Environment")]
+    [InlineData("EnvironmentMap", "SLSF1.Environment_Mapping", 5, "EnvironmentMask")]
+    [InlineData("MultiLayerParallax", "", 6, "InnerLayer")]
+    [InlineData("Default", "SLSF2.Back_Lighting|SLSF1.Model_Space_Normals|SLSF1.Specular", 7, "BacklightMask")]
+    [InlineData("Default", "SLSF1.Specular|SLSF1.Model_Space_Normals", 7, "Specular")]
+    public void ASlotKeepsTheNameItShippedWith(string type, string flags, int slot, string label)
+        => Assert.Equal(Expected(slot, label), SlotLine(type, flags, slot));
 
     // probe: "the FO4-layout mesh parses clean" + "the fixture really is read as the FO4 layout"
     [Fact]

@@ -14,6 +14,8 @@ public sealed class NifOneReaderTests : IDisposable
 {
     const string Cape = @"meshes\hc\cape.nif";
     const string Bare = @"meshes\hc\bare.nif";
+    const string Unread = @"meshes\hc\unread.nif";
+    const string Nowhere = @"textures\hc\nowhere.dds";
     const string Fo4 = @"meshes\hc\fo4.nif";
     const string Diffuse = @"textures\hc\cape.dds";
     const string Normal = @"textures\hc\cape_n.dds";
@@ -32,6 +34,7 @@ public sealed class NifOneReaderTests : IDisposable
         var top = _p.Mod("Top");
         PlaceInstance.Loose(top, Cape, Mesh(new[] { Diffuse, Normal, "\n", "  ", Shared, Hidden }, Shared, Smp, BodyTri));
         PlaceInstance.Loose(top, Bare, Mesh(Array.Empty<string>(), null, null, null));
+        PlaceInstance.Loose(top, Unread, Mesh(new[] { Diffuse, Normal, "", "", Nowhere }, null, null, null));
         foreach (var rel in new[] { Diffuse, Shared, Smp, @"meshes\" + BodyTri, Hidden })
             PlaceInstance.Loose(top, rel, "x"u8.ToArray());
         var lower = _p.Mod("Lower");
@@ -149,6 +152,18 @@ public sealed class NifOneReaderTests : IDisposable
         var named = AssetTools.AssetStatus(_svc, paths: new[] { Cape }, links: true, provider: "Lower");
         Assert.Contains("  links (6), of the winning copy \"Top\" (loose):\n", named, StringComparison.Ordinal);
         Assert.Contains("  links (6):\n", Links(Cape), StringComparison.Ordinal);
+    }
+
+    /// <summary>A path in a slot the shape's shader never reads is not read, not ABSENT, on both surfaces; a read slot
+    /// naming no file is still ABSENT (#1502).</summary>
+    [Fact]
+    public void AnUnreadSlotNamingNoFileIsNotReadNotAbsent()
+    {
+        var paths = Paths(Unread);
+        Assert.Contains("texture — shape 'Body' texture slot 4 (not read): `" + Nowhere + "`\n      data path: " + Nowhere
+                        + "  not read — this shape's shader never loads the slot, and nothing provides it\n", paths, StringComparison.Ordinal);
+        Assert.Contains("data path: " + Nowhere + "  not read — ", Links(Unread), StringComparison.Ordinal);
+        Assert.Contains("texture slot 1 (Normal): `" + Normal + "`\n      data path: " + Normal + "  ABSENT\n", paths, StringComparison.Ordinal);
     }
 
     [Fact]
