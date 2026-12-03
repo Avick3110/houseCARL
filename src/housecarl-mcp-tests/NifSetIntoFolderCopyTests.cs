@@ -186,6 +186,18 @@ public sealed class NifSetIntoFolderCopyTests(ITestOutputHelper log)
         Assert.DoesNotContain("you named it", text);
     }
 
+    // Pins unchanged behaviour: with two providers and the winner edited, the note still says so.
+    [Fact]
+    public void AnEditOfTheWinnerAmongTwoProvidersSaysTheWinnerWasEdited()
+    {
+        using var w = new NifSetInstance(Guard());
+        NifSourceLaneInstance.Loose(Path.Combine(ModsDir(w), "OtherFace"), Rel, Guard());
+        WriteModlist(w, "+FaceMod", "+OtherFace");
+        var r = w.Svc.NifSet(Rel, Scale(), null, "Edit", null, false, false);
+        Assert.True(r.Ambiguous);
+        Assert.Contains("the winner above was edited", NifSetWire.Render(r));
+    }
+
     // The in-place lane writes as before; its answer drops the same note when a shadowed copy was named.
     [Fact]
     public void AnInPlaceEditOfAShadowedCopyDoesNotSayTheWinnerWasEdited()
