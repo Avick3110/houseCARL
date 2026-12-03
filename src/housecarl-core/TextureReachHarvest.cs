@@ -57,7 +57,7 @@ public static class TextureReachHarvest
     {
         string? rel = null;
         try { rel = link?.DataRelativePath.Path; } catch { /* an unset link */ }
-        return string.IsNullOrWhiteSpace(rel) ? null : AssetResolver.Normalize(rel).ToLowerInvariant();
+        return string.IsNullOrWhiteSpace(rel) ? null : TextureReach.PathKey(rel);
     }
 
     static void Walk(object node, bool prune, List<string> paths, HashSet<string> seen, Dictionary<string, List<ReachAlternate>> models,

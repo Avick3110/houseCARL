@@ -82,6 +82,16 @@ public sealed class TextureReach
             if (record is { } r) row.Records.Add(r);
         }
 
+        // A shape's own set and effect textures, for one record or none.
+        void AddOwn(string mesh, ShapeTextures shape, bool sets, FormKey? record)
+        {
+            if (sets)
+                foreach (var (slot, raw) in shape.Slots)
+                    if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, mesh, shape, slot, null, null, record);
+            foreach (var (site, raw) in shape.Effect)
+                if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, mesh, shape, null, site, null, record);
+        }
+
         MeshShapes Mesh(string path)
         {
             if (!meshes.TryGetValue(path, out var m)) meshes[path] = m = readMesh(path);
@@ -98,13 +108,10 @@ public sealed class TextureReach
                 foreach (var shape in shapes)
                 {
                     var alt = model.Alternates.FirstOrDefault(a => string.Equals(a.Shape, shape.Shape, StringComparison.OrdinalIgnoreCase));
-                    if (alt is not null && textureSets.TryGetValue(alt.TextureSet, out var set))
-                        foreach (var (slot, t) in set.TextureSetSlots) Add(t, ReachVia.AlternateTexture, model.Mesh, shape, slot, null, alt.TextureSet, rec.Key);
-                    else
-                        foreach (var (slot, raw) in shape.Slots)
-                            if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, model.Mesh, shape, slot, null, null, rec.Key);
-                    foreach (var (site, raw) in shape.Effect)
-                        if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, model.Mesh, shape, null, site, null, rec.Key);
+                    var set = alt is null ? null : textureSets.GetValueOrDefault(alt.TextureSet);
+                    if (set is not null)
+                        foreach (var (slot, t) in set.TextureSetSlots) Add(t, ReachVia.AlternateTexture, model.Mesh, shape, slot, null, alt!.TextureSet, rec.Key);
+                    AddOwn(model.Mesh, shape, sets: set is null, rec.Key);
                 }
             }
         }
@@ -112,13 +119,7 @@ public sealed class TextureReach
         foreach (var mesh in unnamedMeshes ?? Array.Empty<string>())
         {
             if (meshes.ContainsKey(mesh) || Mesh(mesh).Shapes is not { } shapes) continue;
-            foreach (var shape in shapes)
-            {
-                foreach (var (slot, raw) in shape.Slots)
-                    if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, mesh, shape, slot, null, null, null);
-                foreach (var (site, raw) in shape.Effect)
-                    if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, mesh, shape, null, site, null, null);
-            }
+            foreach (var shape in shapes) AddOwn(mesh, shape, sets: true, null);
         }
 
         var uses = rows.Values.Select(r => r.Use with { Records = r.Records.ToList() })

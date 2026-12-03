@@ -53,8 +53,7 @@ internal static class TextureReachProbe
                 f["copies"] = heads.Count;
                 f["errors"] = heads.Values.Count(v => v.StartsWith("error", StringComparison.Ordinal));
             });
-            TextureReach reach = null!;
-            reach = TextureReachRun.Build(svc, new TextureReachRun.Options(true, null, (n, body) => TextureCostProbe.Time("i. reach: " + n, body)));
+            var reach = TextureReachRun.Build(svc, new TextureReachRun.Options(true, null, (n, body) => TextureCostProbe.Time("i. reach: " + n, body)));
             Summary(reach, "whole");
             foreach (var mod in mods)
             {
