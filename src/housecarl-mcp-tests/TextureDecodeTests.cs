@@ -179,6 +179,26 @@ public sealed class TextureDecodeTests
         Assert.Equal([(4, 16, 10), (2, 4, 20), (1, 1, 30)], images.Select(i => (i.Width, i.Rgba8!.Length / 4, (int)i.Rgba8[0])));
     }
 
+    [Fact]
+    public void EveryVerifiedFormatHasADecoder()
+    {
+        // A 4×4 header for every format the header reader names: each DXGI number, and the masks of those with none.
+        var heads = Enumerable.Range(0, 256).Select(n => Dx10((uint)n, 4, 4))
+            .Concat([TextureHeaderTests.Dds(4, 4, masks: (24, 0xff0000, 0xff00, 0xff, 0)),
+                TextureHeaderTests.Dds(4, 4, masks: (16, 0x7c00, 0x3e0, 0x1f, 0)),
+                TextureHeaderTests.Dds(4, 4, masks: (16, 0xff, 0, 0, 0xff00))]);
+        var byName = new Dictionary<string, byte[]>();
+        foreach (var head in heads)
+            if (TextureHeader.Read(head, long.MaxValue).Format is { } name) byName.TryAdd(name, head);
+        foreach (var format in TextureDecode.DecodeVerified)
+        {
+            Assert.True(byName.TryGetValue(format, out var head), $"{format} is no format the header reader names");
+            var (file, header) = File(head, new byte[256]);
+            var image = Assert.Single(TextureDecode.Decode(file, header));
+            Assert.Equal((4, 4), (image.Width, image.Height));
+        }
+    }
+
     public static TheoryData<byte[], string> Refused() => new()
     {
         { "not a texture"u8.ToArray(), "It is not a DDS texture, so it has no pixels to read." },
