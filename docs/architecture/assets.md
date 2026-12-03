@@ -406,6 +406,17 @@ not from who wins the order: a different file (no backup), the same bytes (nothi
 the same call placed. Not a refusal: re-placing into your own folder is the ordinary loop. `housecarl_nif_set` alone has an in-place lane: a consent-gated opt-in keyed on the resolved file
 path, declined for an off-order copy. The write is crash-atomic and the on-disk size is checked against the bytes.
 
+`housecarl_nif_set` with `into=` and no `source_provider=` edits the destination folder's own copy when it holds one,
+so a second edit builds on the first, as an editor edits the file it has open (#1439). The `into=` folder resolves
+before the source pick, so its refusal comes ahead of the mesh's, and its copy is asked for through the one source
+policy by the folder's real name: the order first, then the off-order lane (loose, then the folder's own archives). A
+copy MO2 hides is not read; the winner is edited and the hidden file is left. A copy or folder that will not read, or
+a copy that is not a mesh that opens, refuses with nothing written and names `source_provider='*winner'` as the way
+to start again from the winner. A copy `source_provider=` names is written over the folder's, and the answer says the
+folder's copy was replaced, from the `PriorFile` the write returned. `NifSetResult.FolderCopy` (edited, replaced or
+neither) is the one fact the answer's sentences about that copy come from. `patch=` reads no folder: it cuts a fresh
+one only once the edit has verified.
+
 **"Wrote it" is not "it wins".** The response states the current winner and what the caller must still do, in five
 arms, because collapsing them makes four of them wrong: nothing else provides the path; the destination folder
 already wins (a re-place; whether a file was replaced is the row's own line, above); MO2's overwrite layer wins, which sits above every mod so neither enabling nor sorting
