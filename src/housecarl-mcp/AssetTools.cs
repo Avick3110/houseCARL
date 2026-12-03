@@ -196,7 +196,7 @@ public static class AssetTools
             JsonElement? asset_paths = null,
         [Description("Optional. The shape of the answer; omitted, the rows above. {form: \"texture\", vram}: the DDS header " +
                      "facts of each selected .dds file, one row per copy read, in JSON only (format=\"text\" is refused; a " +
-                     "selected path that is not .dds has no row and is counted in not_dds). source_provider= picks the copies. " +
+                     "selected path that is not .dds has no row and is counted in non_dds_paths). source_provider= picks the copies. " +
                      "Each row: path, provider, provider_kind, provider_mod, wins, provider_count, generated (the tool whose output folder ships " +
                      "the copy, told by a plugin or marker file at that folder's root; null otherwise, and in overwrite or Data), size_bytes (an archived copy's unpacked length), header_kind, " +
                      "format, legacy_format, width_px, height_px, depth_px, array_size, mips, mip_chain (full, vanilla_complete, truncated), " +
