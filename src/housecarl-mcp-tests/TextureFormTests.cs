@@ -257,6 +257,22 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.Equal(inline.Count, File.ReadLines(file).Skip(1).Count(l => l.Length > 0));
     }
 
+    /// <summary>The result file's notes, off its manifest line.</summary>
+    string[] FileNotes(string? sourceProvider, AssetTools.AssetProject project)
+    {
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, Guid.NewGuid().ToString("N") + ".jsonl");
+        var manifest = Doc(AssetTools.AssetStatus(w.Svc, new[] { TextureFormWorld.Shared }, source_provider: sourceProvider, to_file: file, project: project));
+        Assert.False(manifest.TryGetProperty("error", out var e), e.ToString());
+        return Strings(JsonDocument.Parse(File.ReadLines(file).First()).RootElement.GetProperty("notes"));
+    }
+
+    /// <summary>The texture file carries the asset_status file's shared notes, the ABSENT-row one included.</summary>
+    [Fact]
+    public void ATextureFileCarriesTheSharedAbsentRowNote() =>
+        Assert.Contains("An ABSENT row is authoritative only where the response's read-failure and discovery alarms were empty; " +
+                        "the manifest's query echo names whether they were.", FileNotes(null, Texture));
+
     /// <summary>Pins unchanged behaviour: the server instructions' generated-output sentence, now printed from the list.</summary>
     [Fact]
     public void TheGeneratedOutputSentenceIsTheOneTheServerAlwaysGave() =>
