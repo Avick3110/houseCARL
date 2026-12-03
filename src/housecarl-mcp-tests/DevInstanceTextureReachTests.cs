@@ -85,7 +85,9 @@ public sealed class DevInstanceTextureReachTests(ITestOutputHelper output) : IDi
         var shapes = skin.Select(u => u.Mesh!).Distinct().ToDictionary(m => m, m => TextureReachRun.ReadMesh(assets, m, true, out _).Shapes!);
         Assert.All(skin, u => Assert.True(shapes[u.Mesh!][u.ShapeIndex!.Value].IsSkin, $"{u.Mesh} shape {u.Shape} is not a skin shape"));
         var cuirass = skin.Where(u => u.Records.Contains(Vanilla(0x012E48)) && u.Records.Contains(Vanilla(0x000D64))).ToList();
-        Assert.NotEmpty(cuirass);
+        Assert.Contains(cuirass, u => u.TextureSet == Vanilla(0x03EDE8));
+        Assert.Equal(new[] { @"meshes\armor\iron\f\cuirasslight_1.nif#CBBE", @"meshes\armor\iron\male\cuirasslight_1.nif#HIMBO - Body" },
+                     cuirass.Select(u => $"{u.Mesh}#{u.Shape}").Distinct().Order(StringComparer.Ordinal));
         output.WriteLine($"iron cuirass on a SkinNaked wearer: {cuirass.Count} skin rows, sets {string.Join(", ", cuirass.Select(u => u.TextureSet).Distinct())}, shapes {string.Join(", ", cuirass.Select(u => $"{u.Mesh}#{u.Shape}").Distinct())}");
 
         var ulfric = Vanilla(0x01414D);
