@@ -167,6 +167,16 @@ public sealed class NifOneReaderTests : IDisposable
         Assert.Contains("texture slot 1 (Normal): `" + Normal + "`\n      data path: " + Normal + "  ABSENT\n", paths, StringComparison.Ordinal);
     }
 
+    /// <summary>links= keeps a file once at its first site, but a later site that reads it keeps it read: an unread first
+    /// site does not turn a missing file into "not read".</summary>
+    [Fact]
+    public void AFileKeptOnceTakesTheMostReadSiteUse()
+    {
+        NifLink Site(int slot, SlotRead read) => new($"shape 'S' texture slot {slot}", Nowhere, NifLinkKind.Texture, Nowhere, null, new TextureSlotUse(read, null));
+        var kept = Assert.Single(NifLinks.FirstSites(new[] { Site(4, SlotRead.NotRead), Site(0, SlotRead.Read) }));
+        Assert.Equal(("shape 'S' texture slot 4", SlotRead.Read), (kept.Where, kept.Slot!.Read));
+    }
+
     [Fact]
     public void AMeshThatNamesNoFileSaysSo()
     {

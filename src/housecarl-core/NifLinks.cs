@@ -41,12 +41,23 @@ public static class NifLinks
         catch (Exception ex) { return (null, $"the mesh parsed but reading its links failed — {ex.GetType().Name}: {ex.Message}"); }
     }
 
-    /// <summary>Each file once, at its first site: the list a file edge wants, where a second site adds no file.</summary>
+    /// <summary>Each file once, at its first site: the list a file edge wants, where a second site adds no file. The kept
+    /// site carries the most-read slot use among the file's sites, so a slot no shader loads never hides one that does.</summary>
     public static IReadOnlyList<NifLink> FirstSites(IReadOnlyList<NifLink> links)
     {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        return links.Where(l => seen.Add(l.Kind + "|" + l.Raw)).ToList();
+        var first = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var kept = new List<NifLink>();
+        foreach (var l in links)
+        {
+            var key = l.Kind + "|" + l.Raw;
+            if (!first.TryGetValue(key, out int i)) { first[key] = kept.Count; kept.Add(l); }
+            else if (Rank(l.Slot) > Rank(kept[i].Slot)) kept[i] = kept[i] with { Slot = l.Slot };
+        }
+        return kept;
     }
+
+    /// <summary>How strongly a site is read: not read, unsettled, then read or not a modelled slot.</summary>
+    static int Rank(TextureSlotUse? use) => use?.Read switch { SlotRead.NotRead => 0, SlotRead.Unsettled => 1, _ => 2 };
 
     static List<NifLink> Collect(NifFile nif)
     {
@@ -76,7 +87,8 @@ public static class NifLinks
             var shader = nif.GetShader(shape);
             if (shader?.TextureSetRef is not null && nif.GetBlock(shader.TextureSetRef) is BSShaderTextureSet ts)
                 for (int i = 0; i < ts.Textures.Count; i++)
-                    Add($"shape '{name}' texture slot {i}", ts.Textures[i]?.Content, NifLinkKind.Texture, NifService.SlotUse(i, shader));
+                    if (!string.IsNullOrWhiteSpace(ts.Textures[i]?.Content))
+                        Add($"shape '{name}' texture slot {i}", ts.Textures[i].Content, NifLinkKind.Texture, NifService.SlotUse(i, shader));
             if (shader is BSEffectShaderProperty fx)
             {
                 Add($"shape '{name}' effect source texture", fx.SourceTexture?.Content, NifLinkKind.Texture);

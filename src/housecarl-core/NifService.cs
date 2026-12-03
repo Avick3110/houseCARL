@@ -1071,11 +1071,7 @@ public sealed record NifAlpha(
 
 /// <summary>One embedded texture path at its BSShaderTextureSet slot index, with what the slot table says the slot is
 /// on this shape (<see cref="Use"/>; null off the Skyrim layout). See <c>NifService.SlotUse</c>.</summary>
-public sealed record NifTexture(int Slot, string Path, TextureSlotUse? Use = null)
-{
-    /// <summary>The slot's meaning where the shader reads it, else null.</summary>
-    public string? SlotName => Use?.Name;
-}
+public sealed record NifTexture(int Slot, string Path, TextureSlotUse? Use = null);
 
 /// <summary>One shape's shader property. <see cref="GameType"/> is which game's layout nifly read it as, which selects
 /// the flag words; <see cref="ShaderType"/> and the two flag words are null where no field carries them.
