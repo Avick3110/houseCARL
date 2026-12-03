@@ -13,9 +13,11 @@ Every text setup would write is first read back the way the host reads it (`Host
 - Setup's keys are `type` and `command` on the Claude entry and `command` in the Codex table; `args: []` goes only into
   an entry setup creates. Every other key is the user's or the host's and stays. No list of those keys is kept.
 - An entry is setup's when the command setup reads on it has the file name `housecarl-mcp.exe`, wherever the file sits.
-  Any other entry is replaced by a fresh one and the run says so: a wrapper, a `url` with no command, a Claude entry that
-  holds a key twice, a Codex `command` in a spelling setup does not read (over lines, `'''...'''` or `"""..."""`, or
-  with an escape JSON does not have, such as `\U`, `\e` or `\x`).
+  A Codex `command` is read by the TOML reader when the file reads, so any of TOML's four string kinds on the command's
+  own line is read (Codex's own `codex mcp add` writes `'''...'''`); in a file that does not read, the line is read by
+  hand and a basic string with an escape JSON does not have (`\U`, `\e`, `\x`) is not. Any other entry is replaced by a
+  fresh one and the run says so: a wrapper, a `url` with no command, a Claude entry that holds a key twice, a Codex
+  `command` over lines.
 - The read-back: the file parses as the host parses it (JSON with no comment or trailing comma, a key written twice
   allowed and the last one counting, for Claude Code; TOML 1.1 through Tomlyn's strict parser, a key defined twice
   refused, for Codex) and holds exactly one houseCARL entry whose `command` is the exe being installed. A removal's

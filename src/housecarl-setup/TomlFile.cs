@@ -205,22 +205,25 @@ internal sealed class TomlFile
         return new Key(i, parts, value);
     }
 
-    /// <summary>The single-line string that is the whole value at <paramref name="at"/>, and where it ends, or
-    /// null when the value is anything else, a string holding its own quote among them.</summary>
-    internal static (string Value, int End)? StringAt(string line, int at)
+    /// <summary>The string that is the whole value at <paramref name="at"/>, of any of TOML's four kinds, closing on this
+    /// line with nothing but a comment after it, and where it ends; null when the value is anything else, a string
+    /// holding its own quote among them. Value is null for a basic string with an escape JSON does not have.</summary>
+    internal static (string? Value, int End)? StringAt(string line, int at)
     {
         if (at >= line.Length || line[at] is not ('"' or '\'')) return null;
-        int close = line.IndexOf(line[at], at + 1);
-        if (close < 0 || StripComment(line[(close + 1)..]).Trim().Length > 0) return null;
+        string quote = TripleQuoteAt(line, at) ? new string(line[at], 3) : line[at].ToString();
+        int close = line.IndexOf(quote, at + quote.Length, StringComparison.Ordinal);
+        int end = close + quote.Length;
+        if (close < 0 || StripComment(line[end..]).Trim().Length > 0) return null;
 
-        string inner = line[(at + 1)..close];
-        if (line[at] == '\'') return (inner, close + 1);
+        string inner = line[(at + quote.Length)..close];
+        if (quote[0] == '\'') return (inner, end);
         try
         {
             // A path's escapes (\\, \uXXXX) are spelled the same in JSON.
-            return (JsonSerializer.Deserialize<string>("\"" + inner + "\"")!, close + 1);
+            return (JsonSerializer.Deserialize<string>("\"" + inner + "\""), end);
         }
-        catch (JsonException) { return null; }
+        catch (JsonException) { return (null, end); }
     }
 
     /// <summary>Cut a trailing <c># comment</c> off a line, leaving a '#' inside a quoted key where it is.</summary>

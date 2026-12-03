@@ -302,10 +302,8 @@ public sealed class SetupRunTextTests
         Assert.Contains("kept your settings on it: tools" + Environment.NewLine, Setup(box, "--codex").Summary);
     }
 
-    // An entry whose command is there but unread, one with none, and one a subtable of stays: no false reason, and
-    // not the whole of it.
+    // An entry with no command, and one a subtable of stays: no false reason, and not the whole of it.
     [Theory]
-    [InlineData("[mcp_servers.housecarl]\ncommand = '''C:\\x\\housecarl-mcp.exe'''\n")]
     [InlineData("[mcp_servers.housecarl]\nenabled = false\n")]
     [InlineData("[mcp_servers.housecarl]\nurl = 'u'\n\n[mcp_servers.other]\ncommand = 'x'\n\n[mcp_servers.housecarl.env]\nA = '1'\n")]
     public void AReplacedEntryIsNotGivenAFalseReason(string toml)
@@ -321,6 +319,21 @@ public sealed class SetupRunTextTests
             Assert.DoesNotContain("its command", said);
             Assert.DoesNotContain("whole", said);
         }
+    }
+
+    // r1 #1: the spelling Codex's own `codex mcp add` writes is houseCARL's entry, not one setup replaces.
+    [Fact]
+    public void CodexsOwnTripleQuotedEntryIsSaidRegisteredWithItsSettings()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(Toml(box), "[mcp_servers.housecarl]\ncommand = '''" + OldExe + "'''\nenabled = false\n");
+
+        Ran ran = Setup(box, "--codex");
+
+        Assert.Equal("registers the server", ConfigLine(ran.Plan, Toml(box)));
+        Assert.DoesNotContain("recognise", ran.Out);
+        Assert.Contains("keeps your settings on it: enabled", ran.Plan);
+        Assert.Contains("still turned off in Codex", ran.Summary);
     }
 
     [Fact]
