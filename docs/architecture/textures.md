@@ -68,8 +68,9 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   format with no DXGI equivalent, `effect_unsettled:<fact>` for each validity fact.
 - **Identity** (`*all` only) is by bytes, size first: an archived copy is hashed (SHA-256) as it is read, because its
   whole entry is read for the header anyway; a loose copy is hashed only when another copy of the path has its length.
-  `identical_to` names the other providers whose hash equals this copy's, empty when none does or the path has one
-  provider. A copy that cannot be read to compare is an error row, never silently "different".
+  `identical_to` names the other providers whose hash equals this copy's, among the copies that read: empty when none
+  of them does or the path has one provider. A copy that cannot be read is an error row with `identical_to` null, and
+  is left out of every other row's list, so a copy whose only twin would not read shows `[]`; that row's `error` says why.
 - **Generated tag.** `generated` names the tool from `GeneratedOutput.Marked` whose plugin or marker file sits at the
   root of the folder the copy ships from (the mod folder of a loose file, the folder of an archive). TexGen, xLODGen and
   Synthesis are listed but never tagged: no file only they write marks their output (TexGen's billboard `.txt` and
