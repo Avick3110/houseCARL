@@ -186,6 +186,21 @@ public sealed class NifSetIntoFolderCopyTests(ITestOutputHelper log)
         Assert.DoesNotContain("you named it", text);
     }
 
+    // The in-place lane writes as before; its answer drops the same note when a shadowed copy was named.
+    [Fact]
+    public void AnInPlaceEditOfAShadowedCopyDoesNotSayTheWinnerWasEdited()
+    {
+        using var w = new NifSetInstance(Guard());
+        NifSourceLaneInstance.Loose(Path.Combine(ModsDir(w), "OtherFace"), Rel, Guard());
+        WriteModlist(w, "+FaceMod", "+OtherFace");
+        var r = w.Svc.NifSet(Rel, Scale(), "OtherFace", null, null, inPlace: true, acknowledge: true);
+        Assert.Null(r.Error);
+        Assert.True(r.Ambiguous);
+        var text = NifSetWire.Render(r);
+        Assert.Contains("SHADOWS", text);
+        Assert.DoesNotContain("the winner above was edited", text);
+    }
+
     [Fact]
     public void ANamedOtherCopyIsEditedAndTheAnswerSaysTheFolderCopyWasReplaced()
     {
