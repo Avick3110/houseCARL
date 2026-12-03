@@ -23,6 +23,14 @@ public sealed record ShapeTextures(int Index, string Shape, uint? ShaderType, ui
     public TextureSlotUse? Use(int slot) => SkyrimLayout && ShaderType is { } t
         ? TextureSlotTable.Shipped.Use(slot, (BSLightingShaderType)t, Flags1, Flags2) : null;
 
+    /// <summary>A skin shape an armour addon's skin texture set fills: Skyrim-layout Skin Tint type with SLSF1
+    /// FaceGen_RGB_Tint (research texture-skin-face, T2: the type alone also takes 3BA's own-atlas shapes).</summary>
+    public bool IsSkin => SkyrimLayout && ShaderType == (uint)BSLightingShaderType.SkinTint
+                          && (Flags1 & (uint)SkyrimShaderPropertyFlags1.FaceGen_RGB_Tint) != 0;
+
+    /// <summary>A face shape an NPC's head texture set fills: Skyrim-layout Face Tint type.</summary>
+    public bool IsFace => SkyrimLayout && ShaderType == (uint)BSLightingShaderType.FaceTint;
+
     /// <summary>Every fact as one line, so two reads compare row for row.</summary>
     public string Key() => $"{Index}|{Shape}|{ShaderType}|{Flags1:X8}|{Flags2:X8}|{SkyrimLayout}|"
                            + string.Join(";", Slots.Select(s => $"{s.Slot}={s.Path}")) + "|" + string.Join(";", Effect.Select(e => $"{e.Site}={e.Path}"));

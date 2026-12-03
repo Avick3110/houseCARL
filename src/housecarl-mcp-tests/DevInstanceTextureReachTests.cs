@@ -1,5 +1,6 @@
 using HousecarlCore;
 using HousecarlMcp;
+using Mutagen.Bethesda.Plugins;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -60,10 +61,38 @@ public sealed class DevInstanceTextureReachTests(ITestOutputHelper output) : IDi
                      light.Meshes.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => $"{m.Key}|{m.Value}"));
         Assert.Equal(heavy.Uses.Select(u => u.Key()), light.Uses.Select(u => u.Key()));
         Assert.Contains(light.Uses, u => u.Via == ReachVia.HeadPartTextureSet);   // vanilla's eye head parts carry a texture set
+        Assert.Contains(light.Uses, u => u.Via == ReachVia.FaceGen);
+        Assert.Contains(light.Uses, u => u.Via == ReachVia.SkinTexture);
         var view = ((ILoadOrderHost)svc).CaptureAssets().View;
         var hh = TextureReachRun.ReadHeaders(view, light: false);
         var lh = TextureReachRun.ReadHeaders(view, light: true);
         Assert.Equal(hh.OrderBy(kv => kv.Key, StringComparer.Ordinal), lh.OrderBy(kv => kv.Key, StringComparer.Ordinal));
         output.WriteLine($"{light.Uses.Count} uses, {light.Meshes.Count} meshes, {lh.Count} texture copies: equal");
+    }
+
+    static FormKey Vanilla(uint id) => new(ModKey.FromFileName("Skyrim.esm"), id);
+
+    /// <summary>Vanilla cases from research texture-skin-face: a Nord (race skin SkinNaked) in an iron cuirass, whose
+    /// addon IronCuirassAA names no skin set, reaches the skin set only on the cuirass's skin shapes (Skin Tint with
+    /// FaceGen_RGB_Tint); Ulfric's baked face reaches its FaceGen mesh, facetint in slot 6, and not his head texture set.</summary>
+    [DevInstanceFact]
+    public void VanillaSkinAndFaceReachFollowTheRules()
+    {
+        using var svc = Service();
+        var reach = TextureReachRun.Build(svc, new TextureReachRun.Options(true));
+        var assets = ((ILoadOrderHost)svc).CaptureAssets().View;
+        var skin = reach.Uses.Where(u => u.Via == ReachVia.SkinTexture).ToList();
+        var shapes = skin.Select(u => u.Mesh!).Distinct().ToDictionary(m => m, m => TextureReachRun.ReadMesh(assets, m, true, out _).Shapes!);
+        Assert.All(skin, u => Assert.True(shapes[u.Mesh!][u.ShapeIndex!.Value].IsSkin, $"{u.Mesh} shape {u.Shape} is not a skin shape"));
+        var cuirass = skin.Where(u => u.Records.Contains(Vanilla(0x012E48)) && u.Records.Contains(Vanilla(0x000D64))).ToList();
+        Assert.NotEmpty(cuirass);
+        output.WriteLine($"iron cuirass on a SkinNaked wearer: {cuirass.Count} skin rows, sets {string.Join(", ", cuirass.Select(u => u.TextureSet).Distinct())}, shapes {string.Join(", ", cuirass.Select(u => $"{u.Mesh}#{u.Shape}").Distinct())}");
+
+        var ulfric = Vanilla(0x01414D);
+        var face = reach.Uses.Where(u => u.Via == ReachVia.FaceGen && u.Records.Contains(ulfric)).ToList();
+        Assert.Contains(face, u => u.Slot == 6 && u.Texture.Contains(@"\facetint\", StringComparison.Ordinal));
+        Assert.DoesNotContain(reach.Uses, u => u.Via == ReachVia.HeadTexture && u.Records.Contains(ulfric));
+        output.WriteLine($"Ulfric: {face.Count} FaceGen rows on {face.Select(u => u.Mesh).Distinct().Single()}; " +
+                         $"{reach.Uses.Count(u => u.Via == ReachVia.FaceGen)} FaceGen, {reach.Uses.Count(u => u.Via == ReachVia.HeadTexture)} runtime head texture, {skin.Count} skin rows");
     }
 }

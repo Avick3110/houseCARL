@@ -6,23 +6,25 @@ namespace HousecarlCore;
 // caller read, and nothing held between calls. Contract in docs/architecture/textures.md, Reach.
 
 /// <summary>How a texture reaches its use: a mesh's own texture set or effect shader, a record's alternate texture
-/// swapping a shape's set, a texture-set record's own field, a path a record lists outright, or a head part's texture
-/// set in its mesh's shapes.</summary>
-public enum ReachVia { Mesh, AlternateTexture, TextureSet, Record, HeadPartTextureSet }
+/// swapping a shape's set, a texture-set record's own field, a path a record lists outright, a head part's texture set
+/// in its mesh's shapes, an NPC's baked FaceGen mesh, an NPC's head texture set on a head built at runtime, or an
+/// armour addon's skin texture set on its skin shapes.</summary>
+public enum ReachVia { Mesh, AlternateTexture, TextureSet, Record, HeadPartTextureSet, FaceGen, HeadTexture, SkinTexture }
 
 /// <summary>One use of a texture: how it is reached; the mesh, shape (with its place among the mesh's shapes) and slot
 /// or effect site where it sits, and what the slot table says that slot is on that shape (null off a Skyrim lighting
 /// shader, and for a use with no shape); the texture-set record a swap or field comes from; the records that reach the
 /// use; <see cref="BsaBindingUncertain"/> when the answer for its mesh or texture changes between houseCARL's archive
-/// binding and the wider <c>X*.bsa</c> rule; <see cref="EngineRuleUnsettled"/> when no repo file settles which shapes
-/// and slots the engine fills this way (a head part's texture set).</summary>
+/// binding and the wider <c>X*.bsa</c> rule; <see cref="EngineRuleUnsettled"/> when the rule that puts it there is
+/// assumed, not settled (Contracts, textures.md); <see cref="RuntimeHead"/> when only a head the engine builds at
+/// runtime draws it (a head part's or NPC's head texture set: a baked FaceGen head draws its bake).</summary>
 public sealed record TextureUse(string Texture, ReachVia Via, string? Mesh, int? ShapeIndex, string? Shape, int? Slot, string? Site,
                                 TextureSlotUse? Use, FormKey? TextureSet, IReadOnlyList<FormKey> Records,
-                                bool BsaBindingUncertain, bool EngineRuleUnsettled)
+                                bool BsaBindingUncertain, bool EngineRuleUnsettled, bool RuntimeHead = false)
 {
     /// <summary>Every fact as one line, so two builds compare row for row.</summary>
     public string Key() => $"{Texture}|{Via}|{Mesh}|{ShapeIndex}|{Shape}|{Slot}|{Site}|{Use?.Read}:{Use?.Name}|{TextureSet}|"
-                           + string.Join(",", Records) + $"|{BsaBindingUncertain}|{EngineRuleUnsettled}";
+                           + string.Join(",", Records) + $"|{BsaBindingUncertain}|{EngineRuleUnsettled}|{RuntimeHead}";
 }
 
 /// <summary>A mesh's shapes as one read gave them, or why it gave none (no provider, unreadable, will not parse).</summary>
@@ -54,27 +56,45 @@ public sealed class TextureReach
         => Uses.Where(u => u.Mesh is not null).GroupBy(u => (u.Mesh, u.ShapeIndex)).OrderBy(g => g.Key.Mesh, StringComparer.Ordinal).ThenBy(g => g.Key.ShapeIndex);
 
     /// <summary>Build reach from the records the caller read (winning bodies, rules already replayed), the texture-set
-    /// records alternates name, and each mesh's shapes (<paramref name="readMesh"/> is called once per mesh).
+    /// records alternates, head parts, NPCs and armour addons name, each mesh's shapes (<paramref name="readMesh"/> is
+    /// called once per mesh), and the faces, skin facts and wearers off NPCs, races and armour (<paramref name="bodies"/>).
     /// <paramref name="bindingUncertain"/> says whether a Data path's answer changes under the wider archive binding.</summary>
     public static TextureReach Build(IEnumerable<ReachRecord> records, IReadOnlyDictionary<FormKey, ReachRecord> textureSets,
-                                     Func<string, MeshShapes> readMesh, Func<string, bool> bindingUncertain)
+                                     Func<string, MeshShapes> readMesh, Func<string, bool> bindingUncertain, ReachBodies? bodies = null)
     {
-        var rows = new Dictionary<(string, ReachVia, string?, int?, string?, int?, string?, FormKey?), (TextureUse Use, SortedSet<FormKey> Records)>();
+        bodies ??= ReachBodies.None;
+        var rows = new Dictionary<(string, ReachVia, string?, int?, string?, int?, string?, FormKey?), Row>();
         var meshes = new Dictionary<string, MeshShapes>(StringComparer.OrdinalIgnoreCase);
         var uncertain = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         bool Uncertain(string path) => uncertain.TryGetValue(path, out var u) ? u : uncertain[path] = bindingUncertain(path);
 
-        void Add(string texture, ReachVia via, string? mesh, ShapeTextures? shape, int? slot, string? site, FormKey? txst, FormKey? record)
+        void Add(string texture, ReachVia via, string? mesh, ShapeTextures? shape, int? slot, string? site, FormKey? txst,
+                 IEnumerable<FormKey> by, bool unsettled = false)
         {
             var key = (texture, via, mesh, shape?.Index, shape?.Shape, slot, site, txst);
             if (!rows.TryGetValue(key, out var row))
-            {
-                var use = new TextureUse(texture, via, mesh, shape?.Index, shape?.Shape, slot, site,
-                                         slot is { } s && shape is not null ? shape.Use(s) : null, txst, Array.Empty<FormKey>(),
-                                         Uncertain(texture) || (mesh is not null && Uncertain(mesh)), via == ReachVia.HeadPartTextureSet);
-                rows[key] = row = (use, new SortedSet<FormKey>(FormKeyOrder.Instance));
-            }
-            if (record is { } r) row.Records.Add(r);
+                rows[key] = row = new Row(new TextureUse(texture, via, mesh, shape?.Index, shape?.Shape, slot, site,
+                                                         slot is { } s && shape is not null ? shape.Use(s) : null, txst, Array.Empty<FormKey>(),
+                                                         Uncertain(texture) || (mesh is not null && Uncertain(mesh)), false,
+                                                         via is ReachVia.HeadPartTextureSet or ReachVia.HeadTexture));
+            row.Unsettled |= unsettled;       // a row any rule leaves assumed stays marked, whatever order the records come in
+            foreach (var r in by) row.Records.Add(r);
+        }
+
+        void Own(string mesh, ShapeTextures shape, ReachVia via, FormKey by)
+        {
+            foreach (var (slot, raw) in shape.Slots)
+                if (TextureKey(raw) is { } t) Add(t, via, mesh, shape, slot, null, null, new[] { by });
+        }
+
+        // A texture-set record's fields in their slots on one shape; a slot the set leaves empty keeps the shape's own
+        // path, an assumed rule (research texture-skin-face, T3 and q3), so that row is marked unsettled.
+        void Apply(ReachRecord set, ReachVia via, string mesh, ShapeTextures shape, IEnumerable<FormKey> by, bool unsettled)
+        {
+            var filled = new HashSet<int>();
+            foreach (var (slot, t) in set.TextureSetSlots) { filled.Add(slot); Add(t, via, mesh, shape, slot, null, set.Key, by, unsettled); }
+            foreach (var (slot, raw) in shape.Slots)
+                if (!filled.Contains(slot) && TextureKey(raw) is { } t) Add(t, via, mesh, shape, slot, null, set.Key, by, true);
         }
 
         MeshShapes Mesh(string path)
@@ -85,9 +105,10 @@ public sealed class TextureReach
 
         foreach (var rec in records)
         {
-            foreach (var t in rec.Textures) Add(t, ReachVia.Record, null, null, null, null, null, rec.Key);
-            foreach (var (slot, t) in rec.TextureSetSlots) Add(t, ReachVia.TextureSet, null, null, slot, null, rec.Key, rec.Key);
+            foreach (var t in rec.Textures) Add(t, ReachVia.Record, null, null, null, null, null, new[] { rec.Key });
+            foreach (var (slot, t) in rec.TextureSetSlots) Add(t, ReachVia.TextureSet, null, null, slot, null, rec.Key, new[] { rec.Key });
             var headSet = rec.HeadPartTextureSet is { } hk ? textureSets.GetValueOrDefault(hk) : null;
+            var addon = bodies.Addons.GetValueOrDefault(rec.Key);
             foreach (var model in rec.Models)
             {
                 if (Mesh(model.Mesh).Shapes is not { } shapes) continue;
@@ -96,23 +117,76 @@ public sealed class TextureReach
                     var alt = model.Alternates.FirstOrDefault(a => string.Equals(a.Shape, shape.Shape, StringComparison.OrdinalIgnoreCase));
                     var set = alt is null ? null : textureSets.GetValueOrDefault(alt.TextureSet);
                     if (set is not null)
-                        foreach (var (slot, t) in set.TextureSetSlots) Add(t, ReachVia.AlternateTexture, model.Mesh, shape, slot, null, alt!.TextureSet, rec.Key);
-                    else if (headSet is not null)   // every shape, in place of its own set: the engine rule is unsettled, so each row says so
-                        foreach (var (slot, t) in headSet.TextureSetSlots) Add(t, ReachVia.HeadPartTextureSet, model.Mesh, shape, slot, null, headSet.Key, rec.Key);
-                    if (set is null && headSet is null)
-                        foreach (var (slot, raw) in shape.Slots)
-                            if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, model.Mesh, shape, slot, null, null, rec.Key);
+                        foreach (var (slot, t) in set.TextureSetSlots) Add(t, ReachVia.AlternateTexture, model.Mesh, shape, slot, null, alt!.TextureSet, new[] { rec.Key });
+                    else if (headSet is not null)
+                        // A head part's set on its mesh: settled for a one-shape mesh, the only kind vanilla has (q3).
+                        Apply(headSet, ReachVia.HeadPartTextureSet, model.Mesh, shape, new[] { rec.Key }, shapes.Count > 1);
+                    else if (addon is not null && shape.IsSkin && addon.Sexes(model.Mesh).Any())
+                        Skin(rec.Key, addon, model.Mesh, shape);
+                    else Own(model.Mesh, shape, ReachVia.Mesh, rec.Key);
                     foreach (var (site, raw) in shape.Effect)
-                        if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, model.Mesh, shape, null, site, null, rec.Key);
+                        if (TextureKey(raw) is { } t) Add(t, ReachVia.Mesh, model.Mesh, shape, null, site, null, new[] { rec.Key });
                 }
             }
         }
 
-        var uses = rows.Values.Select(r => r.Use with { Records = r.Records.ToList() })
+        foreach (var face in bodies.Faces)
+        {
+            if (face.FaceGen is { } bake)
+            {
+                // The baked head: every shape as the bake wrote it, the face shape's slot 6 its facetint.
+                if (Mesh(bake).Shapes is not { } shapes) continue;
+                foreach (var shape in shapes)
+                {
+                    Own(bake, shape, ReachVia.FaceGen, face.Npc);
+                    foreach (var (site, raw) in shape.Effect)
+                        if (TextureKey(raw) is { } t) Add(t, ReachVia.FaceGen, bake, shape, null, site, null, new[] { face.Npc });
+                }
+            }
+            else if (face.FaceMesh is { } head && face.HeadTexture is { } ftst && textureSets.GetValueOrDefault(ftst) is { } set
+                     && Mesh(head).Shapes is { } shapes)
+                foreach (var shape in shapes.Where(s => s.IsFace))
+                    Apply(set, ReachVia.HeadTexture, head, shape, new[] { face.Npc }, unsettled: false);
+        }
+
+        var uses = rows.Values.Select(r => r.Use with { Records = r.Records.ToList(), EngineRuleUnsettled = r.Unsettled })
                        .OrderBy(u => u.Texture, StringComparer.Ordinal).ThenBy(u => u.Mesh, StringComparer.Ordinal)
                        .ThenBy(u => u.ShapeIndex).ThenBy(u => u.Slot).ThenBy(u => u.Site, StringComparer.Ordinal).ThenBy(u => u.Via)
                        .ThenBy(u => u.TextureSet?.ToString(), StringComparer.Ordinal).ToList();
         return new TextureReach(uses, meshes.ToDictionary(kv => kv.Key, kv => kv.Value.Error, StringComparer.OrdinalIgnoreCase));
+
+        // An armour addon's skin shape: its own skin set for that sex; with none, a worn addon takes each wearer's skin
+        // armor's set (null: the mesh's own paths), a skin armor's own addon keeps the mesh's paths. A worn addon's own
+        // set beating a wearer's different one is assumed, so those rows are marked unsettled.
+        void Skin(FormKey by, ReachAddon addon, string mesh, ShapeTextures shape)
+        {
+            bool worn = !bodies.SkinAddons.Contains(addon.Key);
+            foreach (var female in addon.Sexes(mesh))
+            {
+                var wearers = worn ? bodies.WearersOf(addon).ToList() : new();
+                if (addon.Skin(female) is { } own)
+                {
+                    if (textureSets.GetValueOrDefault(own) is { } set)
+                        Apply(set, ReachVia.SkinTexture, mesh, shape, new[] { by },
+                              wearers.Any(w => bodies.SkinSetFor(w, addon, female) is { } s && s != own));
+                    else Own(mesh, shape, ReachVia.Mesh, by);
+                    continue;
+                }
+                bool meshStands = wearers.Count == 0;
+                foreach (var w in wearers)
+                    if (bodies.SkinSetFor(w, addon, female) is { } k && textureSets.GetValueOrDefault(k) is { } set)
+                        Apply(set, ReachVia.SkinTexture, mesh, shape, new[] { by, w.SkinArmor }, unsettled: false);
+                    else meshStands = true;
+                if (meshStands) Own(mesh, shape, ReachVia.Mesh, by);
+            }
+        }
+    }
+
+    sealed class Row(TextureUse use)
+    {
+        public readonly TextureUse Use = use;
+        public readonly SortedSet<FormKey> Records = new(FormKeyOrder.Instance);
+        public bool Unsettled;
     }
 
     /// <summary>A Data path as reach keys it: backslashes, no leading slash, lower case.</summary>
