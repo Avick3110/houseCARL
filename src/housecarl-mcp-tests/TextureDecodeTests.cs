@@ -112,6 +112,16 @@ public sealed class TextureDecodeTests
     }
 
     [Fact]
+    public void ANonSquareImageKeepsItsWidthAndHeight()
+    {
+        // 2 wide, 1 high, two mips: 2×1 then 1×1; each texel's red its column.
+        var (file, header) = File(TextureHeaderTests.Dds(2, 1, mips: 2, dxgi: 28), 0, 0, 0, 255, 1, 0, 0, 255, 9, 0, 0, 255);
+        var images = TextureDecode.Decode(file, header).ToList();
+        Assert.Equal([(2, 1, 8), (1, 1, 4)], images.Select(i => (i.Width, i.Height, i.Rgba8!.Length)));
+        Assert.Equal([0, 1], images[0].Rgba8!.Chunk(4).Select(t => (int)t[0]));
+    }
+
+    [Fact]
     public void AnArraysItemsAreItsSlices()
     {
         var (file, header) = File(TextureHeaderTests.Dds(1, 1, dxgi: 28, arraySize: 2), 1, 0, 0, 255, 2, 0, 0, 255);
