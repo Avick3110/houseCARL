@@ -97,6 +97,18 @@ if (-not $PluginTreeOnly) {
   # the texture PNG writer's native library: SkiaSharp loads it beside the exe, and a publish that drops it fails only at the first image
   $SkiaNative = Join-Path $ServerDir 'libSkiaSharp.dll'
   if (-not (Test-Path $SkiaNative)) { throw "libSkiaSharp.dll not published at $SkiaNative; check the SkiaSharp.NativeAssets.Win32 reference" }
+  # the native library bundles third-party code (Skia, ANGLE, FreeType, libpng, ...): ship the package's own notice beside it
+  $assets = Get-Content (Join-Path $McpProj 'obj\project.assets.json') -Raw | ConvertFrom-Json
+  $skiaLib = @($assets.libraries.PSObject.Properties | Where-Object { $_.Name -like 'SkiaSharp.NativeAssets.Win32/*' })
+  if ($skiaLib.Count -ne 1) { throw "project.assets.json names $($skiaLib.Count) SkiaSharp.NativeAssets.Win32 packages; expected one" }
+  $skiaNoticeSrc = $null
+  foreach ($folder in $assets.packageFolders.PSObject.Properties.Name) {
+    $candidate = Join-Path (Join-Path $folder $skiaLib[0].Value.path) 'THIRD-PARTY-NOTICES.txt'
+    if (Test-Path $candidate) { $skiaNoticeSrc = $candidate; break }
+  }
+  if (-not $skiaNoticeSrc) { throw "THIRD-PARTY-NOTICES.txt not found in the $($skiaLib[0].Name) package; restore it and rebuild" }
+  $SkiaNotice = Join-Path $ServerDir 'libSkiaSharp-THIRD-PARTY-NOTICES.txt'
+  Copy-Item $skiaNoticeSrc $SkiaNotice -Force
   # third-party symbol files (SkiaSharp's native one is 80 MB) help no user; houseCARL's own stay for stack traces
   Get-ChildItem $ServerDir -Filter '*.pdb' | Where-Object { $_.Name -notlike 'housecarl-*' } | Remove-Item -Force
 
@@ -314,6 +326,7 @@ Write-Host ("  files: {0}   size: {1:N1} MB   skills: {2}" -f $fileCount, $total
 Write-Host ("  exe:         {0}" -f (Test-Path $Exe))
 Write-Host ("  corpus:      {0}" -f (Test-Path (Join-Path $ServerDir 'corpus.json')))
 Write-Host ("  skia native: {0}" -f (Test-Path $SkiaNative))
+Write-Host ("  skia notice: {0}" -f (Test-Path $SkiaNotice))
 Write-Host ("  manifest:    {0}" -f (Test-Path (Join-Path $DistRoot '.claude-plugin\plugin.json')))
 Write-Host ("  setup util:  {0}   ({1})" -f (Test-Path $SetupExe), (Split-Path $SetupExe -Leaf))
 Write-Host ("  start-here:  {0}" -f (Test-Path (Join-Path $PkgRoot 'START-HERE.txt')))
