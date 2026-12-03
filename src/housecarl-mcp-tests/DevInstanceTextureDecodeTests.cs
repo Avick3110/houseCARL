@@ -14,29 +14,26 @@ public sealed class DevInstanceTextureDecodeTests(ITestOutputHelper output)
     /// <summary>How far a decoded channel may sit from texconv's: 8-bit steps, half-float ULPs, or float equality.</summary>
     enum Unit { Byte, HalfUlp, Exact }
 
+    /// <summary>What the test holds per format: the unit and largest difference allowed; whether it is red only
+    /// (texconv copies red into green and blue when it widens one to RGBA, DirectXTex's convert default; the GPU samples
+    /// 0 there, as houseCARL decodes, so green and blue are held to 0 and texconv's to our red); and the DXGI name texdiag
+    /// gives a legacy format Microsoft maps to none (DirectXTex expands or renames it).</summary>
+    sealed record Expect(Unit Unit, int Max, bool RedOnly = false, string? TexdiagName = null);
+
     // R26 tolerances: 0 for uncompressed and BC7; 2/255 for BC1-BC5 (texconv interpolates endpoints in float, BCnEncoder
     // in integers); 1 half-float ULP for BC6H.
-    static readonly Dictionary<string, (Unit Unit, int Max)> Tolerance = new()
+    static readonly Dictionary<string, Expect> Formats = new()
     {
-        ["BC1_UNORM"] = (Unit.Byte, 2), ["BC2_UNORM"] = (Unit.Byte, 2), ["BC3_UNORM"] = (Unit.Byte, 2),
-        ["BC3_UNORM_SRGB"] = (Unit.Byte, 2), ["BC4_UNORM"] = (Unit.Byte, 2), ["BC5_UNORM"] = (Unit.Byte, 2),
-        ["BC6H_UF16"] = (Unit.HalfUlp, 1), ["BC6H_SF16"] = (Unit.HalfUlp, 1),
-        ["BC7_UNORM"] = (Unit.Byte, 0), ["BC7_UNORM_SRGB"] = (Unit.Byte, 0),
-        ["R16G16B16A16_FLOAT"] = (Unit.Exact, 0), ["R16G16B16A16_UNORM"] = (Unit.Exact, 0),
-        ["R8G8B8A8_UNORM"] = (Unit.Byte, 0), ["B8G8R8A8_UNORM"] = (Unit.Byte, 0), ["B8G8R8X8_UNORM"] = (Unit.Byte, 0),
-        ["R8G8B8"] = (Unit.Byte, 0), ["B5G6R5_UNORM"] = (Unit.Byte, 0), ["X1R5G5B5"] = (Unit.Byte, 0),
-        ["A8L8"] = (Unit.Byte, 0), ["R8_UNORM"] = (Unit.Byte, 0),
+        ["BC1_UNORM"] = new(Unit.Byte, 2), ["BC2_UNORM"] = new(Unit.Byte, 2), ["BC3_UNORM"] = new(Unit.Byte, 2),
+        ["BC3_UNORM_SRGB"] = new(Unit.Byte, 2), ["BC4_UNORM"] = new(Unit.Byte, 2, RedOnly: true), ["BC5_UNORM"] = new(Unit.Byte, 2),
+        ["BC6H_UF16"] = new(Unit.HalfUlp, 1), ["BC6H_SF16"] = new(Unit.HalfUlp, 1),
+        ["BC7_UNORM"] = new(Unit.Byte, 0), ["BC7_UNORM_SRGB"] = new(Unit.Byte, 0),
+        ["R16G16B16A16_FLOAT"] = new(Unit.Exact, 0), ["R16G16B16A16_UNORM"] = new(Unit.Exact, 0),
+        ["R8G8B8A8_UNORM"] = new(Unit.Byte, 0), ["B8G8R8A8_UNORM"] = new(Unit.Byte, 0), ["B8G8R8X8_UNORM"] = new(Unit.Byte, 0),
+        ["R8G8B8"] = new(Unit.Byte, 0, TexdiagName: "R8G8B8A8_UNORM"), ["B5G6R5_UNORM"] = new(Unit.Byte, 0),
+        ["X1R5G5B5"] = new(Unit.Byte, 0, TexdiagName: "B5G5R5A1_UNORM"), ["A8L8"] = new(Unit.Byte, 0, TexdiagName: "R8G8_UNORM"),
+        ["R8_UNORM"] = new(Unit.Byte, 0, RedOnly: true),
     };
-
-    // The DXGI format texdiag reports for a legacy format Microsoft maps to none (DirectXTex expands or renames it).
-    static readonly Dictionary<string, string> TexdiagName = new()
-    {
-        ["R8G8B8"] = "R8G8B8A8_UNORM", ["X1R5G5B5"] = "B5G5R5A1_UNORM", ["A8L8"] = "R8G8_UNORM",
-    };
-
-    // Red-only formats: texconv copies red into green and blue when it widens them to RGBA (DirectXTex's convert
-    // default); the GPU samples 0 there, as houseCARL decodes, so green and blue are held to 0 and texconv's to our red.
-    static readonly HashSet<string> RedOnly = ["BC4_UNORM", "R8_UNORM"];
 
     /// <summary>One file per (format, header kind, cube) the G1 census lists on the dev instance's enabled mods and
     /// vanilla archives: a mod folder ("" for the game's Data), the archive holding it or null for a loose file, its path.
@@ -78,7 +75,7 @@ public sealed class DevInstanceTextureDecodeTests(ITestOutputHelper output)
     public void EveryFormatTheDevInstanceHoldsDecodesAsTexconvDoes()
     {
         var texconv = DevInstanceTexconvFactAttribute.Texconv!;
-        var texdiag = Path.Combine(Path.GetDirectoryName(texconv)!, "texdiag.exe");
+        var texdiag = DevInstanceTexconvFactAttribute.Texdiag(texconv);
         var paths = Mo2Instance.Resolve(DevInstanceFactAttribute.Instance!);
         var reader = new ArchiveReader();
         var scratch = Path.Combine(Path.GetTempPath(), "housecarl-decode-" + Guid.NewGuid().ToString("N"));
@@ -107,11 +104,11 @@ public sealed class DevInstanceTextureDecodeTests(ITestOutputHelper output)
                 Same("width", header.Width.ToString());
                 Same("height", header.Height.ToString());
                 Same("mipLevels", header.Mips.ToString());
-                Same("arraySize", ((header.Cubemap ? 6 : 1) * header.ArraySize).ToString());
-                Same("format", TexdiagName.GetValueOrDefault(format, format));
+                var (unit, max, redOnly, texdiagName) = Formats[format];
+                Same("arraySize", header.Slices.ToString());
+                Same("format", texdiagName ?? format);
                 Same("dimension", header.Cubemap ? "Cube" : "2D");
 
-                var (unit, max) = Tolerance[format];
                 var target = unit == Unit.Byte ? (header.Srgb ? "R8G8B8A8_UNORM_SRGB" : "R8G8B8A8_UNORM") : "R32G32B32A32_FLOAT";
                 var outDir = Path.Combine(dir, "out");
                 Directory.CreateDirectory(outDir);
@@ -119,7 +116,6 @@ public sealed class DevInstanceTextureDecodeTests(ITestOutputHelper output)
                 var theirs = File.ReadAllBytes(Path.Combine(outDir, "in.dds"));
                 long at = TextureHeader.Read(theirs).HeaderBytes;
 
-                bool redOnly = RedOnly.Contains(format);
                 int worst = 0, images = 0;
                 foreach (var image in TextureDecode.DecodeUnchecked(bytes, header))
                 {
@@ -179,7 +175,11 @@ public sealed class DevInstanceTextureDecodeTests(ITestOutputHelper output)
         using var p = Process.Start(psi)!;
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEnd();
-        p.WaitForExit();
+        if (!p.WaitForExit(TimeSpan.FromMinutes(2)))
+        {
+            p.Kill();
+            throw new TimeoutException($"{Path.GetFileName(exe)} {string.Join(' ', args)} ran past two minutes");
+        }
         if (p.ExitCode != 0) throw new InvalidOperationException($"{Path.GetFileName(exe)} {string.Join(' ', args)} exited {p.ExitCode}: {stdout.Result}{stderr}");
         return stdout.Result;
     }
@@ -191,10 +191,13 @@ public sealed class DevInstanceTexconvFactAttribute : FactAttribute
 {
     public static string? Texconv => Environment.GetEnvironmentVariable("HOUSECARL_TEXCONV") is { Length: > 0 } set ? set : null;
 
+    /// <summary>texdiag.exe, beside texconv.</summary>
+    public static string Texdiag(string texconv) => Path.Combine(Path.GetDirectoryName(texconv)!, "texdiag.exe");
+
     public DevInstanceTexconvFactAttribute()
     {
         Skip = new DevInstanceFactAttribute().Skip;
-        if (Skip is null && (Texconv is not { } exe || !File.Exists(exe) || !File.Exists(Path.Combine(Path.GetDirectoryName(exe)!, "texdiag.exe"))))
+        if (Skip is null && (Texconv is not { } exe || !File.Exists(exe) || !File.Exists(Texdiag(exe))))
             Skip = "HOUSECARL_TEXCONV does not name a texconv.exe with texdiag.exe beside it; set it to run this.";
     }
 }

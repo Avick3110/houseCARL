@@ -29,6 +29,8 @@ texture form and the textures check family build on it. It holds nothing between
 `TextureDecode` turns a file's bytes in memory into pixels: one `DecodedImage` per slice (cube face or array item) and
 mip, slice by slice and each slice's mips from the top, decoded lazily one at a time as the caller enumerates them. It
 writes no file and holds nothing between calls. BC formats go through BCnEncoder.NET; uncompressed formats are read here.
+Each level's size comes from `TextureHeader.LevelBytes`, the same arithmetic as its VRAM and `DataShort`, so the walk
+and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
 - 8-bit-or-narrower formats give `Rgba8` (four bytes a texel); 16-bit and BC6H give `RgbaFloat` (four floats a texel).
 - Channels are those of the DXGI format the game loads: a channel the format lacks is 0, a missing alpha opaque. So
   BC4 and L8 (R8) fill red only, BC5 and A8L8 (R8G8, luminance in red, alpha in green) red and green. texconv copies a
