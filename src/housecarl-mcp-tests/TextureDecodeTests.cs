@@ -93,6 +93,46 @@ public sealed class TextureDecodeTests
         Assert.All(image.Rgba8!.Chunk(4), t => Assert.Equal(new byte[] { 200, 50, 0, 255 }, t));
     }
 
+    // One 4×4 block per format; each expected texel is texconv's decode of that block.
+    static readonly byte[] Bc2Block = [0x10, 0x32, 0x54, 0x76, 0x98, 0xba, 0xdc, 0xfe, 0x1f, 0, 0, 0, 0, 0, 0, 0];  // alpha 0, 17 … 255; blue
+    static readonly byte[] Bc3Block = [200, 100, 0, 0, 0, 0, 0, 0, 0, 0xf8, 0, 0, 0, 0, 0, 0];                    // alpha 200; red
+    static readonly byte[] Bc7Block = [0xc0, 0x3f, 0, 0x04, 0, 0, 0x80, 0x80, 0, 0, 0, 0, 0, 0, 0, 0];             // mode 6, endpoint 0
+    static readonly byte[] Bc6Block = [0xe3, 0x7f, 0, 0, 0xf8, 0x1f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];                // mode 11, red 0x3FF
+
+    static byte[] Texels(Func<int, byte[]> texel) => [.. Enumerable.Range(0, 16).SelectMany(texel)];
+
+    public static TheoryData<uint, int, byte[], byte[]> BcBlocks() => new()
+    {
+        { 74, 4, Bc2Block, Texels(i => [0, 0, 255, (byte)(17 * i)]) },
+        { 77, 4, Bc3Block, Texels(_ => [255, 0, 0, 200]) },
+        { 78, 4, Bc3Block, Texels(_ => [255, 0, 0, 200]) },
+        { 98, 4, Bc7Block, Texels(_ => [255, 65, 1, 129]) },
+        { 99, 4, Bc7Block, Texels(_ => [255, 65, 1, 129]) },
+        // BC4 8×4, two blocks (red 200, then 100): BC5's decoder would read them as one block's red and green.
+        { 80, 8, [200, 200, 0, 0, 0, 0, 0, 0, 100, 100, 0, 0, 0, 0, 0, 0],
+            [.. Enumerable.Range(0, 32).SelectMany(i => new byte[] { (byte)(i % 8 < 4 ? 200 : 100), 0, 0, 255 })] },
+    };
+
+    [Theory, MemberData(nameof(BcBlocks))]
+    public void ABlockCompressedFormatDecodesAsTexconvDoes(uint dxgi, int width, byte[] block, byte[] rgba)
+    {
+        var image = One(Dx10(dxgi, width, 4), block);
+        Assert.Equal(rgba, image.Rgba8);
+        Assert.Null(image.RgbaFloat);
+    }
+
+    // texconv: unsigned 0x3FF is the largest half, 65504; signed 0x3FF is -1, which BC6H widens to -93 × 2^-24.
+    [Theory]
+    [InlineData(95u, 65504f)]
+    [InlineData(96u, -93f / (1 << 24))]
+    public void ABc6hBlockDecodesToFloatsWithAnOpaqueAlpha(uint dxgi, float red)
+    {
+        var image = One(Dx10(dxgi, 4, 4), Bc6Block);
+        Assert.Equal(64, image.RgbaFloat!.Length);
+        Assert.All(image.RgbaFloat.Chunk(4), t => Assert.Equal([red, 0f, 0f, 1f], t));
+        Assert.Null(image.Rgba8);
+    }
+
     [Fact]
     public void ImagesComeSliceBySliceWithEachSlicesMipsFromTheTop()
     {
