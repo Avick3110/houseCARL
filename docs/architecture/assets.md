@@ -400,7 +400,7 @@ no writer. Reads do not shell BSArch: its unpacker is stricter than its own list
 ### Writing into the VFS
 
 `housecarl_place` and `housecarl_nif_set`'s default lane write into a houseCARL-owned MO2 mod folder; the source
-copies are never touched. A file already at a placed path in that folder is replaced, and `housecarl_place` says so
+copies are never touched, except the folder's own copy, which a `housecarl_nif_set` edit built on it overwrites. A file already at a placed path in that folder is replaced, and `housecarl_place` says so
 on the row (`replaced`, `replaced_same_bytes`, `replaced_note` in json) from what `AtomicFile` found when it swapped,
 not from who wins the order: a different file (no backup), the same bytes (nothing lost), or the file an earlier row of
 the same call placed. Not a refusal: re-placing into your own folder is the ordinary loop. `housecarl_nif_set` alone has an in-place lane: a consent-gated opt-in keyed on the resolved file
@@ -410,7 +410,8 @@ path, declined for an off-order copy. The write is crash-atomic and the on-disk 
 so a second edit builds on the first, as an editor edits the file it has open (#1439). The `into=` folder resolves
 before the source pick, so its refusal comes ahead of the mesh's, and its copy is asked for through the one source
 policy by the folder's real name: the order first, then the off-order lane (loose, then the folder's own archives). A
-copy MO2 hides is not read; the winner is edited and the hidden file is left. A copy or folder that will not read, or
+copy MO2 hides is not read, and the winner is edited: a `.mohidden` twin is left beside the write, while a copy a
+skip rule hides by its own path is the write's path and is written over. A copy or folder that will not read, or
 a copy that is not a mesh that opens, refuses with nothing written and names `source_provider='*winner'` as the way
 to start again from the winner. A copy `source_provider=` names is written over the folder's, and the answer says the
 folder's copy was replaced, from the `PriorFile` the write returned. `NifSetResult.FolderCopy` (edited, replaced or
