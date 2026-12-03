@@ -123,6 +123,27 @@ public sealed class TextureHeaderTests
     }
 
     [Fact]
+    public void TheAlphaFlagAloneCountsTheAlphaMask()
+    {
+        var head = Dds(64, 64, masks: (8, 0, 0, 0, 0xff));
+        BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(80), 0x2);
+        var t = TextureHeader.Read(head, long.MaxValue);
+        Assert.Equal(("A8", "A8_UNORM"), (t.LegacyFormat, t.Format));
+    }
+
+    [Fact]
+    public void AnUnmatchedLegacyMaskSetOrFourCcIsAnUnknownFormat()
+    {
+        foreach (var head in new[] { Dds(64, 64, masks: (16, 0x1, 0x2, 0x4, 0)), Dds(64, 64, fourCc: "ABCD") })
+        {
+            var t = TextureHeader.Read(head, long.MaxValue);
+            Assert.Null(t.LegacyFormat);
+            Assert.Null(t.Format);
+            Assert.Equal([TextureValidity.UnknownFormat], t.Validity);
+        }
+    }
+
+    [Fact]
     public void AnUnknownFormatIsAFactWithNoVram()
     {
         var t = TextureHeader.Read(Dds(64, 64, dxgi: 200), long.MaxValue);
@@ -173,6 +194,8 @@ public sealed class TextureHeaderTests
     [InlineData(512, 512, 1, MipChain.Truncated)]
     [InlineData(1, 1, 1, MipChain.Full)]
     [InlineData(2, 2, 1, MipChain.VanillaComplete)]
+    [InlineData(2048, 4096, 13, MipChain.Full)]                      // the taller side sets the full chain
+    [InlineData(2048, 4096, 12, MipChain.VanillaComplete)]
     public void TheMipChainIsFullVanillaCompleteOrTruncated(int w, int h, int mips, MipChain chain)
     {
         var t = TextureHeader.Read(Dds(w, h, mips, dxgi: 28), long.MaxValue);
@@ -216,6 +239,7 @@ public sealed class TextureHeaderTests
         Assert.Equal([TextureValidity.BcNotMultipleOf4], Whole(Dds(6, 8, dxgi: 98)).Validity);
         Assert.Empty(Whole(Dds(8, 8, dxgi: 98)).Validity);
         Assert.Empty(Whole(Dds(6, 8, dxgi: 28)).Validity);
+        Assert.Equal([TextureValidity.BcNotMultipleOf4], Whole(Dds(8, 6, dxgi: 98)).Validity);
     }
 
     [Fact]
@@ -223,6 +247,15 @@ public sealed class TextureHeaderTests
     {
         Assert.Equal([TextureValidity.SideOver16384], Whole(Dds(16388, 4, dxgi: 71)).Validity);
         Assert.Empty(Whole(Dds(16384, 4, dxgi: 71)).Validity);
+        Assert.Equal([TextureValidity.SideOver16384], Whole(Dds(4, 16388, dxgi: 71)).Validity);
+    }
+
+    [Fact]
+    public void AHeaderWhoseSizeFieldIsNot124IsNotADds()
+    {
+        var head = Dds(64, 64, fourCc: "DXT1");
+        BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(4), 100);
+        Assert.Equal([TextureValidity.NotDds], TextureHeader.Read(head, long.MaxValue).Validity);
     }
 
     [Theory]
@@ -268,6 +301,22 @@ public sealed class TextureHeaderTests
         var volume = TextureHeader.Read(Dds(8, 8, 2, masks: (8, 0xff, 0, 0, 0), depth: 4), long.MaxValue);
         Assert.Equal(4, volume.Depth);
         Assert.Equal(8 * 8 * 4 + 4 * 4 * 2, volume.VramBytes);
+    }
+
+    [Fact]
+    public void ADx10VolumeIsReadFromItsDimension()
+    {
+        var volume = TextureHeader.Read(Dds(8, 8, 2, dxgi: 61, depth: 4), long.MaxValue);
+        Assert.Equal(4, volume.Depth);
+        Assert.Equal(8 * 8 * 4 + 4 * 4 * 2, volume.VramBytes);
+    }
+
+    [Fact]
+    public void ADx10ArraySizeOfZeroIsOneSlice()
+    {
+        var t = TextureHeader.Read(Dds(64, 64, dxgi: 98, arraySize: 0), long.MaxValue);
+        Assert.Equal(1, t.ArraySize);
+        Assert.Equal(16 * 16 * 16, t.VramBytes);
     }
 
     /// <summary>A compressed archive stores far fewer bytes than the texture takes; the figure is the header's chain.</summary>
