@@ -5,7 +5,8 @@ description: >-
   height, face detail, environment, mask, tint, specular, backlight, True PBR maps), from the shape's shader type,
   flags and True PBR bit, with the engine source behind each rule. Use before calling a texture missing, wrong or
   harmless, before naming a slot, and when mapping a texture-set record's TX00-TX07 fields to mesh slots. A path in
-  a slot the shader never reads is inert, so this decides whether a finding is real.
+  a slot the shader never reads is inert, so this decides whether a finding is real. Also names the DDS formats
+  NifScan says SSE does not support (R5G6B5 and X1R5G5B5), for judging a texture's format.
 compatibility: Requires the houseCARL MCP server and a configured Mod Organizer 2 instance.
 ---
 

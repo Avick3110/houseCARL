@@ -8,8 +8,7 @@ namespace HousecarlCore;
 /// <summary>Which header a DDS file carries: the legacy DirectDraw one, or that one followed by the DX10 extension.</summary>
 public enum DdsHeaderKind { Legacy, Dx10 }
 
-/// <summary>How far the mip chain goes: to 1×1, to where the shorter side reaches 2 (the vanilla convention), or short
-/// of that (a single level is truncated unless the texture is that small).</summary>
+/// <summary>How far the mip chain goes: to 1×1, vanilla-complete, or short of that (docs/architecture/textures.md).</summary>
 public enum MipChain { Full, VanillaComplete, Truncated }
 
 /// <summary>The alpha the format can store: none, one bit (BC1, 5:5:5:1), or a full channel.</summary>
@@ -19,7 +18,7 @@ public enum AlphaStorage { None, OneBit, Full }
 public enum TextureValidity
 {
     ZeroBytes,
-    NotDds,                // no "DDS " magic, or fewer bytes than its own header
+    NotDds,                // no "DDS " magic, a header size field not 124, or fewer bytes than its own header
     DataShort,             // fewer bytes than the header's mip chain needs
     BcNotMultipleOf4,      // a block-compressed top level whose side is not a multiple of 4
     SideOver16384,
@@ -29,8 +28,8 @@ public enum TextureValidity
 
 /// <summary>The facts one DDS file's header states. Format is the DXGI name Microsoft maps the file's format to, or the
 /// D3D9 name where Microsoft lists no DXGI format; LegacyFormat is the D3D9 name of a legacy header's format.
-/// VramBytes is blocks × mips × faces × array slices at the in-memory size per texel; VramInferred marks a format with no
-/// DXGI equivalent, whose in-memory size is an inference.</summary>
+/// VramBytes is the whole chain in memory: every mip, each volume level at its own depth, × faces × array slices;
+/// VramInferred marks a format with no DXGI equivalent, whose in-memory size is an inference.</summary>
 public sealed record TextureHeader(
     long Bytes,
     DdsHeaderKind? HeaderKind,
@@ -124,7 +123,7 @@ public sealed record TextureHeader(
     static TextureHeader Unread(long length, TextureValidity why)
         => new(length, null, null, null, 0, 0, 0, 0, 0, false, false, null, null, false, [why]);
 
-    /// <summary>Full when the chain reaches 1×1; vanilla-complete when it reaches where the shorter side is 2.</summary>
+    /// <summary>Full when the chain reaches 1×1; vanilla-complete when its mip count is at least log2 of the shorter side.</summary>
     static MipChain ChainOf(int w, int h, int mips)
     {
         int full = Log2(Math.Max(Math.Max(w, h), 1)) + 1;

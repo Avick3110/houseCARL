@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-03
-covers: [src/housecarl-core/TextureHeader.cs]
+covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs]
 ---
 # Textures
 
@@ -15,13 +15,14 @@ texture form and the textures check family build on it. It holds nothing between
 - VRAM is 4×4 blocks (a level under 4 pads to one block) or unpadded rows, summed over the header's mip count, × 6 for a
   cubemap, × the DX10 array size, each volume level at its own depth. It is never a file or stored size.
 - A format with no DXGI equivalent is counted at its in-memory size (RGB24 at 4 bytes a texel) and marked `VramInferred`.
-- The chain is `Full` when it reaches 1×1, `VanillaComplete` when it reaches where the shorter side is 2 (vanilla's
-  convention), else `Truncated`. A mip count of 0 is one level, as DirectXTex reads it.
+- The chain is `Full` when it reaches 1×1, `VanillaComplete` when its mip count is at least log2 of the shorter side,
+  rounded down (vanilla's convention: on power-of-two sides it reaches where the shorter side is 2, and a shorter side
+  of 1 makes any chain at least this), else `Truncated`. A mip count of 0 is one level, as DirectXTex reads it.
 - Alpha storage is what the format can hold (BC1 and 5:5:5:1 one bit), not what the pixels use.
-- Validity facts: `ZeroBytes`; `NotDds` (no magic, or fewer bytes than the header); `DataShort` (fewer bytes than the
-  chain needs; trailing bytes past it are not a fact); `BcNotMultipleOf4`; `SideOver16384`; `NifScanUnsupported`, the
-  formats `texture-slots.json` lists under `nifscanUnsupported` with their source; `UnknownFormat`, which carries no VRAM.
-  What each does in game is unsettled.
+- Validity facts: `ZeroBytes`; `NotDds` (no magic, a header size field not 124, or fewer bytes than the header);
+  `DataShort` (fewer bytes than the chain needs; trailing bytes past it are not a fact); `BcNotMultipleOf4`;
+  `SideOver16384`; `NifScanUnsupported`, the formats `texture-slots.json` lists under `nifscanUnsupported` with their
+  source; `UnknownFormat`, which carries no VRAM. What each does in game is unsettled.
 
 ## Pinned by
 - `TextureHeaderTests` — every format name, header kind, cube, sRGB, alpha, chain, each validity fact, RGB24, the VRAM
