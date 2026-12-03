@@ -38,8 +38,9 @@ internal static class TextureJson
             notes.Add("'vram_bytes' is the whole mip chain installed in video memory, not what is resident in game: a runtime " +
                       "downscaler lowers it; 'caveats' says so per row.");
         if (keys.Contains("identical_to"))
-            notes.Add("'identical_to' (every copy read) names the other providers of the path whose bytes equal this copy's; empty " +
-                      "when it differs from every one.");
+            notes.Add("'identical_to' (every copy read) names the other providers of the path whose bytes equal this copy's, among " +
+                      "the copies that read: empty when it equals none of them, null on an error row, whose copy is left out of " +
+                      "the others' lists.");
         notes.Add($"'total' counts the selected texture paths and 'row_count' their copies; {t.NotDds} selected path(s) were not .dds files and have no row.");
         return new AssetArtifact.ArtifactLane(
             writer => { foreach (var rows in t.Rows) foreach (var row in rows) writer.WriteRow((w, _) => TextureFields.WriteRow(w, row, t.Ask)); },

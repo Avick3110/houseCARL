@@ -203,7 +203,8 @@ public static class AssetTools
                      "cubemap, srgb, alpha_storage (what the format can hold: none, one_bit, full), validity (zero_bytes, not_dds, " +
                      "data_short, bc_not_multiple_of_4, side_over_16384, nif_scan_unsupported, unknown_format), caveats, and error on a " +
                      "copy that is not there or would not read. Under '" + AssetSourceChoice.AllToken + "' each row also has identical_to: " +
-                     "the other providers of the path whose bytes equal this copy's, empty when it differs from all. Selection, " +
+                     "the other providers of the path whose bytes equal this copy's, among the copies that read (empty when " +
+                     "it equals none of them; null on an error row, whose copy is left out of the others' lists). Selection, " +
                      "limit=, offset= (both count paths) and to_file= work as above; walk=, links= and counts_only= are refused. " +
                      "Reads headers and bytes, never pixels.")]
             AssetProject? project = null) => Guard.Tool(ToolNames.AssetStatus, call =>
