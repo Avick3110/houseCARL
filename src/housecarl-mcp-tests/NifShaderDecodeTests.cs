@@ -82,12 +82,14 @@ public sealed class NifShaderDecodeTests
     public void TextureSlotsCarryTheirSemanticNamesFromShaderTypeAndFlags(int slot, string name)
         => Assert.Equal(name, Slot(SkShape, slot));
 
-    // probe: "an UNDETERMINED slot stays unnamed rather than getting a confident wrong label"
+    // probe: "an UNDETERMINED slot stays unnamed rather than getting a confident wrong label"; pins unchanged behaviour
     [Fact]
     public void AnUndeterminedSlotStaysUnnamed()
     {
-        Assert.Contains(SkShape.Textures, t => t.Slot == 4);
-        Assert.Null(Slot(SkShape, 4));
+        var use = SkShape.Textures.Single(t => t.Slot == 4).Use;
+        Assert.NotNull(use);
+        Assert.Equal(SlotRead.NotRead, use!.Read);
+        Assert.Null(use.Name);
     }
 
     /// <summary>The shapes-section line nif_inspect prints for <paramref name="slot"/> of a one-shape mesh with that shader
