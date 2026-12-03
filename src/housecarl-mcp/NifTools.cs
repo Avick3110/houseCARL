@@ -825,8 +825,8 @@ static class NifSetWire
         // The folder's own copy was not named as a source, so the off-order provenance line would misstate why it was read.
         if (d.FolderCopy != NifFolderCopy.Edited && d.Edited?.Provenance is { } prov) sb.Append("  [!] ").Append(prov).Append(".\n");
         AppendProviders(sb, d.Providers);
-        // On the default lane the note holds only when the winner is the copy edited; the in-place lane's answer is left as it was.
-        if (d.Ambiguous && (d.InPlace || d.EditedIsWinner))
+        // The note holds only when the winner is the copy edited.
+        if (d.Ambiguous && d.EditedIsWinner)
             sb.Append("  note: more than one source provides this mesh — the winner above was edited (loose beats BSA). Pass source_provider= to edit another copy.\n");
 
         var report = d.Report!;   // Written carries a report
