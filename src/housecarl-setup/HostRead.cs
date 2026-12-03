@@ -60,7 +60,7 @@ internal static class HostRead
             // The reader counts lines and bytes from 0, and its message ends with advice about its own options.
             string what = ex.Message.Split(". ")[0].TrimEnd('.') + ".";
             return new(ex.LineNumber is { } line
-                ? "line " + (line + 1) + ", column " + (ex.BytePositionInLine + 1) + ": " + what
+                ? "line " + (line + 1) + ", byte " + (ex.BytePositionInLine + 1) + ": " + what
                 : what, 0, null);
         }
     }

@@ -217,7 +217,7 @@ public sealed class SetupConfigReadBackTests
     // The reader's complaint names the place, never the file's text: a value can be a token.
     [Theory]
     [InlineData(SetupProgram.Target.Codex, "x = 'tok-secret'\nx = 'tok-secret'\n", "line 2, column 1: ")]
-    [InlineData(SetupProgram.Target.Claude, "{\"tok-secret\": 1,}", "line 1, column 18: ")]
+    [InlineData(SetupProgram.Target.Claude, "{\"tok-secret\": 1,}", "line 1, byte 18: ")]
     public void TheReaderSaysWhereButNoValue(SetupProgram.Target target, string start, string where)
     {
         using var box = Box();

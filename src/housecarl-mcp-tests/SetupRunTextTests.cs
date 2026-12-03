@@ -160,7 +160,7 @@ public sealed class SetupRunTextTests
         Ran ran = Setup(box, "--codex");
 
         Assert.Equal(1, ran.ExitCode);
-        Assert.Contains("config.toml does not read as TOML, so setup stopped before changing anything", ran.Err);
+        Assert.Contains("config.toml does not read as TOML, so setup did not write to it", ran.Err);
         Assert.Contains("Nothing was changed.", ran.Err);
         Assert.DoesNotContain("is installed", ran.Out);
         Assert.Contains("stops here", ConfigLine(ran.Out, Toml(box)));
@@ -437,7 +437,7 @@ public sealed class SetupRunTextTests
         Ran ran = Setup(box, "--both");
 
         Assert.Equal(1, ran.ExitCode);
-        Assert.Contains("To install houseCARL for Claude Code alone, run setup again and pick only Claude Code.", ran.Err);
+        Assert.Contains("To install houseCARL for Claude Code alone, run setup again and pick only Claude Code, or pass --claude instead of --both.", ran.Err);
         Assert.False(File.Exists(ClaudeJson(box)));
     }
 
@@ -468,7 +468,7 @@ public sealed class SetupRunTextTests
         Assert.Equal(1, ran.ExitCode);
         Assert.Contains("stops here", ConfigLine(ran.Out, ClaudeJson(box)));
         Assert.DoesNotContain("copy", ConfigLine(ran.Out, ClaudeJson(box)));
-        Assert.Contains(".claude.json does not read as JSON", ran.Err);
+        Assert.Contains(".claude.json does not read as a JSON object", ran.Err);
         Assert.Contains("start Claude Code once", ran.Err);
         Assert.Empty(Directory.GetFiles(box.Home, "*.bak"));
         Assert.False(Directory.Exists(SetupProgram.ClaudeSkillsDest(box.Home)));

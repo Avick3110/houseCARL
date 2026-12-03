@@ -765,7 +765,8 @@ public static class Program
                   + "again once the file is fixed.");
             if (result.AloneHost is not null)
                 detail.Add("To install houseCARL for " + result.AloneHost + " alone, run setup again and pick only "
-                           + result.AloneHost + ".");
+                           + result.AloneHost + ", or pass " + (result.AloneHost == "Claude Code" ? "--claude" : "--codex")
+                           + " instead of --both.");
             Ui.Problem(r.Stopped.Sentence, detail.ToArray());
         }
     }
