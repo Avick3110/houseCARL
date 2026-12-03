@@ -41,7 +41,9 @@ internal static class TextureJson
             notes.Add("'identical_to' (every copy read) names the other providers of the path whose bytes equal this copy's, among " +
                       "the copies that read: empty when it equals none of them, null on an error row, whose copy is left out of " +
                       "the others' lists.");
-        notes.Add($"'total' counts the selected texture paths and 'row_count' their copies; {t.NotDds} selected path(s) were not .dds files and have no row.");
+        notes.Add("'total' counts the selected texture paths; 'row_count' the rows written, the copies of the paths the call " +
+                  $"resolved (every path on to_file=, the window on a spill past max_chars); {t.NotDds} selected path(s) were " +
+                  "not .dds files and have no row.");
         return new AssetArtifact.ArtifactLane(
             writer => { foreach (var rows in t.Rows) foreach (var row in rows) writer.WriteRow((w, _) => TextureFields.WriteRow(w, row, t.Ask)); },
             notes, keys,
