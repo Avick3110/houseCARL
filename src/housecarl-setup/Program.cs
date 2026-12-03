@@ -156,6 +156,12 @@ public static class Program
                 ? Plan.For(target, home, homeOverride, claude, codex)
                 : Plan.ForRemoval(target, home, homeOverride, claude, codex);
             Plan.Print(plans, version, removing: mode == Mode.Uninstall);
+            if (mode == Mode.Install && StopShownInThePlan(target, home, homeOverride) is { } shown)
+            {
+                Console.WriteLine();
+                ReportConfigStops(shown);
+                return Finish(1);
+            }
             Answer confirmed = Confirm(args, mode);
             if (confirmed == Answer.NoOneToAsk) return Finish(1);
             if (confirmed == Answer.Quit)
@@ -336,26 +342,7 @@ public static class Program
                         "In use, or locked / read-only:  " + destExe)
                     { RefusedBeforeAnyCopy = true };
 
-        // Each config is worked out and read back before anything is copied, so a host that would not load it
-        // stops the run with every file as it was. The write works it out again: a host may have changed it since.
-        List<(string Host, HostConfig.Registration R)> planned = new();
-        try
-        {
-            if (target is Target.Claude or Target.Both) planned.Add(("Claude Code", ClaudeRegistration(home)));
-            if (target is Target.Codex  or Target.Both) planned.Add(("Codex", CodexRegistration(home, homeOverride)));
-        }
-        catch (IOException ex) when (IsSharingViolation(ex))
-        {
-            return new InstallResult(InstallOutcome.ServerInUse, "The file was a config file setup writes.")
-                { RefusedBeforeAnyCopy = true };
-        }
-        if (planned.Any(p => p.R.Stopped is not null))
-            return new InstallResult(InstallOutcome.ConfigWillNotLoad, null)
-            {
-                RefusedBeforeAnyCopy = true,
-                Stopped = planned.Where(p => p.R.Stopped is not null).Select(p => p.R).ToList(),
-                AloneHost = planned.Count > 1 ? planned.Where(p => p.R.Stopped is null).Select(p => p.Host).SingleOrDefault() : null,
-            };
+        if (CheckConfigs(target, home, homeOverride) is { } refused) return refused;
 
         // Files the replace or the prune could not delete or overwrite. Cleanup never fails an otherwise good install, so
         // the failures are collected and said at the end instead of thrown.
@@ -383,6 +370,39 @@ public static class Program
 
         ReportKeptBack(keptBack);
         return new InstallResult(InstallOutcome.Installed, null) { Registrations = registrations };
+    }
+
+    /// <summary>Each config worked out and read back before anything is copied, so a host that would not load it stops
+    /// the run with every file as it was; null when every one would load. The write works it out again: a host may
+    /// have changed it since.</summary>
+    private static InstallResult? CheckConfigs(Target target, string home, string? homeOverride)
+    {
+        List<(string Host, HostConfig.Registration R)> planned = new();
+        try
+        {
+            if (target is Target.Claude or Target.Both) planned.Add(("Claude Code", ClaudeRegistration(home)));
+            if (target is Target.Codex  or Target.Both) planned.Add(("Codex", CodexRegistration(home, homeOverride)));
+        }
+        catch (IOException ex) when (IsSharingViolation(ex))
+        {
+            return new InstallResult(InstallOutcome.ServerInUse, "The file was a config file setup writes.")
+                { RefusedBeforeAnyCopy = true };
+        }
+        if (!planned.Any(p => p.R.Stopped is not null)) return null;
+        return new InstallResult(InstallOutcome.ConfigWillNotLoad, null)
+        {
+            RefusedBeforeAnyCopy = true,
+            Stopped = planned.Where(p => p.R.Stopped is not null).Select(p => p.R).ToList(),
+            AloneHost = planned.Count > 1 ? planned.Where(p => p.R.Stopped is null).Select(p => p.Host).SingleOrDefault() : null,
+        };
+    }
+
+    /// <summary>The stop the plan has already shown, so the run ends there without asking to install; null when the
+    /// plan shows none. A config it cannot work out is left to the install, as before.</summary>
+    private static InstallResult? StopShownInThePlan(Target target, string home, string? homeOverride)
+    {
+        try { return CheckConfigs(target, home, homeOverride) is { Outcome: InstallOutcome.ConfigWillNotLoad } r ? r : null; }
+        catch (Exception) { return null; }
     }
 
     // ---- destination paths (one source of truth for pre-flight, plan and installer) ----

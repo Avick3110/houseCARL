@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json.Nodes;
 using Xunit;
 using SetupProgram = HousecarlSetup.Program;
@@ -34,13 +36,16 @@ public sealed class SetupRunTextTests
         public string Summary => Out[Cut..];
     }
 
-    static Ran Setup(SetupInstallerSandbox box, params string[] args)
+    static Ran Setup(SetupInstallerSandbox box, params string[] args) => Run(box, args.Append("--yes").ToArray());
+
+    /// <summary>The run with nobody to answer: without --yes it reaches the confirm only to be refused there.</summary>
+    static Ran Run(SetupInstallerSandbox box, string[] args)
     {
         ProcessStartInfo psi = new(Path.Combine(Path.GetDirectoryName(box.Src)!, "houseCARL-Setup.exe"))
         {
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
         };
-        foreach (string a in args.Append("--yes")) psi.ArgumentList.Add(a);
+        foreach (string a in args) psi.ArgumentList.Add(a);
         psi.Environment["HOUSECARL_SETUP_HOME"] = box.Home;
         using Process p = Process.Start(psi)!;
         p.StandardInput.Close();
@@ -159,6 +164,54 @@ public sealed class SetupRunTextTests
         Assert.Contains("Nothing was changed.", ran.Err);
         Assert.DoesNotContain("is installed", ran.Out);
         Assert.Contains("stops here", ConfigLine(ran.Out, Toml(box)));
+    }
+
+    /// <summary>Every file and folder under a folder, with each file's bytes.</summary>
+    static string[] Entries(string dir)
+        => Directory.GetFileSystemEntries(dir, "*", SearchOption.AllDirectories)
+            .Select(e => e + "|" + (File.Exists(e) ? Convert.ToHexString(File.ReadAllBytes(e)) : "")).Order().ToArray();
+
+    // r1 #9: a run the plan says stops is not asked to install; it stops at the plan with every file and folder as it was.
+    [Fact]
+    public void ARunThePlanSaysStopsIsNotAskedToInstall()
+    {
+        using var box = Box();
+        SetupInstallerSandbox.WriteFile(Toml(box), "[mcp_servers]\nhousecarl = { command = 'C:\\x\\housecarl-mcp.exe' }\n");
+        string[] before = Entries(box.Root);
+
+        Ran ran = Run(box, ["--codex"]);
+
+        Assert.Equal(1, ran.ExitCode);
+        Assert.Contains("stops here", ConfigLine(ran.Out, Toml(box)));
+        Assert.Contains("would not load in Codex", ran.Err);
+        Assert.Contains("Nothing was changed.", ran.Err);
+        Assert.DoesNotContain("Press Enter", ran.Out + ran.Err);
+        Assert.DoesNotContain("confirm", ran.Out + ran.Err);
+        Assert.Equal(before, Entries(box.Root));
+    }
+
+    // Pins unchanged behaviour: a config setup cannot read at all is asked about as before; the run reports it.
+    [Fact]
+    public void AConfigSetupCannotOpenIsStillAskedAbout()
+    {
+        using var box = Box();
+        WriteToml(box, OldExe, "");
+        FileInfo toml = new(Toml(box));
+        FileSystemAccessRule noRead = new(WindowsIdentity.GetCurrent().User!, FileSystemRights.ReadData, AccessControlType.Deny);
+        FileSecurity acl = toml.GetAccessControl();
+        acl.AddAccessRule(noRead);
+        toml.SetAccessControl(acl);
+        try
+        {
+            Ran ran = Run(box, ["--codex"]);
+
+            Assert.Contains("cannot ask you to confirm", ran.Err);
+        }
+        finally
+        {
+            acl.RemoveAccessRule(noRead);
+            toml.SetAccessControl(acl);
+        }
     }
 
     [Theory]
