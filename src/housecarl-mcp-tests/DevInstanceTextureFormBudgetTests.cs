@@ -46,16 +46,19 @@ public sealed class DevInstanceTextureFormBudgetTests(ITestOutputHelper output)
 
             var doc = JsonDocument.Parse(answer).RootElement;
             Assert.False(doc.TryGetProperty("error", out var refused), refused.ToString());
-            int copies = 0, errors = 0, paths = 0, allSame = 0, winnerUnique = 0;
+            int copies = 0, errors = 0, archived = 0, paths = 0, allSame = 0, winnerUnique = 0;
             long vram = 0;
             string? path = null;
             var group = new List<JsonElement>();
+            // Over a path's copies that read; the winner is the row marked wins, wherever it sits.
             void Close()
             {
-                if (group.Count > 1)
+                var read = group.Where(r => !r.TryGetProperty("error", out _)).ToList();
+                if (read.Count > 1)
                 {
-                    if (group.All(r => r.GetProperty("identical_to").GetArrayLength() == group.Count - 1)) allSame++;
-                    if (group[0].GetProperty("identical_to").GetArrayLength() == 0) winnerUnique++;
+                    if (read.All(r => r.GetProperty("identical_to").GetArrayLength() == read.Count - 1)) allSame++;
+                    if (read.FirstOrDefault(r => r.GetProperty("wins").ValueKind == JsonValueKind.True) is { ValueKind: JsonValueKind.Object } win
+                        && win.GetProperty("identical_to").GetArrayLength() == 0) winnerUnique++;
                 }
                 group.Clear();
             }
@@ -63,20 +66,25 @@ public sealed class DevInstanceTextureFormBudgetTests(ITestOutputHelper output)
             {
                 var row = JsonDocument.Parse(line).RootElement;
                 copies++;
-                if (row.TryGetProperty("error", out _)) { errors++; continue; }
-                vram += row.GetProperty("vram_bytes").ValueKind == JsonValueKind.Number ? row.GetProperty("vram_bytes").GetInt64() : 0;
                 var p = row.GetProperty("path").GetString();
                 if (!string.Equals(p, path, StringComparison.OrdinalIgnoreCase)) { Close(); paths++; path = p; }
                 group.Add(row);
+                if (row.TryGetProperty("error", out _)) { errors++; continue; }
+                if (row.GetProperty("provider_kind").GetString() == "BSA") archived++;
+                vram += row.GetProperty("vram_bytes").ValueKind == JsonValueKind.Number ? row.GetProperty("vram_bytes").GetInt64() : 0;
             }
             Close();
+            // The sampler can miss a spike between samples; the process's own peak cannot.
+            long processPeak = Process.GetCurrentProcess().PeakWorkingSet64;
             output.WriteLine($"time {clock.Elapsed.TotalSeconds:F1} s (bound {TimeBound.TotalSeconds} s); peak working set {peak / (double)(1L << 30):F2} GiB " +
-                             $"(bound {PeakBound >> 30} GiB; process peak {Process.GetCurrentProcess().PeakWorkingSet64 / (double)(1L << 30):F2} GiB)");
-            output.WriteLine($"{paths:N0} paths, {copies:N0} copies, {errors:N0} error rows; VRAM of every copy {vram:N0} B; " +
+                             $"(bound {PeakBound >> 30} GiB; process peak {processPeak / (double)(1L << 30):F2} GiB)");
+            output.WriteLine($"{paths:N0} paths, {copies:N0} copies ({archived:N0} archived read), {errors:N0} error rows; VRAM of every copy {vram:N0} B; " +
                              $"contested paths all identical {allSame:N0}, winner differs from every other copy {winnerUnique:N0}");
             Assert.True(copies > 70000, $"only {copies} copies read");
+            Assert.True(errors * 100 < copies, $"{errors} of {copies} copies would not read");
+            Assert.True(archived > 10000, $"only {archived} archived copies read");
             Assert.True(clock.Elapsed < TimeBound, $"took {clock.Elapsed}");
-            Assert.True(peak < PeakBound, $"peak working set {peak} B");
+            Assert.True(Math.Max(peak, processPeak) < PeakBound, $"peak working set {peak} B, process peak {processPeak} B");
         }
         finally
         {
