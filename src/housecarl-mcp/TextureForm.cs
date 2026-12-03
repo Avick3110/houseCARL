@@ -75,7 +75,8 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
         if (chosen.Count == 0) return [Failed(path, sources.Count, $"'{ask.Named}' does not provide this path.")];
 
         // Identity is asked only of every copy, and a path with one provider has nothing to compare.
-        bool identity = ask.Copies == TextureCopies.All && sources.Count > 1;
+        bool all = ask.Copies == TextureCopies.All;
+        bool identity = all && sources.Count > 1;
         var reads = chosen.Select(s => ReadOne(path, s, identity)).ToList();
         if (identity)
         {
@@ -98,12 +99,12 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
         {
             var (s, header, hash, error) = reads[i];
             IReadOnlyList<string>? same = null;
-            if (ask.Copies == TextureCopies.All && error is null)
+            if (all && error is null)
                 same = reads.Where((o, j) => j != i && hash is not null && o.Hash is not null && hash.AsSpan().SequenceEqual(o.Hash))
                             .Select(o => o.Source.ProviderName).ToList();
             rows.Add(new TextureRow(path, s.ProviderName, s.Kind == AssetKind.Bsa ? "BSA" : "loose",
-                s.Kind == AssetKind.Bsa ? s.OwningMod : s.ProviderName, ReferenceEquals(s, sources[0]), sources.Count,
-                Tag(path, s), header, same, error));
+                s.OwningMod is { Length: > 0 } mod ? mod : s.ProviderName, ReferenceEquals(s, sources[0]), sources.Count,
+                Tag(s), header, same, error));
         }
         return rows;
     }
@@ -135,26 +136,18 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
 
     static byte[] HashFile(string file)
     {
-        using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20);
+        using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
         return SHA256.HashData(fs);
     }
 
     /// <summary>The generator whose output folder this copy ships from: an archive's folder, or the root a loose file sits under.</summary>
-    string? Tag(string path, PlacementSource s)
+    string? Tag(PlacementSource s)
     {
         var root = s.Kind == AssetKind.Bsa
             ? System.IO.Path.GetDirectoryName(s.ArchivePath)
-            : RootOf(s.LooseFilePath!, path);
+            : Mo2ModMeta.ModRootForLooseFile(s.LooseFilePath!, s.EntryPath);
         if (root is null) return null;
         if (!_tags.TryGetValue(root, out var tag)) _tags[root] = tag = GeneratedOutput.ToolOf(root);
         return tag;
-    }
-
-    /// <summary>The folder a loose file's Data-relative <paramref name="path"/> is rooted in.</summary>
-    static string? RootOf(string file, string path)
-    {
-        string? dir = file;
-        foreach (var _ in path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)) dir = System.IO.Path.GetDirectoryName(dir);
-        return dir;
     }
 }
