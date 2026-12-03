@@ -188,7 +188,7 @@ public static class AssetTools
                      "BSA, and how many are absent. It covers the whole selection; limit= caps its tables' rows. " +
                      "On a walk, the walk's header, notes and counts per edge and per standing instead.")]
             bool counts_only = false,
-        [Description("Optional. 'text' (default) | 'json' (the same data, machine-readable, accounting in-band). The texture form answers in JSON only.")]
+        [Description("Optional. 'text' (default) | 'json' (the same data, machine-readable, accounting in-band). Under project= the default is 'json', and the texture form answers in JSON only.")]
             string? format = null,
         [Description("Optional. Character ceiling on the whole response; the path whose block would cross it is not written. What it holds back is not lost: the resolved result (under limit=, the window; on a walk, every node, whatever the window) is written whole to a file in the server's results directory, and the response names it. counts_only= spills nothing: a cut census says how many table rows it held back (layer rows; on a walk, edge and standing rows); raise max_chars or page the table with limit=. On a path-only sweep the first spill also builds the record index, which takes time on a large order. The alarms and the accounting line are always inside the ceiling; a cap too small for them says so and names the cap that clears it. 0 = the server default (~40k).")]
             int max_chars = 0,
