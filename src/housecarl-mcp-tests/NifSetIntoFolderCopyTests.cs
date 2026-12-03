@@ -239,6 +239,22 @@ public sealed class NifSetIntoFolderCopyTests(ITestOutputHelper log)
         Assert.DoesNotContain("replaced:", NifSetWire.Render(r));
     }
 
+    // Pins unchanged behaviour: a copy the folder holds only in its own archive is the one edited.
+    [Fact]
+    public void ACopyOnlyInTheFoldersArchiveIsEdited()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        File.Delete(CopyIn(w, folder));
+        File.WriteAllBytes(Path.Combine(ModsDir(w), folder, "Own.bsa"), NifSourceLaneInstance.Archive(Rel, Marked()));
+        var r = Into(w, folder, Scale());
+        Assert.Null(r.Error);
+        Assert.Equal(NifFolderCopy.Edited, r.FolderCopy);
+        var shape = ShapeOf(File.ReadAllBytes(CopyIn(w, folder)), "GuardShape")!;
+        Assert.Equal(0x123Eu, shape.Flags);
+        Assert.Equal(SecondScale, shape.Scale);
+    }
+
     /// <summary>Asserts the answer says the edit built on the folder's own copy, and nothing of a replaced or off-order one.</summary>
     static void SaysItBuiltOnTheFolderCopy(NifSetResult r)
     {
