@@ -986,7 +986,17 @@ internal sealed partial class AssetLayers
         string HedgedAbsent(string absent)
             => place.ReadIncomplete ? absent + " " + WriteSentences.PlaceSourceScanIncomplete : absent;
 
-        // Pick the copy to read/edit: the VFS winner, or source_provider='s, answered ahead of the ABSENT return.
+        // An into= folder resolves before the pick: its refusal comes first, and its own copy is what the edit builds on. Resolving it cuts nothing.
+        OutputLocations.RiderFolder? intoFolder = null;
+        if (!string.IsNullOrWhiteSpace(into))
+        {
+            try { intoFolder = _output.ResolvePatchModFolder(patchName, into, NifEditStem, NifEditNaming); }
+            catch (InvalidOperationException ex) { return NifSetResult.Fail(ex.Message, providers, profileName); }
+        }
+
+        // Pick the copy to read/edit: source_provider='s, else the into= folder's own copy, else the VFS winner, answered ahead of the ABSENT return.
+        var own = string.IsNullOrWhiteSpace(sourceProvider) && intoFolder is { } f ? IntoFolderCopy(view, place, rel, FolderName(f)) : default;
+        if (own.Error is not null) return NifSetResult.Fail(own.Error, providers, profileName);
         PlacementSource chosen;
         if (!string.IsNullOrWhiteSpace(sourceProvider))
         {
@@ -995,6 +1005,7 @@ internal sealed partial class AssetLayers
                 return NifSetResult.Fail(pick.Absent ? HedgedAbsent(pick.Error) : pick.Error, providers, profileName);
             chosen = pick.Source!;
         }
+        else if (own.Source is not null) chosen = own.Source;
         else
         {
             if (place.Sources.Count == 0)
@@ -1007,8 +1018,15 @@ internal sealed partial class AssetLayers
             chosen = place.Sources[0];
         }
 
+        // A refusal over the folder's own copy says which copy was read and how to start again from the winner.
+        string Refusal(string error) => own.Source is null ? error : error + " " + WriteSentences.NifIntoFolderCopyRead;
+
         var (bytes, readErr) = view.ReadSource(chosen);
-        if (bytes is null) return NifSetResult.Fail(readErr ?? "could not read the resolved mesh bytes.", providers, profileName);
+        if (bytes is null)
+        {
+            var why = readErr ?? "could not read the resolved mesh bytes.";
+            return NifSetResult.Fail(own.Source is null ? why : Refusal(why.TrimEnd('.') + ". Nothing was written."), providers, profileName);
+        }
 
         // ---- apply and verify (pure; nothing is written unless this returns verified bytes) ----
         var outcome = NifService.Set(bytes, ops);
@@ -1019,7 +1037,7 @@ internal sealed partial class AssetLayers
         if (outcome.Unchanged)
             return NifSetResult.Fail(outcome.Error + $" Compared against the copy read: {chosenProv.Text}."
                 + (editedIsWinner ? "" : $" That copy is not the one the game loads; to make it win, use {ToolNames.Place}."), providers, profileName);
-        if (outcome.Error is not null) return NifSetResult.Fail(outcome.Error, providers, profileName);
+        if (outcome.Error is not null) return NifSetResult.Fail(Refusal(outcome.Error), providers, profileName);
         var editedBytes = outcome.WrittenBytes!;
         var report = outcome.Report!;
 
@@ -1059,11 +1077,16 @@ internal sealed partial class AssetLayers
 
         // ---- DEFAULT (new-folder) lane ----
         OutputLocations.RiderFolder rf;
-        try { rf = _output.ResolvePatchModFolder(patchName, into, "houseCARL_NifEdit", new OutputLocations.RiderNaming("patch", Noun: "edited mesh")); }
-        catch (InvalidOperationException ex) { return NifSetResult.Fail(ex.Message, providers, profileName); }
+        if (intoFolder is { } resolved) rf = resolved;
+        else
+        {
+            try { rf = _output.ResolvePatchModFolder(patchName, into, NifEditStem, NifEditNaming); }
+            catch (InvalidOperationException ex) { return NifSetResult.Fail(ex.Message, providers, profileName); }
+        }
 
         var dest = LooseListings.OnDisk(rf.OutputDir, rel);
-        try { Directory.CreateDirectory(Path.GetDirectoryName(dest)!); AtomicFile.WriteAllBytes(dest, editedBytes); }
+        PriorFile prior;
+        try { Directory.CreateDirectory(Path.GetDirectoryName(dest)!); prior = AtomicFile.WriteAllBytes(dest, editedBytes); }
         catch (Exception ex)
         {
             var residue = OutputLocations.RemoveOrNameRiderResidue(rf);
@@ -1084,16 +1107,37 @@ internal sealed partial class AssetLayers
             && string.Equals(winSrc.ProviderName, AssetResolver.OverwriteLayerName, StringComparison.OrdinalIgnoreCase);
         // The folder just written into is already the winner — an into= re-edit. Sorting it above itself is not an instruction.
         bool winnerIsDestination = winSrc is not null
-            && string.Equals(winSrc.ProviderName, Path.GetFileName(rf.ModFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
-                             StringComparison.OrdinalIgnoreCase);
+            && string.Equals(winSrc.ProviderName, FolderName(rf), StringComparison.OrdinalIgnoreCase);
         // A BSA or the game's Data folder loses to any enabled mod's loose copy, at any priority.
         bool winnerLosesOnEnable = winSrc is not null && !winnerIsDestination
             && (winSrc.Kind == AssetKind.Bsa
                 || string.Equals(winSrc.ProviderName, AssetResolver.DataLayerName, StringComparison.OrdinalIgnoreCase));
-        return NifSetResult.OkNewFolder(rel, chosenProv, providers, place.Ambiguous, report, rf.ModFolder, rf.CreatedFresh, winner, MergeWarnings(report.Warnings, warnings, null), profileName)
+        // What became of a copy the folder already held, from the pick and from what the write found there.
+        var folderCopy = own.Source is not null ? NifFolderCopy.Edited
+                       : prior == PriorFile.Replaced ? NifFolderCopy.Replaced
+                       : NifFolderCopy.None;
+        return NifSetResult.OkNewFolder(rel, chosenProv, providers, place.Ambiguous, editedIsWinner, report, rf.ModFolder, rf.CreatedFresh, winner, MergeWarnings(report.Warnings, warnings, null), profileName)
             with { WinnerIsOverwrite = winnerIsOverwrite, WinnerIsDestination = winnerIsDestination,
                    WinnerLosesOnEnable = winnerLosesOnEnable, FolderState = rf.Standing.State,
-                   SortNeed = rf.Standing.SortAbove(winSrc?.ProviderName) };
+                   SortNeed = rf.Standing.SortAbove(winSrc?.ProviderName), FolderCopy = folderCopy };
+    }
+
+    const string NifEditStem = "houseCARL_NifEdit";
+    static readonly OutputLocations.RiderNaming NifEditNaming = new("patch", Noun: "edited mesh");
+
+    /// <summary>A mod folder's own name, the name the order and the off-order lane know it by.</summary>
+    static string FolderName(OutputLocations.RiderFolder rf)
+        => Path.GetFileName(rf.ModFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+
+    /// <summary>The into= folder's own copy of <paramref name="rel"/> through the one source policy, the order first and
+    /// then the folder on disk; neither field set when it holds none or MO2 hides it, and a refusal when it would not read.</summary>
+    static (PlacementSource? Source, string? Error) IntoFolderCopy(AssetResolver.AssetView view, PlacementResolution place, string rel, string folder)
+    {
+        var pick = AssetSourceSelection.Select(place, AssetSourceChoice.Named(folder), n => view.TryResolveOffOrderProvider(n, rel));
+        if (pick.Verdict == AssetSourceVerdict.Selected) return (pick.Source, null);
+        if (pick.OffOrderReason != OffOrderReason.FolderUnreadable) return (null, null);
+        return (null, $"could not read '{folder}', the into= folder, for its copy of '{rel}' ('{pick.OffOrderUnreadableName}': "
+                    + $"{pick.OffOrderUnreadableCause}). Nothing was written. {WriteSentences.NifIntoFolderCopyRead}");
     }
 
     /// <summary>Merge the write report's notes with the asset-layer warnings and an optional extra, so a disclosure cannot vanish by riding the other lane's list.</summary>

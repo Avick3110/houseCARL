@@ -20,7 +20,7 @@ public sealed class DestinationStandingArmTests
     [Fact]
     public void NifSetWithAnUnreadStandingAgainstALooseWinnerSaysBothStepsConditionally()
     {
-        var d = NifSetResult.OkNewFolder("m.nif", new NifProvider("FaceMod", "loose"), Array.Empty<NifProvider>(), false,
+        var d = NifSetResult.OkNewFolder("m.nif", new NifProvider("FaceMod", "loose"), Array.Empty<NifProvider>(), false, true,
                     new NifSetReport(Array.Empty<NifOpResult>(), Array.Empty<int>(), false, 0, Array.Empty<string>()),
                     @"C:\mods\houseCARL - Patch", false, "\"FaceMod\" (loose)", Array.Empty<string>(), "Default")
                 with { FolderState = ModFolderState.Unknown, SortNeed = StepNeed.Maybe };

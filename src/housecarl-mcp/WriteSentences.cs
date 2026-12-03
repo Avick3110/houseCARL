@@ -442,6 +442,11 @@ internal static class WriteSentences
       + PlaceSourcePoleSpelling;
     }
 
+    [MustState("builds on the folder's own copy", "source_provider='" + AssetSourceChoice.WinnerToken + "'")]
+    internal const string NifIntoFolderCopyRead =
+        "An into= edit builds on the folder's own copy when it holds one; to start again from the winner instead, pass "
+      + "source_provider='" + AssetSourceChoice.WinnerToken + "'.";
+
     [MustState("NOT enabled in MO2")]
     internal const string OffOrderModFolder =
         "a mod folder that is NOT enabled in MO2 — you named it, so houseCARL read it off disk";
