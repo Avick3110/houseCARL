@@ -117,16 +117,15 @@ public sealed record TextureHeader(
 
         return new TextureHeader(length, dx10 ? DdsHeaderKind.Dx10 : DdsHeaderKind.Legacy,
             fmt?.Name, legacyName, w, h, depth, (int)arraySize, mips,
-            cube, fmt?.Srgb ?? false, fmt?.Alpha, vram, fmt?.NoDxgi ?? false, validity) { Pixel = fmt };
+            cube, fmt?.Srgb ?? false, fmt?.Alpha, vram, fmt?.NoDxgi ?? false, validity);
     }
-
-    DdsFormat? Pixel { get; init; }
 
     /// <summary>Faces × array items: the images each mip level has.</summary>
     public int Slices => (Cubemap ? 6 : 1) * ArraySize;
 
-    /// <summary>The bytes one slice's mip level takes in the file (a 2D level); null for an unknown format.</summary>
-    internal int? LevelBytes(int mip) => Pixel is { } f
+    /// <summary>The bytes one slice's mip level of <see cref="Format"/> takes in the file (a 2D level); null for a
+    /// format this reader does not name.</summary>
+    internal int? LevelBytes(int mip) => Format is { } name && ByName.TryGetValue(name, out var f)
         ? (int)ChainBytes(f, Math.Max(1, Width >> mip), Math.Max(1, Height >> mip), 1, 1, f.FileBits)
         : null;
 
@@ -241,6 +240,10 @@ public sealed record TextureHeader(
         ("L8", 8, 0xff, 0, 0, 0, Dxgi[61]),
         ("A8", 8, 0, 0, 0, 0xff, Dxgi[65]),
     ];
+
+    // Every format by its name, which is unique (a second format under one name throws here).
+    static readonly Dictionary<string, DdsFormat> ByName =
+        Dxgi.Values.Concat(LegacyMasks.Select(m => m.Format)).Distinct().ToDictionary(f => f.Name);
 
     /// <summary>A legacy header's D3D9 format name and its format, by FourCC or by bit count and masks.</summary>
     static (string? Legacy, DdsFormat? Format) Legacy(ReadOnlySpan<byte> head, uint pfFlags, uint fourCc)
