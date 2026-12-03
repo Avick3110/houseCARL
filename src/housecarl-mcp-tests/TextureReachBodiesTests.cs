@@ -192,7 +192,21 @@ public sealed partial class TextureReachTests
     /// P4 is of RN, which bakes none. <paramref name="baked"/> says which NPC ids' FaceGen files exist.</summary>
     static TextureReach FaceWorld(params uint[] baked) => FaceWorld(true, baked);
 
-    static TextureReach FaceWorld(bool preprocessed, params uint[] baked)
+    static TextureReach FaceWorld(bool preprocessed, params uint[] baked) => FaceWorld(preprocessed, Array.Empty<IMajorRecordGetter>(), baked);
+
+    /// <summary>An NPC of race <paramref name="race"/> with head texture set FtA, its Traits from <paramref name="template"/> when given.</summary>
+    static Npc FaceNpc(uint id, uint race, FormKey? template = null, params FormKey[] parts)
+    {
+        var n = new Npc(Key(id), SkyrimRelease.SkyrimSE);
+        n.Race.SetTo(Key(race));
+        n.HeadTexture.SetTo(FtA.Key);
+        foreach (var p in parts) n.HeadParts.Add(p);
+        if (template is { } t) { n.Template.SetTo(t); n.Configuration.TemplateFlags = NpcConfiguration.TemplateFlag.Traits; }
+        return n;
+    }
+
+    /// <summary>The face world with <paramref name="more"/> bodies added.</summary>
+    static TextureReach FaceWorld(bool preprocessed, IEnumerable<IMajorRecordGetter> more, params uint[] baked)
     {
         var faceDef = new HeadPart(Key(0x301), SkyrimRelease.SkyrimSE) { Type = HeadPart.TypeEnum.Face, Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\face.nif") } };
         var faceOwn = new HeadPart(Key(0x302), SkyrimRelease.SkyrimSE) { Type = HeadPart.TypeEnum.Face, Model = new Model { File = new AssetLink<SkyrimModelAssetType>(@"reach\faceown.nif") } };
@@ -206,23 +220,14 @@ public sealed partial class TextureReachTests
             r.HeadData = new GenderedItem<HeadData?>(head, null);
             return r;
         }
-        Npc P(uint id, Race race, FormKey? template = null, params FormKey[] parts)
-        {
-            var n = new Npc(Key(id), SkyrimRelease.SkyrimSE);
-            n.Race.SetTo(race.FormKey);
-            n.HeadTexture.SetTo(FtA.Key);
-            foreach (var p in parts) n.HeadParts.Add(p);
-            if (template is { } t) { n.Template.SetTo(t); n.Configuration.TemplateFlags = NpcConfiguration.TemplateFlag.Traits; }
-            return n;
-        }
         Race rf = R(0x201, true), rn = R(0x202, false);
         var bodies = new IMajorRecordGetter[]
         {
             faceDef, faceOwn, eyes, rf, rn,
-            P(0x101, rf), P(0x102, rf, Key(0x101)), P(0x103, rf, null, faceOwn.FormKey), P(0x104, rn),
+            FaceNpc(0x101, 0x201), FaceNpc(0x102, 0x201, Key(0x101)), FaceNpc(0x103, 0x201, null, faceOwn.FormKey), FaceNpc(0x104, 0x202),
         };
         ((Npc)bodies[6]).HeadTexture.Clear();   // P2's own field is not its face: its template root's is
-        return Reach(bodies, new[] { FtA }, m =>
+        return Reach(bodies.Concat(more), new[] { FtA }, m =>
             m.Contains("facegeom") ? Bake : m == @"meshes\reach\face.nif" ? FaceMesh("face") : m == @"meshes\reach\faceown.nif" ? FaceMesh("faceown") : null,
             provided: m => baked.Any(id => m.Contains(id.ToString("X8"), StringComparison.OrdinalIgnoreCase)), preprocessed);
     }
@@ -267,13 +272,28 @@ public sealed partial class TextureReachTests
         Assert.DoesNotContain(reach.Uses, u => u.Via == ReachVia.FaceGen);
         Assert.Equal(new[] { Key(0x101), Key(0x102), Key(0x104) }, Row(reach, @"textures\fta\d.dds", "face", "Head")!.Records);
         Assert.Equal(new[] { Key(0x103) }, Row(reach, @"textures\fta\d.dds", "faceown", "Head")!.Records);
+        Assert.False(Row(reach, @"textures\fta\d.dds", "face", "Head")!.EngineRuleUnsettled);   // P4 has no pair, but every head is runtime-built
     }
 
     [Fact]
-    public void ARaceThatBakesNoFaceGenLeavesARuntimeHeadOnItsDefaultFace()
+    public void ARaceThatBakesNoFaceGenLeavesAnAssumedRuntimeHeadOnItsDefaultFace()
     {
         var reach = FaceWorld(0x101);
-        Assert.Equal(new[] { Key(0x104) }, Row(reach, @"textures\fta\d.dds", "face", "Head")!.Records);   // P4: the race's default face head part
+        var d = Row(reach, @"textures\fta\d.dds", "face", "Head")!;   // P4: the race's default face head part
+        Assert.Equal(new[] { Key(0x104) }, d.Records);
+        Assert.Equal((true, true), (d.EngineRuleUnsettled, d.RuntimeHead));
+    }
+
+    [Fact]
+    public void AnNpcWithTheUseTemplateFlagLeavesAnAssumedRuntimeHead()
+    {
+        var p5 = FaceNpc(0x105, 0x201, null, Key(0x302));   // RF bakes FaceGen, but ACBS 0x100 leaves P5 no pair
+        p5.Configuration.Flags |= NpcConfiguration.Flag.UseTemplate;
+        var reach = FaceWorld(true, new[] { p5 }, 0x101, 0x103, 0x105);
+        var d = Row(reach, @"textures\fta\d.dds", "faceown", "Head")!;
+        Assert.Equal(new[] { Key(0x105) }, d.Records);
+        Assert.True(d.EngineRuleUnsettled);
+        Assert.DoesNotContain(reach.Uses, u => u.Via == ReachVia.FaceGen && u.Records.Contains(Key(0x105)));
     }
 
     [Fact]
