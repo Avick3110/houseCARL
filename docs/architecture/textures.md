@@ -181,11 +181,14 @@ refused without `images`; nothing else changes when `images` is absent, and unde
   of the largest (BC7 first among equals), each taken whole, fill a 60-copy window, archived and loose; one `pixels:true`
   call over it, then images fitted over it and at native size over as many of its paths as the caps hold, written to
   the temp directory: each call's peak working set under 16 GB and time under 10 minutes, printed.
-- `TextureImageTests` — a label equal to its row's fields, a Cyrillic provider round-tripping the PNG text, `images` on
-  the first row only, every fitted PNG within 1,568 px with 1, 4 and 40 copies (numbered past one, never under 256 px),
-  the exact scale beside a non-power-of-two copy and at native size, a crop's same region at two resolutions and a crop
-  mip past a one-mip chain, a refused copy's empty labelled panel, a same-bytes, replaced and failed write, every other
-  key unchanged under images, the head and `to_file=` echo, each refusal sentence, and the described sizes.
+- `TextureImageTests` — a label equal to its row's fields, the labelled keys by name, the scale line first, a Cyrillic
+  provider round-tripping the PNG text (its CRC checked), `images` on the first row only and each path's its own, every
+  fitted PNG within 1,568 px with 1, 4 and 40 copies (numbered past one, never under 256 px), the exact scale beside a
+  non-power-of-two copy and at native size, an archived copy drawn, a crop's same region at two resolutions, a crop mip
+  past a one-mip chain and its texels, a crop exactly 1,568 px wide or tall drawn, a refused copy's empty labelled
+  panel, a same-bytes, replaced and failed write, every other key unchanged under images, the head and `to_file=` echo,
+  each refusal sentence, the caps summed across paths, at their bounds, the byte figure exact and refused before any
+  decode, and the described sizes.
 - `DevInstanceTextureDecodeTests` (local, `HOUSECARL_DEV_INSTANCE` and `HOUSECARL_TEXCONV` = texconv.exe with
   texdiag.exe beside it) — R26: one file per (format, header kind, cube) the G1 census lists on the dev instance's
   enabled mods and vanilla archives (29 files), every slice and mip against texconv's decode, the header facts against
