@@ -6,7 +6,7 @@ namespace HousecarlMcpTests;
 /// <summary>A synthetic MO2 instance for the texture form's images (#1526): paths shipped by 1, 4 and 40 providers,
 /// two copies of one picture at two resolutions (one with a full mip chain, one with a single mip), a non-power-of-two
 /// copy beside a larger one, a refused copy beside one that reads, a Cyrillic provider name, and a 16,384 px and a 12,288 px
-/// copy for the byte cap. Every texture is loose.</summary>
+/// copy for the byte cap. Every texture is loose but one, archived.</summary>
 public sealed class TextureImageWorld : IDisposable
 {
     public string Root { get; }
@@ -29,6 +29,8 @@ public sealed class TextureImageWorld : IDisposable
     /// <summary>A 16,384×16,384 BC1 texture in ImgBig.</summary>
     public const string Huge = @"textures\img\huge.dds";
 
+    /// <summary>A 4×4 R8G8B8A8 picture in ImgArc's Img.bsa alone.</summary>
+    public const string Archived = @"textures\img\archived.dds";
     /// <summary>A 1,568×64 R8G8B8A8 texture in ImgBig: whole, a detail exactly as wide as a PNG holds.</summary>
     public const string Wide = @"textures\img\wide.dds";
     /// <summary>A 64×1,380 R8G8B8A8 texture in ImgBig: whole, a detail exactly as tall as a PNG holds with a winner's
@@ -111,11 +113,14 @@ public sealed class TextureImageWorld : IDisposable
             fs.SetLength(148 + (long)side * side / 2);
         }
 
+        Directory.CreateDirectory(Path.Combine(mods, "ImgArc"));
+        File.WriteAllBytes(Path.Combine(mods, "ImgArc", "Img.bsa"),
+            BsaBuilder.Build(105, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames, [(@"textures\img", [("archived.dds", Picture(4, 4, 1))])]));
         FaceNpcPlugin.Write(data, "Img.esp");
         File.WriteAllText(Path.Combine(profile, "loadorder.txt"), "# header\r\nImg.esp\r\n");
         File.WriteAllText(Path.Combine(profile, "plugins.txt"), "*Img.esp\r\n");
         // Listed first = higher priority.
-        var order = new[] { "ImgBig", "ImgSmall", CyrillicMod }.Concat(Enumerable.Range(0, 40).Select(i => $"Img{i:00}"));
+        var order = new[] { "ImgBig", "ImgSmall", CyrillicMod, "ImgArc" }.Concat(Enumerable.Range(0, 40).Select(i => $"Img{i:00}"));
         File.WriteAllText(Path.Combine(profile, "modlist.txt"), "# header\r\n" + string.Concat(order.Select(m => $"+{m}\r\n")));
         File.WriteAllText(Path.Combine(profile, "Skyrim.ini"), "[Archive]\r\nsResourceArchiveList=\r\n");
         Svc = LoadOrderService.WithInstance(instance, 0, new UserConfigStore(Path.Combine(Root, "houseCARL.user.json")));

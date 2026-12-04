@@ -262,6 +262,21 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         Assert.Equal(40, png.GetPixel(colour.X + 3, colour.Y + 3).Red);
     }
 
+    /// <summary>An archived copy is laid out from its entry's header and drawn like a loose one.</summary>
+    [Fact]
+    public void AnArchivedCopyIsDrawn()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Archived }, project: Images()));
+        Assert.Equal("ImgArc", rows[0].GetProperty("provider_mod").GetString());
+        var file = Written(Files(rows)[0]);
+        var colour = Panels(file).Single(p => p.Lines.Contains("panel: colour"));
+        Assert.Equal("shown at native size, 4x4", colour.Lines[0]);
+        using var png = SKBitmap.Decode(file);
+        var px = png.GetPixel(colour.X + 2, colour.Y + 3);
+        var (r, g, _, _) = TextureImageWorld.Texel(2, 3, 4, 4);
+        Assert.Equal((r, g), (px.Red, px.Green));
+    }
+
     /// <summary>Only a format that stores alpha gets an alpha panel.</summary>
     [Fact]
     public void OnlyAFormatThatStoresAlphaHasAnAlphaPanel()
