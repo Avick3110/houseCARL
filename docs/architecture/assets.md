@@ -694,7 +694,7 @@ provided either; the generic lane does not, because it legitimately answers for 
   walk, decompile from an archive. The failed read also leaves that archive's file handle open until a garbage
   collection, so MO2 cannot move or replace the archive meanwhile. Stored (uncompressed) LE entries and SSE (v105)
   archives read normally; an SSE order normally ships v105 archives, so this is an un-ported LE mod. Pinned by
-  `TextureHeaderTests.AnLeCompressedEntryDoesNotRead`.
+  `ArchiveReadOnceTests.AnLeCompressedEntryDoesNotRead`.
 
 ## Pinned by
 
