@@ -103,8 +103,9 @@ sections, per-record sections, dialogue topic blocks, facegen finding rows and h
   when its fixed part does. A path that would not fit an empty rows array under the head as written (its caveats cut
   to the budget, which every page repeats) gets `truncated_note` worded as `BatchRender`'s oversize marker, with the
   `max_chars` that renders it: the uncut head, the paths before it and its own cost, plus the tail reserve settled at
-  that cap, plus room for a spill file's collision suffix. The tail reserve prices that note's widest spelling
-  (#1530: one texture path under pixels and `*all` is ~86k chars, and the old loop admitted it whole whenever the
+  that cap, plus room for a spill file's collision suffix. When no path fitted, `skip_offset` (the offset past that
+  path, the text lane's skip) replaces `next_limit`/`next_offset`, which would repeat the call's own offset. The tail
+  reserve prices that note's widest spelling and both advice spellings (#1530: one texture path under pixels and `*all` is ~86k chars, and the old loop admitted it whole whenever the
   document was under budget, forcing the first).
 - **An allocated subject's units are measured before the render**, in both transports, by the demand pass
   composing them with the same helper that will write them. For the dialogue topic blocks that measurement is
