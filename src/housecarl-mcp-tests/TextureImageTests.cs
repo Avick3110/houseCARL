@@ -458,6 +458,20 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         Assert.Empty(Directory.EnumerateFiles(_dir));
     }
 
+    /// <summary>The caps hold the call's PNGs, every path's summed: 31 paths of 4 PNGs (the winner's 1,024 px copy at native
+    /// size, crop whole: a colour and an alpha PNG each) are 124, and a 12,288 px copy at native size twice holds about
+    /// 2.45 GB of pixels, though each path alone is under both caps.</summary>
+    [Fact]
+    public void TheCapsAreSummedAcrossPaths()
+    {
+        Assert.Equal("the images would be 124 PNG files, over the cap of 120; leave scale unset, pass a smaller crop size, narrow the selection, or page with limit and offset.",
+            Error(AssetTools.AssetStatus(w.Svc, Enumerable.Repeat(TextureImageWorld.Forty, 31).ToArray(),
+                                         project: Images(new AssetTools.TextureCropArg { size = 1 }, "native"))));
+        Assert.StartsWith("the images would hold ",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Big, TextureImageWorld.Big }, project: Images(scale: "native"))));
+        Assert.False(Directory.Exists(_dir));
+    }
+
     /// <summary>Past Cb bytes of pixels the call is refused before any copy is decoded: one 16,384 px copy at native size
     /// is a colour and an alpha PNG of over a gigabyte each.</summary>
     [Fact]
