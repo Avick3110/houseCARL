@@ -120,9 +120,10 @@ Exact counts only: no threshold, class, verdict or finding (Aaron's parity rulin
 (`TextureImages`, SkiaSharp), winner first, as the pixel read decodes them: `TexturePixels.Measure` shows each decoded
 image to the drawer before counting it, so nothing is decoded twice. `crop={u, v, size, mip}` and `scale:"native"` are
 refused without `images`; nothing else changes when `images` is absent, and under it every other key is the pixel answer's.
-- **Overview** (`<name>__<8 hex>__overview_<n>.png`, the hex the SHA-1 of the lower-cased, forward-slashed path): every
-  copy's top level, slice 0, its long side shown at one shared size, 1,024, 512 or 256 px (a smaller copy is not
-  enlarged), the largest at which every panel fits one PNG of at most `Fit` = 1,568 px a side. At 256 px (`MinSide`,
+- **Overview** (`<name>__<8 hex>__overview_<n>.png`, the name the path's file name without its extension and the hex
+  the SHA-1 of the path, both lower-cased, the path forward-slashed): every copy's top level, slice 0, its long side
+  shown at one shared size, 1,024, 512 or 256 px (a smaller copy is not enlarged), the largest at which every panel
+  fits one PNG of at most `Fit` = 1,568 px a side. At 256 px (`MinSide`,
   the least it shrinks a copy to) the panels go on into numbered PNGs instead. Shrinking is a box average of the top
   level. Each label says the exact scale: `shown at native size`, `shown at 1/k` when both sides divide evenly, else
   `shown at WxH of WxH, not an integer scale`. `scale:"native"` draws every copy full size, the one PNG past 1,568 px,
