@@ -76,18 +76,24 @@ public sealed class AssetStatusJsonLaneTests : IClassFixture<AssetSelectWorld>
         Assert.Contains("max_chars=300", root.GetProperty("truncated_note").GetString());
     }
 
-    /// <summary>The one path the caller asked about is answered however small max_chars is — the text lane's
-    /// "the FIRST item always renders its core answer" rule, which a json lane that checked its budget before the
-    /// first row would drop, handing back an empty results array for a question it had already resolved.</summary>
+    /// <summary>A path too wide for the whole budget is not forced onto the page, as the text lane's BatchRender forces
+    /// none (#1530): it is named, with the max_chars that renders it, and that cap does.</summary>
     [Fact]
-    public void TheFirstRowRendersHoweverSmallMaxCharsIs()
+    public void APathTooWideForTheBudgetIsNamedWithTheCapThatRendersIt()
     {
-        var root = Parse(AssetTools.AssetStatus(_w.Svc, new[] { _w.Rel("0001.nif") }, format: "json", max_chars: 120));
+        string Call(int cap) => AssetTools.AssetStatus(_w.Svc, new[] { _w.Rel("0001.nif") }, format: "json", max_chars: cap);
+        var root = Parse(Call(120));
 
-        var row = Assert.Single(root.GetProperty("results").EnumerateArray());
+        Assert.Empty(root.GetProperty("results").EnumerateArray());
+        Assert.Equal(1, root.GetProperty("accounting").GetProperty("truncated").GetInt32());
+        var note = root.GetProperty("truncated_note").GetString()!;
+        Assert.Contains("the next path alone is wider than this response's whole budget", note);
+
+        int needed = int.Parse(System.Text.RegularExpressions.Regex.Match(note, @"at least (\d+)\.").Groups[1].Value);
+        var again = Call(needed);
+        Assert.True(again.Length <= needed, $"{again.Length} chars at the named max_chars={needed}");
+        var row = Assert.Single(Parse(again).GetProperty("results").EnumerateArray());
         Assert.Equal(_w.Rel("0001.nif"), row.GetProperty("path").GetString());
-        Assert.Equal(1, root.GetProperty("accounting").GetProperty("rendered").GetInt32());
-        Assert.False(root.GetProperty("truncated").GetBoolean());
     }
 
     /// <summary>The build-level caveats are bounded by the same max_chars the rows are. Unbounded they are the one
@@ -167,13 +173,8 @@ public sealed class AssetStatusJsonLaneTests : IClassFixture<AssetSelectWorld>
         var root = Parse(text);
         Assert.True(root.GetProperty("accounting").GetProperty("truncated").GetInt32() > 0);
         Assert.True(root.GetProperty("accounting").GetProperty("rendered").GetInt32() > 1);
-        // The tail BEGINS inside the cap — that is what the reserve buys. The document can still end a little past
-        // the cap, on the row that was in flight when the budget ran out (the same one-item overshoot the text lane
-        // makes), but never past it by the whole tail, which is what an unreserved one costs.
-        int tailAt = text.IndexOf("\"accounting\"", StringComparison.Ordinal);
-        Assert.True(tailAt > 0 && tailAt <= Cap, $"the accounting starts at {tailAt} on max_chars={Cap}");
-        Assert.True(text.Length - Cap < text.Length - tailAt,
-                    $"the document is {text.Length} chars — over by more than its own tail");
+        // Each row is measured before it is written, and the tail is reserved, so the whole document fits (#1530).
+        Assert.True(text.Length <= Cap, $"the document is {text.Length} chars on max_chars={Cap}");
     }
 
     /// <summary>place's own refusal takes the same shape through the same door.</summary>

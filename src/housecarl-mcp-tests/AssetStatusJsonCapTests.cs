@@ -1,0 +1,115 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using HousecarlMcp;
+using Xunit;
+
+namespace HousecarlMcpTests;
+
+/// <summary>asset_status json measures each path before it writes it (#1530): a path that does not fit the room left is
+/// cut, the texture form's wide pixel paths included; one wider than the whole budget is named with the max_chars that
+/// renders it; and the document passes max_chars only when its fixed part does, saying so.</summary>
+[Trait("tier", "integration")]
+public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, IClassFixture<AssetSelectWorld>,
+                                              IClassFixture<AssetWalkWorld>
+{
+    readonly TexturePixelWorld _px;
+    readonly AssetSelectWorld _select;
+    readonly AssetWalkWorld _walk;
+
+    public AssetStatusJsonCapTests(TexturePixelWorld px, AssetSelectWorld select, AssetWalkWorld walk) =>
+        (_px, _select, _walk) = (px, select, walk);
+
+    static readonly AssetTools.AssetProject Pixels = new() { form = "texture", pixels = true };
+
+    const string Oversize = "the next path alone is wider than this response's whole budget";
+
+    static JsonElement Doc(string answer) => JsonDocument.Parse(answer).RootElement;
+    static int Acct(JsonElement doc, string key) => doc.GetProperty("accounting").GetProperty(key).GetInt32();
+    static string Note(JsonElement doc) => doc.TryGetProperty("truncated_note", out var n) ? n.GetString()! : "";
+    static int Needed(string note) => int.Parse(Regex.Match(note, @"raise max_chars to at least (\d+)\.").Groups[1].Value);
+
+    /// <summary>A wide pixel path after a narrow one, at every cap that admits the narrow one but not the wide: the wide
+    /// path is cut whole, the response fits max_chars, and the result file holds every row.</summary>
+    [Fact]
+    public void AWiderLaterPathIsCutAndTheResponseFitsMaxChars()
+    {
+        // The float path is one copy; the bytes path is three, each with its pixel facts.
+        string Call(int cap) => AssetTools.AssetStatus(_px.Svc, new[] { TexturePixelWorld.Float, TexturePixelWorld.Bytes },
+                                                       source_provider: "*all", max_chars: cap, project: Pixels);
+        int whole = Call(1_000_000).Length;
+        int admittedFirstOnly = 0;
+        for (int cap = 1_000; cap < whole; cap += 50)
+        {
+            var answer = Call(cap);
+            var doc = Doc(answer);
+            if (Acct(doc, "rendered") != 1) continue;
+            admittedFirstOnly++;
+            Assert.True(answer.Length <= cap, $"{answer.Length} chars at max_chars={cap}");
+            Assert.False(doc.TryGetProperty("max_chars_overrun", out _), $"max_chars_overrun at max_chars={cap}");
+            Assert.Equal(1, Acct(doc, "truncated"));
+            // Whole paths: the float path's one copy, none of the bytes path's.
+            var row = Assert.Single(doc.GetProperty("rows").EnumerateArray());
+            Assert.Equal(TexturePixelWorld.Float, row.GetProperty("path").GetString(), ignoreCase: true);
+            Assert.Equal(4, doc.GetProperty("spilled").GetProperty("row_count").GetInt32());
+        }
+        Assert.True(admittedFirstOnly > 0, "no cap admitted the first path and not the second");
+    }
+
+    /// <summary>One pixel path wider than the whole budget: no rows, the note names it and a max_chars that, passed
+    /// back, renders it inside that cap.</summary>
+    [Fact]
+    public void APathWiderThanTheWholeBudgetIsNamedWithTheCapThatRendersIt()
+    {
+        string Call(int cap) => AssetTools.AssetStatus(_px.Svc, new[] { TexturePixelWorld.Bytes }, source_provider: "*all",
+                                                       max_chars: cap, project: Pixels);
+        int cap = Call(1_000_000).Length - 1;
+
+        var answer = Call(cap);
+        var doc = Doc(answer);
+        Assert.True(answer.Length <= cap, $"{answer.Length} chars at max_chars={cap}");
+        Assert.False(doc.TryGetProperty("max_chars_overrun", out _));
+        Assert.Empty(doc.GetProperty("rows").EnumerateArray());
+        Assert.Equal((0, 1), (Acct(doc, "rendered"), Acct(doc, "truncated")));
+        Assert.Contains(Oversize, Note(doc));
+
+        int needed = Needed(Note(doc));
+        var again = Call(needed);
+        var redoc = Doc(again);
+        Assert.True(again.Length <= needed, $"{again.Length} chars at the named max_chars={needed}");
+        Assert.Equal(1, Acct(redoc, "rendered"));
+        Assert.Equal(3, redoc.GetProperty("rows").GetArrayLength());
+    }
+
+    /// <summary>The plain form, with links= and without, over a band of caps: the response passes max_chars only with
+    /// max_chars_overrun, only when no path was written, and that member's number clears it in one step.</summary>
+    [Fact]
+    public void ThePlainFormPassesMaxCharsOnlyWhenItsFixedPartDoes()
+    {
+        var calls = new (string Name, Func<int, string> Call)[]
+        {
+            ("plain", cap => AssetTools.AssetStatus(_select.Svc, under: new[] { AssetSelectWorld.FaceGeomDir }, format: "json", max_chars: cap)),
+            ("links", cap => AssetTools.AssetStatus(_walk.Svc, new[] { AssetWalkWorld.HairNif, AssetWalkWorld.CapeNif, AssetWalkWorld.FxNif,
+                                                                    AssetWalkWorld.OvHairNif, AssetWalkWorld.DupNif },
+                                                    links: true, format: "json", max_chars: cap)),
+        };
+        foreach (var (name, call) in calls)
+        {
+            int whole = call(1_000_000).Length;
+            int cut = 0;
+            for (int cap = 200; cap <= whole + 50; cap += 7)
+            {
+                var answer = call(cap);
+                var doc = Doc(answer);
+                if (Acct(doc, "truncated") > 0) cut++;
+                if (answer.Length <= cap) continue;
+                Assert.True(doc.TryGetProperty("max_chars_overrun", out var overrun),
+                            $"{name}: {answer.Length} chars at max_chars={cap} with no max_chars_overrun");
+                Assert.Equal(0, Acct(doc, "rendered"));
+                int clears = Needed(overrun.GetString()!);
+                Assert.False(Doc(call(clears)).TryGetProperty("max_chars_overrun", out _),
+                             $"{name}: max_chars_overrun's {clears} does not clear it");
+            }
+            Assert.True(cut > 0, $"{name}: no cap in the band cut a path");
+        }
+    }
+}
