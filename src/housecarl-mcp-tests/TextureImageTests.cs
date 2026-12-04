@@ -473,13 +473,15 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
     }
 
     /// <summary>Past Cb bytes of pixels the call is refused before any copy is decoded: one 16,384 px copy at native size
-    /// is a colour and an alpha PNG of over a gigabyte each.</summary>
+    /// is a colour and an alpha PNG of over a gigabyte each. The figure is every PNG's width x height x 4, its label band
+    /// (188 px: ten labelled keys and three more lines, 14 px each, and 6) and gaps included: two overview PNGs of 16,384
+    /// x (16,384 + 188) and one detail PNG of two 512 px panels, 1,032 x (512 + 188).</summary>
     [Fact]
     public void PastTheByteCapIsRefused()
     {
         var error = Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Huge }, project: Images(scale: "native")));
-        Assert.Matches(@"^the images would hold [\d,]+ bytes of pixels \(width x height x 4 of each PNG\), over the cap of 2,000,000,000; " +
-                       "leave scale unset, narrow the selection, or page with limit and offset\\.$", error);
+        Assert.Equal($"the images would hold {4L * (2 * 16384 * (16384 + 188) + 1032 * (512 + 188)):N0} bytes of pixels (width x height x 4 of each PNG), " +
+                     "over the cap of 2,000,000,000; leave scale unset, narrow the selection, or page with limit and offset.", error);
         Assert.False(Directory.Exists(_dir));
     }
 
