@@ -2855,27 +2855,28 @@ static class JsonWire
         using var ms = new CharCountedStream();
         using (var w = new Utf8JsonWriter(ms, Opts))
         {
-            w.WriteStartObject();
-            w.WriteString("profile", d.ProfileName.Length > 0 ? d.ProfileName : "(unconfigured)");
-            if (d.Provider is { } provider) w.WriteString("provider", provider);
-            // The caveats lead, as in the text render: an ABSENT below is authoritative only when both are empty.
-            w.WriteBoolean("read_incomplete", d.ReadIncomplete);
-            int caveatsOmitted = WriteCappedStringArray(w, ms, "bsa_failures", d.BsaFailures, budget)
-                               + RootFailuresJson(w, ms, d, budget)
-                               + WriteCappedStringArray(w, ms, "warnings", d.Warnings, budget);
-            caveatsOmitted += AssetNotesJson(w, ms, d, budget);
-            if (d.Texture is { } texture) TextureJson.WriteHead(w, texture);
-
-            // The texture form writes each path's copies as rows; a path is rendered whole or not at all.
-            w.WriteStartArray(d.Texture is null ? "results" : "rows");
+            int caveatsOmitted = WriteAssetHead(w, ms, d, budget);
+            int depth = w.CurrentDepth;
+            int rowsOpen = Size(w, ms);
             int rendered = 0;
+            int? oversize = null;
             foreach (var r in d.Results)
             {
-                // rendered > 0: the FIRST row always renders its core answer, as BatchRender does on the text lane.
-                if (rendered > 0 && Over(w, ms, budget)) break;
-                if (d.Texture is { } t) TextureJson.WritePath(w, t, rendered);
-                else WriteAssetRow(w, r, d.BsaFailures.Count > 0, d.Warnings.Count > 0, d.RootFailures.Count > 0);
-                rendered++;
+                int index = rendered;
+                void WritePath(Utf8JsonWriter pw)
+                {
+                    // The texture form writes each path's copies as rows; a path is rendered whole or not at all.
+                    if (d.Texture is { } t) TextureJson.WritePath(pw, t, index);
+                    else WriteAssetRow(pw, r, d.BsaFailures.Count > 0, d.Warnings.Count > 0, d.RootFailures.Count > 0);
+                }
+                // Every path is measured before it is written, the first one too, as BatchRender takes its items back.
+                int cost = MeasureUnit(depth, rendered > 0, WritePath);
+                int at = Size(w, ms);
+                if (at + cost <= budget) { WritePath(w); rendered++; continue; }
+                // "Wider than the whole budget" only when it would not fit an empty rows array under the fixed part either.
+                if (AssetLead(d, 1) + MeasureUnit(depth, false, WritePath) > budget)
+                    oversize = AssetNeeded(d, AssetLead(d, int.MaxValue / 2) + (at - rowsOpen) + cost, spill);
+                break;
             }
             w.WriteEndArray();
 
@@ -2885,12 +2886,54 @@ static class JsonWire
             w.WriteBoolean("truncated", counts.Truncated > 0 || caveatsOmitted > 0);
             // The out parameter is the ROWS' cut alone: an artifact holds rows.
             truncated = counts.Truncated > 0;
-            WriteAssetAdvice(w, counts, cap, caveatsOmitted > 0);
+            WriteAssetAdvice(w, counts, cap, caveatsOmitted > 0, oversize);
             if (spill is not null) Artifacts.WriteSpillStateJson(w, spill);
             WriteCapOverrun(w, ms, cap);
             w.WriteEndObject();
         }
         return Finish(ms);
+    }
+
+    /// <summary>Everything asset_status writes ahead of its first path, ending with the rows array open: the caveats cut
+    /// to <paramref name="budget"/>, whose omitted entries it returns.</summary>
+    static int WriteAssetHead(Utf8JsonWriter w, CharCountedStream ms, AssetStatusData d, int budget)
+    {
+        w.WriteStartObject();
+        w.WriteString("profile", d.ProfileName.Length > 0 ? d.ProfileName : "(unconfigured)");
+        if (d.Provider is { } provider) w.WriteString("provider", provider);
+        // The caveats lead, as in the text render: an ABSENT below is authoritative only when both are empty.
+        w.WriteBoolean("read_incomplete", d.ReadIncomplete);
+        int caveatsOmitted = WriteCappedStringArray(w, ms, "bsa_failures", d.BsaFailures, budget)
+                           + RootFailuresJson(w, ms, d, budget)
+                           + WriteCappedStringArray(w, ms, "warnings", d.Warnings, budget);
+        caveatsOmitted += AssetNotesJson(w, ms, d, budget);
+        if (d.Texture is { } texture) TextureJson.WriteHead(w, texture);
+        w.WriteStartArray(d.Texture is null ? "results" : "rows");
+        return caveatsOmitted;
+    }
+
+    /// <summary>The head's width with its caveats cut to <paramref name="budget"/>: at 1 the fixed part, each list on its
+    /// forced first entry; at a budget no head reaches, every caveat whole.</summary>
+    static int AssetLead(AssetStatusData d, int budget)
+    {
+        using var ms = new CharCountedStream();
+        using var w = new Utf8JsonWriter(ms, Opts);
+        WriteAssetHead(w, ms, d, budget);
+        return Size(w, ms);
+    }
+
+    /// <summary>The max_chars that renders <paramref name="body"/> (the uncut head and the paths up to and including the
+    /// oversize one) in ONE step, settled because the tail it reserves prints that cap.</summary>
+    static int AssetNeeded(AssetStatusData d, int body, SpillState? spill)
+    {
+        int needed = body + AssetTailReserve(d, body, spill);
+        for (int i = 0; i < 4; i++)
+        {
+            int next = body + AssetTailReserve(d, needed, spill);
+            if (next == needed) break;
+            needed = next;
+        }
+        return needed;
     }
 
     /// <summary>The <c>counts_only=</c> twin of <see cref="RenderAssetStatus"/>: no path rows, and the two layer tables are shared axes.</summary>
@@ -3014,16 +3057,25 @@ static class JsonWire
 
     /// <summary>The three conditional sentences the text accounting composes, on the same conditions: the next page,
     /// an offset past the end, and the max_chars cut. Siblings of the <c>accounting</c> object, not members.</summary>
+    /// <param name="oversize">the max_chars that renders the next path, when it alone is wider than the whole budget.</param>
     /// <param name="everySentence">write them all — the widest case the reserve measures.</param>
-    static void WriteAssetAdvice(Utf8JsonWriter w, TransportCounts c, int cap, bool caveatsCut,
+    static void WriteAssetAdvice(Utf8JsonWriter w, TransportCounts c, int cap, bool caveatsCut, int? oversize = null,
                                  bool everySentence = false)
     {
         TransportAccounting.WritePageAdviceJson(w, c, "path(s)", everySentence);
-        if (everySentence || c.Truncated > 0 || caveatsCut)
-            w.WriteString("truncated_note",
-                $"max_chars={cap} cut content from this document — accounting.truncated names the resolved path(s) " +
-                "dropped and each *_omitted counter the caveat entries; raise max_chars, or page with limit=/offset=.");
+        // The oversize spelling is the wider one, so the reserve measures it.
+        if (everySentence) w.WriteString("truncated_note", AssetCutNote(cap, int.MaxValue));
+        else if (c.Truncated > 0 || caveatsCut) w.WriteString("truncated_note", AssetCutNote(cap, oversize));
     }
+
+    /// <summary>The cut statement; with <paramref name="oversize"/>, worded as <see cref="BatchRender"/>'s oversize
+    /// marker, because no page of the list can render a path wider than the whole budget.</summary>
+    static string AssetCutNote(int cap, int? oversize) =>
+        $"max_chars={cap} cut content from this document — accounting.truncated names the resolved path(s) " +
+        "dropped and each *_omitted counter the caveat entries; " +
+        (oversize is { } needed
+            ? $"the next path alone is wider than this response's whole budget, so paging cannot help; raise max_chars to at least {needed}."
+            : "raise max_chars, or page with limit=/offset=.");
 
     /// <summary>The chars held back from max_chars for what this document writes outside the budgeted body, measured
     /// by serializing the WIDEST tail under the response's own writer options.</summary>

@@ -337,7 +337,7 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
     [Fact]
     public void ACutRendersWholePathsAndSpills()
     {
-        var doc = Doc(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, source_provider: "*all", max_chars: 3000, project: Texture));
+        var doc = Doc(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, source_provider: "*all", max_chars: 6000, project: Texture));
         var rows = doc.GetProperty("rows").EnumerateArray().ToList();
         var paths = rows.GroupBy(r => r.GetProperty("path").GetString()!, StringComparer.OrdinalIgnoreCase).ToList();
         int rendered = doc.GetProperty("accounting").GetProperty("rendered").GetInt32();
