@@ -73,13 +73,13 @@ internal sealed class TextureImages
 
     readonly string _path;
     readonly TextureAsk _ask;
-    readonly int _copies, _band;
+    readonly int _band;
     readonly List<Sheet> _sheets;
     readonly HashSet<(int Copy, string Kind)> _drawn = [];
     readonly HashSet<int> _float = [];
 
-    TextureImages(string path, TextureAsk ask, int copies, int band, List<Sheet> sheets)
-        => (_path, _ask, _copies, _band, _sheets) = (path, ask, copies, band, sheets);
+    TextureImages(string path, TextureAsk ask, int band, List<Sheet> sheets)
+        => (_path, _ask, _band, _sheets) = (path, ask, band, sheets);
 
     /// <summary>How many PNGs the path's images are.</summary>
     internal int Pngs => _sheets.Count;
@@ -156,7 +156,7 @@ internal sealed class TextureImages
                 new Region(mip, x, y, w, hh));
         }
         var sheets = overview.Concat(Pack("detail", detail, Fit, Fit, band)).ToList();
-        return (new TextureImages(path, ask, heads.Count, band, sheets), null);
+        return (new TextureImages(path, ask, band, sheets), null);
     }
 
     /// <summary>A copy whose pixels the read decodes: a DDS with no decode refusal.</summary>
@@ -239,14 +239,11 @@ internal sealed class TextureImages
     {
         var stem = Stem(_path);
         var files = new List<TextureImageFile>(_sheets.Count);
-        // The layout and the read each resolve the path; a copy added or gone between them leaves no panel to match.
-        string? changed = rows.Count == _copies ? null : "the path's copies changed between the layout and the read; call again.";
         foreach (var sheet in _sheets)
         {
             var file = System.IO.Path.Combine(_ask.Images!, $"{stem}__{sheet.Kind}_{sheet.Part}.png");
             try
             {
-                if (changed is not null) { files.Add(new TextureImageFile(sheet.Kind, sheet.Part, sheet.Parts, file, null, changed)); continue; }
                 var png = Draw(sheet, rows);
                 Directory.CreateDirectory(_ask.Images!);
                 files.Add(new TextureImageFile(sheet.Kind, sheet.Part, sheet.Parts, file, HousecarlCore.AtomicFile.WriteAllBytes(file, png), null));
