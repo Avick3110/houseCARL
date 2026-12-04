@@ -53,7 +53,8 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         return panels;
     }
 
-    /// <summary>The text of a PNG's first iTXt chunk (keyword, flag, method, language, translated keyword, then UTF-8), or null.</summary>
+    /// <summary>The text of a PNG's first iTXt chunk (keyword, flag, method, language, translated keyword, then UTF-8), or
+    /// null; its CRC, over the chunk's type and data, checked.</summary>
     static string? ReadText(byte[] png)
     {
         for (int at = 8; at + 12 <= png.Length;)
@@ -61,6 +62,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
             int n = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at));
             if (System.Text.Encoding.ASCII.GetString(png, at + 4, 4) == "iTXt")
             {
+                Assert.Equal(System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(at + 8 + n)), Crc32(png.AsSpan(at + 4, 4 + n)));
                 var body = png.AsSpan(at + 8, n);
                 int k = body.IndexOf((byte)0);
                 int lang = body[(k + 3)..].IndexOf((byte)0) + k + 3;
@@ -70,6 +72,18 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
             at += 12 + n;
         }
         return null;
+    }
+
+    /// <summary>The PNG chunk CRC: CRC-32, polynomial 0xEDB88320, bit by bit.</summary>
+    static uint Crc32(ReadOnlySpan<byte> bytes)
+    {
+        uint c = 0xFFFFFFFF;
+        foreach (var b in bytes)
+        {
+            c ^= b;
+            for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+        }
+        return ~c;
     }
 
     static (int Width, int Height) Size(string file)
