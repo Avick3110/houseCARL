@@ -192,7 +192,9 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
                 else if (Acct(doc, "truncated") > 0)
                 {
                     named++;
-                    Assert.True(Acct(Doc(page(cap, rendered)), "rendered") == 0, $"{name}: the page after {rendered} at max_chars={cap} renders a path the note says paging cannot reach");
+                    // Less the widest collision suffix, by which the two calls' spill names can differ.
+                    int pageCap = cap - ("-" + int.MaxValue).Length;
+                    Assert.True(Acct(Doc(page(pageCap, rendered)), "rendered") == 0, $"{name}: the page after {rendered} at max_chars={pageCap} renders a path the note says paging cannot reach");
                     int needed = Needed(Note(doc));
                     var again = call(needed);
                     Assert.True(again.Length <= needed, $"{name}: {again.Length} chars at the named max_chars={needed}");                    Assert.True(Acct(Doc(again), "rendered") > rendered, $"{name}: max_chars={needed} does not render the named path (max_chars={cap})");
