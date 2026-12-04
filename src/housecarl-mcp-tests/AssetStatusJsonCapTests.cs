@@ -54,8 +54,8 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
         Assert.True(admittedFirstOnly > 0, "no cap admitted the first path and not the second");
     }
 
-    /// <summary>One pixel path wider than the whole budget: no rows, the note names it and a max_chars that, passed
-    /// back, renders it inside that cap.</summary>
+    /// <summary>One pixel path wider than the whole budget: no rows, no next page at its own offset but the skip past
+    /// it, and the note's max_chars, passed back, renders it inside that cap.</summary>
     [Fact]
     public void APathWiderThanTheWholeBudgetIsNamedWithTheCapThatRendersIt()
     {
@@ -70,6 +70,13 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
         Assert.Empty(doc.GetProperty("rows").EnumerateArray());
         Assert.Equal((0, 1), (Acct(doc, "rendered"), Acct(doc, "truncated")));
         Assert.Contains(Oversize, Note(doc));
+        // No next page at its own offset, which would loop; the offset past the path, as the text lane names its skip.
+        Assert.False(doc.TryGetProperty("next_offset", out _), "next_offset beside a cut that rendered nothing");
+        int skip = doc.GetProperty("skip_offset").GetInt32();
+        var counts = new TransportCounts(Acct(doc, "total"), Acct(doc, "rendered"), Acct(doc, "skipped"), Acct(doc, "capped"),
+                                         Acct(doc, "truncated"), Acct(doc, "offset"), Acct(doc, "remaining"), Acct(doc, "notes"),
+                                         TransportAccounting.DefaultPageLimit);
+        Assert.Contains($"skip it with offset={skip} ", TransportAccounting.Compose(counts, "path(s)", everySentence: false));
 
         int needed = Needed(Note(doc));
         var again = Call(needed);
