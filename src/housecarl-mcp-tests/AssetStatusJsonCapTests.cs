@@ -27,8 +27,9 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
     static string Note(JsonElement doc) => doc.TryGetProperty("truncated_note", out var n) ? n.GetString()! : "";
     static int Needed(string note) => JsonOverrun.Stated(note, "raise max_chars to at least ");
 
-    /// <summary>A wide pixel path after a narrow one, at every cap that admits the narrow one but not the wide: the wide
-    /// path is cut whole, the response fits max_chars, and the result file holds every row.</summary>
+    /// <summary>A wide pixel path after a narrow one, over caps from below the fixed part until both render: the
+    /// response fits max_chars at each cap the fixed part fits, and at every cap that admits the narrow one but not the wide, the wide path is
+    /// cut whole and the result file holds every row.</summary>
     [Fact]
     public void AWiderLaterPathIsCutAndTheResponseFitsMaxChars()
     {
@@ -36,22 +37,36 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
         string Call(int cap) => AssetTools.AssetStatus(_px.Svc, new[] { TexturePixelWorld.Float, TexturePixelWorld.Bytes },
                                                        source_provider: "*all", max_chars: cap, project: Pixels);
         int whole = Call(1_000_000).Length;
-        int admittedFirstOnly = 0;
-        for (int cap = 1_000; cap < whole; cap += 50)
+        var (admittedNone, admittedFirstOnly, admittedBoth) = (0, 0, 0);
+        for (int cap = 1_000; admittedBoth == 0 && cap < whole + 4_000; cap += 50)
         {
             var answer = Call(cap);
             var doc = Doc(answer);
-            if (Acct(doc, "rendered") != 1) continue;
-            admittedFirstOnly++;
-            Assert.True(answer.Length <= cap, $"{answer.Length} chars at max_chars={cap}");
+            int rendered = Acct(doc, "rendered");
+            Assert.Equal(2 - rendered, Acct(doc, "truncated"));
+            // Over max_chars only below the fixed part, which renders no path and says so.
+            if (answer.Length > cap)
+            {
+                Assert.True(rendered == 0 && doc.TryGetProperty("max_chars_overrun", out _),
+                            $"{answer.Length} chars at max_chars={cap} ({rendered} rendered)");
+                continue;
+            }
             Assert.False(doc.TryGetProperty("max_chars_overrun", out _), $"max_chars_overrun at max_chars={cap}");
-            Assert.Equal(1, Acct(doc, "truncated"));
+            if (rendered == 0)
+            {
+                admittedNone++;
+                Assert.Equal(4, doc.GetProperty("spilled").GetProperty("row_count").GetInt32());
+            }
+            if (rendered == 2) admittedBoth++;
+            if (rendered != 1) continue;
+            admittedFirstOnly++;
             // Whole paths: the float path's one copy, none of the bytes path's.
             var row = Assert.Single(doc.GetProperty("rows").EnumerateArray());
             Assert.Equal(TexturePixelWorld.Float, row.GetProperty("path").GetString(), ignoreCase: true);
             Assert.Equal(4, doc.GetProperty("spilled").GetProperty("row_count").GetInt32());
         }
-        Assert.True(admittedFirstOnly > 0, "no cap admitted the first path and not the second");
+        Assert.True(admittedNone > 0 && admittedFirstOnly > 0 && admittedBoth > 0,
+                    $"caps that fit and admitted no path: {admittedNone}, the first only: {admittedFirstOnly}, both: {admittedBoth}");
     }
 
     /// <summary>One pixel path wider than the whole budget: no rows, no next page at its own offset but the skip past
