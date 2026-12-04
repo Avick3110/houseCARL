@@ -82,6 +82,8 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
         var again = Call(needed);
         var redoc = Doc(again);
         Assert.True(again.Length <= needed, $"{again.Length} chars at the named max_chars={needed}");
+        // Bounded from above too: the answer plus the tail reserve, under twice the answer here.
+        Assert.True(needed < 3 * again.Length, $"max_chars={needed} named for a {again.Length}-char answer");
         Assert.Equal(1, Acct(redoc, "rendered"));
         Assert.Equal(3, redoc.GetProperty("rows").GetArrayLength());
     }
@@ -126,8 +128,7 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
                     Assert.True(Acct(Doc(page(cap, rendered)), "rendered") == 0, $"{name}: the page after {rendered} at max_chars={cap} renders a path the note says paging cannot reach");
                     int needed = Needed(Note(doc));
                     var again = call(needed);
-                    Assert.True(again.Length <= needed, $"{name}: {again.Length} chars at the named max_chars={needed}");
-                    Assert.True(Acct(Doc(again), "rendered") > rendered, $"{name}: max_chars={needed} does not render the named path (max_chars={cap})");
+                    Assert.True(again.Length <= needed, $"{name}: {again.Length} chars at the named max_chars={needed}");                    Assert.True(Acct(Doc(again), "rendered") > rendered, $"{name}: max_chars={needed} does not render the named path (max_chars={cap})");
                 }
                 if (answer.Length <= cap) continue;
                 Assert.True(doc.TryGetProperty("max_chars_overrun", out var overrun),
