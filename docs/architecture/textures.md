@@ -147,9 +147,8 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   length (`AssetView.ReadHead`): a loose file is opened with a 4096-byte buffer (`AssetView.OpenSource`) and its first
   148 bytes taken; an archive entry is read as Mutagen's entry stream (`ArchiveReader.OpenEntry`), so a stored entry
   reads its head straight off the file, an SSE (v105) compressed entry decodes LZ4 frame blocks only until the head is
-  in hand. An LE (v104) compressed entry is not held equal: Mutagen's zlib stream throws on its length, so neither
-  read gives its bytes and both give the same error. A mesh off its header and its shape, shader and
-  texture-set blocks (`NifShapeTextures.Light`), every other block skipped by its stored size (seeked over where the
+  in hand. An LE (v104) compressed entry is not held equal: neither read gives its bytes (assets.md, Known limits).
+  A mesh off its header and its shape, shader and texture-set blocks (`NifShapeTextures.Light`), every other block skipped by its stored size (seeked over where the
   stream seeks, read past where it does not, as in a compressed archive entry), stopping after the last block it
   needs; a mesh not 20.2.0.7 user 12 stream 83 or 100, a shape kind it does not lay out, or bytes that do not lay out
   as stated are read whole through NiflySharp (`Heavy`). Records of the types whose getter can hold an asset link

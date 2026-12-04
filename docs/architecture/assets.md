@@ -693,6 +693,15 @@ that dropped a `data\` gets its own reason, which says the prefix is not part of
 whether the engine reads the `data\` form. The mesh lane also names the convention on a miss, stating that form is not
 provided either; the generic lane does not, because it legitimately answers for `sound\`, `scripts\` and `interface\`.
 
+## Known limits
+- A compressed entry in an LE (v104) BSA cannot be read. Mutagen hands it back as a zlib stream that throws "Length is
+  not supported", and every byte read goes through `ArchiveReader.ReadEntry` or `OpenEntry`, so each lane that reads
+  through `ReadSource` or `ReadHead` gives an error row for it: texture form, NIF inspect and set, place, the asset
+  walk, decompile from an archive. The failed read also leaves that archive's file handle open until a garbage
+  collection, so MO2 cannot move or replace the archive meanwhile. Stored (uncompressed) LE entries and SSE (v105)
+  archives read normally; an SSE order normally ships v105 archives, so this is an un-ported LE mod. Pinned by
+  `TextureReachTests.AnLeCompressedEntryReadsNeitherWholeNorHead`.
+
 ## Pinned by
 
 - *The top-level door*: `AssetTopLevelListingTests` — one directory per loose root and nothing below it, the union
