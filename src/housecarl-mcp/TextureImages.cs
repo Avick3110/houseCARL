@@ -26,7 +26,7 @@ internal static class TextureImageCaps
     internal const string BytesText = "2,000,000,000";
 
     internal static string PngRefusal(int pngs, bool wholeSelection) =>
-        $"error: the images would be {pngs} PNG files, over the cap of {PngsText}; narrow the selection, or {TextureAsk.Page(wholeSelection)}.";
+        $"error: the images would be {pngs} PNG files, over the cap of {PngsText}; leave scale unset, pass a smaller crop size, narrow the selection, or {TextureAsk.Page(wholeSelection)}.";
 
     internal static string BytesRefusal(long bytes, bool wholeSelection) =>
         $"error: the images would hold {bytes:N0} bytes of pixels (width x height x 4 of each PNG), over the cap of {BytesText}; " +

@@ -448,11 +448,11 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
     [Fact]
     public void PastThePngCapIsRefused()
     {
-        Assert.Equal("the images would be 160 PNG files, over the cap of 120; narrow the selection, or page with limit and offset.",
+        Assert.Equal("the images would be 160 PNG files, over the cap of 120; leave scale unset, pass a smaller crop size, narrow the selection, or page with limit and offset.",
             Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Forty }, source_provider: "*all",
                                          project: Images(new AssetTools.TextureCropArg { size = 1 }, "native"))));
         Directory.CreateDirectory(_dir);
-        Assert.Equal("the images would be 160 PNG files, over the cap of 120; narrow the selection, or drop to_file= and page with limit and offset.",
+        Assert.Equal("the images would be 160 PNG files, over the cap of 120; leave scale unset, pass a smaller crop size, narrow the selection, or drop to_file= and page with limit and offset.",
             Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Forty }, source_provider: "*all", to_file: Path.Combine(_dir, "c.jsonl"),
                                          project: Images(new AssetTools.TextureCropArg { size = 1 }, "native"))));
         Assert.Empty(Directory.EnumerateFiles(_dir));
