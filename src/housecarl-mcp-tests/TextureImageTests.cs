@@ -131,7 +131,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
             Assert.All(Panels(file), p => Assert.Equal(TextureImageWorld.CyrillicMod, p.Get("provider")));
     }
 
-    /// <summary>The PNGs are listed on each path's first row only.</summary>
+    /// <summary>The PNGs are listed on each path's first row only, each path's its own.</summary>
     [Fact]
     public void ImagesAreOnEachPathsFirstRow()
     {
@@ -142,6 +142,12 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData("textures/img/uv.dds"u8.ToArray()))[..8].ToLowerInvariant();
         Assert.Equal([Path.Combine(_dir, $"uv__{hash}__overview_1.png"), Path.Combine(_dir, $"uv__{hash}__detail_1.png")],
                      Files(rows).Select(f => f.GetProperty("file").GetString()));
+        // The second path's images are its own: its name, its one copy.
+        var one = rows[2].GetProperty("images").EnumerateArray().ToList();
+        Assert.All(one, f => Assert.StartsWith("one__", Path.GetFileName(f.GetProperty("file").GetString())));
+        var overview = Panels(Written(one[0]));
+        Assert.Equal(["Img00", "Img00"], overview.Select(p => p.Get("provider")));
+        Assert.All(overview, p => Assert.Equal("shown at native size, 64x64", p.Lines[0]));
     }
 
     // ---- fit and scale --------------------------------------------------------------------------------------
