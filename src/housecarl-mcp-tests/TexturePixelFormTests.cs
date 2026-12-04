@@ -105,6 +105,17 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
         Assert.All(Rows(plain), r => Assert.DoesNotContain(r.EnumerateObject(), p => p.Name.StartsWith("pixel")));
     }
 
+    /// <summary>Under pixels every copy's other keys are the ones the same call gives without pixels.</summary>
+    [Fact]
+    public void UnderPixelsEveryOtherKeyIsTheHeaderAnswers()
+    {
+        string[] paths = [TexturePixelWorld.Bytes, TexturePixelWorld.Float, TexturePixelWorld.Empty, TexturePixelWorld.BcOdd, TexturePixelWorld.Infinite];
+        static List<string> Header(string answer) => Rows(answer).Select(r => string.Join(",", r.EnumerateObject()
+            .Where(p => !p.Name.StartsWith("pixel")).Select(p => p.Name + "=" + p.Value.GetRawText()))).ToList();
+        Assert.Equal(Header(AssetTools.AssetStatus(w.Svc, paths, source_provider: "*all", project: Texture)),
+                     Header(AssetTools.AssetStatus(w.Svc, paths, source_provider: "*all", project: Pixels)));
+    }
+
     // ---- the bound ------------------------------------------------------------------------------------------
 
     [Fact]
