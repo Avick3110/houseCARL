@@ -126,8 +126,9 @@ refused without `images`; nothing else changes when `images` is absent, and unde
   fits one PNG of at most `Fit` = 1,568 px a side. At 256 px (`MinSide`,
   the least it shrinks a copy to) the panels go on into numbered PNGs instead. Shrinking is a box average of the top
   level. Each label says the exact scale: `shown at native size, WxH`; `shown at 1/k: WxH of WxH` when both sides
-  divide by the one k; else `shown at WxH of WxH, not an integer scale`. `scale:"native"` draws every copy full size, the one PNG past 1,568 px,
-  for a person; its PNGs wrap at the widest panel.
+  divide by the one k; else `shown at WxH of WxH, not an integer scale`. Unset, the scale echoes as `fitted`.
+  `scale:"native"` draws every copy full size, for a person: its overview PNGs may pass 1,568 px, wrap at the widest
+  panel, and go on into numbered PNGs as fitted ones do.
 - **Detail** (`__detail_<n>.png`): the same UV region of every copy at native texels of its crop mip (its last when the
   crop mip is past its chain), split into numbered PNGs the same way and never scaled. By default the centre, `size` the
   share that gives the copy with the longest side at its crop mip 512 texels along it (`DetailTexels`). A crop whose
