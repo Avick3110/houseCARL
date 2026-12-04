@@ -424,7 +424,7 @@ public static class AssetTools
                      "each label saying that copy's exact scale; a copy is " +
                      "shrunk to no less than " + TextureImages.MinSideText + " px on its long side, so past what fits the panels go on into " +
                      "numbered PNGs. '__detail_<n>.png': the same UV region of every copy at native texels (crop below; the " +
-                     "centre by default, " + TextureImages.DetailTexelsText + " texels across the largest), split the same way, never scaled. Alpha is " +
+                     "centre by default, " + TextureImages.DetailTexelsText + " texels across the copy with the longest side), split the same way, never scaled. Alpha is " +
                      "its own panel where the format stores it. A copy whose pixels are not read gets an empty panel saying why. " +
                      "Labels are the row's own fields as 'key: value', also in the PNG's UTF-8 text (iTXt), with each panel's " +
                      "place. A path's first row has images, unless the path has no copy to read (that row is its error): one entry per PNG with kind, part, parts, file, written, error, " +
@@ -434,7 +434,7 @@ public static class AssetTools
 
         [Description("texture form, with images: the detail's region, {u, v, size, mip}: u and v its centre in UV, 0-1 " +
                      "(default 0.5); size its side as a share of each copy's crop mip, over 0 up to 1 (default: " +
-                     TextureImages.DetailTexelsText + " texels across the copy with the most); mip the level cut (default 0; a copy " +
+                     TextureImages.DetailTexelsText + " texels across the copy with the longest side at its crop mip); mip the level cut (default 0; a copy " +
                      "with fewer mips gives its last). Refused when a copy's region would not fit a " + TextureImages.FitText + " px PNG.")]
         public TextureCropArg? crop { get; set; }
 
