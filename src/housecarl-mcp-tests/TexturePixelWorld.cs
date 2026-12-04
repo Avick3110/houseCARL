@@ -19,7 +19,7 @@ public sealed class TexturePixelWorld : IDisposable
     public const string Empty = @"textures\px\empty.dds";
     /// <summary>A 1×1 float texture whose red is an infinity, in PxHigh.</summary>
     public const string Infinite = @"textures\px\infinite.dds";
-    /// <summary>A 6×4 BC1 texture, in PxHigh.</summary>
+    /// <summary>A 6×4 BC1 texture, in PxHigh and PxLow, the same bytes.</summary>
     public const string BcOdd = @"textures\px\bcodd.dds";
     /// <summary>61 paths: a00-a30 shipped by PxHigh and PxLow, b00-b29 by PxHigh alone.</summary>
     public const string Many = @"textures\many";
@@ -51,7 +51,9 @@ public sealed class TexturePixelWorld : IDisposable
         Put(mods, "PxHigh", Float, Half(0.25f, 0.5f, 2f, 1f));
         Put(mods, "PxHigh", Empty, []);
         Put(mods, "PxHigh", Infinite, Half(float.PositiveInfinity, 0f, 0f, 1f));
-        Put(mods, "PxHigh", BcOdd, [.. TextureHeaderTests.Dds(6, 4, dxgi: 71), .. new byte[16]]);
+        byte[] bcOdd = [.. TextureHeaderTests.Dds(6, 4, dxgi: 71), .. new byte[16]];
+        Put(mods, "PxHigh", BcOdd, bcOdd);
+        Put(mods, "PxLow", BcOdd, bcOdd);
         for (int i = 0; i < 31; i++)
         {
             Put(mods, "PxHigh", $@"{Many}\a{i:00}.dds", Rgba(1, 1, [1, 2, 3, 255]));

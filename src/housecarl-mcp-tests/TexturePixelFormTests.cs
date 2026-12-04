@@ -76,6 +76,23 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
         Assert.True(rows[1].TryGetProperty("pixels_float", out _));
     }
 
+    /// <summary>A refused copy keeps its header facts and, under '*all', its identity.</summary>
+    [Fact]
+    public void ARefusedCopyKeepsItsHeaderFactsAndIdentity()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.BcOdd }, source_provider: "*all", project: Pixels));
+        Assert.Equal(2, rows.Count);
+        foreach (var (provider, other) in new[] { ("PxHigh", "PxLow"), ("PxLow", "PxHigh") })
+        {
+            var row = Row(rows, provider);
+            Assert.True(row.TryGetProperty("pixel_error", out _), row.ToString());
+            Assert.Equal("BC1_UNORM", row.GetProperty("format").GetString());
+            Assert.Equal(6, row.GetProperty("width_px").GetInt32());
+            Assert.Contains("bc_not_multiple_of_4", row.GetProperty("validity").EnumerateArray().Select(v => v.GetString()));
+            Assert.Equal([other], row.GetProperty("identical_to").EnumerateArray().Select(e => e.GetString()));
+        }
+    }
+
     /// <summary>A path the resolver will not take is its own error row under '*all', not a failed call.</summary>
     [Fact]
     public void AnInvalidPathUnderEveryCopyIsItsOwnErrorRow()
