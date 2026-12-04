@@ -92,6 +92,8 @@ public sealed class AssetStatusJsonLaneTests : IClassFixture<AssetSelectWorld>
         int needed = JsonOverrun.Stated(note, "raise max_chars to at least ");
         var again = Call(needed);
         Assert.True(again.Length <= needed, $"{again.Length} chars at the named max_chars={needed}");
+        // Bounded from above too: the answer plus the tail reserve, under twice the answer here.
+        Assert.True(needed < 3 * again.Length, $"max_chars={needed} named for a {again.Length}-char answer");
         var row = Assert.Single(Parse(again).GetProperty("results").EnumerateArray());
         Assert.Equal(_w.Rel("0001.nif"), row.GetProperty("path").GetString());
     }
