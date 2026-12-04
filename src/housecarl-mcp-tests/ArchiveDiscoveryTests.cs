@@ -174,23 +174,4 @@ public sealed class ArchiveDiscoveryTests : IDisposable
         Assert.Equal(myGames, unflagged.Folder);
         Assert.False(unflagged.ProfileLocal);
     }
-
-    // Texture reach (#1505): the wider X*.bsa rule adds PluginA - Meshes.bsa at PluginA's rank, and nothing already loaded.
-    [Fact]
-    public void TheWiderBindingAddsOnlyThePluginsOtherPrefixedArchives()
-    {
-        var active = TwoPluginsAndABase();
-        Write(Path.Combine(_mods, "ModA"), "PluginA - Meshes.bsa", A());
-        Write(Path.Combine(_mods, "ModB"), "Unbound.bsa", B());
-        Write(Path.Combine(_mods, "ModB"), "PluginC.esp", B());                 // unticked: its prefixed archive binds nothing
-        Write(Path.Combine(_mods, "ModB"), "PluginC - Meshes.bsa", B());
-        File.WriteAllText(Path.Combine(_prof, "loadorder.txt"), "# header\r\nPluginA.esp\r\nPluginB.esp\r\nPluginC.esp\r\n");
-        File.WriteAllText(Path.Combine(_prof, "plugins.txt"), "*PluginA.esp\r\n*PluginB.esp\r\nPluginC.esp\r\n");
-        var comp = Mo2LoadOrder.ReadComposition(_prof, new List<string>());
-        Assert.Contains("PluginC.esp", comp.InactivePluginNames);
-        var wider = ArchiveDiscovery.WiderBound(comp, GameIni.For(_prof), active, _mods, _data, "");
-        var meshes = Assert.Single(wider);
-        Assert.Equal(("PluginA - Meshes.bsa", "PluginA.esp"), (Path.GetFileName(meshes.Path), meshes.OwningPlugin));
-        Assert.Equal(active.First(a => a.OwningPlugin == "PluginA.esp").PluginRank, meshes.PluginRank);
-    }
 }

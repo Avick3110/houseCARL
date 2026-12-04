@@ -367,4 +367,34 @@ public sealed class TextureHeaderTests
         }
         finally { File.Delete(path); }
     }
+
+    /// <summary>Pins unchanged behaviour (assets.md, Known limits): Mutagen's LE (v104) zlib entry stream throws on its
+    /// Length, so a compressed LE entry does not read and the read says why.</summary>
+    [Fact]
+    public void AnLeCompressedEntryDoesNotRead()
+    {
+        // Patterned, so the entry's blocks are compressed, not stored (random bytes would not compress).
+        var data = Enumerable.Range(0, 200_000).Select(i => (byte)(i % 97 ^ i / 1000)).ToArray();
+        "DDS "u8.CopyTo(data);
+        var dir = Path.Combine(Path.GetTempPath(), "hc-le-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var bsa = Path.Combine(dir, "Le.bsa");
+            var archive = BsaBuilder.Build(104, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames | BsaBuilder.Compressed,
+                                           [(@"textures\le", [("t.dds", data)])]);
+            Assert.True(archive.Length < data.Length / 2, "the entry is stored compressed");
+            File.WriteAllBytes(bsa, archive);
+            using var assets = AssetResolver.Build("", "", dir, Array.Empty<string>(), [new ActiveArchive(bsa, "Le.esp", 0)]);
+            var view = assets.Capture();
+            var (bytes, error) = view.ReadSource(view.ResolveForPlacement(@"textures\le\t.dds").Sources.Single());
+            Assert.Null(bytes);
+            Assert.Contains("Length is not supported", error);
+        }
+        finally
+        {
+            GC.Collect(); GC.WaitForPendingFinalizers();   // a failed LE zlib read leaves its file handle to the finalizer
+            Directory.Delete(dir, true);
+        }
+    }
 }

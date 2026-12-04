@@ -33,9 +33,6 @@ public static class MutagenGroups
         return props.Length == 0 || props.Length == Groups.Value.Length ? null : props;
     });
 
-    /// <summary>Every record getter type some group holds, each once.</summary>
-    public static IEnumerable<Type> HeldTypes => Groups.Value.SelectMany(g => g.Held).Distinct();
-
     /// <summary>The seek types among <paramref name="types"/> whose groups overlap, joined into sets of two or more that
     /// can share one read of those groups. A type alone in its groups, or held by none, is left out.</summary>
     public static List<List<Type>> SharedGroups(IEnumerable<Type> types)

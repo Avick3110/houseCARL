@@ -62,29 +62,6 @@ public static class ArchiveDiscovery
         return new ArchiveDiscoveryResult(archives, warnings);
     }
 
-    /// <summary>The archives the wider binding rule (<c>X*.bsa</c> for an active plugin <c>X</c>, so <c>X - Meshes.bsa</c>,
-    /// <c>X - Textures1.bsa</c> and the like) would load that houseCARL's rule (<c>X.bsa</c> and <c>X - Textures.bsa</c>)
-    /// does not, each at the rank of the first plugin whose name it starts with, as <see cref="Discover"/> ranks a
-    /// plugin's archives. Which rule the game follows is unsettled (audit §8.4); texture reach marks an answer these change.</summary>
-    public static IReadOnlyList<ActiveArchive> WiderBound(Mo2Composition comp, GameIni ini, IReadOnlyList<ActiveArchive> active,
-                                                         string modsDir, string dataDir, string overwriteDir)
-    {
-        var inactive = new HashSet<string>(comp.InactivePluginNames, StringComparer.OrdinalIgnoreCase);
-        var loaded = new HashSet<string>(active.Select(a => Path.GetFileName(a.Path)), StringComparer.OrdinalIgnoreCase);
-        var archiveMap = BuildArchiveMap(comp.EnabledMods, modsDir, dataDir, overwriteDir, new List<string>());
-        var wider = new List<ActiveArchive>();
-        int rank = ReadBaseArchiveNames(ini, new List<string>()).Count;   // Discover's first plugin rank
-        foreach (var name in comp.OrderedPluginNames.Where(n => !inactive.Contains(n)))
-        {
-            var stem = Path.GetFileNameWithoutExtension(name);
-            foreach (var (fn, found) in archiveMap)
-                if (fn.StartsWith(stem, StringComparison.OrdinalIgnoreCase) && loaded.Add(fn))
-                    wider.Add(new ActiveArchive(found.Path, name, rank, found.OwningMod));
-            rank++;
-        }
-        return wider;
-    }
-
     /// <summary>Build archive-filename to the winning real path AND the MO2 layer it came from, the .bsa twin of
     /// <see cref="Mo2LoadOrder"/>'s plugin filename map.</summary>
     static Dictionary<string, (string Path, string OwningMod)> BuildArchiveMap(
