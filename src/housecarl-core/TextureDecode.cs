@@ -25,7 +25,9 @@ public static class TextureDecode
         "B8G8R8X8_UNORM", "R8G8B8", "B5G6R5_UNORM", "X1R5G5B5", "A8L8", "R8_UNORM",
     };
 
-    /// <summary>Why this texture's pixels are not read, as one sentence; null when they can be.</summary>
+    /// <summary>Why this texture's pixels are not read, as one sentence; null when they can be. Past the decode list, a
+    /// shape Direct3D 11 would not load (a side over 16,384, more mips than reach 1×1, a BC side not a multiple of 4) is
+    /// refused rather than decoded as no game would.</summary>
     public static string? Refusal(TextureHeader h)
     {
         if (h.HeaderKind is null) return "It is not a DDS texture, so it has no pixels to read.";
@@ -34,8 +36,17 @@ public static class TextureDecode
         if (h.Validity.Contains(TextureValidity.DataShort))
             return "It holds fewer bytes than its header's mip chain, so its pixels are not read.";
         if (h.Depth > 1) return "It is a volume texture, which has no decode checked against texconv, so its pixels are not read.";
+        if (h.Validity.Contains(TextureValidity.SideOver16384))
+            return "A side is over 16,384 px, past Direct3D 11's limit, so its pixels are not read.";
+        if (FullChain(h.Width, h.Height) is var full && h.Mips > full)
+            return $"Its header names {h.Mips} mips, past the full chain of {full}, so its pixels are not read.";
+        if (h.Validity.Contains(TextureValidity.BcNotMultipleOf4))
+            return "It is block-compressed with a side that is not a multiple of 4, so its pixels are not read.";
         return null;
     }
+
+    /// <summary>The mips a chain from this size down to 1×1 holds.</summary>
+    static int FullChain(int width, int height) => 32 - int.LeadingZeroCount(Math.Max(1, Math.Max(width, height)));
 
     /// <summary>Every image of the file, slice by slice and each slice's mips from the top, decoded one at a time as the
     /// caller asks for it. Throws with <see cref="Refusal"/>'s sentence when the pixels are not read.</summary>

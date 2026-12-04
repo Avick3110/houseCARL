@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-04
-covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs]
+covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/TexturePixels.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs]
 ---
 # Textures
 
@@ -9,9 +9,9 @@ covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.c
 first 148 bytes and the length of a loose file, or the whole entry a BSA read returns. It holds nothing
 between calls and decodes no pixels; `TextureDecode` (below) does.
 
-`asset_status project={form:"texture", vram}` answers with it: one JSON row per copy of each selected `.dds` path,
-the copies chosen by `source_provider=`, and byte identity between a path's copies. The textures check family will
-build on the same header.
+`asset_status project={form:"texture", vram, pixels}` answers with it: one JSON row per copy of each selected `.dds`
+path, the copies chosen by `source_provider=`, byte identity between a path's copies, and under `pixels` each copy's
+channel statistics (`TexturePixels`, below).
 
 ## Contracts
 - Format is the DXGI name Microsoft's legacy-formats page maps the file's format to, or the D3D9 name where it lists
@@ -47,7 +47,18 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   B5G6R5, X1R5G5B5, A8L8 and R8 (L8). Tolerance: 0 for uncompressed and BC7, 2/255 for BC1-BC5, 1 half-float ULP
   for BC6H; measured worst was 1/255 for BC1-BC4 and 0 elsewhere.
 - `Refusal` gives the one sentence pixel work says instead: not a DDS, a format not on `DecodeVerified`, fewer bytes
-  than the chain, a volume texture. `Decode` throws with that sentence.
+  than the chain, a volume texture, a side over 16,384, more mips than reach 1×1, a block-compressed side not a multiple
+  of 4 (the last three are shapes Direct3D 11 would not load, refused rather than decoded as no game would). `Decode`
+  throws with that sentence.
+
+## Pixel facts
+`TexturePixels.Measure` walks `Decode`'s images and, for each slice and mip, counts each channel's minimum, maximum and
+mean, and the share of texels whose alpha is 0 and whose alpha is full (255; 1.0 in a float image, where an alpha above
+1 counts as neither). It keeps four running sums per image, so no image outlives its own pass. Values are in the decoded
+unit: bytes for an `Rgba8` decode, the decoded float for `RgbaFloat`. A channel the format lacks is reported as the
+decoder fills it (Decode above: 0, alpha opaque), so BC5's blue is 0 and every opaque format's alpha shares are 0 and 1.
+A float image holding NaN or an infinity is refused (`TexturePixels.NotFinite`): no number states it and JSON has none.
+Exact counts only: no threshold, class, verdict or finding (Aaron's parity ruling, 2026-12-04).
 
 ## The texture form
 - **Surface.** `project` absent is the answer `asset_status` always gave. `project` without `form`, or a form other than
@@ -83,12 +94,21 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   Synthesis are listed but never tagged alone: no file only one of them writes marks its output (TexGen's billboard `.txt` and
   xLODGen's `.btr` ship in ordinary mods too). The server instructions' generated-output sentence is printed from the
   same list.
+- **Pixels** (`pixels:true`). Each copy's whole bytes are read once, for its header, its hash (under `*all`) and its
+  pixel facts, then dropped before the next copy. The facts go under `pixels_0_255` or `pixels_float`, the key naming the
+  unit; a copy whose pixels are not read gets `pixel_error`, `Refusal`'s sentence or `NotFinite`, on its own row, and keeps
+  its header facts and identity. Off, the answer is byte-identical to the header form's.
+- **The copy bound** (R10). Pixel work is refused, before any copy is read, when the window (after `limit`/`offset`)
+  holds more than `TextureAsk.PixelCopies` = 60 copies: one per path, or under `*all` every provider's copy; a `to_file=`
+  call counts the whole selection and is told to drop `to_file=` to page. A path the resolver will not take (`..`,
+  drive-rooted) counts no copy and is its own error row. The figure comes from decode cost alone: the measured budget test
+  below decodes a window of 60 of the dev instance's largest copies. Header reads keep no bound.
 - **Cost.** One copy is read at a time; no copy's bytes outlive its read and nothing is held between calls. Over the
   whole order (`under=["textures/**"]`, `*all`, `vram:true`, `to_file=`) on the dev instance, 2026-12-03: 62,116 paths,
   79,356 copies (44,889 archived), no error row, in 236 s with a peak working set of 2.07 GiB
   (`DevInstanceTextureFormBudgetTests` prints these).
 - **Not here yet.** Slot use and reached-by, a mark on a use whose answer would change under the wider
-  `X*.bsa` archive rule, pixel facts and images. A texture reach engine
+  `X*.bsa` archive rule, and images. A texture reach engine
   (which shapes and slots reach each texture) was built and then removed, unwired, on Aaron's scope ruling (2026-12-04).
 
 ## Pinned by
@@ -103,6 +123,15 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   BC2, BC3, BC6H and BC7 format against texconv's decode (BC6H's alpha opaque), image order and sizes, a non-square
   image's width and height, array slices, a BC mip under 4 texels taking one whole block, every `DecodeVerified` format
   having a decoder, and every refusal sentence.
+- `TexturePixelTests` — stats exact on each uncompressed format's texel, four texels with graded alpha, BC1's one-bit
+  alpha, a float format, a cube's six slices and a BC mip under 4 texels; a float infinity's refusal.
+- `TexturePixelFormTests` — every copy's facts (archived too) with identity unchanged, the float key, each per-copy
+  `pixel_error` beside a copy that reads, an invalid path's error row under `*all`, the answer unchanged without
+  `pixels`, the bound under `*winner`, under `*all` by provider count and on `to_file=` (each sentence), no bound on
+  header reads, every pixel key from `TextureFields` with its units note, and the described bound.
+- `DevInstanceTexturePixelBudgetTests` (local) — a header read of every copy ranks them by decoded texels; the paths
+  of the largest (BC7 first among equals), each taken whole, fill a 60-copy window, archived and loose; one `pixels:true`
+  call over it: peak working set under 16 GB and time under 10 minutes, both printed.
 - `DevInstanceTextureDecodeTests` (local, `HOUSECARL_DEV_INSTANCE` and `HOUSECARL_TEXCONV` = texconv.exe with
   texdiag.exe beside it) — R26: one file per (format, header kind, cube) the G1 census lists on the dev instance's
   enabled mods and vanilla archives (29 files), every slice and mip against texconv's decode, the header facts against
@@ -118,7 +147,7 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   printed.
 
 ## Where
-`src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`; the unsupported-format list in
+`src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`, `src/housecarl-core/TexturePixels.cs`; the unsupported-format list in
 `src/housecarl-core/texture-slots.json`, printed into the texture-reference skill; the form in
 `src/housecarl-mcp/TextureForm.cs` (copies and identity), `TextureFields.cs` (the table) and `TextureJson.cs` (head, rows, result file), entered from `AssetTools.AssetStatus` and
 `AssetLayers.AssetStatus`; the generator list in `src/housecarl-core/GeneratedOutput.cs`.

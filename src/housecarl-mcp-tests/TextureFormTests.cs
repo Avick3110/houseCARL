@@ -353,7 +353,8 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
     [Fact]
     public void EveryJsonKeyAndRowSchemaEntryComesFromTheFieldTable()
     {
-        var keys = TextureFields.All.Select(f => f.Key).ToHashSet();
+        // The keys a header call writes; the pixel keys are TexturePixelFormTests'.
+        var keys = TextureFields.For(new TextureAsk(TextureCopies.All, null, true)).Select(f => f.Key).ToHashSet();
         var inline = Rows(AssetTools.AssetStatus(w.Svc, under: new[] { @"textures\hc" }, paths: new[] { TextureFormWorld.Nowhere },
                                                  source_provider: "*all", project: TextureVram));
         Assert.All(inline, r => Assert.Subset(keys, r.EnumerateObject().Select(p => p.Name).ToHashSet()));
@@ -404,7 +405,7 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         Assert.Contains(every, n => n.StartsWith("'identical_to'"));
     }
 
-    /// <summary>project='s description, from its row list on, with its vram member's, names every field-table key.</summary>
+    /// <summary>project='s description, from its row list on, with its vram and pixels members', names every field-table key.</summary>
     [Fact]
     public void TheDescriptionNamesEveryRowKey()
     {
@@ -414,7 +415,8 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
         var project = Said(typeof(AssetTools).GetMethod(nameof(AssetTools.AssetStatus))!.GetParameters().Single(p => p.Name == "project"));
         int at = project.IndexOf("Each row:", StringComparison.Ordinal);
         Assert.True(at >= 0, project);
-        var text = project[at..] + " " + Said(typeof(AssetTools.AssetProject).GetProperty(nameof(AssetTools.AssetProject.vram))!);
+        var text = project[at..] + " " + Said(typeof(AssetTools.AssetProject).GetProperty(nameof(AssetTools.AssetProject.vram))!)
+                   + " " + Said(typeof(AssetTools.AssetProject).GetProperty(nameof(AssetTools.AssetProject.pixels))!);
         foreach (var key in TextureFields.All.Select(f => f.Key))
             Assert.True(System.Text.RegularExpressions.Regex.IsMatch(text, $@"(?<![a-z_]){key}(?![a-z_])"),
                         $"the description does not name '{key}': {text}");

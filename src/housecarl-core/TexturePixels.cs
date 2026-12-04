@@ -1,0 +1,74 @@
+namespace HousecarlCore;
+
+// TexturePixels — one texture copy's channel statistics per slice and mip, counted while each image is decoded; no
+// image outlives its own pass. Contract in docs/architecture/textures.md, Pixel facts.
+
+/// <summary>One decoded image's channel facts: its slice, mip and size; per channel (R, G, B, A) the lowest, highest and
+/// mean value in the decoded unit (0-255 when <see cref="Float"/> is false, the decoded float when true); and the share of
+/// its texels whose alpha is 0 and whose alpha is full (255, or 1.0 for a float image).</summary>
+public sealed record PixelStats(int Slice, int Mip, int Width, int Height, bool Float,
+                                float[] Min, float[] Max, double[] Mean, double AlphaZeroShare, double AlphaFullShare);
+
+public static class TexturePixels
+{
+    /// <summary>Every image's facts, in <see cref="TextureDecode.Decode"/>'s order. Throws with
+    /// <see cref="TextureDecode.Refusal"/>'s sentence when the pixels are not read, and with <see cref="NotFinite"/> when
+    /// a float image holds a value no statistic can state.</summary>
+    public static IReadOnlyList<PixelStats> Measure(byte[] file, TextureHeader header)
+    {
+        var stats = new List<PixelStats>(header.Slices * header.Mips);
+        foreach (var img in TextureDecode.Decode(file, header))
+            stats.Add(img.Rgba8 is { } b ? Bytes(img, b) : Floats(img, img.RgbaFloat!));
+        return stats;
+    }
+
+    /// <summary>The sentence a copy whose float pixels hold NaN or an infinity gets instead of its facts.</summary>
+    public const string NotFinite = "Its pixels hold a value that is not a finite number (NaN or an infinity), which no minimum, maximum or mean can state, so its pixel facts are not given.";
+
+    static PixelStats Bytes(DecodedImage img, byte[] px)
+    {
+        int[] min = [255, 255, 255, 255], max = new int[4];
+        var sum = new long[4];
+        long zero = 0, full = 0;
+        for (int i = 0; i < px.Length; i += 4)
+        {
+            for (int c = 0; c < 4; c++)
+            {
+                int v = px[i + c];
+                if (v < min[c]) min[c] = v;
+                if (v > max[c]) max[c] = v;
+                sum[c] += v;
+            }
+            if (px[i + 3] == 0) zero++;
+            else if (px[i + 3] == 255) full++;
+        }
+        long n = px.Length / 4;
+        return new PixelStats(img.Slice, img.Mip, img.Width, img.Height, false,
+            min.Select(v => (float)v).ToArray(), max.Select(v => (float)v).ToArray(),
+            sum.Select(s => (double)s / n).ToArray(), (double)zero / n, (double)full / n);
+    }
+
+    static PixelStats Floats(DecodedImage img, float[] px)
+    {
+        float[] min = [float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue],
+                max = [float.MinValue, float.MinValue, float.MinValue, float.MinValue];
+        var sum = new double[4];
+        long zero = 0, full = 0;
+        for (int i = 0; i < px.Length; i += 4)
+        {
+            for (int c = 0; c < 4; c++)
+            {
+                float v = px[i + c];
+                if (!float.IsFinite(v)) throw new InvalidOperationException(NotFinite);
+                if (v < min[c]) min[c] = v;
+                if (v > max[c]) max[c] = v;
+                sum[c] += v;
+            }
+            if (px[i + 3] == 0f) zero++;
+            else if (px[i + 3] == 1f) full++;
+        }
+        long n = px.Length / 4;
+        return new PixelStats(img.Slice, img.Mip, img.Width, img.Height, true, min, max,
+            sum.Select(s => s / n).ToArray(), (double)zero / n, (double)full / n);
+    }
+}

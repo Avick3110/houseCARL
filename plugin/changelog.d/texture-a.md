@@ -1,0 +1,1 @@
+- **`asset_status project={form:"texture", pixels:true}` adds each copy's per-mip min, max and mean of R, G, B and A and its alpha-0 and full-alpha shares, refused past 60 copies.** Check: `paths=["<a .dds>"]`, `source_provider="*all"`, read `pixels_0_255`.

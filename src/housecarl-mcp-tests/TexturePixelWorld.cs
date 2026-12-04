@@ -1,0 +1,92 @@
+using System.Buffers.Binary;
+using HousecarlGenerator;
+using HousecarlMcp;
+
+namespace HousecarlMcpTests;
+
+/// <summary>A synthetic MO2 instance for the texture form's pixel facts (#1525): a path three providers ship (two loose,
+/// one archived, the archived copy the winner's bytes), a float texture, copies whose pixels are refused, and a folder of
+/// 61 paths, 31 of them shipped twice, for the copy bound.</summary>
+public sealed class TexturePixelWorld : IDisposable
+{
+    public string Root { get; }
+    public LoadOrderService Svc { get; }
+
+    /// <summary>A 2×2 R8G8B8A8 texture: PxHigh (wins) and PxArc.bsa the same bytes, PxLow other bytes.</summary>
+    public const string Bytes = @"textures\px\bytes.dds";
+    /// <summary>A 1×1 R16G16B16A16_FLOAT texture, in PxHigh.</summary>
+    public const string Float = @"textures\px\float.dds";
+    /// <summary>A zero-byte file under a .dds name, in PxHigh.</summary>
+    public const string Empty = @"textures\px\empty.dds";
+    /// <summary>A 1×1 float texture whose red is an infinity, in PxHigh.</summary>
+    public const string Infinite = @"textures\px\infinite.dds";
+    /// <summary>A 6×4 BC1 texture, in PxHigh.</summary>
+    public const string BcOdd = @"textures\px\bcodd.dds";
+    /// <summary>61 paths: a00-a30 shipped by PxHigh and PxLow, b00-b29 by PxHigh alone.</summary>
+    public const string Many = @"textures\many";
+
+    public const string Archive = "PxArc.bsa";
+
+    /// <summary>The winner's texels: alpha 0, 128, 255, 255.</summary>
+    public static readonly byte[] WinnerTexels = [0, 10, 20, 0, 255, 30, 40, 128, 1, 50, 60, 255, 2, 70, 80, 255];
+
+    static byte[] Rgba(int w, int h, byte[] texels) => [.. TextureHeaderTests.Dds(w, h, dxgi: 28), .. texels];
+
+    static byte[] Half(params float[] v)
+    {
+        var b = new byte[v.Length * 2];
+        for (int i = 0; i < v.Length; i++) BinaryPrimitives.WriteHalfLittleEndian(b.AsSpan(2 * i), (System.Half)v[i]);
+        return [.. TextureHeaderTests.Dds(1, 1, dxgi: 10), .. b];
+    }
+
+    public TexturePixelWorld()
+    {
+        Root = Path.Combine(Path.GetTempPath(), "hc-texture-pixels-" + Guid.NewGuid().ToString("N"));
+        var instance = Path.Combine(Root, "instance");
+        var profile = Path.Combine(instance, "profiles", "Default");
+        var mods = Path.Combine(instance, "mods");
+        var data = Path.Combine(Root, "game", "Data");
+        foreach (var d in new[] { profile, data }) Directory.CreateDirectory(d);
+        File.WriteAllText(Path.Combine(instance, "ModOrganizer.ini"),
+            "[General]\r\ngameName=Skyrim Special Edition\r\nselected_profile=@ByteArray(Default)\r\ngamePath=@ByteArray("
+            + Path.Combine(Root, "game").Replace(@"\", @"\\") + ")\r\n");
+
+        var winner = Rgba(2, 2, WinnerTexels);
+        Put(mods, "PxHigh", Bytes, winner);
+        Put(mods, "PxLow", Bytes, Rgba(2, 2, [.. Enumerable.Repeat((byte)9, 16)]));
+        Put(mods, "PxHigh", Float, Half(0.25f, 0.5f, 2f, 1f));
+        Put(mods, "PxHigh", Empty, []);
+        Put(mods, "PxHigh", Infinite, Half(float.PositiveInfinity, 0f, 0f, 1f));
+        Put(mods, "PxHigh", BcOdd, [.. TextureHeaderTests.Dds(6, 4, dxgi: 71), .. new byte[16]]);
+        for (int i = 0; i < 31; i++)
+        {
+            Put(mods, "PxHigh", $@"{Many}\a{i:00}.dds", Rgba(1, 1, [1, 2, 3, 255]));
+            Put(mods, "PxLow", $@"{Many}\a{i:00}.dds", Rgba(1, 1, [4, 5, 6, 255]));
+        }
+        for (int i = 0; i < 30; i++) Put(mods, "PxHigh", $@"{Many}\b{i:00}.dds", Rgba(1, 1, [7, 8, 9, 255]));
+
+        Directory.CreateDirectory(Path.Combine(mods, "PxArcMod"));
+        File.WriteAllBytes(Path.Combine(mods, "PxArcMod", Archive),
+            BsaBuilder.Build(105, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames, [(@"textures\px", [("bytes.dds", winner)])]));
+        FaceNpcPlugin.Write(data, "PxArc.esp");
+        File.WriteAllText(Path.Combine(profile, "loadorder.txt"), "# header\r\nPxArc.esp\r\n");
+        File.WriteAllText(Path.Combine(profile, "plugins.txt"), "*PxArc.esp\r\n");
+        // Listed first = higher priority.
+        File.WriteAllText(Path.Combine(profile, "modlist.txt"), "# header\r\n+PxHigh\r\n+PxLow\r\n+PxArcMod\r\n");
+        File.WriteAllText(Path.Combine(profile, "Skyrim.ini"), "[Archive]\r\nsResourceArchiveList=\r\n");
+        Svc = LoadOrderService.WithInstance(instance, 0, new UserConfigStore(Path.Combine(Root, "houseCARL.user.json")));
+    }
+
+    static void Put(string root, string mod, string rel, byte[] bytes)
+    {
+        var p = Path.Combine(root, mod, rel);
+        Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+        File.WriteAllBytes(p, bytes);
+    }
+
+    public void Dispose()
+    {
+        Svc.Dispose();
+        try { Directory.Delete(Root, true); } catch { /* temp cleanup best-effort */ }
+    }
+}

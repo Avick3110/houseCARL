@@ -29,7 +29,8 @@ internal static class TextureJson
         var notes = new List<string>
         {
             "One row per copy of a texture path the call read ('copies' in the query: the winner, one provider, or every " +
-            "provider); 'wins' marks the copy the game uses. Facts are the DDS header's; nothing here decodes pixels.",
+            "provider); 'wins' marks the copy the game uses. Facts are the DDS header's" +
+            (t.Ask.Pixels ? ", and under pixels each copy's decoded pixels'." : "; nothing here decodes pixels."),
             TextureFields.UnitsNote(t.Ask),
             "'caveats' names each validity fact whose in-game effect is unsettled.",
         };
@@ -41,6 +42,11 @@ internal static class TextureJson
             notes.Add("'identical_to' (every copy read) names the other providers of the path whose bytes equal this copy's, among " +
                       "the copies that read: empty when it equals none of them, null on an error row, whose copy is left out of " +
                       "the others' lists.");
+        if (t.Ask.Pixels)
+            notes.Add("'pixels_0_255' (a format decoded to bytes) or 'pixels_float' (16-bit and BC6H) holds one entry per slice and " +
+                      "mip in decode order: each channel's min, max and mean, and the share of texels whose alpha is 0 and whose " +
+                      "alpha is full (255, or 1.0); a channel the format lacks is as the decoder fills it. 'pixel_error' says why a " +
+                      "copy's pixels were not read; that copy's header facts and identity stand.");
         notes.Add("'total' counts the selected texture paths; 'row_count' the rows written, the copies of the paths the call " +
                   $"resolved (every path on to_file=, the window on a spill past max_chars); {t.NotDds} selected path(s) were " +
                   "not .dds files and have no row.");
