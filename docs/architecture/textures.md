@@ -1,6 +1,6 @@
 ---
-updated: 2026-12-03
-covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs, src/housecarl-core/TextureReach.cs, src/housecarl-core/TextureReachHarvest.cs, src/housecarl-core/TextureReachBodies.cs, src/housecarl-core/NifShapeTextures.cs, src/housecarl-mcp/TextureReachRun.cs]
+updated: 2026-12-04
+covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs]
 ---
 # Textures
 
@@ -87,73 +87,8 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   whole order (`under=["textures/**"]`, `*all`, `vram:true`, `to_file=`) on the dev instance, 2026-12-03: 62,116 paths,
   79,356 copies (44,889 archived), no error row, in 236 s with a peak working set of 2.07 GiB
   (`DevInstanceTextureFormBudgetTests` prints these).
-- **Not here yet.** Slot use and reached-by (reach, below, is built but no answer carries it), `bsa_binding_uncertain`
-  on a row, pixel facts and images.
-
-## Reach
-`TextureReach` says which shapes and slots reach each texture, and the textures of each reached shape: built per call
-from what the call read, nothing held between calls, always over the whole order. No tool answers with it yet; how a
-caller asks for it is the wiring step's (step 5's numbers are in the plan).
-- **What reaches.** Every winning record (`TextureReachHarvest.Of`: a generic walk, no per-type list) gives the meshes
-  it names with their alternate textures, the textures it lists outright (`Record`), and, for a texture-set record,
-  its fields by mesh slot (`TextureSet`; the field to signature map is read off Mutagen's own write of a texture set,
-  then mapped through the slot table's TX00-TX07 order). A SkyPatcher target's replayed copy stands in for its winner.
-  BOS is not read: a swap's target is itself a winning record, so it is in already.
-- **Meshes.** Each named mesh's winning copy gives its shapes (`NifShapeTextures`): a lighting shader's texture-set
-  slots (`Mesh`), an effect shader's source and greyscale textures by site, and each slot's use by the slot table from
-  the shape's shader type and flags. An alternate texture matched to a shape by name (case ignored) puts its
-  texture-set record's fields in that shape's slots for that record only (`AlternateTexture`); a missing set leaves the
-  mesh's own. Records sharing a use are one row. A texture set put on a shape fills the slots by the TX00-TX07 map.
-  A slot it leaves empty where the shape has a path is assumed, not proven: a head set keeps the shape's path there
-  (as the CK bake does), a row of that set marked `EngineRuleUnsettled`; a skin set clears it (every plugin that
-  applies skin sets clears the material first), and that set's rows on the shape are marked `EngineRuleUnsettled`.
-  The rules below are the knowledge note `knowledge/engine/texture-sets-on-shapes.md` (authoria-domain-knowledge) and
-  the research's rule table (`dev/lanes/texture-skin-face/research.md`); none rests on decompiled engine code.
-- **Heads.** Each NPC's face roots come through the one face door (`NpcFace.Of`, Traits templates followed, as the
-  facegen check reads them), one face per NPC and root. A root's FaceGen mesh, when something provides it, is the
-  drawn bake, read as any mesh (`FaceGen`), reached by the NPC and so by every NPC templated on it; the face shape's
-  slot 6 is its facetint. Any provided bake counts: its shape names are not checked against the NPC's head parts. A
-  baked NPC's `HeadTexture` and its head parts' `TextureSet` do not reach the bake. A head the engine builds at runtime
-  (a root whose FaceGen file nothing provides; every head when the INI the profile runs the game on, `GameIni.For`,
-  sets `[General] bUseFaceGenPreprocessedHeads=0`) takes the root's `HeadTexture` on the Face Tint shapes of its Face
-  head part's mesh (the NPC's own, else its race's default for its sex) (`HeadTexture`); a root with no `HeadTexture`
-  or no Face head part mesh gives no row. A root the face door gives no pair (no race, race not read, a race without
-  FaceGenHead, ACBS 0x100, Traits with no Template, a link that threw) is assumed runtime-built, which no source
-  settles: its rows are marked `EngineRuleUnsettled`. A head part's `TextureSet` fills every shape of its own mesh not
-  matched by an alternate (`HeadPartTextureSet`); settled on a one-shape mesh, the only kind vanilla has,
-  `EngineRuleUnsettled` on a mesh of several. Both kinds of row are `RuntimeHead`: only a runtime-built head (the
-  player's, a RaceMenu preset's, a missing bake's, one whose bake's shape names do not match its head parts) draws
-  them. Which of a head's two sets wins (the NPC's over the face part's) is per NPC and not resolved: each row says
-  what its own record gives.
-- **Skin.** An armour addon's `SkinTexture` (male, female) fills the skin shapes of its world mesh for that sex:
-  Skin Tint type with SLSF1 `FaceGen_RGB_Tint` (`SkinTexture`); other shapes keep their own paths, and an alternate
-  texture matched to a skin shape fills it in place of any skin set. An addon a skin
-  armor lists (an NPC's `WornArmor`, else its race's `Skin`) takes only its own set. A worn addon with no set for a sex
-  takes each wearer's: a wearer is a race with a skin armor (every race's, and every NPC's own beside its race), the
-  addon must serve the race (`Race` or `AdditionalRaces`), and the set is the first of the skin armor's addons sharing
-  a biped slot and serving the race; the row's records are the worn addon and the skin armor. Where a wearer's skin
-  gives no set, or no one wears the addon, the mesh's own paths stand. A worn addon's own set beating a wearer's
-  different one is assumed, so its rows are `EngineRuleUnsettled` when a wearer's skin gives another set.
-- **Not reached.** Meshes and textures the engine finds by convention (other than FaceGen) or that scripts, skeletons
-  or another mesh load; a race's default face texture set (`HeadData` `DefaultFaceTexture`); an addon's first-person
-  mesh's skin shapes, which keep their own paths; an addon's skin texture swap lists (`NAM2`, `NAM3`); a mesh nothing
-  provides or that will not read is in `Meshes` with its error and gives no row. Wearers are read off each NPC's own
-  `Race` and `WornArmor`, not through its template. An NPC with a RaceMenu preset, or whose bake's shape names do not
-  match its head parts, has a runtime-built head, but reach does not tell them apart: it counts the bake.
-- **Binding.** `bsa_binding_uncertain` is set on a use whose mesh or texture answer changes under the wider `X*.bsa`
-  rule (`ArchiveDiscovery.WiderBound`): an archive only that rule loads holds the path, and nothing provides it now
-  or its winner is an archive at that archive's rank or below.
-- **Lighter reads, each held equal to its heavy twin on the dev instance.** A texture header off the copy's head and
-  length (`AssetView.ReadHead`): a loose file is opened with a 4096-byte buffer (`AssetView.OpenSource`) and its first
-  148 bytes taken; an archive entry is read as Mutagen's entry stream (`ArchiveReader.OpenEntry`), so a stored entry
-  reads its head straight off the file, an SSE (v105) compressed entry decodes LZ4 frame blocks only until the head is
-  in hand. An LE (v104) compressed entry is not held equal: neither read gives its bytes (assets.md, Known limits).
-  A mesh off its header and its shape, shader and texture-set blocks (`NifShapeTextures.Light`), every other block skipped by its stored size (seeked over where the
-  stream seeks, read past where it does not, as in a compressed archive entry), stopping after the last block it
-  needs; a mesh not 20.2.0.7 user 12 stream 83 or 100, a shape kind it does not lay out, or bytes that do not lay out
-  as stated are read whole through NiflySharp (`Heavy`). Records of the types whose getter can hold an asset link
-  (`RecordTypes`), with the walk pruned to properties that can (`MayHoldAssets`; an `object` property is no modelled
-  field and is skipped). Heavy and light both read winners only; they differ by the record types read and the pruning.
+- **Not here yet.** Slot use and reached-by, `bsa_binding_uncertain`, pixel facts and images. A texture reach engine
+  (which shapes and slots reach each texture) was built and then removed, unwired, on Aaron's scope ruling (2026-12-04).
 
 ## Pinned by
 - `TextureHeaderTests` — every format name, header kind, cube, sRGB, alpha, chain, each validity fact, RGB24, the VRAM
@@ -162,7 +97,7 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   and either header: VRAM is its file less its header, none short and none with a chain's worth of bytes past it (an
   under-count), the total to 3 decimals; every vanilla `Skyrim - Textures0.bsa` entry's VRAM is its decompressed data.
 - `TextureHeaderTests` also pins `LevelBytes`: every named format's levels sum to its chain, and the sizes follow the
-  `Format` a header names, however it was built.
+  `Format` a header names, however it was built; and a compressed LE archive entry not reading (assets.md, Known limits).
 - `TextureDecodeTests` — each uncompressed format's texel, BC1 three-colour alpha, BC4 and BC5 channels, one block per
   BC2, BC3, BC6H and BC7 format against texconv's decode (BC6H's alpha opaque), image order and sizes, a non-square
   image's width and height, array slices, a BC mip under 4 texels taking one whole block, every `DecodeVerified` format
@@ -180,29 +115,12 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
 - `DevInstanceTextureFormBudgetTests` (local) — the whole-order call above: fewer than 1 in 100 copies an error row,
   archived copies read, peak working set (sampled and the process's own) under 16 GB and time under 10 minutes, all
   printed.
-- `TextureReachTests` — the texture-set field order, an alternate texture on one shape for one record, an unread slot,
-  a null-material type, effect sites, both directions, the binding mark; the light mesh read equal to the
-  whole parse (SE and LE, seekable or not), the pruned walk to the whole walk, an archive head to the whole entry.
-  `TextureReachBodiesTests.cs` (same class): a FaceGen mesh reached by its NPC and the NPCs templated on it, facetint
-  in slot 6; a baked NPC's head texture set reaching nothing; a runtime head (absent file, a race that bakes none, a
-  templated NPC, preprocessed heads off) taking its root's set on Face Tint shapes, the NPC's own face part or the race
-  default; a head part's set on several shapes unsettled, its empty field keeping the mesh's path; an addon's skin set
-  on skin shapes only (type and flag), by sex; a worn addon taking each wearer's set (race and NPC skin, slot and race
-  match); the mesh standing where no set comes; a worn addon's own set marked unsettled, the mark kept across records;
-  a skin set's empty field clearing the slot, its rows marked.
-- `DevInstanceTextureReachTests` (local) — every `Skyrim.ccc` plugin a layer ships, `_ResourcePack.esl` and the masters
-  in the order with their archives active; each lighter read's whole-order answer equal to the heavy one's; a Nord's
-  iron cuirass reaching the skin set only on skin shapes, Ulfric's face reaching his FaceGen paths and not his head
-  texture set.
 
 ## Where
 `src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`; the unsupported-format list in
 `src/housecarl-core/texture-slots.json`, printed into the texture-reference skill; the form in
 `src/housecarl-mcp/TextureForm.cs` (copies and identity), `TextureFields.cs` (the table) and `TextureJson.cs` (head, rows, result file), entered from `AssetTools.AssetStatus` and
-`AssetLayers.AssetStatus`; the generator list in `src/housecarl-core/GeneratedOutput.cs`. Reach in
-`src/housecarl-core/TextureReach.cs` (the index), `TextureReachHarvest.cs` (one record's reach),
-`TextureReachBodies.cs` (faces, skin facts and wearers off NPCs, races, armour and head parts), `NifShapeTextures.cs`
-(a mesh's shapes, heavy and light) and `src/housecarl-mcp/TextureReachRun.cs` (one call's reads over the instance).
+`AssetLayers.AssetStatus`; the generator list in `src/housecarl-core/GeneratedOutput.cs`.
 
 ## Related
 - `nif.md` — the slot table the format list shares a file with.
