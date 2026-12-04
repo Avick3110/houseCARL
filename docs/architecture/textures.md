@@ -104,8 +104,9 @@ Exact counts only: no threshold, class, verdict or finding (Aaron's parity rulin
   holds more than `TextureAsk.PixelCopies` = 60 copies, the ones the form would read (`TextureCopyReader.Chosen`): the
   winner's, the named provider's or under `*all` every provider's; a `to_file=` call counts the whole selection and is told
   to drop `to_file=` to page. A path with no such copy (nothing provides it, the named provider does not ship it, or the
-  resolver will not take it: `..`, drive-rooted) counts none and is its own error row. The figure comes from decode cost alone: the measured budget test
-  below decodes a window of 60 of the dev instance's largest copies. Header reads keep no bound.
+  resolver will not take it: `..`, drive-rooted) counts none and is its own error row. The figure comes from decode
+  cost alone: the measured budget test below decodes a window of 60 of the dev instance's largest copies. Header reads
+  keep no bound.
 - **Cost.** One copy is read at a time; no copy's bytes outlive its read and nothing is held between calls. Over the
   whole order (`under=["textures/**"]`, `*all`, `vram:true`, `to_file=`) on the dev instance, 2026-12-03: 62,116 paths,
   79,356 copies (44,889 archived), no error row, in 236 s with a peak working set of 2.07 GiB
@@ -130,9 +131,10 @@ Exact counts only: no threshold, class, verdict or finding (Aaron's parity rulin
   alpha, a float format, a cube's six slices and a BC mip under 4 texels; the refusal of a float NaN and of either infinity.
 - `TexturePixelFormTests` — every copy's facts (archived too) with identity unchanged, the float key, each per-copy
   `pixel_error` beside a copy that reads, a refused copy's header facts and identity, every other key unchanged under
-  `pixels`, an invalid path's error row under `*all`, the answer and its notes unchanged without `pixels`, the bound under `*winner`, under a named provider by the copies it ships, with no count for a path with no
-  copy, under `*all` by provider count and on `to_file=` (each sentence, `*all` too), no bound on
-  header reads, every pixel key from `TextureFields` with its units note, and the described bound.
+  `pixels`, an invalid path's error row under `*all`, the answer and its notes unchanged without `pixels`, the bound
+  under `*winner`, under a named provider by the copies it ships, with no count for a path with no copy, under `*all`
+  by provider count and on `to_file=` (each sentence, `*all` too), no bound on header reads, every pixel key from
+  `TextureFields` with its units note, and the described bound.
 - `DevInstanceTexturePixelBudgetTests` (local) — a header read of every copy ranks them by decoded texels; the paths
   of the largest (BC7 first among equals), each taken whole, fill a 60-copy window, archived and loose; one `pixels:true`
   call over it: peak working set under 16 GB and time under 10 minutes, both printed.
