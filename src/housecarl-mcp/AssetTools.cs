@@ -402,8 +402,8 @@ public static class AssetTools
                      "archived copy's from its header, never its stored size), installed and not resident; a format with " +
                      "no GPU equivalent is marked vram_inferred in caveats. With vram or pixels each row also says how the " +
                      "load order uses its path, read per call over the whole order (winning records, SkyPatcher replayed, " +
-                     "their meshes, faces and skins): class (the slot table's name for the slot it is read in most, Normal " +
-                     "wherever read as a normal map, else a guess from an _n or _msn name, class_source saying which) and " +
+                     "their meshes, faces and skins): class (the slot table's name for the slot it is read in most, " +
+                     "else a guess from an _n or _msn name, class_source saying which) and " +
                      "slot_use, one entry per slot or effect site and what it is there (use, read: read, not_read or " +
                      "unsettled), with via, uses, meshes, records and records_assumed (a record whose reach rests only on " +
                      "an assumed rule) and runtime_head_uses; caveats add reach_records_meshes_rules, and " +

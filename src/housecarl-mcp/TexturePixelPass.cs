@@ -83,12 +83,10 @@ internal sealed class TexturePixelPass(TextureCopyReader reader, TextureAsk ask,
         return output;
     }
 
-    /// <summary>What the path is: the table's name for the slot reach reads it in most (a normal map wherever it is read
-    /// as one), else a guess from an _n or _msn suffix, else nothing.</summary>
+    /// <summary>What the path is: the table's name for the slot reach reads it in most, else a guess from an _n or _msn suffix, else nothing.</summary>
     static (string? Class, string? Source) ClassOf(IReadOnlyList<TextureUse> uses, string path)
     {
         var read = uses.Where(u => u.Use is { Read: SlotRead.Read, Name: not null }).ToList();
-        if (read.Any(u => u.Slot == 1)) return ("Normal", "reach");
         if (read.Count > 0) return (read.GroupBy(u => u.Use!.Name!).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).First().Key, "reach");
         var stem = System.IO.Path.GetFileNameWithoutExtension(path);
         return stem.EndsWith("_n", StringComparison.OrdinalIgnoreCase) || stem.EndsWith("_msn", StringComparison.OrdinalIgnoreCase)

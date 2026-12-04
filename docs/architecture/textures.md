@@ -90,7 +90,7 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
 - **Slot use.** With `vram:true` or `pixels:true` the call builds reach (below) over the whole order and every row of a
   path carries how the order uses that path: `slot_use`, its uses grouped by slot (or effect site) and what the slot is
   on the shape (`use`, `read`), with the routes (`via`), how many uses, meshes and records, `records_assumed` and
-  `runtime_head_uses`; `class`, the slot name it is read in most (`Normal` wherever it is read as one), else `Normal`
+  `runtime_head_uses`; `class`, the slot name it is read in most, else `Normal`
   from an `_n` or `_msn` name (`class_source` `reach` or `path_guess`). Each record carries its own mark: a record whose
   every route to an entry is an assumed rule counts in `records_assumed`, else in `records`, so an entry shared by a
   settled and an assumed record no longer marks both (reach's `TextureUse.Assumed`). Caveats add
