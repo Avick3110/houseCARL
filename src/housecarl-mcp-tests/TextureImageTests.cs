@@ -97,8 +97,8 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
             foreach (var panel in Panels(file))
             {
                 var row = byProvider[panel.Get("provider")];
-                // Every line but the panel's kind and, last, how it is shown.
-                var fields = panel.Lines.SkipLast(1).Where(l => !l.StartsWith("panel: ")).ToList();
+                // Every line but, first, how it is shown, and the panel's kind.
+                var fields = panel.Lines.Skip(1).Where(l => !l.StartsWith("panel: ")).ToList();
                 foreach (var line in fields)
                 {
                     var key = line[..line.IndexOf(": ", StringComparison.Ordinal)];
@@ -171,7 +171,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         {
             var overview = files.Where(f => f.GetProperty("kind").GetString() == "overview").ToList();
             Assert.True(overview.Count > 1);
-            Assert.All(overview.Select(Written).SelectMany(Panels), p => Assert.EndsWith("shown at 1/4: 256x256 of 1024x1024", p.Lines[^1]));
+            Assert.All(overview.Select(Written).SelectMany(Panels), p => Assert.EndsWith("shown at 1/4: 256x256 of 1024x1024", p.Lines[0]));
         }
     }
 
@@ -183,14 +183,14 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Odd }, source_provider: "*all", project: Images()));
         var overview = Panels(Written(Files(rows)[0]));
         Assert.Equal(4, overview.Count);
-        Assert.All(overview.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("shown at 1/4: 512x512 of 2048x2048", p.Lines[^1]));
-        Assert.All(overview.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("shown at 512x307 of 1000x600, not an integer scale", p.Lines[^1]));
+        Assert.All(overview.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("shown at 1/4: 512x512 of 2048x2048", p.Lines[0]));
+        Assert.All(overview.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("shown at 512x307 of 1000x600, not an integer scale", p.Lines[0]));
 
         var native = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Odd }, source_provider: "*all", project: Images(scale: "native")));
         var files = Files(native).Where(f => f.GetProperty("kind").GetString() == "overview").Select(Written).ToList();
         var panels = files.SelectMany(Panels).ToList();
-        Assert.All(panels.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("shown at native size, 2048x2048", p.Lines[^1]));
-        Assert.All(panels.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("shown at native size, 1000x600", p.Lines[^1]));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("shown at native size, 2048x2048", p.Lines[0]));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("shown at native size, 1000x600", p.Lines[0]));
         Assert.Contains(files, f => Size(f).Width >= 2048);
     }
 
@@ -212,8 +212,8 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
     {
         var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Odd }, source_provider: "*all", project: Images()));
         var panels = Panels(Written(Files(rows).Single(f => f.GetProperty("kind").GetString() == "detail")));
-        Assert.All(panels.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("native texels of mip 0 (2048x2048): x 768-1279, y 768-1279", p.Lines[^1]));
-        Assert.All(panels.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("native texels of mip 0 (1000x600): x 375-624, y 225-374", p.Lines[^1]));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("native texels of mip 0 (2048x2048): x 768-1279, y 768-1279", p.Lines[0]));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("native texels of mip 0 (1000x600): x 375-624, y 225-374", p.Lines[0]));
     }
 
     /// <summary>A float copy is drawn clamped to 0-1, and its label says so.</summary>
@@ -223,7 +223,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Float }, project: Images()));
         var file = Written(Files(rows)[0]);
         var colour = Panels(file).Single(p => p.Lines.Contains("panel: colour"));
-        Assert.Equal("shown at native size, 1x1, float clamped to 0-1", colour.Lines[^1]);
+        Assert.Equal("shown at native size, 1x1, float clamped to 0-1", colour.Lines[0]);
         using var png = SKBitmap.Decode(file);
         var px = png.GetPixel(colour.X, colour.Y);
         Assert.Equal((64, 128, 255), (px.Red, px.Green, px.Blue));
@@ -253,7 +253,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Cube }, project: Images()));
         var file = Written(Files(rows)[0]);
         var colour = Panels(file).Single(p => p.Lines.Contains("panel: colour"));
-        Assert.Equal("shown at native size, 4x4, slice 0 of 6", colour.Lines[^1]);
+        Assert.Equal("shown at native size, 4x4, slice 0 of 6", colour.Lines[0]);
         using var png = SKBitmap.Decode(file);
         Assert.Equal(40, png.GetPixel(colour.X + 3, colour.Y + 3).Red);
     }
@@ -282,7 +282,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         foreach (var (provider, side, from, to) in new[] { ("ImgBig", 64, 8, 23), ("ImgSmall", 32, 4, 11) })
         {
             var colour = panels.Single(p => p.Get("provider") == provider && p.Lines.Contains("panel: colour"));
-            Assert.Equal($"native texels of mip 0 ({side}x{side}): x {from}-{to}, y {from}-{to}", colour.Lines[^1]);
+            Assert.Equal($"native texels of mip 0 ({side}x{side}): x {from}-{to}, y {from}-{to}", colour.Lines[0]);
             // Its first texel is the picture's at UV 0.125 in both: red and green 32.
             var px = png.GetPixel(colour.X, colour.Y);
             Assert.Equal((32, 32, 0), (px.Red, px.Green, px.Blue));
@@ -302,8 +302,8 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Uv }, source_provider: "*all",
                                                project: Images(new AssetTools.TextureCropArg { mip = 2, size = 0.5 })));
         var panels = Panels(Written(Files(rows).Single(f => f.GetProperty("kind").GetString() == "detail")));
-        Assert.All(panels.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("native texels of mip 2 (16x16): x 4-11, y 4-11", p.Lines[^1]));
-        Assert.All(panels.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("native texels of mip 0 (32x32): x 8-23, y 8-23", p.Lines[^1]));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("native texels of mip 2 (16x16): x 4-11, y 4-11", p.Lines[0]));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("native texels of mip 0 (32x32): x 8-23, y 8-23", p.Lines[0]));
     }
 
     // ---- a copy that is not drawn ---------------------------------------------------------------------------

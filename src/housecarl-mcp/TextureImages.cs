@@ -92,7 +92,7 @@ internal sealed class TextureImages
     internal static (TextureImages? Images, string? Refusal) Plan(string path, IReadOnlyList<TextureHeader?> heads, TextureAsk ask)
     {
         if (heads.Count == 0) return (null, null);
-        // The band: the labelled columns, the panel's kind, how it is shown, and one line for that to wrap onto.
+        // The band: how the panel is shown, the labelled columns, the panel's kind, and one line for one to wrap onto.
         int band = (TextureFields.BandKeys(ask).Count + 3) * LineHeight + 6;
         var drawn = Enumerable.Range(0, heads.Count).Where(i => Drawable(heads[i])).ToList();
         static int W(TextureHeader h, int mip) => Math.Max(1, h.Width >> mip);
@@ -285,15 +285,15 @@ internal sealed class TextureImages
                 var (c, x, y) = sheet.Cells[n];
                 var row = rows[c.Copy];
                 var labels = TextureFields.LabelLines(row, _ask);
-                var band = labels.Where(l => !l.InPanel).Select(l => l.Line)
-                                 .Append(c.Alpha ? "panel: alpha" : "panel: colour").ToList();
                 var inPanel = labels.Where(l => l.InPanel).Select(l => l.Line).ToList();
-                if (_drawn.Contains((c.Copy, sheet.Kind)) && inPanel.Count == 0)
-                    band.Add(c.Shown + (_float.Contains(c.Copy) ? ", float clamped to 0-1" : ""));
-                else
+                bool shown = _drawn.Contains((c.Copy, sheet.Kind)) && inPanel.Count == 0;
+                // How it is shown first, so a band that wraps past its height clips the row's keys, not the scale.
+                var band = new List<string> { shown ? c.Shown + (_float.Contains(c.Copy) ? ", float clamped to 0-1" : "") : "pixels not drawn" };
+                band.AddRange(labels.Where(l => !l.InPanel).Select(l => l.Line));
+                band.Add(c.Alpha ? "panel: alpha" : "panel: colour");
+                if (!shown)
                 {
                     // A copy with no pixels to show: its panel is empty and says why.
-                    band.Add("pixels not drawn");
                     if (inPanel.Count == 0) inPanel.Add("not drawn: the copy changed between the layout and the read; call again.");
                     canvas.DrawRect(x, y, c.BoxWidth, c.BoxHeight, clear);
                     Lines(canvas, font, ink, x, y, c.BoxWidth, c.BoxHeight, inPanel);
