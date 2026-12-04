@@ -152,7 +152,8 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
         Assert.Equal(60, Rows(AssetTools.AssetStatus(w.Svc, under: new[] { TexturePixelWorld.Many }, source_provider: "*all", limit: 30, max_chars: 1_000_000, project: Pixels)).Count);
     }
 
-    /// <summary>A to_file= call counts the whole selection, whatever limit says, and is told to drop to_file= to page.</summary>
+    /// <summary>A to_file= call counts the whole selection, whatever limit says, every provider's copy under '*all', and
+    /// is told to drop to_file= to page.</summary>
     [Fact]
     public void AToFileCallCountsTheWholeSelection()
     {
@@ -160,6 +161,8 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
         var file = Path.Combine(_dir, "many.jsonl");
         Assert.Equal(Bound(61, toFile: true),
             Error(AssetTools.AssetStatus(w.Svc, under: new[] { TexturePixelWorld.Many }, limit: 10, to_file: file, project: Pixels)));
+        Assert.Equal(Bound(92, toFile: true),
+            Error(AssetTools.AssetStatus(w.Svc, under: new[] { TexturePixelWorld.Many }, source_provider: "*all", limit: 10, to_file: file, project: Pixels)));
         Assert.False(File.Exists(file));
     }
 
