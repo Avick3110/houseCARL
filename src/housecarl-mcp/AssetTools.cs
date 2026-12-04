@@ -426,7 +426,7 @@ public static class AssetTools
                      "centre by default, " + TextureImages.DetailTexelsText + " texels across the largest), split the same way, never scaled. Alpha is " +
                      "its own panel where the format stores it. A copy whose pixels are not read gets an empty panel saying why. " +
                      "Labels are the row's own fields as 'key: value', also in the PNG's UTF-8 text (iTXt), with each panel's " +
-                     "place. Each path's first row has images: one entry per PNG with kind, part, parts, file, written, error, " +
+                     "place. A path's first row has images, unless the path has no copy to read (that row is its error): one entry per PNG with kind, part, parts, file, written, error, " +
                      "replaced, replaced_same_bytes and replaced_note. Refused, before any copy is decoded, past " +
                      TextureImageCaps.PngsText + " PNGs or " + TextureImageCaps.BytesText + " bytes of pixels (width x height x 4 of each PNG) per call.")]
         public string? images { get; set; }

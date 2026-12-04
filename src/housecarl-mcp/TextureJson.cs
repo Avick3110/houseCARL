@@ -57,7 +57,7 @@ internal static class TextureJson
                       "alpha is full (255, or 1.0); a channel the format lacks is as the decoder fills it. 'pixel_error' says why a " +
                       "copy's pixels were not read; that copy's header facts and identity stand.");
         if (t.Ask.Images is not null)
-            notes.Add("'images' (each path's first row) lists the path's PNGs: kind (overview or detail), part of parts, file, " +
+            notes.Add("'images' (on a path's first row; none on a path with no copy to read, whose row is its error) lists the path's PNGs: kind (overview or detail), part of parts, file, " +
                       "written, error, and replaced, replaced_same_bytes and replaced_note for a file the write found there.");
         notes.Add("'total' counts the selected texture paths; 'row_count' the rows written, the copies of the paths the call " +
                   $"resolved (every path on to_file=, the window on a spill past max_chars); {t.NotDds} selected path(s) were " +

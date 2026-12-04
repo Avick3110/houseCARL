@@ -141,11 +141,11 @@ refused without `images`; nothing else changes when `images` is absent, and unde
   loses its last lines, never the scale. The PNG carries the same lines, each panel's place
   (`panel N: x, y, width, height`) before them, as an uncompressed UTF-8 iTXt chunk after its header, so a clipped line
   or a non-Latin provider name the drawn font has no glyph for survives there.
-- **Rows.** The path's first row has `images`: per PNG its `kind`, `part` of `parts`, `file`, `written`, `error`, and
-  `replaced`, `replaced_same_bytes` and `replaced_note` from the `AtomicFile` write's `PriorFile`, `place`'s keys; the
-  replaced note names the images folder's own files (an earlier call's PNG, or this call's for a path given twice). A
-  folder that cannot be written is each image's error; the call answers. The head (and a `to_file=` file's query echo)
-  names `images`, `crop` and `scale`.
+- **Rows.** A path's first row has `images` (none when the path has no copy to read: its one row is the error): per
+  PNG its `kind`, `part` of `parts`, `file`, `written`, `error`, and `replaced`, `replaced_same_bytes` and
+  `replaced_note` from the `AtomicFile` write's `PriorFile`, `place`'s keys; the replaced note names the images
+  folder's own files (an earlier call's PNG, or this call's for a path given twice). A folder that cannot be written is
+  each image's error; the call answers. The head (and a `to_file=` file's query echo) names `images`, `crop` and `scale`.
 - **Caps** (R10), checked before any copy is decoded: each path's PNGs are laid out from its copies' headers (a header
   read of each copy first, an archived copy's whole entry, so an archived copy is read twice under images), then the
   call is refused past `TextureImageCaps.Pngs` = 120 PNGs or `TextureImageCaps.Bytes` = 2,000,000,000 bytes of pixels,
