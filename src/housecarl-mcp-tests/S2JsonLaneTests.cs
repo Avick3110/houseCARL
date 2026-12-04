@@ -89,7 +89,7 @@ public sealed class AssetStatusJsonLaneTests : IClassFixture<AssetSelectWorld>
         var note = root.GetProperty("truncated_note").GetString()!;
         Assert.Contains("the next path alone is wider than this response's whole budget", note);
 
-        int needed = int.Parse(System.Text.RegularExpressions.Regex.Match(note, @"at least (\d+)\.").Groups[1].Value);
+        int needed = JsonOverrun.Stated(note, "raise max_chars to at least ");
         var again = Call(needed);
         Assert.True(again.Length <= needed, $"{again.Length} chars at the named max_chars={needed}");
         var row = Assert.Single(Parse(again).GetProperty("results").EnumerateArray());

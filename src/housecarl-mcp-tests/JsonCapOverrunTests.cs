@@ -15,7 +15,7 @@ static class JsonOverrun
 
     /// <summary>Case-insensitive, so one assertion reaches the merged check's sentence too — it opens its notice
     /// mid-paragraph and capitalises where <c>RenderCap.Overran</c> does not.</summary>
-    static int Stated(string notice, string marker) =>
+    internal static int Stated(string notice, string marker) =>
         int.Parse(Regex.Match(notice, marker + @"(\d+)", RegexOptions.IgnoreCase).Groups[1].Value);
 
     /// <summary>The three numbers, asked of the document the render really returned: the cap it was given, its own

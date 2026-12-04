@@ -2874,7 +2874,7 @@ static class JsonWire
                 int at = Size(w, ms);
                 if (at + cost <= budget) { WritePath(w); rendered++; continue; }
                 // "Wider than the whole budget" only when it would not fit an empty rows array under the fixed part either.
-                if (AssetLead(d, 1) + MeasureUnit(depth, false, WritePath) > budget)
+                if (AssetLead(d, 1) + (rendered == 0 ? cost : MeasureUnit(depth, false, WritePath)) > budget)
                     oversize = AssetNeeded(d, AssetLead(d, int.MaxValue / 2) + (at - rowsOpen) + cost, spill);
                 break;
             }
@@ -3066,8 +3066,8 @@ static class JsonWire
     {
         TransportAccounting.WritePageAdviceJson(w, c, "path(s)", everySentence);
         // The oversize spelling is the wider one, so the reserve measures it.
-        if (everySentence) w.WriteString("truncated_note", AssetCutNote(cap, int.MaxValue));
-        else if (c.Truncated > 0 || caveatsCut) w.WriteString("truncated_note", AssetCutNote(cap, oversize));
+        if (everySentence || c.Truncated > 0 || caveatsCut)
+            w.WriteString("truncated_note", AssetCutNote(cap, everySentence ? int.MaxValue : oversize));
     }
 
     /// <summary>The cut statement; with <paramref name="oversize"/>, worded as <see cref="BatchRender"/>'s oversize

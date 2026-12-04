@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using HousecarlMcp;
 using Xunit;
 
@@ -26,7 +25,7 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
     static JsonElement Doc(string answer) => JsonDocument.Parse(answer).RootElement;
     static int Acct(JsonElement doc, string key) => doc.GetProperty("accounting").GetProperty(key).GetInt32();
     static string Note(JsonElement doc) => doc.TryGetProperty("truncated_note", out var n) ? n.GetString()! : "";
-    static int Needed(string note) => int.Parse(Regex.Match(note, @"raise max_chars to at least (\d+)\.").Groups[1].Value);
+    static int Needed(string note) => JsonOverrun.Stated(note, "raise max_chars to at least ");
 
     /// <summary>A wide pixel path after a narrow one, at every cap that admits the narrow one but not the wide: the wide
     /// path is cut whole, the response fits max_chars, and the result file holds every row.</summary>
