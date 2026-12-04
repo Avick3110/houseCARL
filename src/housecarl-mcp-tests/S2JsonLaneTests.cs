@@ -163,8 +163,8 @@ public sealed class AssetStatusJsonLaneTests : IClassFixture<AssetSelectWorld>
     }
 
     /// <summary>The tail is paid for INSIDE max_chars, as the text twin pays for its accounting line: room for the
-    /// accounting, the advice and the spilled marker is held back before the rows write, so a document that rendered
-    /// more than its first row fits the cap the caller passed rather than overrunning it by the whole tail.</summary>
+    /// accounting, the advice and the spilled marker is held back before the rows write, and each row is measured before
+    /// it is written, so the document fits the cap the caller passed rather than overrunning it by the whole tail.</summary>
     [Fact]
     public void TheDocumentFitsTheMaxCharsItWasGiven()
     {
