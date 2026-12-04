@@ -419,8 +419,8 @@ public static class AssetTools
         public bool pixels { get; set; }
 
         [Description("texture form, with pixels: an absolute folder to draw each path's copies into as PNGs, winner first. " +
-                     "'<name>__<8 hex>__overview_<n>.png': every copy's top level (slice 0) side by side, each copy's long side " +
-                     "at one shared size (a smaller copy not enlarged) that fits " + TextureImages.FitText + " px on the PNG's long side, " +
+                     "'<name>__<8 hex>__overview_<n>.png' (name: the path's file name, lower-cased, no extension): every copy's top level " +
+                     "(slice 0) side by side, each copy's long side at one shared size (a smaller copy not enlarged) that fits " + TextureImages.FitText + " px on the PNG's long side, " +
                      "each label saying that copy's exact scale; a copy is " +
                      "shrunk to no less than " + TextureImages.MinSideText + " px on its long side, so past what fits the panels go on into " +
                      "numbered PNGs. '__detail_<n>.png': the same UV region of every copy at native texels (crop below; the " +
