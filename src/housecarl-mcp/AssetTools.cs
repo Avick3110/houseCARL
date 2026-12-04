@@ -194,7 +194,7 @@ public static class AssetTools
             int max_chars = 0,
         [Description("Retired: renamed paths=, the one name for a list of file paths on every file tool. A call passing this is refused.")]
             JsonElement? asset_paths = null,
-        [Description("Optional. The shape of the answer; omitted, the rows above. {form: \"texture\", vram, pixels}: the DDS header " +
+        [Description("Optional. The shape of the answer; omitted, the rows above. {form: \"texture\", vram, pixels, images, crop, scale}: the DDS header " +
                      "facts of each selected .dds file, one row per copy read, in JSON only (format=\"text\" is refused; a " +
                      "selected path that is not .dds has no row and is counted in non_dds_paths). source_provider= picks the copies. " +
                      "Each row: path, provider, provider_kind, provider_mod, wins, provider_count, generated (the tool whose output folder ships " +
