@@ -690,9 +690,12 @@ provided either; the generic lane does not, because it legitimately answers for 
 
 ## Known limits
 - A compressed entry in an LE (v104) BSA cannot be read. Mutagen hands it back as a zlib stream that throws "Length is
-  not supported", and every byte read goes through `ArchiveReader.ReadEntry`, so each lane that reads through
-  `ReadSource` gives an error row for it: texture form, NIF inspect and set, place, the asset
-  walk, decompile from an archive. The failed read also leaves that archive's file handle open until a garbage
+  not supported". Each lane that reads it says so in its own way. Through `ReadSource`, an error row: texture form, NIF
+  inspect and set, place, the asset walk, decompile from an archive. Through the view's `ReadEntry` directly: place's
+  raw archive path gives an error; the SKSE layer's native-pex scan gives an unreadable-pex row; its packed-DLL screen
+  swallows the failure and the DLL keeps its "provided only inside a BSA" blocker; the scripts check calls the script
+  unreadable by Mutagen. `bsa_extract` opens its own reader and stops at that entry with "N file(s) written before the
+  error", so the files before it stay extracted. The failed read also leaves that archive's file handle open until a garbage
   collection, so MO2 cannot move or replace the archive meanwhile. Stored (uncompressed) LE entries and SSE (v105)
   archives read normally; an SSE order normally ships v105 archives, so this is an un-ported LE mod. Pinned by
   `ArchiveReadOnceTests.AnLeCompressedEntryDoesNotRead`.
