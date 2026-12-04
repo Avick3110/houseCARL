@@ -320,15 +320,24 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         }
     }
 
-    /// <summary>A crop mip past a one-mip copy's chain cuts that copy's last mip, and says so.</summary>
+    /// <summary>A crop mip past a one-mip copy's chain cuts that copy's last mip, and says so; each copy's texels are its
+    /// crop mip's.</summary>
     [Fact]
     public void ACropMipPastACopysChainIsItsLast()
     {
         var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Uv }, source_provider: "*all",
                                                project: Images(new AssetTools.TextureCropArg { mip = 2, size = 0.5 })));
-        var panels = Panels(Written(Files(rows).Single(f => f.GetProperty("kind").GetString() == "detail")));
+        var file = Written(Files(rows).Single(f => f.GetProperty("kind").GetString() == "detail"));
+        var panels = Panels(file);
         Assert.All(panels.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("native texels of mip 2 (16x16): x 4-11, y 4-11", p.Lines[0]));
         Assert.All(panels.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("native texels of mip 0 (32x32): x 8-23, y 8-23", p.Lines[0]));
+        // Each panel's texels are its own mip's: both regions start at UV 0.25, red and green 64.
+        using var png = SKBitmap.Decode(file);
+        foreach (var colour in panels.Where(p => p.Lines.Contains("panel: colour")))
+        {
+            var px = png.GetPixel(colour.X, colour.Y);
+            Assert.Equal((64, 64), (px.Red, px.Green));
+        }
     }
 
     // ---- a copy that is not drawn ---------------------------------------------------------------------------
