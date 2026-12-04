@@ -202,9 +202,10 @@ resolver reads no profile.
 - `Capture()` pins one build as an `AssetView`, so a batch's hits and its `BsaFailures` cannot describe two builds.
   The view holds no handle, which is what lets the service enumerate, read and parse outside `_gate`.
 - **Existence is the pinned build; bytes are read when used.** Which copy exists and wins, `BsaFailures` and
-  `ReadIncomplete` come from the build. Bytes come from the view's archive reader (`ArchiveReader`), which every lane
-  that reads archive bytes or probes an archive goes through: a provider's bytes (`ReadSource`), one entry of a
-  named archive (`ReadEntry`, the raw `place` path included), and the off-order lane's root-archive probe. The reader
+  `ReadIncomplete` come from the build. A view's bytes come from its archive reader (`ArchiveReader`): a provider's
+  bytes (`ReadSource`), one entry of a named archive (`ReadEntry`, the raw `place` path included), and the off-order
+  lane's root-archive probe. `bsa_list` and `bsa_extract` (`BsaArchive`) and the string-table listings
+  (`LocalizedStrings`) open their own Mutagen reader instead. The reader
   is the view's own, empty at `Capture()`: it opens an archive at the view's first read of it, keyed by full path,
   keeps the Mutagen reader (which holds no handle) and looks entries up by folder, or through one whole-archive table
   when the archive has no such folder, no folder names, or no folder index (first spelling of a name wins), and never
