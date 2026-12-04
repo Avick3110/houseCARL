@@ -292,10 +292,13 @@ internal sealed class TextureImages
                 var labels = TextureFields.LabelLines(row, _ask);
                 var inPanel = labels.Where(l => l.InPanel).Select(l => l.Line).ToList();
                 bool shown = _drawn.Contains((c.Copy, sheet.Kind)) && inPanel.Count == 0;
-                // How it is shown first, so a band that wraps past its height clips the row's keys, not the scale.
-                var band = new List<string> { shown ? c.Shown + (_float.Contains(c.Copy) ? ", float clamped to 0-1" : "") : "pixels not drawn" };
+                // Scale, then kind, then the row's keys, so a band that wraps past its height clips the keys' tail.
+                var band = new List<string>
+                {
+                    shown ? c.Shown + (_float.Contains(c.Copy) ? ", float clamped to 0-1" : "") : "pixels not drawn",
+                    c.Alpha ? "panel: alpha" : "panel: colour",
+                };
                 band.AddRange(labels.Where(l => !l.InPanel).Select(l => l.Line));
-                band.Add(c.Alpha ? "panel: alpha" : "panel: colour");
                 if (!shown)
                 {
                     // A copy with no pixels to show: its panel is empty and says why.
