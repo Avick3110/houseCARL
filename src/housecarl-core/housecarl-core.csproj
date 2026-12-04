@@ -28,7 +28,7 @@
     <PackageReference Include="Mutagen.Bethesda.Skyrim" Version="0.54.4" />
     <!-- NIF reader: our NiflySharp fork build (commit 55da7071, package in packages/local); recipe and checks in docs/architecture/nif.md. -->
     <PackageReference Include="Nifly" Version="1.1.0-housecarl.4" />
-    <!-- Texture decode from memory (MIT OR Unlicense); pinned with the generator's probe. -->
+    <!-- Texture decode from memory (MIT OR Unlicense); the solution's only BCnEncoder pin. -->
     <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
   </ItemGroup>
 
