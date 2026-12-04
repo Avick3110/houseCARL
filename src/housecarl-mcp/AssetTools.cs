@@ -401,7 +401,7 @@ public static class AssetTools
                      "pixels_0_255 for a format decoded to bytes, pixels_float for one decoded to floats (R16G16B16A16 and " +
                      "BC6H); a channel the format " +
                      "lacks is reported as the decoder fills it (0, alpha full). Exact counts only: no threshold, class or " +
-                     "verdict. A copy whose pixels are not read has pixel_error instead (a format with no decode checked " +
+                     "verdict. A copy whose pixels are not read has pixel_error instead (not a DDS, a format with no decode checked " +
                      "against texconv, a volume, fewer bytes than its chain, a side over 16,384, more mips than reach 1x1, a " +
                      "block-compressed side not a multiple of 4, or a float value that is not finite). Refused when the window " +
                      "(after limit and offset) holds more than " + TextureAsk.PixelCopiesText + " copies the call would read, every " +
