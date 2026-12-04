@@ -6,10 +6,11 @@ using Xunit.Abstractions;
 
 namespace HousecarlMcpTests;
 
-/// <summary>The texture form's heaviest pixel call over the dev instance, read only (#1525, R11): one window of
+/// <summary>The texture form's heaviest pixel calls over the dev instance, read only (#1525, #1526, R11): one window of
 /// <see cref="TextureAsk.PixelCopies"/> copies, the instance's largest by decoded texels (8K BC7 first, archived and loose
-/// alike, found by a header read of every copy), with pixels. Peak working set under 16 GB and time under 10 minutes,
-/// both printed.</summary>
+/// alike, found by a header read of every copy), with pixels; then with images, fitted over the window and at native
+/// size over as much of it as the caps hold, written outside the instance. Peak working set under 16 GB and time under
+/// 10 minutes, both printed.</summary>
 [Trait("tier", "local")]
 public sealed class DevInstanceTexturePixelBudgetTests(ITestOutputHelper output)
 {
@@ -19,7 +20,106 @@ public sealed class DevInstanceTexturePixelBudgetTests(ITestOutputHelper output)
     sealed record Copy(string Path, string Kind, string Format, int Width, int Height, long Texels);
 
     [DevInstanceFact]
-    public void AWindowOfTheLargestCopiesWithPixelsFitsTheBudget()
+    public void AWindowOfTheLargestCopiesWithPixelsFitsTheBudget() => Run((svc, scratch, chosen, window) =>
+    {
+        var file = Path.Combine(scratch, "pixels.jsonl");
+        var (answer, _) = Measured("pixel call", () => AssetTools.AssetStatus(svc, chosen.ToArray(), source_provider: "*all", to_file: file,
+                                                         project: new AssetTools.AssetProject { form = "texture", pixels = true }));
+        Assert.False(JsonDocument.Parse(answer).RootElement.TryGetProperty("error", out var refused), refused.ToString());
+        int rows = 0, read = 0, pixelErrors = 0;
+        foreach (var line in File.ReadLines(file).Skip(1).Where(l => l.Length > 0))
+        {
+            var r = JsonDocument.Parse(line).RootElement;
+            rows++;
+            if (r.TryGetProperty("pixels_0_255", out _) || r.TryGetProperty("pixels_float", out _)) read++;
+            if (r.TryGetProperty("pixel_error", out _)) pixelErrors++;
+        }
+        output.WriteLine($"{rows} rows, {read} with pixel facts, {pixelErrors} pixel_error");
+        Assert.Equal(window, rows);
+        Assert.Equal(rows, read + pixelErrors);
+    });
+
+    /// <summary>The same window with images: fitted over every path, then at native size over the window's paths, largest
+    /// first, while the PNG and byte caps hold. Each PNG is written to a folder in the temp directory, never the instance.</summary>
+    [DevInstanceFact]
+    public void TheWindowsImagesAtTheCapsFitTheBudget() => Run((svc, scratch, chosen, window) =>
+    {
+        var images = Path.Combine(Path.GetTempPath(), "hc-texture-image-budget-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            // The native call's paths: the exact plan of each, laid out from the headers as the call lays it out.
+            var native = new TextureAsk(TextureCopies.All, null, false, true, images, null, NativeScale: true);
+            var view = ((ILoadOrderHost)svc).Assets.Capture();
+            var heads = new TextureCopyReader(view, native);
+            var atCaps = new List<string>();
+            long bytes = 0;
+            int pngs = 0;
+            foreach (var path in chosen)
+            {
+                var plan = TextureImages.Plan(path, heads.Heads(path), native).Images!;
+                if (bytes + plan.RawBytes > TextureImageCaps.Bytes || pngs + plan.Pngs > TextureImageCaps.Pngs) continue;
+                atCaps.Add(path);
+                bytes += plan.RawBytes;
+                pngs += plan.Pngs;
+            }
+            output.WriteLine($"native call: {atCaps.Count} of the window's {chosen.Count} paths, {pngs} PNGs, {bytes:N0} bytes of pixels " +
+                             $"(caps {TextureImageCaps.Pngs} PNGs, {TextureImageCaps.Bytes:N0} bytes)");
+
+            foreach (var (name, paths, scale) in new[] { ("fitted images call", chosen, (string?)null), ("native images call", atCaps, "native") })
+            {
+                var file = Path.Combine(scratch, name.Replace(' ', '-') + ".jsonl");
+                var (answer, _) = Measured(name, () => AssetTools.AssetStatus(svc, paths.ToArray(), source_provider: "*all", to_file: file,
+                    project: new AssetTools.AssetProject { form = "texture", pixels = true, images = images, scale = scale }));
+                Assert.False(JsonDocument.Parse(answer).RootElement.TryGetProperty("error", out var refused), refused.ToString());
+                var firstRows = File.ReadLines(file).Skip(1).Where(l => l.Length > 0)
+                                    .Select(l => JsonDocument.Parse(l).RootElement)
+                                    .Where(r => r.TryGetProperty("images", out _)).ToList();
+                var written = firstRows.SelectMany(r => r.GetProperty("images").EnumerateArray()).ToList();
+                output.WriteLine($"{name}: {paths.Count} paths, {written.Count} PNGs, {written.Count(i => i.GetProperty("written").GetBoolean())} written, " +
+                                 $"{new DirectoryInfo(images).EnumerateFiles("*.png").Sum(f => f.Length):N0} bytes on disk in the folder");
+                Assert.Equal(paths.Count, firstRows.Count);
+                Assert.All(written, i => Assert.True(i.GetProperty("written").GetBoolean(), i.ToString()));
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(images, true); } catch (IOException) { }
+        }
+    });
+
+    /// <summary>Run <paramref name="call"/>, printing its time and peak working set and holding both to the budget.</summary>
+    (string Answer, TimeSpan Time) Measured(string name, Func<string> call)
+    {
+        long peak = 0;
+        using var stop = new CancellationTokenSource();
+        var sampler = Task.Run(async () =>
+        {
+            var self = Process.GetCurrentProcess();
+            while (!stop.IsCancellationRequested)
+            {
+                self.Refresh();
+                peak = Math.Max(peak, self.WorkingSet64);
+                try { await Task.Delay(250, stop.Token); } catch (TaskCanceledException) { }
+            }
+        });
+        var clock = Stopwatch.StartNew();
+        var answer = call();
+        clock.Stop();
+        stop.Cancel();
+        sampler.Wait();
+        // The sampler can miss a spike between samples; the process's own peak, earlier work included, cannot.
+        long processPeak = Process.GetCurrentProcess().PeakWorkingSet64;
+        output.WriteLine($"{name}: time {clock.Elapsed.TotalSeconds:F1} s (bound {TimeBound.TotalSeconds} s); peak working set " +
+                         $"{peak / (double)(1L << 30):F2} GiB (bound {PeakBound >> 30} GiB; process peak, earlier work included, " +
+                         $"{processPeak / (double)(1L << 30):F2} GiB)");
+        Assert.True(clock.Elapsed < TimeBound, $"took {clock.Elapsed}");
+        Assert.True(Math.Max(peak, processPeak) < PeakBound, $"peak working set {peak} B, process peak {processPeak} B");
+        return (answer, clock.Elapsed);
+    }
+
+    /// <summary>Pick the window: a header read of every copy ranks paths by their largest copy's decoded texels (BC7 first
+    /// among equals), each path taken whole while its copies fit; then run <paramref name="body"/> over it.</summary>
+    void Run(Action<LoadOrderService, string, List<string>, int> body)
     {
         var instance = DevInstanceFactAttribute.Instance!;
         var scratch = Path.Combine(Path.GetPathRoot(Path.GetFullPath(instance))!, "housecarl-test-scratch", Guid.NewGuid().ToString("N"));
@@ -69,45 +169,7 @@ public sealed class DevInstanceTexturePixelBudgetTests(ITestOutputHelper output)
             Assert.Equal(TextureAsk.PixelCopies, window);
             Assert.Contains(picked, c => c.Kind == "BSA");
             Assert.Contains(picked, c => c.Kind == "loose");
-
-            long peak = 0;
-            using var stop = new CancellationTokenSource();
-            var sampler = Task.Run(async () =>
-            {
-                var self = Process.GetCurrentProcess();
-                while (!stop.IsCancellationRequested)
-                {
-                    self.Refresh();
-                    peak = Math.Max(peak, self.WorkingSet64);
-                    try { await Task.Delay(250, stop.Token); } catch (TaskCanceledException) { }
-                }
-            });
-            var file = Path.Combine(scratch, "pixels.jsonl");
-            var clock = Stopwatch.StartNew();
-            var answer = AssetTools.AssetStatus(svc, chosen.ToArray(), source_provider: "*all", to_file: file,
-                                                project: new AssetTools.AssetProject { form = "texture", pixels = true });
-            clock.Stop();
-            stop.Cancel();
-            sampler.Wait();
-
-            Assert.False(JsonDocument.Parse(answer).RootElement.TryGetProperty("error", out var refused), refused.ToString());
-            int rows = 0, read = 0, pixelErrors = 0;
-            foreach (var line in File.ReadLines(file).Skip(1).Where(l => l.Length > 0))
-            {
-                var r = JsonDocument.Parse(line).RootElement;
-                rows++;
-                if (r.TryGetProperty("pixels_0_255", out _) || r.TryGetProperty("pixels_float", out _)) read++;
-                if (r.TryGetProperty("pixel_error", out _)) pixelErrors++;
-            }
-            // The sampler can miss a spike between samples; the process's own peak, header scan included, cannot.
-            long processPeak = Process.GetCurrentProcess().PeakWorkingSet64;
-            output.WriteLine($"pixel call: time {clock.Elapsed.TotalSeconds:F1} s (bound {TimeBound.TotalSeconds} s); peak working set " +
-                             $"{peak / (double)(1L << 30):F2} GiB (bound {PeakBound >> 30} GiB; process peak, header scan included, " +
-                             $"{processPeak / (double)(1L << 30):F2} GiB); {rows} rows, {read} with pixel facts, {pixelErrors} pixel_error");
-            Assert.Equal(window, rows);
-            Assert.Equal(rows, read + pixelErrors);
-            Assert.True(clock.Elapsed < TimeBound, $"took {clock.Elapsed}");
-            Assert.True(Math.Max(peak, processPeak) < PeakBound, $"peak working set {peak} B, process peak {processPeak} B");
+            body(svc, scratch, chosen, window);
         }
         finally
         {

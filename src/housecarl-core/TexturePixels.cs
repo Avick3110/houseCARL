@@ -1,7 +1,7 @@
 namespace HousecarlCore;
 
 // TexturePixels — one texture copy's channel statistics per slice and mip, counted while each image is decoded; no
-// image outlives its own pass. Contract in docs/architecture/textures.md, Pixel facts.
+// image outlives its own pass (a drawing caller keeps only what it draws). Contract in docs/architecture/textures.md, Pixel facts.
 
 /// <summary>One decoded image's channel facts: its slice, mip and size; per channel (R, G, B, A) the lowest, highest and
 /// mean value in the decoded unit (0-255 when <see cref="Float"/> is false, the decoded float when true); and the share of
@@ -13,13 +13,15 @@ public static class TexturePixels
 {
     /// <summary>Every image's facts, in <see cref="TextureDecode.Decode"/>'s order; or, with no facts, why not:
     /// <see cref="TextureDecode.Refusal"/>'s sentence, or <see cref="NotFinite"/> when a float image holds a value no
-    /// statistic can state.</summary>
-    public static (IReadOnlyList<PixelStats>? Stats, string? Refusal) Measure(byte[] file, TextureHeader header)
+    /// statistic can state. <paramref name="each"/> sees every decoded image before its facts are counted, so a caller
+    /// drawing it decodes nothing twice.</summary>
+    public static (IReadOnlyList<PixelStats>? Stats, string? Refusal) Measure(byte[] file, TextureHeader header, Action<DecodedImage>? each = null)
     {
         if (TextureDecode.Refusal(header) is { } why) return (null, why);
         var stats = new List<PixelStats>(header.Slices * header.Mips);
         foreach (var img in TextureDecode.Decode(file, header))
         {
+            each?.Invoke(img);
             if (img.Rgba8 is { } b) stats.Add(Bytes(img, b));
             else if (Floats(img, img.RgbaFloat!) is { } f) stats.Add(f);
             else return (null, NotFinite);

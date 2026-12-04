@@ -1,0 +1,1 @@
+- **`asset_status project={form:"texture", pixels:true, images:"<folder>"}` draws each path's copies into labelled PNGs there: an overview at one stated scale and a native-texel detail (moved by `crop`), each within 1,568 px unless `scale:"native"`.** Check: read the first row's `images` and open a file.

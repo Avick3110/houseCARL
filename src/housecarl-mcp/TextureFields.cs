@@ -7,48 +7,68 @@ namespace HousecarlMcp;
 // its units note come from it, so they cannot disagree.
 
 /// <summary>One column: its key, the unit its key names (null when none), what it reads off a row, when the call asks
-/// for it (null: always), and whether it is written only where it has a value.</summary>
+/// for it (null: always), whether it is written only where it has a value, and whether an image panel's label prints it.</summary>
 internal sealed record TextureField(string Key, string? Unit, Func<TextureRow, TextureAsk, object?> Get,
-                                    Func<TextureAsk, bool>? Asked = null, bool OnlyWhenSet = false);
+                                    Func<TextureAsk, bool>? Asked = null, bool OnlyWhenSet = false, bool Label = false);
 
 internal static partial class TextureFields
 {
     internal static readonly IReadOnlyList<TextureField> All =
     [
         new("path", null, (r, _) => r.Path),
-        new("provider", null, (r, _) => r.Provider),
-        new("provider_kind", null, (r, _) => r.ProviderKind),
+        new("provider", null, (r, _) => r.Provider, Label: true),
+        new("provider_kind", null, (r, _) => r.ProviderKind, Label: true),
         new("provider_mod", null, (r, _) => r.ProviderMod),
-        new("wins", null, (r, _) => r.Wins),
+        new("wins", null, (r, _) => r.Wins, Label: true),
         new("provider_count", null, (r, _) => r.ProviderCount),
         new("generated", null, (r, _) => r.Generated),
         new("size_bytes", "bytes (an archived copy's unpacked length)", (r, _) => r.Header?.Bytes),
         new("header_kind", null, (r, _) => r.Header?.HeaderKind?.ToString().ToLowerInvariant()),
-        new("format", null, (r, _) => r.Header?.Format),
+        new("format", null, (r, _) => r.Header?.Format, Label: true),
         new("legacy_format", null, (r, _) => r.Header?.LegacyFormat),
-        new("width_px", "px", (r, _) => Dds(r)?.Width),
-        new("height_px", "px", (r, _) => Dds(r)?.Height),
+        new("width_px", "px", (r, _) => Dds(r)?.Width, Label: true),
+        new("height_px", "px", (r, _) => Dds(r)?.Height, Label: true),
         new("depth_px", "px", (r, _) => Dds(r)?.Depth),
         new("array_size", null, (r, _) => Dds(r)?.ArraySize),
-        new("mips", null, (r, _) => Dds(r)?.Mips),
-        new("mip_chain", null, (r, _) => r.Header?.Chain is { } c ? Snake(c) : null),
+        new("mips", null, (r, _) => Dds(r)?.Mips, Label: true),
+        new("mip_chain", null, (r, _) => r.Header?.Chain is { } c ? Snake(c) : null, Label: true),
         new("cubemap", null, (r, _) => Dds(r)?.Cubemap),
-        new("srgb", null, (r, _) => Dds(r)?.Srgb),
-        new("alpha_storage", null, (r, _) => r.Header?.Alpha is { } a ? Snake(a) : null),
+        new("srgb", null, (r, _) => Dds(r)?.Srgb, Label: true),
+        new("alpha_storage", null, (r, _) => r.Header?.Alpha is { } a ? Snake(a) : null, Label: true),
         new("validity", null, (r, _) => r.Header?.Validity.Select(v => Snake(v)).ToList()),
         new("vram_bytes", "bytes", (r, _) => r.Header?.VramBytes, Asked: a => a.Vram),
-        new("identical_to", null, (r, _) => r.IdenticalTo, Asked: a => a.Copies == TextureCopies.All),
+        new("identical_to", null, (r, _) => r.IdenticalTo, Asked: a => a.Copies == TextureCopies.All, Label: true),
         new("pixels_0_255", "the decoded byte, 0-255 for each channel's min, max and mean (alpha shares: of the image's texels; slice and mip: indexes; width_px, height_px: px)", (r, _) => Stats(r, isFloat: false),
             Asked: a => a.Pixels, OnlyWhenSet: true),
         new("pixels_float", "the decoded float for each channel's min, max and mean (alpha shares: of the image's texels; slice and mip: indexes; width_px, height_px: px)", (r, _) => Stats(r, isFloat: true),
             Asked: a => a.Pixels, OnlyWhenSet: true),
-        new("pixel_error", null, (r, _) => r.PixelError, Asked: a => a.Pixels, OnlyWhenSet: true),
+        new("pixel_error", null, (r, _) => r.PixelError, Asked: a => a.Pixels, OnlyWhenSet: true, Label: true),
+        new("images", null, (r, _) => r.Images, Asked: a => a.Images is not null, OnlyWhenSet: true),
         new("caveats", null, (r, a) => r.Header is null ? null : Caveats(r.Header, a)),
-        new("error", null, (r, _) => r.Error, OnlyWhenSet: true),
+        new("error", null, (r, _) => r.Error, OnlyWhenSet: true, Label: true),
     ];
 
     /// <summary>The columns a call with <paramref name="ask"/> writes, in order.</summary>
     internal static IEnumerable<TextureField> For(TextureAsk ask) => All.Where(f => f.Asked?.Invoke(ask) ?? true);
+
+    /// <summary>The keys every image panel's label band prints, in order: the labelled columns written on every row.</summary>
+    internal static IReadOnlyList<string> BandKeys(TextureAsk ask) => For(ask).Where(f => f.Label && !f.OnlyWhenSet).Select(f => f.Key).ToList();
+
+    /// <summary>A row's label lines, "key: value", each value spelled as the row's JSON writes it (a string bare, a list in
+    /// brackets); <c>InPanel</c> marks a column written only where set (an error), which an empty panel prints.</summary>
+    internal static IReadOnlyList<(string Line, bool InPanel)> LabelLines(TextureRow r, TextureAsk ask) =>
+        For(ask).Where(f => f.Label).Select(f => (f, v: f.Get(r, ask))).Where(x => x.v is not null || !x.f.OnlyWhenSet)
+                .Select(x => ($"{x.f.Key}: {Text(x.v)}", x.f.OnlyWhenSet)).ToList();
+
+    static string Text(object? v) => v switch
+    {
+        null => "null",
+        string s => s,
+        bool b => b ? "true" : "false",
+        IEnumerable<string> list => "[" + string.Join(", ", list) + "]",
+        IFormattable n => n.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+        _ => throw new InvalidOperationException($"a label column has no text for {v.GetType().Name}"),
+    };
 
     /// <summary>The keys in order, the row_schema's column order.</summary>
     internal static IReadOnlyList<string> Keys(TextureAsk ask) => For(ask).Select(f => f.Key).ToList();
@@ -74,6 +94,7 @@ internal static partial class TextureFields
                 case int i: w.WriteNumberValue(i); break;
                 case long l: w.WriteNumberValue(l); break;
                 case IReadOnlyList<PixelStats> stats: WriteStats(w, stats); break;
+                case IReadOnlyList<TextureImageFile> files: WriteImages(w, files); break;
                 case IEnumerable<string> list:
                     w.WriteStartArray();
                     foreach (var item in list) w.WriteStringValue(item);
@@ -114,6 +135,36 @@ internal static partial class TextureFields
         }
         w.WriteEndArray();
     }
+
+    /// <summary>One object per PNG: which image and part, its file, whether it was written, and what was at that file
+    /// before, in place's keys.</summary>
+    static void WriteImages(Utf8JsonWriter w, IReadOnlyList<TextureImageFile> files)
+    {
+        w.WriteStartArray();
+        foreach (var f in files)
+        {
+            w.WriteStartObject();
+            w.WriteString("kind", f.Kind);
+            w.WriteNumber("part", f.Part);
+            w.WriteNumber("parts", f.Parts);
+            w.WriteString("file", f.File);
+            w.WriteBoolean("written", f.Error is null);
+            w.WriteBoolean("replaced", f.Prior is { } p && p != PriorFile.None);
+            w.WriteBoolean("replaced_same_bytes", f.Prior == PriorFile.SameBytes);
+            if (ReplacedNote(f.Prior) is { } note) w.WriteString("replaced_note", note); else w.WriteNull("replaced_note");
+            if (f.Error is { } e) w.WriteString("error", e); else w.WriteNull("error");
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+    }
+
+    /// <summary>What was at an image's file before this call wrote it, or null for nothing.</summary>
+    internal static string? ReplacedNote(PriorFile? prior) => prior switch
+    {
+        PriorFile.SameBytes => WriteSentences.Twins.FileSameBytes,
+        PriorFile.Replaced => "a different file was already at that path and has been REPLACED; houseCARL keeps no backup.",
+        _ => null,
+    };
 
     /// <summary>The row's header when it is a DDS; the shape facts of a file that is not one are null, not zero.</summary>
     static TextureHeader? Dds(TextureRow r) => r.Header is { HeaderKind: not null } h ? h : null;

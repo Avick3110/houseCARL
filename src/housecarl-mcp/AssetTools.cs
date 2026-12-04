@@ -209,7 +209,8 @@ public static class AssetTools
                      "limit=, offset= (both count paths) and to_file= work as above, except that a to_file= file holds one row per copy: " +
                      "its total counts the selected .dds paths and every one's copies are written, so under '" +
                      AssetSourceChoice.AllToken + "' row_count can exceed total; walk=, links= and counts_only= are refused. " +
-                     "Reads headers and bytes; pixels only when the pixels member is true (below).")]
+                     "Reads headers and bytes; pixels only when the pixels member is true, and writes PNGs only into the " +
+                     "images member's folder (below).")]
             AssetProject? project = null) => Guard.Tool(ToolNames.AssetStatus, call =>
     {
         // format first, so the unconfigured-MO2 prompt answers a json caller as a document.
@@ -227,7 +228,13 @@ public static class AssetTools
                 return ToolAnswer.Refusal(json, $"error: project.form='{project.form}' is not a form; the one form is \"texture\".");
             if (!json)
                 return ToolAnswer.Refusal(false, "error: the texture form answers in JSON only; leave format unset or pass format=\"json\".");
-            texture = TextureAsk.Parse(source_provider, project.vram, project.pixels);
+            if (ImagesError(project) is { } imagesErr) return ToolAnswer.Refusal(json, imagesErr);
+            texture = TextureAsk.Parse(source_provider, project.vram, project.pixels) with
+            {
+                Images = project.images?.Trim(),
+                Crop = project.crop is { } c ? new TextureCrop(c.u ?? 0.5, c.v ?? 0.5, c.size, c.mip ?? 0) : null,
+                NativeScale = project.scale is not null,
+            };
         }
         // A JSON null is no value, as unset is.
         if (asset_paths is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) })
@@ -349,8 +356,10 @@ public static class AssetTools
             if (exclusion is not null) e.Insert(4, new("exclude", exclusion.Echo));
             if (texture is not null)
             {
-                e.Add(new("project", string.Join(", ", new[] { "texture", texture.Vram ? "vram" : null, texture.Pixels ? "pixels" : null }.OfType<string>())));
+                e.Add(new("project", string.Join(", ", new[] { "texture", texture.Vram ? "vram" : null, texture.Pixels ? "pixels" : null,
+                                                                texture.Images is null ? null : "images" }.OfType<string>())));
                 e.Add(new("copies", texture.Token));
+                if (texture.Images is not null) e.AddRange(TextureJson.ImageEcho(texture).Select(x => new KeyValuePair<string, string>(x.Key, x.Value)));
             }
             // WHICH rows the file holds, in the records lane's spelling — a re-read months later has no conversation to recover it from. Never on the to_file= arm, which is never a window.
             if (!wantFile && data.Selected != data.Results.Count)
@@ -408,6 +417,54 @@ public static class AssetTools
                      "provider's under '" + AssetSourceChoice.AllToken + "', none for a path with no such copy (to_file=: the " +
                      "whole selection). Default false.")]
         public bool pixels { get; set; }
+
+        [Description("texture form, with pixels: an absolute folder to draw each path's copies into as PNGs, winner first. " +
+                     "'<name>__<8 hex>__overview_<n>.png': every copy's top level (slice 0) side by side, each at one shared " +
+                     "scale that fits " + TextureImages.FitText + " px on the PNG's long side, its label saying the exact scale; a copy is " +
+                     "shrunk to no less than " + TextureImages.MinSideText + " px on its long side, so past what fits the panels go on into " +
+                     "numbered PNGs. '__detail_<n>.png': the same UV region of every copy at native texels (crop below; the " +
+                     "centre by default, " + TextureImages.DetailTexelsText + " texels across the largest), split the same way, never scaled. Alpha is " +
+                     "its own panel where the format stores it. A copy whose pixels are not read gets an empty panel saying why. " +
+                     "Labels are the row's own fields as 'key: value', also in the PNG's UTF-8 text (iTXt), with each panel's " +
+                     "place. Each path's first row has images: one entry per PNG with kind, part, parts, file, written, error, " +
+                     "replaced, replaced_same_bytes and replaced_note. Refused, before any copy is decoded, past " +
+                     TextureImageCaps.PngsText + " PNGs or " + TextureImageCaps.BytesText + " bytes of pixels (width x height x 4 of each PNG) per call.")]
+        public string? images { get; set; }
+
+        [Description("texture form, with images: the detail's region, {u, v, size, mip}: u and v its centre in UV, 0-1 " +
+                     "(default 0.5); size its side as a share of each copy's crop mip, over 0 up to 1 (default: " +
+                     TextureImages.DetailTexelsText + " texels across the copy with the most); mip the level cut (default 0; a copy " +
+                     "with fewer mips gives its last). Refused when a copy's region would not fit a " + TextureImages.FitText + " px PNG.")]
+        public TextureCropArg? crop { get; set; }
+
+        [Description("texture form, with images: \"native\" draws the overview at every copy's full size, the one PNG " +
+                     "allowed past " + TextureImages.FitText + " px, for a person to look at.")]
+        public string? scale { get; set; }
+    }
+
+    /// <summary>The detail region as the caller gives it.</summary>
+    public sealed class TextureCropArg
+    {
+        public double? u { get; set; }
+        public double? v { get; set; }
+        public double? size { get; set; }
+        public int? mip { get; set; }
+    }
+
+    /// <summary>Why the texture form's image members do not go together, or null.</summary>
+    static string? ImagesError(AssetProject p)
+    {
+        bool images = p.images is not null;
+        if (images && !p.pixels) return "error: project.images needs project.pixels=true; the images are drawn from the decoded pixels.";
+        if (p.crop is not null && !images) return "error: project.crop needs project.images; it moves the detail image's region.";
+        if (p.scale is not null && !images) return "error: project.scale needs project.images; it sizes the overview image.";
+        if (images && !Path.IsPathFullyQualified(p.images!.Trim()))
+            return $"error: project.images='{p.images}' is not an absolute folder path; pass one, e.g. 'D:/texture-images'.";
+        if (p.scale is not null && !p.scale.Trim().Equals("native", StringComparison.OrdinalIgnoreCase))
+            return $"error: project.scale='{p.scale}' is not a scale; the one scale is \"native\".";
+        if (p.crop is { } c && (c.u is < 0 or > 1 || c.v is < 0 or > 1 || c.size is <= 0 or > 1 || c.mip is < 0))
+            return "error: project.crop takes u and v from 0 to 1, size over 0 up to 1, and mip 0 or more.";
+        return null;
     }
 
     /// <summary>The order's stamp for an artifact, or why it could not be read. What READING the order can throw, and
