@@ -393,25 +393,18 @@ public sealed class ArchiveReadOnceTests : IDisposable
     public void AnLeCompressedEntryDoesNotRead()
     {
         var data = BsaBuilder.Bytes(MeshA, 65536);   // repeating, so the entry is stored compressed
-        var dir = Path.Combine(Path.GetTempPath(), "hc-le-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var archive = BsaBuilder.Build(104, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames | BsaBuilder.Compressed,
+                                       [(Path.GetDirectoryName(MeshA)!, [(Path.GetFileName(MeshA), data)])]);
+        Assert.True(archive.Length < data.Length / 2, "the entry is stored compressed");
+        var bsa = _p.Scratch("Le.bsa", archive);
         try
         {
-            var bsa = Path.Combine(dir, "Le.bsa");
-            var archive = BsaBuilder.Build(104, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames | BsaBuilder.Compressed,
-                                           [(Path.GetDirectoryName(MeshA)!, [(Path.GetFileName(MeshA), data)])]);
-            Assert.True(archive.Length < data.Length / 2, "the entry is stored compressed");
-            File.WriteAllBytes(bsa, archive);
-            using var assets = AssetResolver.Build("", "", dir, Array.Empty<string>(), [new ActiveArchive(bsa, "Le.esp", 0)]);
+            using var assets = AssetResolver.Build("", "", _p.Data, Array.Empty<string>(), [new ActiveArchive(bsa, "Le.esp", 0)]);
             var view = assets.Capture();
             var (bytes, error) = view.ReadSource(view.ResolveForPlacement(MeshA).Sources.Single());
             Assert.Null(bytes);
             Assert.Contains("Length is not supported", error);
         }
-        finally
-        {
-            GC.Collect(); GC.WaitForPendingFinalizers();   // a failed LE zlib read leaves its file handle to the finalizer
-            Directory.Delete(dir, true);
-        }
+        finally { GC.Collect(); GC.WaitForPendingFinalizers(); }   // a failed LE zlib read leaves its file handle to the finalizer
     }
 }
