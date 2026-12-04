@@ -38,6 +38,11 @@ internal static partial class TextureFields
         new("validity", null, (r, _) => r.Header?.Validity.Select(v => Snake(v)).ToList()),
         new("vram_bytes", "bytes", (r, _) => r.Header?.VramBytes, Asked: a => a.Vram),
         new("identical_to", null, (r, _) => r.IdenticalTo, Asked: a => a.Copies == TextureCopies.All),
+        new("pixels_0_255", "the decoded byte, 0-255 (shares: of the image's texels)", (r, _) => Stats(r, isFloat: false),
+            Asked: a => a.Pixels, OnlyWhenSet: true),
+        new("pixels_float", "the decoded float (shares: of the image's texels)", (r, _) => Stats(r, isFloat: true),
+            Asked: a => a.Pixels, OnlyWhenSet: true),
+        new("pixel_error", null, (r, _) => r.PixelError, Asked: a => a.Pixels, OnlyWhenSet: true),
         new("caveats", null, (r, a) => r.Header is null ? null : Caveats(r.Header, a)),
         new("error", null, (r, _) => r.Error, OnlyWhenSet: true),
     ];
@@ -68,6 +73,7 @@ internal static partial class TextureFields
                 case bool b: w.WriteBooleanValue(b); break;
                 case int i: w.WriteNumberValue(i); break;
                 case long l: w.WriteNumberValue(l); break;
+                case IReadOnlyList<PixelStats> stats: WriteStats(w, stats); break;
                 case IEnumerable<string> list:
                     w.WriteStartArray();
                     foreach (var item in list) w.WriteStringValue(item);
@@ -77,6 +83,36 @@ internal static partial class TextureFields
             }
         }
         w.WriteEndObject();
+    }
+
+    /// <summary>The row's pixel facts under the key for their unit: an 8-bit decode's under pixels_0_255, a float one's
+    /// under pixels_float; null under the other.</summary>
+    static IReadOnlyList<PixelStats>? Stats(TextureRow r, bool isFloat) => r.Pixels is { Count: > 0 } p && p[0].Float == isFloat ? p : null;
+
+    static readonly string[] Channels = ["r", "g", "b", "a"];
+
+    /// <summary>One object per slice and mip: its place and size, each channel's min, max and mean, and the alpha shares.</summary>
+    static void WriteStats(Utf8JsonWriter w, IReadOnlyList<PixelStats> stats)
+    {
+        w.WriteStartArray();
+        foreach (var s in stats)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("slice", s.Slice);
+            w.WriteNumber("mip", s.Mip);
+            w.WriteNumber("width_px", s.Width);
+            w.WriteNumber("height_px", s.Height);
+            for (int c = 0; c < 4; c++)
+            {
+                w.WriteNumber(Channels[c] + "_min", s.Min[c]);
+                w.WriteNumber(Channels[c] + "_max", s.Max[c]);
+                w.WriteNumber(Channels[c] + "_mean", s.Mean[c]);
+            }
+            w.WriteNumber("alpha_zero_share", s.AlphaZeroShare);
+            w.WriteNumber("alpha_full_share", s.AlphaFullShare);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
     }
 
     /// <summary>The row's header when it is a DDS; the shape facts of a file that is not one are null, not zero.</summary>

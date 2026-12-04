@@ -108,6 +108,21 @@ internal sealed partial class AssetLayers
                                        view.ReadIncomplete,
                                        warnings, profileName, notes, total, Math.Max(offset, 0),
                                        Math.Max(limit, 0), tooBig);
+        // Pixel work is bounded by the copies it would decode, counted before any is read: under '*all' every provider's.
+        if (texture is { Pixels: true })
+        {
+            int copies = window.Where(s => s.Error is null).Sum(s => texture.Copies == TextureCopies.All ? Providers((s.Path ?? "").Trim()) : 1);
+            if (copies > TextureAsk.PixelCopies)
+                return new AssetStatusData(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
+                                           warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0),
+                                           TextureAsk.PixelRefusal(copies, wholeSelection));
+        }
+        // A path the resolver will not take (.., drive-rooted) has no copy; its row says why below.
+        int Providers(string p)
+        {
+            try { return view.ResolveForPlacement(p).Sources.Count; }
+            catch (ArgumentException) { return 0; }
+        }
 
         // A TWO-ENTRY lookaside, not a call-scoped memo: a pair's halves are adjacent, so one row of history gives the identical dedup at O(1) retention.
         string? seenA = null, seenB = null;

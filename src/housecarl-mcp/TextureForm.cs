@@ -8,8 +8,9 @@ namespace HousecarlMcp;
 /// <summary>Which copies of a path the texture form reads: the winner, one named provider's, or every provider's.</summary>
 public enum TextureCopies { Winner, Named, All }
 
-/// <summary>What one texture-form call asks: which copies (<see cref="Named"/> spelled as given), and whether VRAM.</summary>
-public sealed record TextureAsk(TextureCopies Copies, string? Named, bool Vram)
+/// <summary>What one texture-form call asks: which copies (<see cref="Named"/> spelled as given), whether VRAM, and
+/// whether each copy's pixel facts.</summary>
+public sealed record TextureAsk(TextureCopies Copies, string? Named, bool Vram, bool Pixels = false)
 {
     /// <summary>The copies token as the caller spells it: '*winner', '*all', or the provider's name.</summary>
     public string Token => Copies switch
@@ -20,15 +21,28 @@ public sealed record TextureAsk(TextureCopies Copies, string? Named, bool Vram)
     };
 
     /// <summary>A source_provider= value read for the texture form: blank and '*winner' the winner, '*all' every copy, else one provider.</summary>
-    public static TextureAsk Parse(string? sourceProvider, bool vram)
+    public static TextureAsk Parse(string? sourceProvider, bool vram, bool pixels = false)
     {
         var s = sourceProvider?.Trim();
         if (string.IsNullOrEmpty(s) || s.Equals(AssetSourceChoice.WinnerToken, StringComparison.OrdinalIgnoreCase))
-            return new(TextureCopies.Winner, null, vram);
+            return new(TextureCopies.Winner, null, vram, pixels);
         return s.Equals(AssetSourceChoice.AllToken, StringComparison.OrdinalIgnoreCase)
-            ? new(TextureCopies.All, null, vram)
-            : new(TextureCopies.Named, s, vram);
+            ? new(TextureCopies.All, null, vram, pixels)
+            : new(TextureCopies.Named, s, vram, pixels);
     }
+
+    /// <summary>B: the most texture copies one call's pixel work decodes. The measured budget test
+    /// (DevInstanceTexturePixelBudgetTests) decodes a window of this many of the dev instance's largest copies.</summary>
+    public const int PixelCopies = 60;
+
+    /// <summary><see cref="PixelCopies"/> spelled for the tool description, which needs a constant string.</summary>
+    public const string PixelCopiesText = "60";
+
+    /// <summary>The refusal of pixel work over <see cref="PixelCopies"/>; a to_file= call cannot page, so it is told to.</summary>
+    public static string PixelRefusal(int copies, bool wholeSelection) =>
+        $"error: pixel work reads {copies} texture copies, over the bound of {PixelCopies}; narrow the selection to a path, " +
+        (wholeSelection ? "a folder or one mod, or drop to_file= and page with limit and offset."
+                        : "a folder or one mod, or page with limit and offset.");
 }
 
 /// <summary>One copy of one texture path: where it comes from, its header facts, and the other copies of the path whose
@@ -43,7 +57,12 @@ public sealed record TextureRow(
     string? Generated,
     TextureHeader? Header,
     IReadOnlyList<string>? IdenticalTo,
-    string? Error);
+    string? Error)
+{
+    /// <summary>Under pixels, the copy's facts per slice and mip, or why its pixels were not read.</summary>
+    public IReadOnlyList<PixelStats>? Pixels { get; init; }
+    public string? PixelError { get; init; }
+}
 
 /// <summary>The texture form's answer: one list of copies per resolved path, in the paths' order, and how many selected
 /// paths were not <c>.dds</c> files and so have no row.</summary>
@@ -104,17 +123,32 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
                             .Select(o => o.Source.ProviderName).ToList();
             rows.Add(new TextureRow(path, s.ProviderName, s.Kind == AssetKind.Bsa ? "BSA" : "loose",
                 s.OwningMod is { Length: > 0 } mod ? mod : s.ProviderName, ReferenceEquals(s, sources[0]), sources.Count,
-                Tag(s), header, same, error));
+                Tag(s), header, same, error) { Pixels = reads[i].Pixels, PixelError = reads[i].PixelError });
         }
         return rows;
     }
 
-    sealed record CopyRead(PlacementSource Source, TextureHeader? Header, byte[]? Hash, string? Error);
+    sealed record CopyRead(PlacementSource Source, TextureHeader? Header, byte[]? Hash, string? Error)
+    {
+        public IReadOnlyList<PixelStats>? Pixels { get; init; }
+        public string? PixelError { get; init; }
+    }
 
     /// <summary>A loose copy's first bytes and length; an archived copy's whole entry, which a BSA read returns, hashed
-    /// there when identity is asked so the bytes are not read twice.</summary>
+    /// there when identity is asked so the bytes are not read twice. Under pixels every copy's whole bytes are read once,
+    /// for its header, its hash and its pixel facts, and dropped before the next copy.</summary>
     CopyRead ReadOne(string path, PlacementSource s, bool identity)
     {
+        if (ask.Pixels)
+        {
+            var (file, readErr) = view.ReadSource(s);
+            if (file is null) return new CopyRead(s, null, null, Guard.Flatten(readErr!));
+            var h = TextureHeader.Read(file);
+            var read = new CopyRead(s, h, identity ? SHA256.HashData(file) : null, null);
+            if (TextureDecode.Refusal(h) is { } why) return read with { PixelError = why };
+            try { return read with { Pixels = TexturePixels.Measure(file, h) }; }
+            catch (InvalidOperationException ex) when (ex.Message == TexturePixels.NotFinite) { return read with { PixelError = ex.Message }; }
+        }
         if (s.Kind == AssetKind.Loose)
         {
             try

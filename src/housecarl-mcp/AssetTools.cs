@@ -209,7 +209,7 @@ public static class AssetTools
                      "limit=, offset= (both count paths) and to_file= work as above, except that a to_file= file holds one row per copy: " +
                      "its total counts the selected .dds paths and every one's copies are written, so under '" +
                      AssetSourceChoice.AllToken + "' row_count can exceed total; walk=, links= and counts_only= are refused. " +
-                     "Reads headers and bytes, never pixels.")]
+                     "Reads headers and bytes; pixels only under pixels=true (below).")]
             AssetProject? project = null) => Guard.Tool(ToolNames.AssetStatus, call =>
     {
         // format first, so the unconfigured-MO2 prompt answers a json caller as a document.
@@ -227,7 +227,7 @@ public static class AssetTools
                 return ToolAnswer.Refusal(json, $"error: project.form='{project.form}' is not a form; the one form is \"texture\".");
             if (!json)
                 return ToolAnswer.Refusal(false, "error: the texture form answers in JSON only; leave format unset or pass format=\"json\".");
-            texture = TextureAsk.Parse(source_provider, project.vram);
+            texture = TextureAsk.Parse(source_provider, project.vram, project.pixels);
         }
         // A JSON null is no value, as unset is.
         if (asset_paths is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) })
@@ -349,7 +349,7 @@ public static class AssetTools
             if (exclusion is not null) e.Insert(4, new("exclude", exclusion.Echo));
             if (texture is not null)
             {
-                e.Add(new("project", texture.Vram ? "texture, vram" : "texture"));
+                e.Add(new("project", string.Join(", ", new[] { "texture", texture.Vram ? "vram" : null, texture.Pixels ? "pixels" : null }.OfType<string>())));
                 e.Add(new("copies", texture.Token));
             }
             // WHICH rows the file holds, in the records lane's spelling — a re-read months later has no conversation to recover it from. Never on the to_file= arm, which is never a window.
@@ -393,6 +393,19 @@ public static class AssetTools
                      "archived copy's from its header, never its stored size), installed and not resident; a format with " +
                      "no GPU equivalent is marked vram_inferred in caveats. Default false.")]
         public bool vram { get; set; }
+
+        [Description("texture form: decode each copy read and add its pixel facts, one entry per slice (cube face or array " +
+                     "item) and mip, in decode order: slice, mip, width_px, height_px, then r_min, r_max, r_mean, g_min, g_max, " +
+                     "g_mean, b_min, b_max, b_mean, a_min, a_max, a_mean, and alpha_zero_share and alpha_full_share (the share of " +
+                     "the image's texels whose alpha is 0, and whose alpha is full: 255, or 1.0 decoded as float). Under " +
+                     "pixels_0_255 for a format decoded to bytes, pixels_float for a 16-bit or BC6H one; a channel the format " +
+                     "lacks is reported as the decoder fills it (0, alpha full). Exact counts only: no threshold, class or " +
+                     "verdict. A copy whose pixels are not read has pixel_error instead (a format with no decode checked " +
+                     "against texconv, a volume, fewer bytes than its chain, a side over 16,384, more mips than reach 1x1, a " +
+                     "block-compressed side not a multiple of 4, or a float value that is not finite). Refused when the window " +
+                     "(after limit and offset) holds more than " + TextureAsk.PixelCopiesText + " copies, every provider's " +
+                     "counted under '" + AssetSourceChoice.AllToken + "' (to_file=: the whole selection). Default false.")]
+        public bool pixels { get; set; }
     }
 
     /// <summary>The order's stamp for an artifact, or why it could not be read. What READING the order can throw, and
