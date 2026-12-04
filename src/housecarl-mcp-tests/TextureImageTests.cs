@@ -86,7 +86,8 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
 
     // ---- labels ---------------------------------------------------------------------------------------------
 
-    /// <summary>Every panel's label line is its row's own field, spelled as the row's JSON writes it.</summary>
+    /// <summary>Every panel's label line is its row's own field, spelled as the row's JSON writes it; the labelled keys are
+    /// the eleven named.</summary>
     [Fact]
     public void ALabelIsItsRowsFieldText()
     {
@@ -116,6 +117,9 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
                              fields.Select(l => l[..l.IndexOf(": ", StringComparison.Ordinal)]));
             }
         Assert.True(checkedLines > 0);
+        Assert.Equal(["provider", "provider_kind", "wins", "format", "width_px", "height_px", "mips", "mip_chain", "srgb",
+                      "alpha_storage", "identical_to"],
+                     TextureFields.BandKeys(new TextureAsk(TextureCopies.All, null, false, true, _dir)));
     }
 
     /// <summary>A Cyrillic provider name comes back whole from the PNG's text.</summary>
