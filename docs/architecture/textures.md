@@ -126,8 +126,8 @@ Exact counts only: no threshold, class, verdict or finding (Aaron's parity rulin
 - `TexturePixelTests` — stats exact on each uncompressed format's texel, four texels with graded alpha, BC1's one-bit
   alpha, a float format, a cube's six slices and a BC mip under 4 texels; the refusal of a float NaN and of either infinity.
 - `TexturePixelFormTests` — every copy's facts (archived too) with identity unchanged, the float key, each per-copy
-  `pixel_error` beside a copy that reads, an invalid path's error row under `*all`, the answer unchanged without
-  `pixels`, the bound under `*winner`, under `*all` by provider count and on `to_file=` (each sentence), no bound on
+  `pixel_error` beside a copy that reads, a refused copy's header facts and identity, every other key unchanged under
+  `pixels`, an invalid path's error row under `*all`, the answer and its notes unchanged without `pixels`, the bound under `*winner`, under `*all` by provider count and on `to_file=` (each sentence), no bound on
   header reads, every pixel key from `TextureFields` with its units note, and the described bound.
 - `DevInstanceTexturePixelBudgetTests` (local) — a header read of every copy ranks them by decoded texels; the paths
   of the largest (BC7 first among equals), each taken whole, fill a 60-copy window, archived and loose; one `pixels:true`
