@@ -438,8 +438,9 @@ public static class AssetTools
                      "with fewer mips gives its last). Refused when a copy's region would not fit a " + TextureImages.FitText + " px PNG.")]
         public TextureCropArg? crop { get; set; }
 
-        [Description("texture form, with images: \"native\" draws the overview at every copy's full size, the one PNG " +
-                     "allowed past " + TextureImages.FitText + " px, for a person to look at.")]
+        [Description("texture form, with images: \"native\" draws the overview at every copy's full size, for a person to " +
+                     "look at: its overview PNGs may pass " + TextureImages.FitText + " px, and go on into numbered PNGs. Default " +
+                     "(unset, echoed as \"fitted\"): the overview as images describes it.")]
         public string? scale { get; set; }
     }
 
