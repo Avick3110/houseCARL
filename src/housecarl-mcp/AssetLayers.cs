@@ -109,15 +109,15 @@ internal sealed partial class AssetLayers
                                        warnings, profileName, notes, total, Math.Max(offset, 0),
                                        Math.Max(limit, 0), tooBig);
         // A path the resolver will not take (.., drive-rooted) has no copy; its row says why below.
-        int Providers(string p)
+        int Copies(string p, TextureAsk ask)
         {
-            try { return view.ResolveForPlacement(p).Sources.Count; }
+            try { return TextureCopyReader.Chosen(view.ResolveForPlacement(p), ask).Count; }
             catch (ArgumentException) { return 0; }
         }
-        // Pixel work is bounded by the copies it would decode, counted before any is read: under '*all' every provider's.
+        // Pixel work is bounded by the copies it would decode, counted before any is read: the ones the form reads.
         if (texture is { Pixels: true })
         {
-            int copies = window.Where(s => s.Error is null).Sum(s => texture.Copies == TextureCopies.All ? Providers((s.Path ?? "").Trim()) : 1);
+            int copies = window.Where(s => s.Error is null).Sum(s => Copies((s.Path ?? "").Trim(), texture));
             if (copies > TextureAsk.PixelCopies)
                 return new AssetStatusData(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
                                            warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0),

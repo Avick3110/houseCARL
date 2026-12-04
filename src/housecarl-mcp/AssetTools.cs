@@ -403,8 +403,9 @@ public static class AssetTools
                      "verdict. A copy whose pixels are not read has pixel_error instead (a format with no decode checked " +
                      "against texconv, a volume, fewer bytes than its chain, a side over 16,384, more mips than reach 1x1, a " +
                      "block-compressed side not a multiple of 4, or a float value that is not finite). Refused when the window " +
-                     "(after limit and offset) holds more than " + TextureAsk.PixelCopiesText + " copies, every provider's " +
-                     "counted under '" + AssetSourceChoice.AllToken + "' (to_file=: the whole selection). Default false.")]
+                     "(after limit and offset) holds more than " + TextureAsk.PixelCopiesText + " copies the call would read, every " +
+                     "provider's under '" + AssetSourceChoice.AllToken + "', none for a path with no such copy (to_file=: the " +
+                     "whole selection). Default false.")]
         public bool pixels { get; set; }
     }
 

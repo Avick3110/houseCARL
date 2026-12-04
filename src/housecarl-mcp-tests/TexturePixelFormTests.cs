@@ -152,6 +152,26 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
         Assert.Equal(60, Rows(AssetTools.AssetStatus(w.Svc, under: new[] { TexturePixelWorld.Many }, source_provider: "*all", limit: 30, max_chars: 1_000_000, project: Pixels)).Count);
     }
 
+    /// <summary>Under one named provider the bound counts the copies it ships: PxLow ships 31 of the 61 paths, PxHigh
+    /// all 61.</summary>
+    [Fact]
+    public void ANamedProviderCountsOnlyTheCopiesItShips()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, under: new[] { TexturePixelWorld.Many }, source_provider: "PxLow", max_chars: 1_000_000, project: Pixels));
+        Assert.Equal((61, 31), (rows.Count, rows.Count(r => r.TryGetProperty("pixels_0_255", out _))));
+        Assert.Equal(Bound(61, toFile: false),
+            Error(AssetTools.AssetStatus(w.Svc, under: new[] { TexturePixelWorld.Many }, source_provider: "PxHigh", project: Pixels)));
+    }
+
+    /// <summary>A path nothing provides, or one the resolver will not take, counts no copy under '*winner'.</summary>
+    [Fact]
+    public void APathWithNoCopyCountsNone()
+    {
+        var paths = Enumerable.Range(0, 60).Select(i => $@"textures\nowhere\m{i:00}.dds").Append(@"textures\..\..\x.dds").Append(TexturePixelWorld.Bytes).ToArray();
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, paths, max_chars: 1_000_000, project: Pixels));
+        Assert.Equal((62, 1), (rows.Count, rows.Count(r => r.TryGetProperty("pixels_0_255", out _))));
+    }
+
     /// <summary>A to_file= call counts the whole selection, whatever limit says, every provider's copy under '*all', and
     /// is told to drop to_file= to page.</summary>
     [Fact]
