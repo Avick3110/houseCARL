@@ -151,18 +151,18 @@ internal static partial class TextureFields
             w.WriteBoolean("written", f.Error is null);
             w.WriteBoolean("replaced", f.Prior is { } p && p != PriorFile.None);
             w.WriteBoolean("replaced_same_bytes", f.Prior == PriorFile.SameBytes);
-            if (ReplacedNote(f.Prior) is { } note) w.WriteString("replaced_note", note); else w.WriteNull("replaced_note");
-            if (f.Error is { } e) w.WriteString("error", e); else w.WriteNull("error");
+            JsonWire.WriteNullable(w, "replaced_note", ReplacedNote(f.Prior));
+            JsonWire.WriteNullable(w, "error", f.Error);
             w.WriteEndObject();
         }
         w.WriteEndArray();
     }
 
     /// <summary>What was at an image's file before this call wrote it, or null for nothing.</summary>
-    internal static string? ReplacedNote(PriorFile? prior) => prior switch
+    static string? ReplacedNote(PriorFile? prior) => prior switch
     {
         PriorFile.SameBytes => WriteSentences.Twins.FileSameBytes,
-        PriorFile.Replaced => "a different file was already at that path and has been REPLACED; houseCARL keeps no backup.",
+        PriorFile.Replaced => WriteSentences.FileReplacedUserFolder,
         _ => null,
     };
 

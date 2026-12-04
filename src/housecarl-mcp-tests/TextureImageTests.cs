@@ -39,7 +39,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
 
     static List<Panel> Panels(string file)
     {
-        var text = TextureImages.ReadText(File.ReadAllBytes(file));
+        var text = ReadText(File.ReadAllBytes(file));
         Assert.NotNull(text);
         var panels = new List<Panel>();
         foreach (var block in text!.Split("\n\n").Skip(1))
@@ -51,6 +51,25 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
                                  int.Parse(m.Groups[4].Value), lines.Skip(1).ToList()));
         }
         return panels;
+    }
+
+    /// <summary>The text of a PNG's first iTXt chunk (keyword, flag, method, language, translated keyword, then UTF-8), or null.</summary>
+    static string? ReadText(byte[] png)
+    {
+        for (int at = 8; at + 12 <= png.Length;)
+        {
+            int n = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at));
+            if (System.Text.Encoding.ASCII.GetString(png, at + 4, 4) == "iTXt")
+            {
+                var body = png.AsSpan(at + 8, n);
+                int k = body.IndexOf((byte)0);
+                int lang = body[(k + 3)..].IndexOf((byte)0) + k + 3;
+                int translated = body[(lang + 1)..].IndexOf((byte)0) + lang + 1;
+                return System.Text.Encoding.UTF8.GetString(body[(translated + 1)..]);
+            }
+            at += 12 + n;
+        }
+        return null;
     }
 
     static (int Width, int Height) Size(string file)
@@ -325,8 +344,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         var replaced = Files(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: Images())))[0];
         Assert.True(replaced.GetProperty("replaced").GetBoolean());
         Assert.False(replaced.GetProperty("replaced_same_bytes").GetBoolean());
-        Assert.Equal("a different file was already at that path and has been REPLACED; houseCARL keeps no backup.",
-                     replaced.GetProperty("replaced_note").GetString());
+        Assert.Equal(WriteSentences.FileReplacedUserFolder, replaced.GetProperty("replaced_note").GetString());
 
         // A folder that is a file cannot hold the PNGs.
         Directory.CreateDirectory(_dir);
@@ -429,7 +447,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
     [Fact]
     public void PastThePngCapIsRefused()
     {
-        Assert.Equal("the images would be 160 PNG files, over the cap of 120; narrow the selection or page with limit and offset.",
+        Assert.Equal("the images would be 160 PNG files, over the cap of 120; narrow the selection, or page with limit and offset.",
             Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Forty }, source_provider: "*all",
                                          project: Images(new AssetTools.TextureCropArg { size = 1 }, "native"))));
         Directory.CreateDirectory(_dir);
@@ -446,7 +464,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
     {
         var error = Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Huge }, project: Images(scale: "native")));
         Assert.Matches(@"^the images would hold [\d,]+ bytes of pixels \(width x height x 4 of each PNG\), over the cap of 2,000,000,000; " +
-                       "narrow the selection or page with limit and offset, or leave scale unset\\.$", error);
+                       "leave scale unset, narrow the selection, or page with limit and offset\\.$", error);
         Assert.False(Directory.Exists(_dir));
     }
 

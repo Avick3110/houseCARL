@@ -103,11 +103,12 @@ internal sealed partial class AssetLayers
                       + (window.Count > 0 && window[^1].PairPath is { } lastPair
                          && (window.Count < 2 || !string.Equals(lastPair, window[^2].Path, StringComparison.OrdinalIgnoreCase))
                          ? 1 : 0);
+        // A refusal of the counted window: nothing resolved, the window's numbers kept so the advice can repeat them.
+        AssetStatusData Refused(string why) =>
+            new(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
+                warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0), why);
         if (RenderBudget.RefuseAssetPaths(new AssetPathBound(MaxAssetPaths), toResolve, wholeSelection) is { } tooBig)
-            return new AssetStatusData(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures,
-                                       view.ReadIncomplete,
-                                       warnings, profileName, notes, total, Math.Max(offset, 0),
-                                       Math.Max(limit, 0), tooBig);
+            return Refused(tooBig);
         // A path the resolver will not take (.., drive-rooted) has no copy; its row says why below.
         int Copies(string p, TextureAsk ask)
         {
@@ -118,21 +119,18 @@ internal sealed partial class AssetLayers
         if (texture is { Pixels: true })
         {
             int copies = window.Where(s => s.Error is null).Sum(s => Copies((s.Path ?? "").Trim(), texture));
-            if (copies > TextureAsk.PixelCopies)
-                return new AssetStatusData(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
-                                           warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0),
-                                           TextureAsk.PixelRefusal(copies, wholeSelection));
+            if (copies > TextureAsk.PixelCopies) return Refused(TextureAsk.PixelRefusal(copies, wholeSelection));
         }
         // The images are laid out from the copies' headers and held to the caps before any copy is decoded.
+        var reader = texture is null ? null : new TextureCopyReader(view, texture);
         var plans = new Dictionary<int, TextureImages>();
         if (texture is { Images: not null })
         {
-            var heads = new TextureCopyReader(view, texture);
             for (int i = 0; i < window.Count; i++)
             {
                 if (window[i].Error is not null) continue;
                 var p = (window[i].Path ?? "").Trim();
-                var (plan, cropRefusal) = TextureImages.Plan(p, heads.Heads(p), texture);
+                var (plan, cropRefusal) = TextureImages.Plan(p, reader!.Heads(p), texture);
                 if (cropRefusal is not null) return Refused(cropRefusal);
                 if (plan is not null) plans[i] = plan;
             }
@@ -141,9 +139,6 @@ internal sealed partial class AssetLayers
             if (plans.Values.Sum(p => p.RawBytes) is var raw && raw > TextureImageCaps.Bytes)
                 return Refused(TextureImageCaps.BytesRefusal(raw, wholeSelection));
         }
-        AssetStatusData Refused(string why) =>
-            new(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
-                warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0), why);
 
         // A TWO-ENTRY lookaside, not a call-scoped memo: a pair's halves are adjacent, so one row of history gives the identical dedup at O(1) retention.
         string? seenA = null, seenB = null;
@@ -184,10 +179,9 @@ internal sealed partial class AssetLayers
         TextureAnswer? textures = null;
         if (texture is not null)
         {
-            var reader = new TextureCopyReader(view, texture);
             textures = new TextureAnswer(texture,
                 results.Select((r, i) => r.Error is { } e ? [TextureCopyReader.Failed(r.RelPath, 0, e)]
-                                                          : reader.Read(r.RelPath, plans.GetValueOrDefault(i))).ToList(),
+                                                          : reader!.Read(r.RelPath, plans.GetValueOrDefault(i))).ToList(),
                 notDds);
         }
         // Root failures are read AFTER the reads that fill them; warnings and profile name are the capture's, pinned with the view.
