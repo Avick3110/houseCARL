@@ -394,8 +394,9 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         var replaced = Files(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: Images())))[0];
         Assert.True(replaced.GetProperty("replaced").GetBoolean());
         Assert.False(replaced.GetProperty("replaced_same_bytes").GetBoolean());
-        Assert.Equal("another file was at that path in the images folder and has been REPLACED (an earlier call's PNG of this " +
-                     "path, or this call's own for a path given twice); houseCARL keeps no backup.", replaced.GetProperty("replaced_note").GetString());
+        // The note says only what the write knows: other bytes were there, not whose they were.
+        Assert.Equal("another file was at that path in the images folder and has been REPLACED; houseCARL keeps no backup.",
+                     replaced.GetProperty("replaced_note").GetString());
 
         // A folder that is a file cannot hold the PNGs.
         Directory.CreateDirectory(_dir);
