@@ -135,12 +135,15 @@ public sealed record TextureHeader(
     /// <summary>Full when the chain reaches 1×1; vanilla-complete when its mip count is at least log2 of the shorter side.</summary>
     static MipChain ChainOf(int w, int h, int mips)
     {
-        int full = Log2(Math.Max(Math.Max(w, h), 1)) + 1;
+        int full = FullMips(w, h);
         int vanilla = Log2(Math.Max(Math.Min(w, h), 1));
         return mips >= full ? MipChain.Full : mips >= vanilla ? MipChain.VanillaComplete : MipChain.Truncated;
     }
 
     static int Log2(int v) => 31 - int.LeadingZeroCount(v);
+
+    /// <summary>The mips a chain from this size down to 1×1 holds.</summary>
+    internal static int FullMips(int w, int h) => Log2(Math.Max(Math.Max(w, h), 1)) + 1;
 
     /// <summary>One slice's bytes over the chain: 4×4 blocks for BC (a level under 4 pads to one block), rows unpadded
     /// otherwise, at <paramref name="bits"/> per texel.</summary>

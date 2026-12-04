@@ -11,15 +11,20 @@ public sealed record PixelStats(int Slice, int Mip, int Width, int Height, bool 
 
 public static class TexturePixels
 {
-    /// <summary>Every image's facts, in <see cref="TextureDecode.Decode"/>'s order. Throws with
-    /// <see cref="TextureDecode.Refusal"/>'s sentence when the pixels are not read, and with <see cref="NotFinite"/> when
-    /// a float image holds a value no statistic can state.</summary>
-    public static IReadOnlyList<PixelStats> Measure(byte[] file, TextureHeader header)
+    /// <summary>Every image's facts, in <see cref="TextureDecode.Decode"/>'s order; or, with no facts, why not:
+    /// <see cref="TextureDecode.Refusal"/>'s sentence, or <see cref="NotFinite"/> when a float image holds a value no
+    /// statistic can state.</summary>
+    public static (IReadOnlyList<PixelStats>? Stats, string? Refusal) Measure(byte[] file, TextureHeader header)
     {
+        if (TextureDecode.Refusal(header) is { } why) return (null, why);
         var stats = new List<PixelStats>(header.Slices * header.Mips);
         foreach (var img in TextureDecode.Decode(file, header))
-            stats.Add(img.Rgba8 is { } b ? Bytes(img, b) : Floats(img, img.RgbaFloat!));
-        return stats;
+        {
+            if (img.Rgba8 is { } b) stats.Add(Bytes(img, b));
+            else if (Floats(img, img.RgbaFloat!) is { } f) stats.Add(f);
+            else return (null, NotFinite);
+        }
+        return (stats, null);
     }
 
     /// <summary>The sentence a copy whose float pixels hold NaN or an infinity gets instead of its facts.</summary>
@@ -48,7 +53,8 @@ public static class TexturePixels
             sum.Select(s => (double)s / n).ToArray(), (double)zero / n, (double)full / n);
     }
 
-    static PixelStats Floats(DecodedImage img, float[] px)
+    /// <summary>A float image's facts; null when a value is NaN or an infinity.</summary>
+    static PixelStats? Floats(DecodedImage img, float[] px)
     {
         float[] min = [float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue],
                 max = [float.MinValue, float.MinValue, float.MinValue, float.MinValue];
@@ -59,7 +65,7 @@ public static class TexturePixels
             for (int c = 0; c < 4; c++)
             {
                 float v = px[i + c];
-                if (!float.IsFinite(v)) throw new InvalidOperationException(NotFinite);
+                if (!float.IsFinite(v)) return null;
                 if (v < min[c]) min[c] = v;
                 if (v > max[c]) max[c] = v;
                 sum[c] += v;

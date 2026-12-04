@@ -139,17 +139,7 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
     /// for its header, its hash and its pixel facts, and dropped before the next copy.</summary>
     CopyRead ReadOne(string path, PlacementSource s, bool identity)
     {
-        if (ask.Pixels)
-        {
-            var (file, readErr) = view.ReadSource(s);
-            if (file is null) return new CopyRead(s, null, null, Guard.Flatten(readErr!));
-            var h = TextureHeader.Read(file);
-            var read = new CopyRead(s, h, identity ? SHA256.HashData(file) : null, null);
-            if (TextureDecode.Refusal(h) is { } why) return read with { PixelError = why };
-            try { return read with { Pixels = TexturePixels.Measure(file, h) }; }
-            catch (InvalidOperationException ex) when (ex.Message == TexturePixels.NotFinite) { return read with { PixelError = ex.Message }; }
-        }
-        if (s.Kind == AssetKind.Loose)
+        if (s.Kind == AssetKind.Loose && !ask.Pixels)
         {
             try
             {
@@ -165,7 +155,11 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
         }
         var (bytes, err) = view.ReadSource(s);
         if (bytes is null) return new CopyRead(s, null, null, Guard.Flatten(err!));
-        return new CopyRead(s, TextureHeader.Read(bytes), identity ? SHA256.HashData(bytes) : null, null);
+        var h = TextureHeader.Read(bytes);
+        var read = new CopyRead(s, h, identity ? SHA256.HashData(bytes) : null, null);
+        if (!ask.Pixels) return read;
+        var (stats, why) = TexturePixels.Measure(bytes, h);
+        return read with { Pixels = stats, PixelError = why };
     }
 
     static byte[] HashFile(string file)
