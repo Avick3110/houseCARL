@@ -70,6 +70,8 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
         Assert.Empty(doc.GetProperty("rows").EnumerateArray());
         Assert.Equal((0, 1), (Acct(doc, "rendered"), Acct(doc, "truncated")));
         Assert.Contains(Oversize, Note(doc));
+        // A cut that rendered nothing still spills: the result file holds the path's three rows.
+        Assert.Equal(3, doc.GetProperty("spilled").GetProperty("row_count").GetInt32());
         // No next page at its own offset, which would loop; the offset past the path, as the text lane names its skip.
         Assert.False(doc.TryGetProperty("next_offset", out _), "next_offset beside a cut that rendered nothing");
         int skip = doc.GetProperty("skip_offset").GetInt32();
