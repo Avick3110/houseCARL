@@ -43,7 +43,7 @@ internal static class TextureJson
                       "the copies that read: empty when it equals none of them, null on an error row, whose copy is left out of " +
                       "the others' lists.");
         if (t.Ask.Pixels)
-            notes.Add("'pixels_0_255' (a format decoded to bytes) or 'pixels_float' (16-bit and BC6H) holds one entry per slice and " +
+            notes.Add("'pixels_0_255' (a format decoded to bytes) or 'pixels_float' (decoded to floats: R16G16B16A16 and BC6H) holds one entry per slice and " +
                       "mip in decode order: each channel's min, max and mean, and the share of texels whose alpha is 0 and whose " +
                       "alpha is full (255, or 1.0); a channel the format lacks is as the decoder fills it. 'pixel_error' says why a " +
                       "copy's pixels were not read; that copy's header facts and identity stand.");
