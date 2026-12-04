@@ -105,6 +105,56 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
         Assert.Equal(3, redoc.GetProperty("rows").GetArrayLength());
     }
 
+    /// <summary>The named max_chars still renders the path when the re-call, cutting a later path, spills to a result
+    /// file whose name takes a wider collision suffix than this call's did.</summary>
+    [Fact]
+    public void TheNamedCapRendersThePathWhenTheReCallsSpillNameCollides()
+    {
+        // The later paths are more than the tail reserve's slack, so the re-call cuts one and spills.
+        var paths = new[] { TexturePixelWorld.Bytes, TexturePixelWorld.Float, TexturePixelWorld.Infinite, TexturePixelWorld.BcOdd };
+        string Call(int cap) => AssetTools.AssetStatus(_px.Svc, paths, source_provider: "*all", max_chars: cap, project: Pixels);
+        var doc = Doc(Call(4_000));
+        Assert.Equal(0, Acct(doc, "rendered"));
+        Assert.Contains(Oversize, Note(doc));
+        int needed = Needed(Note(doc));
+
+        // Every name the re-call could take in the next ten seconds is taken while its suffix is no wider than this
+        // call's file's, so the re-call's suffix is wider.
+        var first = Path.GetFileName(doc.GetProperty("spilled").GetProperty("path").GetString()!);
+        var m = System.Text.RegularExpressions.Regex.Match(first, @"^(asset_status_)\d{8}-\d{6}(_[0-9A-Za-z-]*?)(-\d+)?\.jsonl$");
+        Assert.True(m.Success, first);
+        int suffix = m.Groups[3].Length;
+        int fill = Math.Max(9, (int)Math.Pow(10, Math.Max(suffix - 1, 1)) - 1);
+        var taken = new List<string>();
+        try
+        {
+            var now = DateTime.UtcNow;
+            for (int s = 0; s < 10; s++)
+            {
+                var stem = Path.Combine(_px.Svc.ResultsDir, m.Groups[1].Value + now.AddSeconds(s).ToString("yyyyMMdd-HHmmss") + m.Groups[2].Value);
+                for (int n = 1; n <= fill; n++)
+                {
+                    var path = n == 1 ? stem + ".jsonl" : $"{stem}-{n}.jsonl";
+                    if (File.Exists(path)) continue;
+                    File.WriteAllText(path, "");
+                    taken.Add(path);
+                }
+            }
+
+            var again = Call(needed);
+            var redoc = Doc(again);
+            Assert.True(redoc.TryGetProperty("spilled", out var spilled), "the re-call cut no later path");
+            var second = Path.GetFileName(spilled.GetProperty("path").GetString()!);
+            Assert.True(second.Length > first.Length, $"{second} is no wider than {first}");
+            Assert.True(again.Length <= needed, $"{again.Length} chars at the named max_chars={needed}");
+            Assert.Equal(1, Acct(redoc, "rendered"));
+        }
+        finally
+        {
+            foreach (var path in taken) File.Delete(path);
+        }
+    }
+
     /// <summary>The plain form, with links= and without, and with several selector notes ahead of the rows, over a band
     /// of caps: the response passes max_chars only with max_chars_overrun, only when no path was written, and that
     /// member's number clears it in one step. Each cut's remedy works: the next page at the same cap renders the next
