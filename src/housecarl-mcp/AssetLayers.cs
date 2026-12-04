@@ -109,15 +109,15 @@ internal sealed partial class AssetLayers
                                        view.ReadIncomplete,
                                        warnings, profileName, notes, total, Math.Max(offset, 0),
                                        Math.Max(limit, 0), tooBig);
+        // A texture bound's refusal: nothing resolved, the window as asked.
+        AssetStatusData TextureRefusal(string why) => new(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
+                                                         warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0), why);
         // Pixel work is bounded by the copies it would decode, counted before any is read (to_file=: the whole selection).
         if (texture is { Pixels: true })
         {
             int copies = window.Where(s => s.Error is null)
                                .Sum(s => texture.Copies == TextureCopies.All ? view.ResolveForPlacement((s.Path ?? "").Trim()).Sources.Count : 1);
-            if (copies > TextureBounds.PixelCopies)
-                return new AssetStatusData(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
-                                           warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0),
-                                           TextureBounds.PixelRefusal(copies));
+            if (copies > TextureBounds.PixelCopies) return TextureRefusal(TextureBounds.PixelRefusal(copies));
         }
 
         // A TWO-ENTRY lookaside, not a call-scoped memo: a pair's halves are adjacent, so one row of history gives the identical dedup at O(1) retention.
@@ -165,9 +165,7 @@ internal sealed partial class AssetLayers
             // The images are laid out from the headers and refused past the byte cap before a pixel is decoded.
             var plans = texture.Images is null ? null : rows.Select(p => TextureImages.Plan(p, texture)).ToList();
             if (plans?.Sum(p => p.RawBytes) is { } raw && raw > TextureBounds.ImageBytes)
-                return new AssetStatusData(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
-                                           warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0),
-                                           TextureBounds.ImageRefusal(raw));
+                return TextureRefusal(TextureBounds.ImageRefusal(raw));
             if (texture.Reach && reach is not null)
             {
                 var pass = new TexturePixelPass(reader, texture, reach());

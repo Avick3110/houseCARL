@@ -124,6 +124,7 @@ internal sealed class TextureImages
                 files.Add(new TextureImageFile(kind, file, null, $"could not write it: {Guard.Flatten(ex.Message)}"));
             }
         }
+        _pixels.Clear();   // the panels are drawn: hold none of them past this path
         return files;
     }
 

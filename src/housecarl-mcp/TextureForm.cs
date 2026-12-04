@@ -181,13 +181,7 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
     }
 
     /// <summary>A copy's whole bytes, loose or archived, or why they would not read.</summary>
-    internal (byte[]? Bytes, string? Error) Bytes(PlacementSource s)
-    {
-        if (s.Kind != AssetKind.Loose) return view.ReadSource(s);
-        try { return (File.ReadAllBytes(s.LooseFilePath!), null); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { return (null, $"could not read '{s.ProviderName}''s copy: {Guard.Flatten(ex.Message)}"); }
-    }
+    internal (byte[]? Bytes, string? Error) Bytes(PlacementSource s) => view.ReadSource(s);
 
     static byte[] HashFile(string file)
     {

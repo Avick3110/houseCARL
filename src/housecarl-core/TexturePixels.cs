@@ -176,16 +176,19 @@ public static class TexturePixels
     static double? Halves(float[] l, int w, int h, bool leftRight)
     {
         if ((leftRight ? w : h) < 2) return null;
-        int hw = leftRight ? w / 2 : w, hh = leftRight ? h : h / 2;
-        var a = new float[hw * hh];
-        var b = new float[hw * hh];
+        int hw = leftRight ? w / 2 : w, hh = leftRight ? h : h / 2, shift = leftRight ? hw : hh * w;
+        // In place: texel y*w+x of the first half against the same texel shifted by half the image.
+        double sa = 0, sb = 0, n = (double)hw * hh;
+        for (int y = 0; y < hh; y++)
+            for (int x = 0; x < hw; x++) { sa += l[y * w + x]; sb += l[y * w + x + shift]; }
+        double ma = sa / n, mb = sb / n, cov = 0, va = 0, vb = 0;
         for (int y = 0; y < hh; y++)
             for (int x = 0; x < hw; x++)
             {
-                a[y * hw + x] = l[y * w + x];
-                b[y * hw + x] = leftRight ? l[y * w + x + hw] : l[(y + hh) * w + x];
+                double da = l[y * w + x] - ma, db = l[y * w + x + shift] - mb;
+                cov += da * db; va += da * da; vb += db * db;
             }
-        return Correlation(a, b);
+        return va <= 1e-9 || vb <= 1e-9 ? null : cov / Math.Sqrt(va * vb);
     }
 
     /// <summary>Pearson correlation of two equal-length runs; null when either is flat.</summary>

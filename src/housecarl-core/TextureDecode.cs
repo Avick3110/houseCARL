@@ -36,8 +36,8 @@ public static class TextureDecode
         if (h.Depth > 1) return "It is a volume texture, which has no decode checked against texconv, so its pixels are not read.";
         if (h.Validity.Contains(TextureValidity.SideOver16384))
             return "A side is over 16,384 px, past Direct3D 11's limit, so its pixels are not read.";
-        if (h.Mips > FullChain(h.Width, h.Height))
-            return $"Its header names {h.Mips} mips, past the full chain of {FullChain(h.Width, h.Height)}, so its pixels are not read.";
+        if (FullChain(h.Width, h.Height) is var full && h.Mips > full)
+            return $"Its header names {h.Mips} mips, past the full chain of {full}, so its pixels are not read.";
         if (h.Validity.Contains(TextureValidity.BcNotMultipleOf4))
             return "It is block-compressed with a side that is not a multiple of 4, so its pixels are not read.";
         return null;
