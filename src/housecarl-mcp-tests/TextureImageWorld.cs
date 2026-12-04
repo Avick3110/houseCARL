@@ -5,8 +5,8 @@ namespace HousecarlMcpTests;
 
 /// <summary>A synthetic MO2 instance for the texture form's images (#1526): paths shipped by 1, 4 and 40 providers,
 /// two copies of one picture at two resolutions (one with a full mip chain, one with a single mip), a non-power-of-two
-/// copy beside a larger one, a refused copy beside one that reads, a Cyrillic provider name, and a 16,384 px copy for the
-/// byte cap. Every texture is loose.</summary>
+/// copy beside a larger one, a refused copy beside one that reads, a Cyrillic provider name, and a 16,384 px and a 12,288 px
+/// copy for the byte cap. Every texture is loose.</summary>
 public sealed class TextureImageWorld : IDisposable
 {
     public string Root { get; }
@@ -28,6 +28,9 @@ public sealed class TextureImageWorld : IDisposable
     public const string Cyrillic = @"textures\img\cyrillic.dds";
     /// <summary>A 16,384×16,384 BC1 texture in ImgBig.</summary>
     public const string Huge = @"textures\img\huge.dds";
+
+    /// <summary>A 12,288×12,288 BC1 texture in ImgBig: at native size under the byte cap once, over it twice.</summary>
+    public const string Big = @"textures\img\big.dds";
 
     /// <summary>A 1×1 R16G16B16A16_FLOAT texel (0.25, 0.5, 2, 1) in ImgBig.</summary>
     public const string Float = @"textures\img\float.dds";
@@ -93,12 +96,12 @@ public sealed class TextureImageWorld : IDisposable
         Put(mods, "ImgBig", Cube, [.. TextureHeaderTests.Dds(4, 4, dxgi: 28, cube: true),
                                    .. Enumerable.Range(0, 6).SelectMany(f => Enumerable.Repeat(new byte[] { (byte)(40 * (f + 1)), 0, 0, 255 }, 16).SelectMany(t => t))]);
         Put(mods, "ImgBig", NoAlpha, [.. TextureHeaderTests.Dds(4, 4, dxgi: 88), .. Enumerable.Repeat((byte)100, 64)]);
-        // The byte cap refuses this before it is read past its header, so its texels are left as the file system zeroes them.
-        var huge = Path.Combine(mods, "ImgBig", Huge);
-        using (var fs = new FileStream(huge, FileMode.Create))
+        // The byte cap refuses these before they are read past their headers, so their texels are left as the file system zeroes them.
+        foreach (var (rel, side) in new[] { (Huge, 16384), (Big, 12288) })
         {
-            fs.Write(TextureHeaderTests.Dds(16384, 16384, dxgi: 71));
-            fs.SetLength(148 + 16384L * 16384 / 2);
+            using var fs = new FileStream(Path.Combine(mods, "ImgBig", rel), FileMode.Create);
+            fs.Write(TextureHeaderTests.Dds(side, side, dxgi: 71));
+            fs.SetLength(148 + (long)side * side / 2);
         }
 
         FaceNpcPlugin.Write(data, "Img.esp");
