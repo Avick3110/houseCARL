@@ -85,8 +85,8 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
         Assert.Equal(3, rows.Count(r => r.TryGetProperty("pixels_0_255", out _)));
     }
 
-    /// <summary>Pins unchanged behaviour: without pixels, or with pixels=false, the answer is the same bytes and has no
-    /// pixel key.</summary>
+    /// <summary>Pins unchanged behaviour: without pixels, or with pixels=false, the answer is the same bytes, its notes
+    /// are the header form's, and it has no pixel key.</summary>
     [Fact]
     public void WithoutPixelsTheAnswerIsUnchanged()
     {
@@ -94,6 +94,14 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
         var off = AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Bytes, TexturePixelWorld.Empty }, source_provider: "*all",
                                          project: new AssetTools.AssetProject { form = "texture", pixels = false });
         Assert.Equal(plain, off);
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, "off.jsonl");
+        AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Bytes, TexturePixelWorld.Empty }, source_provider: "*all", to_file: file,
+                               project: new AssetTools.AssetProject { form = "texture", pixels = false });
+        var notes = JsonDocument.Parse(File.ReadLines(file).First()).RootElement.GetProperty("notes").EnumerateArray().Select(n => n.GetString()!).ToList();
+        Assert.Equal("One row per copy of a texture path the call read ('copies' in the query: the winner, one provider, or every " +
+                     "provider); 'wins' marks the copy the game uses. Facts are the DDS header's; nothing here decodes pixels.", notes[0]);
+        Assert.DoesNotContain(notes, n => n.Contains("pixel_error"));
         Assert.All(Rows(plain), r => Assert.DoesNotContain(r.EnumerateObject(), p => p.Name.StartsWith("pixel")));
     }
 
