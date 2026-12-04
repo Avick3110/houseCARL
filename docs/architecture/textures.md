@@ -87,7 +87,8 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   whole order (`under=["textures/**"]`, `*all`, `vram:true`, `to_file=`) on the dev instance, 2026-12-03: 62,116 paths,
   79,356 copies (44,889 archived), no error row, in 236 s with a peak working set of 2.07 GiB
   (`DevInstanceTextureFormBudgetTests` prints these).
-- **Not here yet.** Slot use and reached-by, `bsa_binding_uncertain`, pixel facts and images. A texture reach engine
+- **Not here yet.** Slot use and reached-by, a mark on a use whose answer would change under the wider
+  `X*.bsa` archive rule, pixel facts and images. A texture reach engine
   (which shapes and slots reach each texture) was built and then removed, unwired, on Aaron's scope ruling (2026-12-04).
 
 ## Pinned by
