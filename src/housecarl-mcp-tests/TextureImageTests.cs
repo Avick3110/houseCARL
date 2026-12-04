@@ -485,6 +485,16 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         Assert.False(Directory.Exists(_dir));
     }
 
+    /// <summary>The caps refuse before any copy is decoded: the refused call allocates a fraction of the 16,384 px copy's
+    /// gigabyte of decoded texels.</summary>
+    [Fact]
+    public void TheCapsRefuseBeforeTheDecode()
+    {
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Huge }, project: Images(scale: "native")));
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 64L << 20);
+    }
+
     /// <summary>The tool description spells the sizes and caps the code holds.</summary>
     [Fact]
     public void TheDescribedSizesAreTheSizes()
