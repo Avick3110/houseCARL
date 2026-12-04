@@ -134,10 +134,8 @@ internal sealed partial class AssetLayers
                 if (cropRefusal is not null) return Refused(cropRefusal);
                 if (plan is not null) plans[i] = plan;
             }
-            if (plans.Values.Sum(p => p.Pngs) is var pngs && pngs > TextureImageCaps.Pngs)
-                return Refused(TextureImageCaps.PngRefusal(pngs, wholeSelection));
-            if (plans.Values.Sum(p => p.RawBytes) is var raw && raw > TextureImageCaps.Bytes)
-                return Refused(TextureImageCaps.BytesRefusal(raw, wholeSelection));
+            if (TextureImageCaps.Refusal(plans.Values.Sum(p => p.Pngs), plans.Values.Sum(p => p.RawBytes), wholeSelection) is { } capped)
+                return Refused(capped);
         }
 
         // A TWO-ENTRY lookaside, not a call-scoped memo: a pair's halves are adjacent, so one row of history gives the identical dedup at O(1) retention.

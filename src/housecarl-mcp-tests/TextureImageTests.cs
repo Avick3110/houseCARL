@@ -443,6 +443,28 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         Assert.False(Directory.Exists(_dir));
     }
 
+    /// <summary>A crop whose detail with its label is exactly 1,568 px wide or tall is drawn, not refused.</summary>
+    [Theory]
+    [InlineData(TextureImageWorld.Wide, 1568, 64)]
+    [InlineData(TextureImageWorld.Tall, 64, 1380)]
+    public void ACropThatJustFitsIsDrawn(string path, int width, int height)
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { path }, project: Images(new AssetTools.TextureCropArg { size = 1 })));
+        var file = Written(Files(rows).Single(f => f.GetProperty("kind").GetString() == "detail"));
+        var colour = Panels(file).Single(p => p.Lines.Contains("panel: colour"));
+        Assert.Equal($"native texels of mip 0 ({width}x{height}): x 0-{width - 1}, y 0-{height - 1}", colour.Lines[0]);
+        Assert.Equal(TextureImages.Fit, Math.Max(colour.Width, colour.Height + 188));
+    }
+
+    /// <summary>The caps let through exactly C PNGs and Cb bytes of pixels, and refuse one more of either.</summary>
+    [Fact]
+    public void TheCapsHoldAtTheirBounds()
+    {
+        Assert.Null(TextureImageCaps.Refusal(120, 2_000_000_000, false));
+        Assert.StartsWith("error: the images would be 121 PNG files", TextureImageCaps.Refusal(121, 2_000_000_000, false));
+        Assert.StartsWith("error: the images would hold 2,000,000,001 bytes", TextureImageCaps.Refusal(120, 2_000_000_001, false));
+    }
+
     /// <summary>Past C PNGs the call is refused before any copy is decoded: 40 copies at native size, crop whole, are
     /// 80 overview and 80 detail PNGs.</summary>
     [Fact]

@@ -29,6 +29,11 @@ public sealed class TextureImageWorld : IDisposable
     /// <summary>A 16,384×16,384 BC1 texture in ImgBig.</summary>
     public const string Huge = @"textures\img\huge.dds";
 
+    /// <summary>A 1,568×64 R8G8B8A8 texture in ImgBig: whole, a detail exactly as wide as a PNG holds.</summary>
+    public const string Wide = @"textures\img\wide.dds";
+    /// <summary>A 64×1,380 R8G8B8A8 texture in ImgBig: whole, a detail exactly as tall as a PNG holds with a winner's
+    /// 188 px label band.</summary>
+    public const string Tall = @"textures\img\tall.dds";
     /// <summary>A 12,288×12,288 BC1 texture in ImgBig: at native size under the byte cap once, over it twice.</summary>
     public const string Big = @"textures\img\big.dds";
 
@@ -88,6 +93,8 @@ public sealed class TextureImageWorld : IDisposable
         Put(mods, "ImgSmall", Uv, Picture(32, 32, 1));
         Put(mods, "ImgBig", Odd, Bc1(2048, 2048));
         Put(mods, "ImgSmall", Odd, Picture(1000, 600, 1));
+        Put(mods, "ImgBig", Wide, Picture(1568, 64, 1));
+        Put(mods, "ImgBig", Tall, Picture(64, 1380, 1));
         Put(mods, "ImgBig", Refused, Bc1(6, 4));
         Put(mods, "ImgSmall", Refused, Picture(4, 4, 1));
         Put(mods, CyrillicMod, Cyrillic, Picture(4, 4, 1));
