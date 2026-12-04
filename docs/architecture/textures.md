@@ -124,7 +124,7 @@ Exact counts only: no threshold, class, verdict or finding (Aaron's parity rulin
   image's width and height, array slices, a BC mip under 4 texels taking one whole block, every `DecodeVerified` format
   having a decoder, and every refusal sentence.
 - `TexturePixelTests` — stats exact on each uncompressed format's texel, four texels with graded alpha, BC1's one-bit
-  alpha, a float format, a cube's six slices and a BC mip under 4 texels; a float infinity's refusal.
+  alpha, a float format, a cube's six slices and a BC mip under 4 texels; the refusal of a float NaN and of either infinity.
 - `TexturePixelFormTests` — every copy's facts (archived too) with identity unchanged, the float key, each per-copy
   `pixel_error` beside a copy that reads, an invalid path's error row under `*all`, the answer unchanged without
   `pixels`, the bound under `*winner`, under `*all` by provider count and on `to_file=` (each sentence), no bound on

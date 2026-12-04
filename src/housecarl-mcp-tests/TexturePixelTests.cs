@@ -72,11 +72,15 @@ public sealed class TexturePixelTests
         Assert.Equal((0d, 0.5), (s.AlphaZeroShare, s.AlphaFullShare));
     }
 
-    /// <summary>A float texel that is an infinity is refused in one sentence, not written as a number JSON cannot hold.</summary>
-    [Fact]
-    public void AFloatImageHoldingAnInfinityIsRefused() =>
+    /// <summary>A float texel that is NaN or either infinity is refused in one sentence, not written as a number JSON
+    /// cannot hold.</summary>
+    [Theory]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    [InlineData(float.NaN)]
+    public void AFloatImageHoldingANonFiniteValueIsRefused(float value) =>
         Assert.Equal(TexturePixels.NotFinite, Assert.Throws<InvalidOperationException>(
-            () => Measure(TextureHeaderTests.Dds(1, 1, dxgi: 10), Halves(float.PositiveInfinity, 0, 0, 1))).Message);
+            () => Measure(TextureHeaderTests.Dds(1, 1, dxgi: 10), Halves(value, 0, 0, 1))).Message);
 
     /// <summary>A cube's six faces are six slices, each with its own facts.</summary>
     [Fact]
