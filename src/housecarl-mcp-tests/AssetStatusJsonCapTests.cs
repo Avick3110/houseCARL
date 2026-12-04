@@ -82,7 +82,7 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
     /// <summary>The plain form, with links= and without, and with several selector notes ahead of the rows, over a band
     /// of caps: the response passes max_chars only with max_chars_overrun, only when no path was written, and that
     /// member's number clears it in one step. Each cut's remedy works: the next page at the same cap renders the next
-    /// path, or the named max_chars renders it.</summary>
+    /// path, or, where paging cannot help, it renders nothing and the named max_chars renders the path.</summary>
     [Fact]
     public void ThePlainFormPassesMaxCharsOnlyWhenItsFixedPartDoes()
     {
@@ -116,6 +116,7 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
                 else if (Acct(doc, "truncated") > 0)
                 {
                     named++;
+                    Assert.True(Acct(Doc(page(cap, rendered)), "rendered") == 0, $"{name}: the page after {rendered} at max_chars={cap} renders a path the note says paging cannot reach");
                     int needed = Needed(Note(doc));
                     var again = call(needed);
                     Assert.True(again.Length <= needed, $"{name}: {again.Length} chars at the named max_chars={needed}");
