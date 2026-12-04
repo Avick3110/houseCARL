@@ -123,6 +123,27 @@ internal sealed partial class AssetLayers
                                            warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0),
                                            TextureAsk.PixelRefusal(copies, wholeSelection));
         }
+        // The images are laid out from the copies' headers and held to the caps before any copy is decoded.
+        var plans = new Dictionary<int, TextureImages>();
+        if (texture is { Images: not null })
+        {
+            var heads = new TextureCopyReader(view, texture);
+            for (int i = 0; i < window.Count; i++)
+            {
+                if (window[i].Error is not null) continue;
+                var p = (window[i].Path ?? "").Trim();
+                var (plan, cropRefusal) = TextureImages.Plan(p, heads.Heads(p), texture);
+                if (cropRefusal is not null) return Refused(cropRefusal);
+                if (plan is not null) plans[i] = plan;
+            }
+            if (plans.Values.Sum(p => p.Pngs) is var pngs && pngs > TextureImageCaps.Pngs)
+                return Refused(TextureImageCaps.PngRefusal(pngs, wholeSelection));
+            if (plans.Values.Sum(p => p.RawBytes) is var raw && raw > TextureImageCaps.Bytes)
+                return Refused(TextureImageCaps.BytesRefusal(raw, wholeSelection));
+        }
+        AssetStatusData Refused(string why) =>
+            new(Array.Empty<AssetPathResult>(), view.BsaFailures, view.RootFailures, view.ReadIncomplete,
+                warnings, profileName, notes, total, Math.Max(offset, 0), Math.Max(limit, 0), why);
 
         // A TWO-ENTRY lookaside, not a call-scoped memo: a pair's halves are adjacent, so one row of history gives the identical dedup at O(1) retention.
         string? seenA = null, seenB = null;
@@ -165,7 +186,8 @@ internal sealed partial class AssetLayers
         {
             var reader = new TextureCopyReader(view, texture);
             textures = new TextureAnswer(texture,
-                results.Select(r => r.Error is { } e ? [TextureCopyReader.Failed(r.RelPath, 0, e)] : reader.Read(r.RelPath)).ToList(),
+                results.Select((r, i) => r.Error is { } e ? [TextureCopyReader.Failed(r.RelPath, 0, e)]
+                                                          : reader.Read(r.RelPath, plans.GetValueOrDefault(i))).ToList(),
                 notDds);
         }
         // Root failures are read AFTER the reads that fill them; warnings and profile name are the capture's, pinned with the view.

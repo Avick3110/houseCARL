@@ -8,9 +8,21 @@ namespace HousecarlMcp;
 /// <summary>Which copies of a path the texture form reads: the winner, one named provider's, or every provider's.</summary>
 public enum TextureCopies { Winner, Named, All }
 
-/// <summary>What one texture-form call asks: which copies (<see cref="Named"/> spelled as given), whether VRAM, and
-/// whether each copy's pixel facts.</summary>
-public sealed record TextureAsk(TextureCopies Copies, string? Named, bool Vram, bool Pixels = false)
+/// <summary>The detail image's region: its centre in UV (0-1), its side as a share of each copy's crop mip (null: the
+/// default, 512 texels on the copy with the most), and the mip it is cut from.</summary>
+public sealed record TextureCrop(double U, double V, double? Size, int Mip)
+{
+    public static readonly TextureCrop Centre = new(0.5, 0.5, null, 0);
+
+    /// <summary>The crop as the to_file= head and the inline head echo it.</summary>
+    public string Echo => FormattableString.Invariant($"u {U}, v {V}, size {(Size is { } s ? s.ToString(System.Globalization.CultureInfo.InvariantCulture) : "default")}, mip {Mip}");
+}
+
+/// <summary>What one texture-form call asks: which copies (<see cref="Named"/> spelled as given), whether VRAM, whether
+/// each copy's pixel facts, and under <see cref="Images"/> (an absolute folder) the path's PNGs: the detail
+/// <see cref="Crop"/> and whether the overview is drawn at native size.</summary>
+public sealed record TextureAsk(TextureCopies Copies, string? Named, bool Vram, bool Pixels = false,
+                                string? Images = null, TextureCrop? Crop = null, bool NativeScale = false)
 {
     /// <summary>The copies token as the caller spells it: '*winner', '*all', or the provider's name.</summary>
     public string Token => Copies switch
@@ -62,6 +74,9 @@ public sealed record TextureRow(
     /// <summary>Under pixels, the copy's facts per slice and mip, or why its pixels were not read.</summary>
     public IReadOnlyList<PixelStats>? Pixels { get; init; }
     public string? PixelError { get; init; }
+
+    /// <summary>Under images, on the path's first row: the PNGs drawn for the path.</summary>
+    public IReadOnlyList<TextureImageFile>? Images { get; init; }
 }
 
 /// <summary>The texture form's answer: one list of copies per resolved path, in the paths' order, and how many selected
@@ -89,7 +104,17 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
             : AssetSourceSelection.Select(resolved, ask.Copies == TextureCopies.Named
                   ? AssetSourceChoice.Named(ask.Named!) : AssetSourceChoice.Winner).Source is { } one ? [one] : [];
 
-    internal IReadOnlyList<TextureRow> Read(string path)
+    /// <summary>The header of each copy of <paramref name="path"/> the call reads, in <see cref="Chosen"/>'s order (null
+    /// where it would not read); empty for a path with no such copy. What the images are laid out from.</summary>
+    internal IReadOnlyList<TextureHeader?> Heads(string path)
+    {
+        try { return Chosen(view.ResolveForPlacement(path), ask).Select(s => ReadOne(path, s, identity: false, whole: false).Header).ToList(); }
+        catch (ArgumentException) { return []; }
+    }
+
+    /// <summary>The path's rows; under images each copy's decoded images are drawn into <paramref name="images"/> as they
+    /// are read, and the path's PNGs written once its last copy is.</summary>
+    internal IReadOnlyList<TextureRow> Read(string path, TextureImages? images = null)
     {
         var resolved = view.ResolveForPlacement(path);
         var sources = resolved.Sources;
@@ -100,7 +125,7 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
         // Identity is asked only of every copy, and a path with one provider has nothing to compare.
         bool all = ask.Copies == TextureCopies.All;
         bool identity = all && sources.Count > 1;
-        var reads = chosen.Select(s => ReadOne(path, s, identity)).ToList();
+        var reads = chosen.Select((s, i) => ReadOne(path, s, identity, ask.Pixels, images is null ? null : img => images.Take(i, img))).ToList();
         if (identity)
         {
             // Size first: a loose copy is hashed only when another copy is the same length.
@@ -129,6 +154,7 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
                 s.OwningMod is { Length: > 0 } mod ? mod : s.ProviderName, ReferenceEquals(s, sources[0]), sources.Count,
                 Tag(s), header, same, error) { Pixels = reads[i].Pixels, PixelError = reads[i].PixelError });
         }
+        if (images is not null) rows[0] = rows[0] with { Images = images.Write(rows) };
         return rows;
     }
 
@@ -140,10 +166,11 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
 
     /// <summary>A loose copy's first bytes and length; an archived copy's whole entry, which a BSA read returns, hashed
     /// there when identity is asked so the bytes are not read twice. Under pixels every copy's whole bytes are read once,
-    /// for its header, its hash and its pixel facts, and dropped before the next copy.</summary>
-    CopyRead ReadOne(string path, PlacementSource s, bool identity)
+    /// for its header, its hash and its pixel facts (each decoded image shown to <paramref name="draw"/>), and dropped
+    /// before the next copy.</summary>
+    CopyRead ReadOne(string path, PlacementSource s, bool identity, bool whole, Action<DecodedImage>? draw = null)
     {
-        if (s.Kind == AssetKind.Loose && !ask.Pixels)
+        if (s.Kind == AssetKind.Loose && !whole)
         {
             try
             {
@@ -161,8 +188,8 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
         if (bytes is null) return new CopyRead(s, null, null, Guard.Flatten(err!));
         var h = TextureHeader.Read(bytes);
         var read = new CopyRead(s, h, identity ? SHA256.HashData(bytes) : null, null);
-        if (!ask.Pixels) return read;
-        var (stats, why) = TexturePixels.Measure(bytes, h);
+        if (!whole) return read;
+        var (stats, why) = TexturePixels.Measure(bytes, h, draw);
         return read with { Pixels = stats, PixelError = why };
     }
 

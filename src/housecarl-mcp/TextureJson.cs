@@ -14,7 +14,16 @@ internal static class TextureJson
         w.WriteString("form", "texture");
         w.WriteString("copies", t.Ask.Token);
         w.WriteNumber("non_dds_paths", t.NotDds);
+        if (t.Ask.Images is not null) foreach (var (key, value) in ImageEcho(t.Ask)) w.WriteString(key, value);
     }
+
+    /// <summary>Under images, the folder, the detail crop and the overview scale, as the head and the to_file= query echo them.</summary>
+    internal static IEnumerable<(string Key, string Value)> ImageEcho(TextureAsk ask) =>
+    [
+        ("images", ask.Images!),
+        ("crop", (ask.Crop ?? TextureCrop.Centre).Echo),
+        ("scale", ask.NativeScale ? "native" : "fitted"),
+    ];
 
     /// <summary>Every row of the path at <paramref name="index"/> in the answer.</summary>
     internal static void WritePath(Utf8JsonWriter w, TextureAnswer t, int index)
@@ -47,6 +56,9 @@ internal static class TextureJson
                       "mip in decode order: each channel's min, max and mean, and the share of texels whose alpha is 0 and whose " +
                       "alpha is full (255, or 1.0); a channel the format lacks is as the decoder fills it. 'pixel_error' says why a " +
                       "copy's pixels were not read; that copy's header facts and identity stand.");
+        if (t.Ask.Images is not null)
+            notes.Add("'images' (each path's first row) lists the path's PNGs: kind (overview or detail), part of parts, file, " +
+                      "written, error, and replaced, replaced_same_bytes and replaced_note for a file the write found there.");
         notes.Add("'total' counts the selected texture paths; 'row_count' the rows written, the copies of the paths the call " +
                   $"resolved (every path on to_file=, the window on a spill past max_chars); {t.NotDds} selected path(s) were " +
                   "not .dds files and have no row.");

@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-04
-covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/TexturePixels.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs]
+covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/TexturePixels.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs, src/housecarl-mcp/TextureImages.cs]
 ---
 # Textures
 
@@ -111,9 +111,46 @@ Exact counts only: no threshold, class, verdict or finding (Aaron's parity rulin
   whole order (`under=["textures/**"]`, `*all`, `vram:true`, `to_file=`) on the dev instance, 2026-12-03: 62,116 paths,
   79,356 copies (44,889 archived), no error row, in 236 s with a peak working set of 2.07 GiB
   (`DevInstanceTextureFormBudgetTests` prints these).
-- **Not here yet.** Slot use and reached-by, a mark on a use whose answer would change under the wider
-  `X*.bsa` archive rule, and images. A texture reach engine
+- **Not here yet.** Slot use and reached-by, and a mark on a use whose answer would change under the wider
+  `X*.bsa` archive rule. A texture reach engine
   (which shapes and slots reach each texture) was built and then removed, unwired, on Aaron's scope ruling (2026-12-04).
+
+## Images
+`project.images` (an absolute folder; refused without `pixels:true`) draws each path's copies into PNGs there
+(`TextureImages`, SkiaSharp), winner first, as the pixel read decodes them: `TexturePixels.Measure` shows each decoded
+image to the drawer before counting it, so nothing is decoded twice. `crop={u, v, size, mip}` and `scale:"native"` are
+refused without `images`; nothing else changes when `images` is absent, and under it every other key is the pixel answer's.
+- **Overview** (`<name>__<8 hex>__overview_<n>.png`, the hex the SHA-1 of the lower-cased, forward-slashed path): every
+  copy's top level, slice 0, its long side shown at one shared size, 1,024, 512 or 256 px (a smaller copy is not
+  enlarged), the largest at which every panel fits one PNG of at most `Fit` = 1,568 px a side. At 256 px (`MinSide`,
+  the least it shrinks a copy to) the panels go on into numbered PNGs instead. Shrinking is a box average of the top
+  level. Each label says the exact scale: `shown at native size`, `shown at 1/k` when both sides divide evenly, else
+  `shown at WxH of WxH, not an integer scale`. `scale:"native"` draws every copy full size, the one PNG past 1,568 px,
+  for a person; its PNGs wrap at the widest panel.
+- **Detail** (`__detail_<n>.png`): the same UV region of every copy at native texels of its crop mip (its last when the
+  crop mip is past its chain), split into numbered PNGs the same way and never scaled. By default the centre, `size` the
+  share that gives the copy with the most texels at its crop mip 512 across (`DetailTexels`). A crop whose region with
+  its label would pass 1,568 px is refused.
+- **Panels.** Alpha is its own panel (grey) where the format stores it (`alpha_storage` not `none`); colour is drawn
+  opaque. A float decode is clamped to 0-1, and its label says so. Every panel sits in a box of at least 256 px a side,
+  its label band under it. A copy whose pixels are not read (`pixel_error`, `error`) gets an empty box with the error
+  written in it and `pixels not drawn` in its band.
+- **Labels** come from `TextureFields`: each column marked `Label` as `key: value`, spelled as the row's JSON spells it
+  (a string bare, a list in brackets), then the panel's kind and how it is shown. The PNG carries the same lines, each
+  panel's place (`panel N: x, y, width, height`) before them, as an uncompressed UTF-8 iTXt chunk after its header, so
+  a non-Latin provider name survives where the drawn font has no glyph. Drawn lines are clipped to the box.
+- **Rows.** The path's first row has `images`: per PNG its `kind`, `part` of `parts`, `file`, `written`, `error`, and
+  `replaced`, `replaced_same_bytes` and `replaced_note` as `place` spells `PriorFile`, from the `AtomicFile` write. A
+  folder that cannot be written is each image's error; the call answers. The head (and a `to_file=` file's query echo)
+  names `images`, `crop` and `scale`.
+- **Caps** (R10), checked before any copy is decoded: each path's PNGs are laid out from its copies' headers (a header
+  read of each copy first, an archived copy's whole entry, so an archived copy is read twice under images), then the
+  call is refused past `TextureImageCaps.Pngs` = 120 PNGs or `TextureImageCaps.Bytes` = 2,000,000,000 bytes of pixels,
+  width × height × 4 of each PNG: the bitmaps the call allocates, label bands and gaps included. The copy bound
+  above applies as under `pixels`.
+- **Memory.** A path's PNG bitmaps are allocated as its copies are drawn and freed once its PNGs are written; one copy
+  is decoded at a time, and nothing is held between paths or calls. Peak is about one path's bitmaps plus one decoded
+  copy.
 
 ## Pinned by
 - `TextureHeaderTests` — every format name, header kind, cube, sRGB, alpha, chain, each validity fact, RGB24, the VRAM
@@ -137,7 +174,13 @@ Exact counts only: no threshold, class, verdict or finding (Aaron's parity rulin
   `TextureFields` with its units note, and the described bound.
 - `DevInstanceTexturePixelBudgetTests` (local) — a header read of every copy ranks them by decoded texels; the paths
   of the largest (BC7 first among equals), each taken whole, fill a 60-copy window, archived and loose; one `pixels:true`
-  call over it: peak working set under 16 GB and time under 10 minutes, both printed.
+  call over it, then images fitted over it and at native size over as many of its paths as the caps hold, written to
+  the temp directory: each call's peak working set under 16 GB and time under 10 minutes, printed.
+- `TextureImageTests` — a label equal to its row's fields, a Cyrillic provider round-tripping the PNG text, `images` on
+  the first row only, every fitted PNG within 1,568 px with 1, 4 and 40 copies (numbered past one, never under 256 px),
+  the exact scale beside a non-power-of-two copy and at native size, a crop's same region at two resolutions and a crop
+  mip past a one-mip chain, a refused copy's empty labelled panel, a same-bytes, replaced and failed write, every other
+  key unchanged under images, the head and `to_file=` echo, each refusal sentence, and the described sizes.
 - `DevInstanceTextureDecodeTests` (local, `HOUSECARL_DEV_INSTANCE` and `HOUSECARL_TEXCONV` = texconv.exe with
   texdiag.exe beside it) — R26: one file per (format, header kind, cube) the G1 census lists on the dev instance's
   enabled mods and vanilla archives (29 files), every slice and mip against texconv's decode, the header facts against
@@ -155,7 +198,7 @@ Exact counts only: no threshold, class, verdict or finding (Aaron's parity rulin
 ## Where
 `src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`, `src/housecarl-core/TexturePixels.cs`; the unsupported-format list in
 `src/housecarl-core/texture-slots.json`, printed into the texture-reference skill; the form in
-`src/housecarl-mcp/TextureForm.cs` (copies and identity), `TextureFields.cs` (the table) and `TextureJson.cs` (head, rows, result file), entered from `AssetTools.AssetStatus` and
+`src/housecarl-mcp/TextureForm.cs` (copies and identity), `TextureFields.cs` (the table), `TextureJson.cs` (head, rows, result file) and `TextureImages.cs` (the PNGs and their caps), entered from `AssetTools.AssetStatus` and
 `AssetLayers.AssetStatus`; the generator list in `src/housecarl-core/GeneratedOutput.cs`.
 
 ## Related

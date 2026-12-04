@@ -1,0 +1,462 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using HousecarlMcp;
+using SkiaSharp;
+using Xunit;
+
+namespace HousecarlMcpTests;
+
+/// <summary>asset_status project={form:"texture", pixels:true, images} (#1526): each path's overview and detail PNGs,
+/// their labels from the row's own fields and in the PNG's UTF-8 text, the 1,568 px fit, the exact scale, the crop, a
+/// refused copy's empty panel, what a write replaced, the echo, and every refusal.</summary>
+[Trait("tier", "integration")]
+public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<TextureImageWorld>, IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "hc-texture-images-out-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    AssetTools.AssetProject Images(AssetTools.TextureCropArg? crop = null, string? scale = null) =>
+        new() { form = "texture", pixels = true, images = _dir, crop = crop, scale = scale };
+
+    static JsonElement Doc(string answer) => JsonDocument.Parse(answer).RootElement;
+    static List<JsonElement> Rows(string answer)
+    {
+        var doc = Doc(answer);
+        Assert.False(doc.TryGetProperty("error", out var e), e.ToString());
+        return doc.GetProperty("rows").EnumerateArray().ToList();
+    }
+    static string Error(string answer) => Doc(answer).GetProperty("error").GetString()!;
+
+    /// <summary>The PNG entries on the path's first row.</summary>
+    static List<JsonElement> Files(List<JsonElement> rows) => rows[0].GetProperty("images").EnumerateArray().ToList();
+
+    /// <summary>One panel as the PNG's text places and labels it.</summary>
+    sealed record Panel(int X, int Y, int Width, int Height, List<string> Lines)
+    {
+        public string Get(string key) => Assert.Single(Lines, l => l.StartsWith(key + ": ", StringComparison.Ordinal))[(key.Length + 2)..];
+    }
+
+    static List<Panel> Panels(string file)
+    {
+        var text = TextureImages.ReadText(File.ReadAllBytes(file));
+        Assert.NotNull(text);
+        var panels = new List<Panel>();
+        foreach (var block in text!.Split("\n\n").Skip(1))
+        {
+            var lines = block.Split('\n').ToList();
+            var m = Regex.Match(lines[0], @"^panel \d+: x (\d+), y (\d+), width (\d+), height (\d+)$");
+            Assert.True(m.Success, lines[0]);
+            panels.Add(new Panel(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value),
+                                 int.Parse(m.Groups[4].Value), lines.Skip(1).ToList()));
+        }
+        return panels;
+    }
+
+    static (int Width, int Height) Size(string file)
+    {
+        using var codec = SKCodec.Create(file);
+        return (codec.Info.Width, codec.Info.Height);
+    }
+
+    static string Written(JsonElement image)
+    {
+        Assert.True(image.GetProperty("written").GetBoolean(), image.ToString());
+        return image.GetProperty("file").GetString()!;
+    }
+
+    // ---- labels ---------------------------------------------------------------------------------------------
+
+    /// <summary>Every panel's label line is its row's own field, spelled as the row's JSON writes it.</summary>
+    [Fact]
+    public void ALabelIsItsRowsFieldText()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Uv }, source_provider: "*all", project: Images()));
+        var byProvider = rows.ToDictionary(r => r.GetProperty("provider").GetString()!);
+        int checkedLines = 0;
+        foreach (var file in Files(rows).Select(Written))
+            foreach (var panel in Panels(file))
+            {
+                var row = byProvider[panel.Get("provider")];
+                // Every line but the panel's kind and, last, how it is shown.
+                var fields = panel.Lines.SkipLast(1).Where(l => !l.StartsWith("panel: ")).ToList();
+                foreach (var line in fields)
+                {
+                    var key = line[..line.IndexOf(": ", StringComparison.Ordinal)];
+                    var v = row.GetProperty(key);
+                    var spelled = v.ValueKind switch
+                    {
+                        JsonValueKind.String => v.GetString(),
+                        JsonValueKind.Array => "[" + string.Join(", ", v.EnumerateArray().Select(e => e.GetString())) + "]",
+                        _ => v.GetRawText(),
+                    };
+                    Assert.Equal($"{key}: {spelled}", line);
+                    checkedLines++;
+                }
+                Assert.Equal(TextureFields.BandKeys(new TextureAsk(TextureCopies.All, null, false, true, _dir)),
+                             fields.Select(l => l[..l.IndexOf(": ", StringComparison.Ordinal)]));
+            }
+        Assert.True(checkedLines > 0);
+    }
+
+    /// <summary>A Cyrillic provider name comes back whole from the PNG's text.</summary>
+    [Fact]
+    public void ACyrillicProviderNameRoundTripsThePngText()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Cyrillic }, project: Images()));
+        foreach (var file in Files(rows).Select(Written))
+            Assert.All(Panels(file), p => Assert.Equal(TextureImageWorld.CyrillicMod, p.Get("provider")));
+    }
+
+    /// <summary>The PNGs are listed on each path's first row only.</summary>
+    [Fact]
+    public void ImagesAreOnEachPathsFirstRow()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Uv, TextureImageWorld.One }, source_provider: "*all", project: Images()));
+        Assert.Equal([true, false, true], rows.Select(r => r.TryGetProperty("images", out _)));
+        Assert.Equal(["overview", "detail"], Files(rows).Select(f => f.GetProperty("kind").GetString()));
+        // Named for the path: its file name, then the first 8 hex of the SHA-1 of its lower-cased, forward-slashed spelling.
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData("textures/img/uv.dds"u8.ToArray()))[..8].ToLowerInvariant();
+        Assert.Equal([Path.Combine(_dir, $"uv__{hash}__overview_1.png"), Path.Combine(_dir, $"uv__{hash}__detail_1.png")],
+                     Files(rows).Select(f => f.GetProperty("file").GetString()));
+    }
+
+    // ---- fit and scale --------------------------------------------------------------------------------------
+
+    /// <summary>With 1, 4 and 40 copies every PNG keeps to 1,568 px; past what fits one PNG the panels go on into numbered
+    /// ones, a copy never shown under 256 px.</summary>
+    [Theory]
+    [InlineData(TextureImageWorld.One, 1)]
+    [InlineData(TextureImageWorld.Four, 4)]
+    [InlineData(TextureImageWorld.Forty, 40)]
+    public void EveryFittedPngKeepsToTheFit(string path, int copies)
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { path }, source_provider: "*all", max_chars: 1_000_000, project: Images()));
+        Assert.Equal(copies, rows.Count);
+        var files = Files(rows);
+        foreach (var kind in new[] { "overview", "detail" })
+        {
+            var parts = files.Where(f => f.GetProperty("kind").GetString() == kind).ToList();
+            Assert.Equal(Enumerable.Range(1, parts.Count), parts.Select(f => f.GetProperty("part").GetInt32()));
+            Assert.All(parts, f => Assert.Equal(parts.Count, f.GetProperty("parts").GetInt32()));
+            var panels = parts.Select(Written).SelectMany(f =>
+            {
+                var (pw, ph) = Size(f);
+                Assert.True(pw <= TextureImages.Fit && ph <= TextureImages.Fit, $"{f} is {pw}x{ph}");
+                return Panels(f);
+            }).ToList();
+            // Every copy has a colour and an alpha panel (BC1 and R8G8B8A8 store alpha).
+            Assert.Equal(copies * 2, panels.Count);
+        }
+        if (copies == 40)
+        {
+            var overview = files.Where(f => f.GetProperty("kind").GetString() == "overview").ToList();
+            Assert.True(overview.Count > 1);
+            Assert.All(overview.Select(Written).SelectMany(Panels), p => Assert.EndsWith("shown at 1/4: 256x256 of 1024x1024", p.Lines[^1]));
+        }
+    }
+
+    /// <summary>Each label says its exact scale: a power-of-two copy at 1/4, a non-power-of-two copy beside it at the size
+    /// it was drawn, with no integer scale claimed; under scale="native", every copy at native size, past 1,568 px.</summary>
+    [Fact]
+    public void TheLabelledScaleIsExact()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Odd }, source_provider: "*all", project: Images()));
+        var overview = Panels(Written(Files(rows)[0]));
+        Assert.Equal(4, overview.Count);
+        Assert.All(overview.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("shown at 1/4: 512x512 of 2048x2048", p.Lines[^1]));
+        Assert.All(overview.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("shown at 512x307 of 1000x600, not an integer scale", p.Lines[^1]));
+
+        var native = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Odd }, source_provider: "*all", project: Images(scale: "native")));
+        var files = Files(native).Where(f => f.GetProperty("kind").GetString() == "overview").Select(Written).ToList();
+        var panels = files.SelectMany(Panels).ToList();
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("shown at native size, 2048x2048", p.Lines[^1]));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("shown at native size, 1000x600", p.Lines[^1]));
+        Assert.Contains(files, f => Size(f).Width >= 2048);
+    }
+
+    /// <summary>A shrunk copy's texel is the average of the source texels it covers: the 1000×600 picture's alpha at
+    /// shown (1, 1) covers x 1-2, y 1-2, alpha 2, 3, 3 and 4.</summary>
+    [Fact]
+    public void AShrunkTexelIsTheBoxAverage()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Odd }, source_provider: "*all", project: Images()));
+        var file = Written(Files(rows)[0]);
+        var alpha = Panels(file).Single(p => p.Get("provider") == "ImgSmall" && p.Lines.Contains("panel: alpha"));
+        using var png = SKBitmap.Decode(file);
+        Assert.Equal(3, png.GetPixel(alpha.X + 1, alpha.Y + 1).Red);
+    }
+
+    /// <summary>The default detail is the centre, 512 texels across the copy with the most, the same UV share of the other.</summary>
+    [Fact]
+    public void TheDefaultDetailIs512TexelsOfTheLargestCopy()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Odd }, source_provider: "*all", project: Images()));
+        var panels = Panels(Written(Files(rows).Single(f => f.GetProperty("kind").GetString() == "detail")));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("native texels of mip 0 (2048x2048): x 768-1279, y 768-1279", p.Lines[^1]));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("native texels of mip 0 (1000x600): x 375-624, y 225-374", p.Lines[^1]));
+    }
+
+    /// <summary>A float copy is drawn clamped to 0-1, and its label says so.</summary>
+    [Fact]
+    public void AFloatCopyIsDrawnClamped()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Float }, project: Images()));
+        var file = Written(Files(rows)[0]);
+        var colour = Panels(file).Single(p => p.Lines.Contains("panel: colour"));
+        Assert.Equal("shown at native size, 1x1, float clamped to 0-1", colour.Lines[^1]);
+        using var png = SKBitmap.Decode(file);
+        var px = png.GetPixel(colour.X, colour.Y);
+        Assert.Equal((64, 128, 255), (px.Red, px.Green, px.Blue));
+    }
+
+    /// <summary>A copy refused after it was decoded (a float infinity) has its panel emptied and says why.</summary>
+    [Fact]
+    public void ACopyRefusedAfterItsDecodeHasAnEmptyPanel()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Infinite }, project: Images()));
+        Assert.Equal(TexturePixels.NotFinite, rows[0].GetProperty("pixel_error").GetString());
+        var file = Written(Files(rows)[0]);
+        using var png = SKBitmap.Decode(file);
+        foreach (var p in Panels(file))
+        {
+            Assert.Contains("pixels not drawn", p.Lines);
+            Assert.Equal(TexturePixels.NotFinite, p.Get("pixel_error"));
+            var px = png.GetPixel(p.X, p.Y);
+            Assert.Equal((32, 32, 32), (px.Red, px.Green, px.Blue));
+        }
+    }
+
+    /// <summary>A cubemap is drawn from its first face, and its label says which slice of how many.</summary>
+    [Fact]
+    public void ACubeIsDrawnFromItsFirstFace()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Cube }, project: Images()));
+        var file = Written(Files(rows)[0]);
+        var colour = Panels(file).Single(p => p.Lines.Contains("panel: colour"));
+        Assert.Equal("shown at native size, 4x4, slice 0 of 6", colour.Lines[^1]);
+        using var png = SKBitmap.Decode(file);
+        Assert.Equal(40, png.GetPixel(colour.X + 3, colour.Y + 3).Red);
+    }
+
+    /// <summary>Only a format that stores alpha gets an alpha panel.</summary>
+    [Fact]
+    public void OnlyAFormatThatStoresAlphaHasAnAlphaPanel()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.NoAlpha }, project: Images()));
+        Assert.Equal("none", rows[0].GetProperty("alpha_storage").GetString());
+        foreach (var file in Files(rows).Select(Written))
+            Assert.Equal(["panel: colour"], Panels(file).SelectMany(p => p.Lines.Where(l => l.StartsWith("panel: "))));
+    }
+
+    // ---- crop -----------------------------------------------------------------------------------------------
+
+    /// <summary>A crop cuts the same UV region of a 64 px and a 32 px copy of one picture, each at native texels.</summary>
+    [Fact]
+    public void ACropCutsTheSameRegionAtTwoResolutions()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Uv }, source_provider: "*all",
+                                               project: Images(new AssetTools.TextureCropArg { u = 0.25, v = 0.25, size = 0.25 })));
+        var file = Written(Files(rows).Single(f => f.GetProperty("kind").GetString() == "detail"));
+        var panels = Panels(file);
+        using var png = SKBitmap.Decode(file);
+        foreach (var (provider, side, from, to) in new[] { ("ImgBig", 64, 8, 23), ("ImgSmall", 32, 4, 11) })
+        {
+            var colour = panels.Single(p => p.Get("provider") == provider && p.Lines.Contains("panel: colour"));
+            Assert.Equal($"native texels of mip 0 ({side}x{side}): x {from}-{to}, y {from}-{to}", colour.Lines[^1]);
+            // Its first texel is the picture's at UV 0.125 in both: red and green 32.
+            var px = png.GetPixel(colour.X, colour.Y);
+            Assert.Equal((32, 32, 0), (px.Red, px.Green, px.Blue));
+            var last = png.GetPixel(colour.X + to - from, colour.Y + to - from);
+            var (r, g, _, _) = TextureImageWorld.Texel(to, to, side, side);
+            Assert.Equal((r, g), (last.Red, last.Green));
+            var alpha = panels.Single(p => p.Get("provider") == provider && p.Lines.Contains("panel: alpha"));
+            var a = png.GetPixel(alpha.X, alpha.Y);
+            Assert.Equal(TextureImageWorld.Texel(from, from, side, side).A, a.Red);
+        }
+    }
+
+    /// <summary>A crop mip past a one-mip copy's chain cuts that copy's last mip, and says so.</summary>
+    [Fact]
+    public void ACropMipPastACopysChainIsItsLast()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Uv }, source_provider: "*all",
+                                               project: Images(new AssetTools.TextureCropArg { mip = 2, size = 0.5 })));
+        var panels = Panels(Written(Files(rows).Single(f => f.GetProperty("kind").GetString() == "detail")));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgBig"), p => Assert.Equal("native texels of mip 2 (16x16): x 4-11, y 4-11", p.Lines[^1]));
+        Assert.All(panels.Where(p => p.Get("provider") == "ImgSmall"), p => Assert.Equal("native texels of mip 0 (32x32): x 8-23, y 8-23", p.Lines[^1]));
+    }
+
+    // ---- a copy that is not drawn ---------------------------------------------------------------------------
+
+    /// <summary>A copy refused for pixels has an empty panel in both images, labelled with its pixel_error.</summary>
+    [Fact]
+    public void ARefusedCopyHasAnEmptyPanelSayingWhy()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Refused }, source_provider: "*all", project: Images()));
+        var why = rows[0].GetProperty("pixel_error").GetString();
+        foreach (var file in Files(rows).Select(Written))
+        {
+            var panels = Panels(file);
+            var refused = Assert.Single(panels, p => p.Get("provider") == "ImgBig");
+            Assert.Equal("pixels not drawn", refused.Lines.Single(l => l.StartsWith("pixels not") || l.StartsWith("shown") || l.StartsWith("native")));
+            Assert.Equal(why, refused.Get("pixel_error"));
+            using var png = SKBitmap.Decode(file);
+            var px = png.GetPixel(refused.X + refused.Width - 1, refused.Y + refused.Height - 1);
+            Assert.Equal((32, 32, 32), (px.Red, px.Green, px.Blue));
+            Assert.Equal(2, panels.Count(p => p.Get("provider") == "ImgSmall"));
+        }
+    }
+
+    // ---- writes ---------------------------------------------------------------------------------------------
+
+    /// <summary>A file the write finds is said as place says it: the same bytes, or another file it replaced; a folder
+    /// that cannot be written is each image's error, and the call still answers.</summary>
+    [Fact]
+    public void AReplacedFileAndAFailedWrite()
+    {
+        var first = Files(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: Images())));
+        Assert.All(first, f => Assert.False(f.GetProperty("replaced").GetBoolean()));
+        var again = Files(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: Images())));
+        Assert.All(again, f => Assert.True(f.GetProperty("replaced_same_bytes").GetBoolean()));
+        Assert.Equal(WriteSentences.Twins.FileSameBytes, again[0].GetProperty("replaced_note").GetString());
+
+        File.WriteAllBytes(Written(again[0]), [1, 2, 3]);
+        var replaced = Files(Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: Images())))[0];
+        Assert.True(replaced.GetProperty("replaced").GetBoolean());
+        Assert.False(replaced.GetProperty("replaced_same_bytes").GetBoolean());
+        Assert.Equal("a different file was already at that path and has been REPLACED; houseCARL keeps no backup.",
+                     replaced.GetProperty("replaced_note").GetString());
+
+        // A folder that is a file cannot hold the PNGs.
+        Directory.CreateDirectory(_dir);
+        var blocked = Path.Combine(_dir, "a-file");
+        File.WriteAllText(blocked, "");
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: new AssetTools.AssetProject
+            { form = "texture", pixels = true, images = blocked }));
+        Assert.True(rows[0].TryGetProperty("pixels_0_255", out _));
+        Assert.All(Files(rows), f =>
+        {
+            Assert.False(f.GetProperty("written").GetBoolean());
+            Assert.StartsWith("could not write it: ", f.GetProperty("error").GetString());
+            Assert.False(f.GetProperty("replaced").GetBoolean());
+        });
+    }
+
+    /// <summary>Under images every other key of every row is the one the same call gives without images.</summary>
+    [Fact]
+    public void UnderImagesEveryOtherKeyIsThePixelAnswers()
+    {
+        string[] paths = [TextureImageWorld.Uv, TextureImageWorld.Refused, TextureImageWorld.One];
+        static List<string> Keys(string answer) => Rows(answer).Select(r => string.Join(",", r.EnumerateObject()
+            .Where(p => p.Name != "images").Select(p => p.Name + "=" + p.Value.GetRawText()))).ToList();
+        Assert.Equal(Keys(AssetTools.AssetStatus(w.Svc, paths, source_provider: "*all", project: new AssetTools.AssetProject { form = "texture", pixels = true })),
+                     Keys(AssetTools.AssetStatus(w.Svc, paths, source_provider: "*all", project: Images())));
+    }
+
+    // ---- echo -----------------------------------------------------------------------------------------------
+
+    /// <summary>A to_file= result's head echoes the folder, the crop and the scale; the inline head says them too.</summary>
+    [Fact]
+    public void TheToFileHeadEchoesCropAndScale()
+    {
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, "images.jsonl");
+        var crop = new AssetTools.TextureCropArg { u = 0.25, v = 0.75, size = 0.5 };
+        var manifest = Doc(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Uv }, source_provider: "*all", to_file: file,
+                                                  project: Images(crop, "native")));
+        Assert.False(manifest.TryGetProperty("error", out var e), e.ToString());
+        var query = JsonDocument.Parse(File.ReadLines(file).First()).RootElement.GetProperty("query");
+        Assert.Equal("texture, pixels, images", query.GetProperty("project").GetString());
+        Assert.Equal(_dir, query.GetProperty("images").GetString());
+        Assert.Equal("u 0.25, v 0.75, size 0.5, mip 0", query.GetProperty("crop").GetString());
+        Assert.Equal("native", query.GetProperty("scale").GetString());
+        RowSchemaAgreement.AssertAgrees(file);
+
+        var inline = Doc(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: Images()));
+        Assert.Equal(("u 0.5, v 0.5, size default, mip 0", "fitted"), (inline.GetProperty("crop").GetString(), inline.GetProperty("scale").GetString()));
+    }
+
+    // ---- refusals -------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void ImagesWithoutPixelsAreRefused() =>
+        Assert.Equal("project.images needs project.pixels=true; the images are drawn from the decoded pixels.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: new AssetTools.AssetProject { form = "texture", images = _dir })));
+
+    [Fact]
+    public void ACropWithoutImagesIsRefused() =>
+        Assert.Equal("project.crop needs project.images; it moves the detail image's region.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: new AssetTools.AssetProject
+                { form = "texture", pixels = true, crop = new AssetTools.TextureCropArg { size = 0.5 } })));
+
+    [Fact]
+    public void AScaleWithoutImagesIsRefused() =>
+        Assert.Equal("project.scale needs project.images; it sizes the overview image.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: new AssetTools.AssetProject { form = "texture", pixels = true, scale = "native" })));
+
+    [Fact]
+    public void AFolderThatIsNotAbsoluteIsRefused() =>
+        Assert.Equal("project.images='pngs' is not an absolute folder path; pass one, e.g. 'D:/texture-images'.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: new AssetTools.AssetProject { form = "texture", pixels = true, images = "pngs" })));
+
+    [Fact]
+    public void AScaleThatIsNotNativeIsRefused() =>
+        Assert.Equal("project.scale='half' is not a scale; the one scale is \"native\".",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: Images(scale: "half"))));
+
+    [Theory]
+    [InlineData(-0.1, 0.5, 0.5, 0)]
+    [InlineData(0.5, 1.5, 0.5, 0)]
+    [InlineData(0.5, 0.5, 0, 0)]
+    [InlineData(0.5, 0.5, 1.5, 0)]
+    [InlineData(0.5, 0.5, 0.5, -1)]
+    public void ACropOutOfRangeIsRefused(double u, double v, double size, int mip) =>
+        Assert.Equal("project.crop takes u and v from 0 to 1, size over 0 up to 1, and mip 0 or more.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.One }, project: Images(new AssetTools.TextureCropArg { u = u, v = v, size = size, mip = mip }))));
+
+    /// <summary>A crop whose region would not fit a 1,568 px PNG is refused before any copy is decoded.</summary>
+    [Fact]
+    public void ACropPastTheFitIsRefused()
+    {
+        Assert.Equal($"project.crop cuts 2048x2048 texels of copy 1 of '{TextureImageWorld.Odd}', past the 1,568 px a detail image holds with its label; pass a smaller crop size.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Odd }, source_provider: "*all", project: Images(new AssetTools.TextureCropArg { size = 1 }))));
+        Assert.False(Directory.Exists(_dir));
+    }
+
+    /// <summary>Past C PNGs the call is refused before any copy is decoded: 40 copies at native size, crop whole, are
+    /// 80 overview and 80 detail PNGs.</summary>
+    [Fact]
+    public void PastThePngCapIsRefused()
+    {
+        Assert.Equal("the images would be 160 PNG files, over the cap of 120; narrow the selection or page with limit and offset.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Forty }, source_provider: "*all",
+                                         project: Images(new AssetTools.TextureCropArg { size = 1 }, "native"))));
+        Directory.CreateDirectory(_dir);
+        Assert.Equal("the images would be 160 PNG files, over the cap of 120; narrow the selection, or drop to_file= and page with limit and offset.",
+            Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Forty }, source_provider: "*all", to_file: Path.Combine(_dir, "c.jsonl"),
+                                         project: Images(new AssetTools.TextureCropArg { size = 1 }, "native"))));
+        Assert.Empty(Directory.EnumerateFiles(_dir));
+    }
+
+    /// <summary>Past Cb bytes of pixels the call is refused before any copy is decoded: one 16,384 px copy at native size
+    /// is a colour and an alpha PNG of over a gigabyte each.</summary>
+    [Fact]
+    public void PastTheByteCapIsRefused()
+    {
+        var error = Error(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.Huge }, project: Images(scale: "native")));
+        Assert.Matches(@"^the images would hold [\d,]+ bytes of pixels \(width x height x 4 of each PNG\), over the cap of 2,000,000,000; " +
+                       "narrow the selection or page with limit and offset, or leave scale unset\\.$", error);
+        Assert.False(Directory.Exists(_dir));
+    }
+
+    /// <summary>The tool description spells the sizes and caps the code holds.</summary>
+    [Fact]
+    public void TheDescribedSizesAreTheSizes()
+    {
+        Assert.Equal((TextureImages.Fit.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), TextureImages.MinSide.ToString(), TextureImages.DetailTexels.ToString()),
+                     (TextureImages.FitText, TextureImages.MinSideText, TextureImages.DetailTexelsText));
+        Assert.Equal((TextureImageCaps.Pngs.ToString(), TextureImageCaps.Bytes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),
+                     (TextureImageCaps.PngsText, TextureImageCaps.BytesText));
+    }
+}
