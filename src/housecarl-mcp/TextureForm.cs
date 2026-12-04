@@ -81,16 +81,20 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
     internal static TextureRow Failed(string path, int providerCount, string error)
         => new(path, null, null, null, null, providerCount, null, null, null, error);
 
+    /// <summary>The copies of a resolved path <paramref name="ask"/> reads: every provider's under '*all', else the one
+    /// the pick policy gives, active providers only (no off-order lookup); empty when there is none.</summary>
+    internal static IReadOnlyList<PlacementSource> Chosen(PlacementResolution resolved, TextureAsk ask) =>
+        ask.Copies == TextureCopies.All
+            ? resolved.Sources
+            : AssetSourceSelection.Select(resolved, ask.Copies == TextureCopies.Named
+                  ? AssetSourceChoice.Named(ask.Named!) : AssetSourceChoice.Winner).Source is { } one ? [one] : [];
+
     internal IReadOnlyList<TextureRow> Read(string path)
     {
         var resolved = view.ResolveForPlacement(path);
         var sources = resolved.Sources;
         if (sources.Count == 0) return [Failed(path, 0, "the load order provides no copy of this path.")];
-        // One copy through the one pick policy, active providers only: no off-order lookup.
-        IReadOnlyList<PlacementSource> chosen = ask.Copies == TextureCopies.All
-            ? sources
-            : AssetSourceSelection.Select(resolved, ask.Copies == TextureCopies.Named
-                  ? AssetSourceChoice.Named(ask.Named!) : AssetSourceChoice.Winner).Source is { } one ? [one] : [];
+        var chosen = Chosen(resolved, ask);
         if (chosen.Count == 0) return [Failed(path, sources.Count, $"'{ask.Named}' does not provide this path.")];
 
         // Identity is asked only of every copy, and a path with one provider has nothing to compare.
