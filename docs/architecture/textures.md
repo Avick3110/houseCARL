@@ -199,6 +199,9 @@ refused without `images`; nothing else changes when `images` is absent, and unde
   not read (its error, `identical_to` null, its twin's `[]`), `provider_mod` of a loose and a Data copy, the result
   file's shared and per-column notes, the to_file= head, a `max_chars` cut rendering whole paths, and the
   description naming every key, and a result file re-entering each path once. `ModsFolderUnreadableTests` — a copy pole that may sit in an unopened folder.
+- `AssetStatusJsonCapTests` — under pixels, a wider later path cut whole with the response inside `max_chars` and
+  every row in the result file, and a path wider than the whole budget named with the `max_chars` that renders it;
+  the plain form, with links= and without, over a band of caps (#1530).
 - `DevInstanceTextureFormBudgetTests` (local) — the whole-order call above: fewer than 1 in 100 copies an error row,
   archived copies read, peak working set (sampled and the process's own) under 16 GB and time under 10 minutes, all
   printed.
