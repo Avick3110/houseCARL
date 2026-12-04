@@ -16,7 +16,7 @@ public sealed class DevInstanceTexturePixelBudgetTests(ITestOutputHelper output)
     const long PeakBound = 16L << 30;
     static readonly TimeSpan TimeBound = TimeSpan.FromMinutes(10);
 
-    sealed record Copy(string Path, string Provider, string Kind, string Format, int Width, int Height, long Texels);
+    sealed record Copy(string Path, string Kind, string Format, int Width, int Height, long Texels);
 
     [DevInstanceFact]
     public void AWindowOfTheLargestCopiesWithPixelsFitsTheBudget()
@@ -39,13 +39,13 @@ public sealed class DevInstanceTexturePixelBudgetTests(ITestOutputHelper output)
                 var r = JsonDocument.Parse(line).RootElement;
                 var path = r.GetProperty("path").GetString()!;
                 if (!byPath.TryGetValue(path, out var list)) byPath[path] = list = [];
-                if (r.TryGetProperty("error", out _) || r.GetProperty("format").GetString() is not { } format) { list.Add(new Copy(path, "", "", "", 0, 0, 0)); continue; }
+                if (r.TryGetProperty("error", out _) || r.GetProperty("format").GetString() is not { } format) { list.Add(new Copy(path, "", "", 0, 0, 0)); continue; }
                 int width = r.GetProperty("width_px").GetInt32(), height = r.GetProperty("height_px").GetInt32(), mips = r.GetProperty("mips").GetInt32();
                 int slices = (r.GetProperty("cubemap").GetBoolean() ? 6 : 1) * r.GetProperty("array_size").GetInt32();
                 long texels = 0;
                 for (int m = 0; m < mips; m++) texels += (long)Math.Max(1, width >> m) * Math.Max(1, height >> m);
                 bool decodes = TextureDecode.DecodeVerified.Contains(format) && r.GetProperty("validity").GetArrayLength() == 0;
-                list.Add(new Copy(path, r.GetProperty("provider").GetString()!, r.GetProperty("provider_kind").GetString()!, format,
+                list.Add(new Copy(path, r.GetProperty("provider_kind").GetString()!, format,
                                   width, height, decodes ? texels * slices : 0));
             }
 

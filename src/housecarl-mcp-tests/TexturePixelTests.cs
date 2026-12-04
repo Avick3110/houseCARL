@@ -12,7 +12,8 @@ public sealed class TexturePixelTests
     static IReadOnlyList<PixelStats> Measure(byte[] head, params byte[] data)
     {
         var file = head.Concat(data).ToArray();
-        return TexturePixels.Measure(file, TextureHeader.Read(file));
+        var (stats, why) = TexturePixels.Measure(file, TextureHeader.Read(file));
+        return stats ?? throw new InvalidOperationException(why);
     }
 
     static void Channels(PixelStats s, float[] min, float[] max, double[] mean)
@@ -97,7 +98,7 @@ public sealed class TexturePixelTests
         Assert.Equal([(0, 4, 4, 10f), (1, 2, 2, 20f), (2, 1, 1, 30f)], stats.Select(s => (s.Mip, s.Width, s.Height, s.Min[0])));
     }
 
-    static byte[] Halves(params float[] v)
+    internal static byte[] Halves(params float[] v)
     {
         var b = new byte[v.Length * 2];
         for (int i = 0; i < v.Length; i++) BinaryPrimitives.WriteHalfLittleEndian(b.AsSpan(2 * i), (Half)v[i]);

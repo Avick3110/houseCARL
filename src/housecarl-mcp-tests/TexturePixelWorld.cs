@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using HousecarlGenerator;
 using HousecarlMcp;
 
@@ -32,12 +31,7 @@ public sealed class TexturePixelWorld : IDisposable
 
     static byte[] Rgba(int w, int h, byte[] texels) => [.. TextureHeaderTests.Dds(w, h, dxgi: 28), .. texels];
 
-    static byte[] Half(params float[] v)
-    {
-        var b = new byte[v.Length * 2];
-        for (int i = 0; i < v.Length; i++) BinaryPrimitives.WriteHalfLittleEndian(b.AsSpan(2 * i), (System.Half)v[i]);
-        return [.. TextureHeaderTests.Dds(1, 1, dxgi: 10), .. b];
-    }
+    static byte[] Half(params float[] v) => [.. TextureHeaderTests.Dds(1, 1, dxgi: 10), .. TexturePixelTests.Halves(v)];
 
     public TexturePixelWorld()
     {
