@@ -81,26 +81,43 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
     }
 
     /// <summary>The plain form, with links= and without, over a band of caps: the response passes max_chars only with
-    /// max_chars_overrun, only when no path was written, and that member's number clears it in one step.</summary>
+    /// max_chars_overrun, only when no path was written, and that member's number clears it in one step. Each cut's
+    /// remedy works: the next page at the same cap renders the next path, or the named max_chars renders it.</summary>
     [Fact]
     public void ThePlainFormPassesMaxCharsOnlyWhenItsFixedPartDoes()
     {
-        var calls = new (string Name, Func<int, string> Call)[]
+        var calls = new (string Name, Func<int, int, string> Call)[]
         {
-            ("plain", cap => AssetTools.AssetStatus(_select.Svc, under: new[] { AssetSelectWorld.FaceGeomDir }, format: "json", max_chars: cap)),
-            ("links", cap => AssetTools.AssetStatus(_walk.Svc, new[] { AssetWalkWorld.HairNif, AssetWalkWorld.CapeNif, AssetWalkWorld.FxNif,
-                                                                    AssetWalkWorld.OvHairNif, AssetWalkWorld.DupNif },
-                                                    links: true, format: "json", max_chars: cap)),
+            ("plain", (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: new[] { @"meshes\actors\**\*.nif" }, offset: offset,
+                                                              format: "json", max_chars: cap)),
+            ("links", (cap, offset) => AssetTools.AssetStatus(_walk.Svc, new[] { AssetWalkWorld.HairNif, AssetWalkWorld.CapeNif,
+                                                                              AssetWalkWorld.FxNif, AssetWalkWorld.OvHairNif, AssetWalkWorld.DupNif },
+                                                              links: true, offset: offset, format: "json", max_chars: cap)),
         };
-        foreach (var (name, call) in calls)
+        foreach (var (name, page) in calls)
         {
+            string call(int cap) => page(cap, 0);
             int whole = call(1_000_000).Length;
-            int cut = 0;
-            for (int cap = 200; cap <= whole + 50; cap += 7)
+            var (paged, named) = (0, 0);
+            for (int cap = 200; cap <= whole + 50; cap += Math.Max(7, whole / 120))
             {
                 var answer = call(cap);
                 var doc = Doc(answer);
-                if (Acct(doc, "truncated") > 0) cut++;
+                int rendered = Acct(doc, "rendered");
+                if (Acct(doc, "truncated") > 0 && !Note(doc).Contains(Oversize))
+                {
+                    // Not wider than the whole budget: the next page at this cap renders it.
+                    paged++;
+                    Assert.True(Acct(Doc(page(cap, rendered)), "rendered") > 0, $"{name}: the page after {rendered} at max_chars={cap} renders nothing");
+                }
+                else if (Acct(doc, "truncated") > 0)
+                {
+                    named++;
+                    int needed = Needed(Note(doc));
+                    var again = call(needed);
+                    Assert.True(again.Length <= needed, $"{name}: {again.Length} chars at the named max_chars={needed}");
+                    Assert.True(Acct(Doc(again), "rendered") > rendered, $"{name}: max_chars={needed} does not render the named path (max_chars={cap})");
+                }
                 if (answer.Length <= cap) continue;
                 Assert.True(doc.TryGetProperty("max_chars_overrun", out var overrun),
                             $"{name}: {answer.Length} chars at max_chars={cap} with no max_chars_overrun");
@@ -109,7 +126,7 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
                 Assert.False(Doc(call(clears)).TryGetProperty("max_chars_overrun", out _),
                              $"{name}: max_chars_overrun's {clears} does not clear it");
             }
-            Assert.True(cut > 0, $"{name}: no cap in the band cut a path");
+            Assert.True(paged > 0 && named > 0, $"{name}: the band cut {paged} time(s) to page and named {named} oversize path(s)");
         }
     }
 }

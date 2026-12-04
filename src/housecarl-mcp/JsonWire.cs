@@ -2926,6 +2926,8 @@ static class JsonWire
     /// oversize one) in ONE step, settled because the tail it reserves prints that cap.</summary>
     static int AssetNeeded(AssetStatusData d, int body, SpillState? spill)
     {
+        // The re-call spills again when later paths are cut, and its file name may take a collision suffix this one did not.
+        if (spill?.Spill is not null) body += ("-" + int.MaxValue).Length;
         int needed = body + AssetTailReserve(d, body, spill);
         for (int i = 0; i < 4; i++)
         {
