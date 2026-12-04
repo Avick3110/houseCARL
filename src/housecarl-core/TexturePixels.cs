@@ -75,13 +75,16 @@ public static class TexturePixels
         return c >= Rules.Derived ? ("derived", c) : c >= Rules.Edited ? ("edited", c) : ("different_art", null);
     }
 
+    /// <summary>A use as an alpha-tested diffuse: slot 0 of a lighting shape whose alpha property tests. An effect shader's
+    /// source texture is not counted yet.</summary>
+    public static bool Cutout(TextureUse u) => u.On?.AlphaTest is not null && u.Slot == 0 && u.Use?.Read == SlotRead.Read;
+
     /// <summary>The pixel findings of one copy over the uses that reach its path.</summary>
     public static IReadOnlyList<PixelFinding> Findings(PixelFacts f, IReadOnlyList<TextureUse> uses, TextureReach reach)
     {
         var found = new List<PixelFinding>();
         var normals = uses.Where(u => u.On is not null && u.Slot == 1 && u.Use?.Read == SlotRead.Read).ToList();
-        var cutouts = uses.Where(u => u.On?.AlphaTest is not null
-                                      && ((u.Slot == 0 && u.Use?.Read == SlotRead.Read) || u.Site == NifShapeTextures.EffectSource)).ToList();
+        var cutouts = uses.Where(Cutout).ToList();
         var top = f.AlphaByMip[0];
 
         void Add(string kind, List<TextureUse> by, params (string, double)[] evidence)

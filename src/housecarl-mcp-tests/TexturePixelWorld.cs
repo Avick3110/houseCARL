@@ -23,7 +23,10 @@ public sealed class TexturePixelWorld : IDisposable
 
     public const string EnvN = @"textures\pix\env_n.dds";          // env-mapped shape, no mask, normal alpha 255: a finding
     public const string EnvMaskedN = @"textures\pix\envm_n.dds";   // the same with a mask in slot 5: none
-    public const string MatteN = @"textures\pix\matte_n.dds";      // C13: near-black normal alpha on a Specular shape: none
+    public const string MatteN = @"textures\pix\matte_n.dds";      // C13-style near-black normal alpha, env shape with no mask: none
+    public const string PlainN = @"textures\pix\plain_n.dds";      // white normal alpha on a Default shape, which has no env: none
+    public const string CleanN = @"textures\pix\clean_n.dds";      // a normal map with alpha-0 texels whose RGB is a valid normal: none
+    public const string LooseN = @"textures\pix\loose_n.dds";      // a normal map nothing reaches: its class is guessed from its name
     public const string CardD = @"textures\pix\card_d.dds";        // alpha-tested shape, flat alpha: a finding
     public const string OpaqueD = @"textures\pix\opaque_d.dds";    // the same pixels on a shape with no alpha test: none
     public const string LeafD = @"textures\pix\leaf_d.dds";        // alpha-tested, mip 1 keeps no coverage: a finding
@@ -57,7 +60,9 @@ public sealed class TexturePixelWorld : IDisposable
         // Meshes: each shape with its type, flags, slots and alpha test.
         Put(mods, "PixMeshes", @"meshes\pix\env.nif", Mesh("Env", BSLightingShaderType.EnvironmentMap, null, null, EnvN, null, null, @"textures\pix\cube_e.dds"));
         Put(mods, "PixMeshes", @"meshes\pix\envmasked.nif", Mesh("Env", BSLightingShaderType.EnvironmentMap, null, null, EnvMaskedN, null, null, @"textures\pix\cube_e.dds", @"textures\pix\mask_m.dds"));
-        Put(mods, "PixMeshes", @"meshes\pix\matte.nif", Mesh("Matte", BSLightingShaderType.Default, null, null, MatteN));
+        Put(mods, "PixMeshes", @"meshes\pix\matte.nif", Mesh("Matte", BSLightingShaderType.EnvironmentMap, null, null, MatteN, null, null, @"textures\pix\cube_e.dds"));
+        Put(mods, "PixMeshes", @"meshes\pix\plain.nif", Mesh("Plain", BSLightingShaderType.Default, null, null, PlainN));
+        Put(mods, "PixMeshes", @"meshes\pix\clean.nif", Mesh("Clean", BSLightingShaderType.Default, null, null, CleanN));
         Put(mods, "PixMeshes", @"meshes\pix\card.nif", Mesh("Card", BSLightingShaderType.Default, Threshold, CardD));
         Put(mods, "PixMeshes", @"meshes\pix\opaque.nif", Mesh("Opaque", BSLightingShaderType.Default, null, OpaqueD));
         Put(mods, "PixMeshes", @"meshes\pix\leaf.nif", Mesh("Leaf", BSLightingShaderType.Default, Threshold, LeafD));
@@ -69,6 +74,9 @@ public sealed class TexturePixelWorld : IDisposable
         Put(mods, "PixTex", EnvN, Rgba(16, 16, (x, y) => (128, 128, 255, 255)));
         Put(mods, "PixTex", EnvMaskedN, Rgba(16, 16, (x, y) => (128, 128, 255, 255)));
         Put(mods, "PixTex", MatteN, Rgba(16, 16, (x, y) => (128, 128, 255, 5)));
+        Put(mods, "PixTex", PlainN, Rgba(16, 16, (x, y) => (128, 128, 255, 255)));
+        Put(mods, "PixTex", CleanN, Rgba(16, 16, (x, y) => x < 8 ? (128, 128, 255, 255) : (128, 128, 255, 0)));
+        Put(mods, "PixTex", LooseN, Rgba(16, 16, (x, y) => x < 8 ? (128, 128, 255, 255) : (2, 2, 3, 0)));
         Put(mods, "PixTex", CardD, Rgba(16, 16, (x, y) => (90, 120, 60, 255)));
         Put(mods, "PixTex", OpaqueD, Rgba(16, 16, (x, y) => (90, 120, 60, 255)));
         Put(mods, "PixTex", LeafD, Rgba(16, 16, (x, y, m) => (40, 120, 40, (m == 0 ? ((x + y) % 2 == 0 ? 255 : 0) : 100))));
@@ -109,7 +117,7 @@ public sealed class TexturePixelWorld : IDisposable
         var key = ModKey.FromFileName("HcPix.esp");
         var mod = new SkyrimMod(key, SkyrimRelease.SkyrimSE);
         uint id = 0x800;
-        foreach (var nif in new[] { "env", "envmasked", "matte", "card", "opaque", "leaf", "leafkeep", "black", "blackdiff" })
+        foreach (var nif in new[] { "env", "envmasked", "matte", "plain", "clean", "card", "opaque", "leaf", "leafkeep", "black", "blackdiff" })
             mod.Statics.Add(new Static(new FormKey(key, id++), SkyrimRelease.SkyrimSE)
             {
                 EditorID = "HcPix" + nif,

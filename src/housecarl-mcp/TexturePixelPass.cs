@@ -37,9 +37,7 @@ internal sealed class TexturePixelPass(TextureCopyReader reader, TextureAsk ask,
         if (!ask.Pixels) return output;
 
         // Coverage is counted at each threshold an alpha-tested shape reading the path as its diffuse sets.
-        var thresholds = uses.Where(u => u.On?.AlphaTest is not null
-                                         && ((u.Slot == 0 && u.Use?.Read == SlotRead.Read) || u.Site == NifShapeTextures.EffectSource))
-                             .Select(u => (int)u.On!.AlphaTest!.Value).Distinct().Order().ToList();
+        var thresholds = uses.Where(TexturePixels.Cutout).Select(u => (int)u.On!.AlphaTest!.Value).Distinct().Order().ToList();
         var readable = output.Where(r => r.Error is null && r.Header is { HeaderKind: not null } && r.Source is not null).ToList();
         (int, int)? greySize = ask.Copies == TextureCopies.All && readable.Count > 1
             ? TexturePixels.RelationSize(readable.Select(r => (r.Header!.Width, r.Header.Height))) : null;
@@ -98,7 +96,7 @@ internal sealed class TexturePixelPass(TextureCopyReader reader, TextureAsk ask,
     }
 
     /// <summary>The uses grouped by slot (or effect site) and what the slot is on the shape.</summary>
-    static IReadOnlyList<SlotUseGroup> Group(IReadOnlyList<TextureUse> uses)
+    internal static IReadOnlyList<SlotUseGroup> Group(IReadOnlyList<TextureUse> uses)
         => uses.GroupBy(u => (u.Slot, u.Site, Use: UseOf(u), Read: u.Use is { } x ? TextureFields.Snake(x.Read) : null))
                .Select(g =>
                {

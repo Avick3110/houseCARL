@@ -1,0 +1,1 @@
+- **`asset_status` texture form adds `pixels:true` (alpha per mip, coverage, normal checks, four pixel findings, provider relation), labelled overview and detail PNGs via `images`, and `slot_use` with `vram` or `pixels`; past 40 copies it refuses.** Check: `project={form:"texture", pixels:true, images:"D:/pngs"}` on one path.

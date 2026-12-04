@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-03
-covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs, src/housecarl-core/TextureReach.cs, src/housecarl-core/TextureReachHarvest.cs, src/housecarl-core/TextureReachBodies.cs, src/housecarl-core/NifShapeTextures.cs, src/housecarl-mcp/TextureReachRun.cs]
+covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/TexturePixels.cs, src/housecarl-mcp/TexturePixelPass.cs, src/housecarl-mcp/TextureImages.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs, src/housecarl-core/TextureReach.cs, src/housecarl-core/TextureReachHarvest.cs, src/housecarl-core/TextureReachBodies.cs, src/housecarl-core/NifShapeTextures.cs, src/housecarl-mcp/TextureReachRun.cs]
 ---
 # Textures
 
@@ -87,13 +87,67 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   whole order (`under=["textures/**"]`, `*all`, `vram:true`, `to_file=`) on the dev instance, 2026-12-03: 62,116 paths,
   79,356 copies (44,889 archived), no error row, in 236 s with a peak working set of 2.07 GiB
   (`DevInstanceTextureFormBudgetTests` prints these).
-- **Not here yet.** Slot use and reached-by (reach, below, is built but no answer carries it), `bsa_binding_uncertain`
-  on a row, pixel facts and images.
+- **Slot use.** With `vram:true` or `pixels:true` the call builds reach (below) over the whole order and every row of a
+  path carries how the order uses that path: `slot_use`, its uses grouped by slot (or effect site) and what the slot is
+  on the shape (`use`, `read`), with the routes (`via`), how many uses, meshes and records, `records_assumed` and
+  `runtime_head_uses`; `class`, the slot name it is read in most (`Normal` wherever it is read as one), else `Normal`
+  from an `_n` or `_msn` name (`class_source` `reach` or `path_guess`). Each record carries its own mark: a record whose
+  every route to an entry is an assumed rule counts in `records_assumed`, else in `records`, so an entry shared by a
+  settled and an assumed record no longer marks both (reach's `TextureUse.Assumed`). Caveats add
+  `reach_records_meshes_rules` and, where a use's answer changes under the wider archive binding, `bsa_binding_uncertain`.
+
+## Pixels
+`pixels:true` decodes each copy (`TexturePixels.Read`, through `TextureDecode`), one at a time: its bytes, its decode and
+its top images live only while that copy is read; the path's images keep only their drawn panels until written.
+- **Bound.** A call whose window (to_file=: the whole selection) holds more than 40 copies is refused before any is
+  read (`TextureBounds.PixelCopies`; under `*all` each provider counts). Every pixel call builds reach, measured at about
+  200 s cold over the dev instance's whole order (plan step 5b), and the worst copy measured 4.3 s (an 8K BC7, step 1),
+  so 40 copies keep reach, pixels and images inside the 600 s bound; `DevInstanceTexturePixelTests` measures a full
+  window.
+- **Refused copies.** A copy `TextureDecode.Refusal` names is a row with `pixel_error`: not a DDS, a format off
+  `DecodeVerified`, fewer bytes than its chain, a volume, a side over 16,384, more mips than the full chain, or a BC top
+  level whose side is not a multiple of 4.
+- **Facts.** `alpha_by_mip`: per mip over every slice, min, max and mean alpha and the share of texels at or above each
+  alpha-test threshold of a shape that reads the path as its diffuse (slot 0 read, or an effect shader's source); a
+  texel equal to the threshold passes (texture-reference skill, Pixel rules). `normal` (class Normal only): mean length
+  of 2c-1, share with Z below 0, texels of alpha 0 and the share of those near black. `halves_corr_left_right` and
+  `halves_corr_top_bottom`: luminance (PIL's L weights) correlation of the top mip's halves, null when a half is flat.
+  A float format is clamped to 0-1 and read as bytes.
+- **Findings.** `TexturePixels.Findings` raises the four kinds the slot table's `pixels.findings` lists, each with its
+  source: `env_by_normal_alpha` (a slot-1 normal on a shape whose slot 5 reads an env mask, no slot-5 texture from the
+  same set, top-mip alpha all 255), `flat_cutout_alpha` (an alpha-tested diffuse whose top-mip alpha is one value),
+  `foliage_mip_coverage` (an alpha-tested diffuse keeping less than `coverageLoss` of its top coverage at a mip of 4 px
+  or more a side), `normal_black_rgb` (a normal whose alpha-0 texels are at least `nearBlackShare` near black). The
+  three numbers are the table's choice, not sourced; the kinds' mechanisms are. Alpha here is the texture's alone (the
+  shader multiplies material and vertex alpha), so a row with coverage carries
+  `effect_unsettled:material_and_vertex_alpha`. Env map scale is not read: a shape with scale 0 would still be raised.
+- **Relation** (`*all`): every pair of copies that decoded, at the smallest copy's size (halved to 1,024 at most),
+  luminance resampled by area: `identical` from `identical_to`, else `derived` (correlation 0.9 or more), `edited` (0.6
+  up), `different_art` with no correlation, or `undetermined` when either image is flat.
+
+## Images
+`images` (an absolute folder; needs `pixels`) writes two PNGs per path through `AtomicFile.WriteAllBytes`, named
+`<file name>__<first 8 hex of the SHA-1 of the lower-case Data path>__overview.png` and `__detail.png`, and every row of
+the path lists both in `images` with `replaced`, `replaced_same_bytes` and `replaced_note`, as `place` spells a prior
+file. Each copy that decodes is a colour panel and, where its format stores alpha, an alpha panel (grey); a copy whose
+pixels were not read draws an empty panel saying why. Each panel's label is the row's label fields
+(`TextureFields`, `Label`), spelled as its JSON, then which panel and how it is shown; the same text is the PNG's
+`Comment` tEXt chunk.
+- **Overview.** Every copy at one shown long side, the largest power of two whose grid (panels left to right, a new row
+  past 1,568 px) fits 1,568 px square; a copy smaller than it stays native. The label says `shown at 1/k of WxH` when
+  the scale divides exactly, else the shown size. `scale:"native"` draws full size.
+- **Detail.** The same UV region of every copy at native texels of one mip: `crop` `{u, v, size, mip}` (default the
+  centre, side 512 px of the largest copy, mip 0; a mip past a copy's chain is its last), the label naming the texel
+  range.
+- **Caps.** The raw bytes the call's panels draw (width × height × 4) are summed from the headers before any pixel is
+  read and refused past 2,000,000,000 (`TextureBounds.ImageBytes`). The PNG count needs no cap of its own: two per path
+  and at most 40 copies, so at most 80.
 
 ## Reach
 `TextureReach` says which shapes and slots reach each texture, and the textures of each reached shape: built per call
-from what the call read, nothing held between calls, always over the whole order. No tool answers with it yet; how a
-caller asks for it is the wiring step's (step 5's numbers are in the plan).
+from what the call read, nothing held between calls, always over the whole order. The texture form reads it under
+`vram` or `pixels` (above). A use keeps the shape it sits on (`On`, with its alpha-test threshold) and the records whose
+own route to it is assumed (`Assumed`); `Fills` says whether a shape has a texture in a slot from the same set.
 - **What reaches.** Every winning record (`TextureReachHarvest.Of`: a generic walk, no per-type list) gives the meshes
   it names with their alternate textures, the textures it lists outright (`Record`), and, for a texture-set record,
   its fields by mesh slot (`TextureSet`; the field to signature map is read off Mutagen's own write of a texture set,
@@ -186,10 +240,18 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
   `TextureReachBodiesTests.cs` (same class): a FaceGen mesh reached by its NPC and the NPCs templated on it, facetint
   in slot 6; a baked NPC's head texture set reaching nothing; a runtime head (absent file, a race that bakes none, a
   templated NPC, preprocessed heads off) taking its root's set on Face Tint shapes, the NPC's own face part or the race
-  default; a head part's set on several shapes unsettled, its empty field keeping the mesh's path; an addon's skin set
+  default; a row shared by a settled and an assumed NPC marking only the assumed one; a head part's set on several shapes unsettled, its empty field keeping the mesh's path; an addon's skin set
   on skin shapes only (type and flag), by sex; a worn addon taking each wearer's set (race and NPC skin, slot and race
   match); the mesh standing where no set comes; a worn addon's own set marked unsettled, the mark kept across records;
   a skin set's empty field clearing the slot, its rows marked.
+- `TexturePixelTests` — each sub-parameter refusal, the copy bound (inline and to_file=), the byte cap before any read,
+  two PNGs a path, alpha per mip and coverage, each pixel finding and its never-matters twin, a refused copy's
+  `pixel_error`, halves, slot use, relation (identical, derived, edited, different art), a label equal to its row's
+  text, the overview's fit and exact scale, a crop's same UV region at two resolutions, a rewritten image's prior, and
+  every key from `TextureFields`. `TextureDecodeTests` holds the three carried refusals; `TextureReachTests` the light
+  read's alpha test equal to the whole parse.
+- `DevInstanceTexturePixelTests` (local) — 40 of Skyland AIO's biggest paths with pixels and images, peak and time
+  printed and bounded; every texture of Chainmail Armor with its slot use.
 - `DevInstanceTextureReachTests` (local) — every `Skyrim.ccc` plugin a layer ships, `_ResourcePack.esl` and the masters
   in the order with their archives active; each lighter read's whole-order answer equal to the heavy one's; a Nord's
   iron cuirass reaching the skin set only on skin shapes, Ulfric's face reaching his FaceGen paths and not his head
@@ -198,7 +260,9 @@ caller asks for it is the wiring step's (step 5's numbers are in the plan).
 ## Where
 `src/housecarl-core/TextureHeader.cs`, `src/housecarl-core/TextureDecode.cs`; the unsupported-format list in
 `src/housecarl-core/texture-slots.json`, printed into the texture-reference skill; the form in
-`src/housecarl-mcp/TextureForm.cs` (copies and identity), `TextureFields.cs` (the table) and `TextureJson.cs` (head, rows, result file), entered from `AssetTools.AssetStatus` and
+`src/housecarl-mcp/TextureForm.cs` (copies and identity), `TextureFields.cs` (the table) and `TextureJson.cs` (head, rows, result file),
+`TexturePixelPass.cs` (slot use, pixels, relation, the bounds) and `TextureImages.cs` (the PNGs), with
+`src/housecarl-core/TexturePixels.cs` (facts, findings, relation) and the pixel rules in `texture-slots.json`, entered from `AssetTools.AssetStatus` and
 `AssetLayers.AssetStatus`; the generator list in `src/housecarl-core/GeneratedOutput.cs`. Reach in
 `src/housecarl-core/TextureReach.cs` (the index), `TextureReachHarvest.cs` (one record's reach),
 `TextureReachBodies.cs` (faces, skin facts and wearers off NPCs, races, armour and head parts), `NifShapeTextures.cs`

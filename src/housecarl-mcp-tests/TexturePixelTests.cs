@@ -139,13 +139,67 @@ public sealed class TexturePixelTests(TexturePixelWorld w) : IClassFixture<Textu
     [Fact]
     public void AnEnvShapeWithAMaskIsNoFinding() => Assert.Empty(Kinds(Winner(TexturePixelWorld.EnvMaskedN)));
 
-    /// <summary>Audit §3, C13: near-black normal alpha on a Specular shape is intended matte, a fact and never a finding.</summary>
+    /// <summary>Audit §3, C13: near-black normal alpha is intended matte, a fact and never a finding, even on an env
+    /// shape with no mask.</summary>
     [Fact]
-    public void NearBlackNormalAlphaOnASpecularShapeIsNoFinding()
+    public void NearBlackNormalAlphaIsNoFinding()
     {
         var row = Winner(TexturePixelWorld.MatteN);
         Assert.Empty(Kinds(row));
         Assert.Equal(5, row.GetProperty("alpha_by_mip")[0].GetProperty("max").GetInt32());
+    }
+
+    /// <summary>Audit §3: a shape whose slot 5 reads no env mask has no env path, so white normal alpha is no finding.</summary>
+    [Fact]
+    public void WhiteNormalAlphaOnAShapeWithNoEnvIsNoFinding() => Assert.Empty(Kinds(Winner(TexturePixelWorld.PlainN)));
+
+    [Fact]
+    public void ANormalMapWithAValidNormalWhereAlphaIsZeroIsNoFinding()
+    {
+        var row = Winner(TexturePixelWorld.CleanN);
+        Assert.Empty(Kinds(row));
+        Assert.Equal(0.0, row.GetProperty("normal").GetProperty("near_black_where_alpha_zero_share").GetDouble());
+    }
+
+    /// <summary>Decision 10: unreached, a texture named _n is taken for a normal map, said as a guess.</summary>
+    [Fact]
+    public void AnUnreachedNormalMapsClassIsGuessedFromItsName()
+    {
+        var row = Winner(TexturePixelWorld.LooseN);
+        Assert.Equal(("Normal", "path_guess"), (row.GetProperty("class").GetString(), row.GetProperty("class_source").GetString()));
+        Assert.Equal(1.0, row.GetProperty("normal").GetProperty("near_black_where_alpha_zero_share").GetDouble());
+        Assert.Empty(Kinds(row));   // a finding needs a shape that reads it
+    }
+
+    /// <summary>Each record keeps its own mark: one assumed in one use and settled in none counts as assumed only.</summary>
+    [Fact]
+    public void SlotUseCountsARecordAssumedOnlyWhereNoSettledRouteReachesIt()
+    {
+        var a = new Mutagen.Bethesda.Plugins.FormKey(Mutagen.Bethesda.Plugins.ModKey.FromFileName("A.esp"), 0x800);
+        var b = new Mutagen.Bethesda.Plugins.FormKey(Mutagen.Bethesda.Plugins.ModKey.FromFileName("A.esp"), 0x801);
+        HousecarlCore.TextureUse Use(string mesh, IReadOnlyList<Mutagen.Bethesda.Plugins.FormKey> records, IReadOnlyList<Mutagen.Bethesda.Plugins.FormKey> assumed) =>
+            new(@"textures\t\d.dds", HousecarlCore.ReachVia.Mesh, mesh, 0, "S", 0, null, new HousecarlCore.TextureSlotUse(HousecarlCore.SlotRead.Read, "Diffuse"),
+                null, records, false, assumed.Count > 0) { Assumed = assumed };
+        var one = Assert.Single(TexturePixelPass.Group([Use(@"meshes\a.nif", [a, b], [b])]));
+        Assert.Equal((1, 1), (one.Records, one.RecordsAssumed));
+        var two = Assert.Single(TexturePixelPass.Group([Use(@"meshes\a.nif", [a, b], [b]), Use(@"meshes\b.nif", [b], [])]));
+        Assert.Equal((2, 0, 2), (two.Records, two.RecordsAssumed, two.Meshes));
+    }
+
+    [Fact]
+    public void ARowWhoseUseChangesUnderTheWiderBindingSaysSo()
+    {
+        var ask = new TextureAsk(TextureCopies.Winner, null, true);
+        var header = HousecarlCore.TextureHeader.Read(new byte[] { 0 }, 0);
+        string Caveats(bool uncertain)
+        {
+            using var ms = new MemoryStream();
+            using (var jw = new System.Text.Json.Utf8JsonWriter(ms))
+                TextureFields.WriteRow(jw, new TextureRow("t.dds", "M", "loose", "M", true, 1, null, header, null, null) { BindingUncertain = uncertain }, ask);
+            return JsonDocument.Parse(ms.ToArray()).RootElement.GetProperty("caveats").GetRawText();
+        }
+        Assert.Contains("bsa_binding_uncertain", Caveats(true));
+        Assert.DoesNotContain("bsa_binding_uncertain", Caveats(false));
     }
 
     [Fact]
