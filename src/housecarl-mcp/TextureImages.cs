@@ -42,7 +42,7 @@ internal sealed class TextureImages
     /// copies, the overview goes on into numbered PNGs.</summary>
     internal const int MinSide = 256;
 
-    /// <summary>The default detail: this many texels across the copy that has the most at its crop mip.</summary>
+    /// <summary>The default detail: this many texels across the copy with the longest side at its crop mip.</summary>
     internal const int DetailTexels = 512;
 
     /// <summary>The three sizes spelled for the tool description, which needs constant strings.</summary>

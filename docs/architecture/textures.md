@@ -129,8 +129,8 @@ refused without `images`; nothing else changes when `images` is absent, and unde
   for a person; its PNGs wrap at the widest panel.
 - **Detail** (`__detail_<n>.png`): the same UV region of every copy at native texels of its crop mip (its last when the
   crop mip is past its chain), split into numbered PNGs the same way and never scaled. By default the centre, `size` the
-  share that gives the copy with the most texels at its crop mip 512 across (`DetailTexels`). A crop whose region with
-  its label would pass 1,568 px is refused.
+  share that gives the copy with the longest side at its crop mip 512 texels along it (`DetailTexels`). A crop whose
+  region with its label would pass 1,568 px is refused.
 - **Panels.** Alpha is its own panel (grey) where the format stores it (`alpha_storage` not `none`); colour is drawn
   opaque. A float decode is clamped to 0-1, and its label says so. Every panel sits in a box of at least 256 px a side,
   its label band under it. A copy whose pixels are not read (`pixel_error`, `error`) gets an empty box with the error
