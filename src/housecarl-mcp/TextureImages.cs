@@ -25,16 +25,12 @@ internal static class TextureImageCaps
     internal const long Bytes = 2_000_000_000;
     internal const string BytesText = "2,000,000,000";
 
-    static string Narrow(bool wholeSelection) => wholeSelection
-        ? "narrow the selection, or drop to_file= and page with limit and offset"
-        : "narrow the selection or page with limit and offset";
-
     internal static string PngRefusal(int pngs, bool wholeSelection) =>
-        $"error: the images would be {pngs} PNG files, over the cap of {PngsText}; {Narrow(wholeSelection)}.";
+        $"error: the images would be {pngs} PNG files, over the cap of {PngsText}; narrow the selection, or {TextureAsk.Page(wholeSelection)}.";
 
     internal static string BytesRefusal(long bytes, bool wholeSelection) =>
         $"error: the images would hold {bytes:N0} bytes of pixels (width x height x 4 of each PNG), over the cap of {BytesText}; " +
-        $"{Narrow(wholeSelection)}, or leave scale unset.";
+        $"leave scale unset, narrow the selection, or {TextureAsk.Page(wholeSelection)}.";
 }
 
 internal sealed class TextureImages
@@ -69,13 +65,8 @@ internal sealed class TextureImages
 
     sealed record Placed(Cell Cell, int X, int Y);
 
-    sealed class Sheet(string kind, int part, int width, int height, List<Placed> cells)
+    sealed record Sheet(string Kind, int Part, int Width, int Height, List<Placed> Cells)
     {
-        public string Kind { get; } = kind;
-        public int Part { get; } = part;
-        public int Width { get; } = width;
-        public int Height { get; } = height;
-        public List<Placed> Cells { get; } = cells;
         public int Parts { get; set; }
         public SKBitmap? Bitmap { get; set; }
     }
@@ -84,7 +75,7 @@ internal sealed class TextureImages
     readonly TextureAsk _ask;
     readonly int _copies, _band;
     readonly List<Sheet> _sheets;
-    readonly HashSet<(int Copy, bool Alpha, string Kind)> _drawn = [];
+    readonly HashSet<(int Copy, string Kind)> _drawn = [];
     readonly HashSet<int> _float = [];
 
     TextureImages(string path, TextureAsk ask, int copies, int band, List<Sheet> sheets)
@@ -107,6 +98,13 @@ internal sealed class TextureImages
         static int W(TextureHeader h, int mip) => Math.Max(1, h.Width >> mip);
         static int H(TextureHeader h, int mip) => Math.Max(1, h.Height >> mip);
         string Slice(TextureHeader h) => h.Slices > 1 ? $", slice 0 of {h.Slices}" : "";
+        // A copy's cells: colour, then alpha where its format stores it.
+        static void Add(List<Cell> cells, int i, TextureHeader h, int w, int hh, string how, Region? cut)
+        {
+            cells.Add(new Cell(i, false, w, hh, how, cut));
+            if (h.Alpha is not AlphaStorage.None) cells.Add(new Cell(i, true, w, hh, how, cut));
+        }
+        static Cell Empty(int i) => new(i, false, 0, 0, "", null);
 
         // Overview: each copy's top level, its long side shown at most `side` (a smaller copy is not enlarged).
         List<Cell> Overview(int side)
@@ -114,13 +112,11 @@ internal sealed class TextureImages
             var cells = new List<Cell>();
             for (int i = 0; i < heads.Count; i++)
             {
-                if (!drawn.Contains(i)) { cells.Add(new Cell(i, false, 0, 0, "", null)); continue; }
+                if (!drawn.Contains(i)) { cells.Add(Empty(i)); continue; }
                 var h = heads[i]!;
                 int fw = W(h, 0), fh = H(h, 0), full = Math.Max(fw, fh), show = Math.Min(side, full);
                 int w = (int)Math.Max(1, (long)fw * show / full), hh = (int)Math.Max(1, (long)fh * show / full);
-                string how = Scale(w, hh, fw, fh) + Slice(h);
-                cells.Add(new Cell(i, false, w, hh, how, null));
-                if (h.Alpha is not AlphaStorage.None) cells.Add(new Cell(i, true, w, hh, how, null));
+                Add(cells, i, h, w, hh, Scale(w, hh, fw, fh) + Slice(h), null);
             }
             return cells;
         }
@@ -143,12 +139,12 @@ internal sealed class TextureImages
         // Detail: the same UV region of every copy at native texels of its crop mip (its last, past its chain).
         var crop = ask.Crop ?? TextureCrop.Centre;
         int Mip(TextureHeader h) => Math.Min(crop.Mip, h.Mips - 1);
-        double size = crop.Size ?? (drawn.Count == 0 ? 1
-            : Math.Min(1.0, (double)DetailTexels / drawn.Max(i => Math.Max(W(heads[i]!, Mip(heads[i]!)), H(heads[i]!, Mip(heads[i]!))))));
+        int LongAtMip(TextureHeader h) { int m = Mip(h); return Math.Max(W(h, m), H(h, m)); }
+        double size = crop.Size ?? (drawn.Count == 0 ? 1 : Math.Min(1.0, (double)DetailTexels / drawn.Max(i => LongAtMip(heads[i]!))));
         var detail = new List<Cell>();
         for (int i = 0; i < heads.Count; i++)
         {
-            if (!drawn.Contains(i)) { detail.Add(new Cell(i, false, 0, 0, "", null)); continue; }
+            if (!drawn.Contains(i)) { detail.Add(Empty(i)); continue; }
             var h = heads[i]!;
             int mip = Mip(h), mw = W(h, mip), mh = H(h, mip);
             int w = Math.Clamp((int)Math.Round(size * mw), 1, mw), hh = Math.Clamp((int)Math.Round(size * mh), 1, mh);
@@ -156,10 +152,8 @@ internal sealed class TextureImages
             if (Math.Max(w, MinSide) > Fit || Math.Max(hh, MinSide) + band > Fit)
                 return (null, $"error: project.crop cuts {w}x{hh} texels of copy {i + 1} of '{path}', past the {FitText} px a detail image " +
                               "holds with its label; pass a smaller crop size.");
-            var cut = new Region(mip, x, y, w, hh);
-            string how = $"native texels of mip {mip} ({mw}x{mh}): x {x}-{x + w - 1}, y {y}-{y + hh - 1}{Slice(h)}";
-            detail.Add(new Cell(i, false, w, hh, how, cut));
-            if (h.Alpha is not AlphaStorage.None) detail.Add(new Cell(i, true, w, hh, how, cut));
+            Add(detail, i, h, w, hh, $"native texels of mip {mip} ({mw}x{mh}): x {x}-{x + w - 1}, y {y}-{y + hh - 1}{Slice(h)}",
+                new Region(mip, x, y, w, hh));
         }
         var sheets = overview.Concat(Pack("detail", detail, Fit, Fit, band)).ToList();
         return (new TextureImages(path, ask, heads.Count, band, sheets), null);
@@ -220,6 +214,9 @@ internal sealed class TextureImages
         if (img.Slice != 0) return;
         byte[]? rgba = null;
         foreach (var sheet in _sheets)
+        {
+            // A copy's colour and alpha cells show the same texels: shrunk or cut once.
+            byte[]? shown = null;
             foreach (var p in sheet.Cells)
             {
                 var c = p.Cell;
@@ -229,11 +226,12 @@ internal sealed class TextureImages
                     rgba = img.Rgba8 ?? Bytes(img.RgbaFloat!);
                     if (img.Rgba8 is null) _float.Add(copy);
                 }
-                var shown = c.Cut is { } cut ? Cut(rgba, img.Width, cut) : Shrink(rgba, img.Width, img.Height, c.Width, c.Height);
+                shown ??= c.Cut is { } cut ? Cut(rgba, img.Width, cut) : Shrink(rgba, img.Width, img.Height, c.Width, c.Height);
                 sheet.Bitmap ??= Blank(sheet.Width, sheet.Height);
                 Blit(sheet.Bitmap, shown, c.Width, c.Height, p.X, p.Y, c.Alpha);
-                _drawn.Add((copy, c.Alpha, sheet.Kind));
+                _drawn.Add((copy, sheet.Kind));
             }
+        }
     }
 
     /// <summary>Label and write every PNG of the path into the asked folder, then let go of them all.</summary>
@@ -241,17 +239,14 @@ internal sealed class TextureImages
     {
         var stem = Stem(_path);
         var files = new List<TextureImageFile>(_sheets.Count);
+        // The layout and the read each resolve the path; a copy added or gone between them leaves no panel to match.
+        string? changed = rows.Count == _copies ? null : "the path's copies changed between the layout and the read; call again.";
         foreach (var sheet in _sheets)
         {
             var file = System.IO.Path.Combine(_ask.Images!, $"{stem}__{sheet.Kind}_{sheet.Part}.png");
             try
             {
-                if (rows.Count != _copies)
-                {
-                    files.Add(new TextureImageFile(sheet.Kind, sheet.Part, sheet.Parts, file, null,
-                        "the path's copies changed between the layout and the read; call again."));
-                    continue;
-                }
+                if (changed is not null) { files.Add(new TextureImageFile(sheet.Kind, sheet.Part, sheet.Parts, file, null, changed)); continue; }
                 var png = Draw(sheet, rows);
                 Directory.CreateDirectory(_ask.Images!);
                 files.Add(new TextureImageFile(sheet.Kind, sheet.Part, sheet.Parts, file, HousecarlCore.AtomicFile.WriteAllBytes(file, png), null));
@@ -296,7 +291,7 @@ internal sealed class TextureImages
                 var band = labels.Where(l => !l.InPanel).Select(l => l.Line)
                                  .Append(c.Alpha ? "panel: alpha" : "panel: colour").ToList();
                 var inPanel = labels.Where(l => l.InPanel).Select(l => l.Line).ToList();
-                if (_drawn.Contains((c.Copy, c.Alpha, sheet.Kind)) && inPanel.Count == 0)
+                if (_drawn.Contains((c.Copy, sheet.Kind)) && inPanel.Count == 0)
                     band.Add(c.Shown + (_float.Contains(c.Copy) ? ", float clamped to 0-1" : ""));
                 else
                 {
@@ -311,7 +306,7 @@ internal sealed class TextureImages
                     .Append(string.Join("\n", band.Concat(inPanel))).Append('\n');
             }
         using var data = bmp.Encode(SKEncodedImageFormat.Png, 100);
-        return WithText(data.ToArray(), "Comment", text.ToString().TrimEnd('\n'));
+        return WithText(data.AsSpan(), "Comment", text.ToString().TrimEnd('\n'));
     }
 
     /// <summary>Lines of text inside a box, each wrapped to its width; what does not fit is clipped.</summary>
@@ -402,7 +397,7 @@ internal sealed class TextureImages
     }
 
     /// <summary>The PNG with <paramref name="text"/> as an iTXt chunk (UTF-8, uncompressed) after its header chunk.</summary>
-    internal static byte[] WithText(byte[] png, string keyword, string text)
+    static byte[] WithText(ReadOnlySpan<byte> png, string keyword, string text)
     {
         // keyword NUL, compression flag 0, method 0, empty language tag NUL, empty translated keyword NUL, then the text.
         byte[] body = [.. Encoding.Latin1.GetBytes(keyword), 0, 0, 0, 0, 0, .. Encoding.UTF8.GetBytes(text)];
@@ -412,26 +407,7 @@ internal sealed class TextureImages
         body.CopyTo(chunk, 8);
         BinaryPrimitives.WriteUInt32BigEndian(chunk.AsSpan(8 + body.Length), Crc(chunk.AsSpan(4, 4 + body.Length)));
         const int afterHeader = 8 + 25;          // signature, then IHDR (length, type, 13 bytes, CRC)
-        return [.. png.AsSpan(0, afterHeader), .. chunk, .. png.AsSpan(afterHeader)];
-    }
-
-    /// <summary>The text of a PNG's first iTXt chunk, or null.</summary>
-    internal static string? ReadText(byte[] png)
-    {
-        for (int at = 8; at + 12 <= png.Length;)
-        {
-            int n = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at));
-            if (Encoding.ASCII.GetString(png, at + 4, 4) == "iTXt")
-            {
-                var body = png.AsSpan(at + 8, n);
-                int k = body.IndexOf((byte)0);
-                int lang = body[(k + 3)..].IndexOf((byte)0) + k + 3;
-                int translated = body[(lang + 1)..].IndexOf((byte)0) + lang + 1;
-                return Encoding.UTF8.GetString(body[(translated + 1)..]);
-            }
-            at += 12 + n;
-        }
-        return null;
+        return [.. png[..afterHeader], .. chunk, .. png[afterHeader..]];
     }
 
     static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(n =>

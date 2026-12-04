@@ -18,11 +18,11 @@ internal static class TextureJson
     }
 
     /// <summary>Under images, the folder, the detail crop and the overview scale, as the head and the to_file= query echo them.</summary>
-    internal static IEnumerable<(string Key, string Value)> ImageEcho(TextureAsk ask) =>
+    internal static IEnumerable<KeyValuePair<string, string>> ImageEcho(TextureAsk ask) =>
     [
-        ("images", ask.Images!),
-        ("crop", (ask.Crop ?? TextureCrop.Centre).Echo),
-        ("scale", ask.NativeScale ? "native" : "fitted"),
+        new("images", ask.Images!),
+        new("crop", (ask.Crop ?? TextureCrop.Centre).Echo),
+        new("scale", ask.NativeScale ? "native" : "fitted"),
     ];
 
     /// <summary>Every row of the path at <paramref name="index"/> in the answer.</summary>

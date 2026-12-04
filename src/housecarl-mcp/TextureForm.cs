@@ -15,7 +15,7 @@ public sealed record TextureCrop(double U, double V, double? Size, int Mip)
     public static readonly TextureCrop Centre = new(0.5, 0.5, null, 0);
 
     /// <summary>The crop as the to_file= head and the inline head echo it.</summary>
-    public string Echo => FormattableString.Invariant($"u {U}, v {V}, size {(Size is { } s ? s.ToString(System.Globalization.CultureInfo.InvariantCulture) : "default")}, mip {Mip}");
+    public string Echo => FormattableString.Invariant($"u {U}, v {V}, size {(object?)Size ?? "default"}, mip {Mip}");
 }
 
 /// <summary>What one texture-form call asks: which copies (<see cref="Named"/> spelled as given), whether VRAM, whether
@@ -53,8 +53,11 @@ public sealed record TextureAsk(TextureCopies Copies, string? Named, bool Vram, 
     /// <summary>The refusal of pixel work over <see cref="PixelCopies"/>; a to_file= call cannot page, so it is told to.</summary>
     public static string PixelRefusal(int copies, bool wholeSelection) =>
         $"error: pixel work reads {copies} texture copies, over the bound of {PixelCopies}; narrow the selection to a path, " +
-        (wholeSelection ? "a folder or one mod, or drop to_file= and page with limit and offset."
-                        : "a folder or one mod, or page with limit and offset.");
+        $"a folder or one mod, or {Page(wholeSelection)}.";
+
+    /// <summary>How a refused texture call pages: a to_file= call cannot, so it is told to drop to_file=.</summary>
+    internal static string Page(bool wholeSelection) =>
+        wholeSelection ? "drop to_file= and page with limit and offset" : "page with limit and offset";
 }
 
 /// <summary>One copy of one texture path: where it comes from, its header facts, and the other copies of the path whose
