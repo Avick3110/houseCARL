@@ -137,10 +137,10 @@ refused without `images`; nothing else changes when `images` is absent, and unde
   opaque. A float decode is clamped to 0-1, and its label says so. Every panel sits in a box of at least 256 px a side,
   its label band under it. A copy whose pixels are not read (`pixel_error`, `error`) gets an empty box with the error
   written in it and `pixels not drawn` in its band.
-- **Labels** come from `TextureFields`: first how the panel is shown (or `pixels not drawn`), then each column marked
-  `Label` as `key: value`, spelled as the row's JSON spells it (a string bare, a list in brackets), then the panel's
-  kind. The band holds those lines and one more for a wrap; drawn lines are clipped to it, so a band that wraps more
-  loses its last lines, never the scale. The PNG carries the same lines, each panel's place
+- **Labels** come from `TextureFields`: first how the panel is shown (or `pixels not drawn`), then the panel's kind,
+  then each column marked `Label` as `key: value`, spelled as the row's JSON spells it (a string bare, a list in
+  brackets). The band holds those lines and one more for a wrap; drawn lines are clipped to it, so a band that wraps
+  more loses the keys' tail, never the scale or the kind. The PNG carries the same lines, each panel's place
   (`panel N: x, y, width, height`) before them, as an uncompressed UTF-8 iTXt chunk after its header, so a clipped line
   or a non-Latin provider name the drawn font has no glyph for survives there.
 - **Rows.** A path's first row has `images` (none when the path has no copy to read: its one row is the error): per

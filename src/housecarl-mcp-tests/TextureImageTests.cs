@@ -112,6 +112,8 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
             foreach (var panel in Panels(file))
             {
                 var row = byProvider[panel.Get("provider")];
+                // The panel's kind is second, after how it is shown, so a clipped band loses the keys' tail first.
+                Assert.Matches("^panel: (alpha|colour)$", panel.Lines[1]);
                 // Every line but, first, how it is shown, and the panel's kind.
                 var fields = panel.Lines.Skip(1).Where(l => !l.StartsWith("panel: ")).ToList();
                 foreach (var line in fields)
