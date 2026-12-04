@@ -2873,8 +2873,9 @@ static class JsonWire
                 int cost = MeasureUnit(depth, rendered > 0, WritePath);
                 int at = Size(w, ms);
                 if (at + cost <= budget) { WritePath(w); rendered++; continue; }
-                // "Wider than the whole budget" only when it would not fit an empty rows array under the fixed part either.
-                if (AssetLead(d, 1) + (rendered == 0 ? cost : MeasureUnit(depth, false, WritePath)) > budget)
+                // "Wider than the whole budget" when it would not fit an empty rows array under the head as written, which
+                // every page repeats; a later path pays the separator a first one does not.
+                if (rowsOpen + cost - (rendered > 0 ? Framing.Separator : 0) > budget)
                     oversize = AssetNeeded(d, AssetLead(d, int.MaxValue / 2) + (at - rowsOpen) + cost, spill);
                 break;
             }
@@ -2912,8 +2913,7 @@ static class JsonWire
         return caveatsOmitted;
     }
 
-    /// <summary>The head's width with its caveats cut to <paramref name="budget"/>: at 1 the fixed part, each list on its
-    /// forced first entry; at a budget no head reaches, every caveat whole.</summary>
+    /// <summary>The head's width with its caveats cut to <paramref name="budget"/>; at a budget no head reaches, every caveat whole.</summary>
     static int AssetLead(AssetStatusData d, int budget)
     {
         using var ms = new CharCountedStream();

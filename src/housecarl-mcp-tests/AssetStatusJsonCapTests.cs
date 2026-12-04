@@ -79,16 +79,20 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
         Assert.Equal(3, redoc.GetProperty("rows").GetArrayLength());
     }
 
-    /// <summary>The plain form, with links= and without, over a band of caps: the response passes max_chars only with
-    /// max_chars_overrun, only when no path was written, and that member's number clears it in one step. Each cut's
-    /// remedy works: the next page at the same cap renders the next path, or the named max_chars renders it.</summary>
+    /// <summary>The plain form, with links= and without, and with several selector notes ahead of the rows, over a band
+    /// of caps: the response passes max_chars only with max_chars_overrun, only when no path was written, and that
+    /// member's number clears it in one step. Each cut's remedy works: the next page at the same cap renders the next
+    /// path, or the named max_chars renders it.</summary>
     [Fact]
     public void ThePlainFormPassesMaxCharsOnlyWhenItsFixedPartDoes()
     {
+        // Selectors that match nothing each add a note, so the head as written grows past its fixed part.
+        var noted = Enumerable.Range(0, 6).Select(i => $"meshes/hcnothing{i}/**/*.nif").Append(@"meshes\actors\**\*.nif").ToArray();
         var calls = new (string Name, Func<int, int, string> Call)[]
         {
             ("plain", (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: new[] { @"meshes\actors\**\*.nif" }, offset: offset,
                                                               format: "json", max_chars: cap)),
+            ("notes", (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: noted, offset: offset, format: "json", max_chars: cap)),
             ("links", (cap, offset) => AssetTools.AssetStatus(_walk.Svc, new[] { AssetWalkWorld.HairNif, AssetWalkWorld.CapeNif,
                                                                               AssetWalkWorld.FxNif, AssetWalkWorld.OvHairNif, AssetWalkWorld.DupNif },
                                                               links: true, offset: offset, format: "json", max_chars: cap)),
