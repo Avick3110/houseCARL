@@ -135,10 +135,12 @@ refused without `images`; nothing else changes when `images` is absent, and unde
   opaque. A float decode is clamped to 0-1, and its label says so. Every panel sits in a box of at least 256 px a side,
   its label band under it. A copy whose pixels are not read (`pixel_error`, `error`) gets an empty box with the error
   written in it and `pixels not drawn` in its band.
-- **Labels** come from `TextureFields`: each column marked `Label` as `key: value`, spelled as the row's JSON spells it
-  (a string bare, a list in brackets), then the panel's kind and how it is shown. The PNG carries the same lines, each
-  panel's place (`panel N: x, y, width, height`) before them, as an uncompressed UTF-8 iTXt chunk after its header, so
-  a non-Latin provider name survives where the drawn font has no glyph. Drawn lines are clipped to the box.
+- **Labels** come from `TextureFields`: first how the panel is shown (or `pixels not drawn`), then each column marked
+  `Label` as `key: value`, spelled as the row's JSON spells it (a string bare, a list in brackets), then the panel's
+  kind. The band holds those lines and one more for a wrap; drawn lines are clipped to it, so a band that wraps more
+  loses its last lines, never the scale. The PNG carries the same lines, each panel's place
+  (`panel N: x, y, width, height`) before them, as an uncompressed UTF-8 iTXt chunk after its header, so a clipped line
+  or a non-Latin provider name the drawn font has no glyph for survives there.
 - **Rows.** The path's first row has `images`: per PNG its `kind`, `part` of `parts`, `file`, `written`, `error`, and
   `replaced`, `replaced_same_bytes` and `replaced_note` as `place` spells `PriorFile`, from the `AtomicFile` write. A
   folder that cannot be written is each image's error; the call answers. The head (and a `to_file=` file's query echo)
