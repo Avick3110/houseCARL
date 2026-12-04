@@ -162,9 +162,14 @@ internal static partial class TextureFields
     static string? ReplacedNote(PriorFile? prior) => prior switch
     {
         PriorFile.SameBytes => WriteSentences.Twins.FileSameBytes,
-        PriorFile.Replaced => WriteSentences.FileReplacedUserFolder,
+        PriorFile.Replaced => ImageReplaced,
         _ => null,
     };
+
+    /// <summary>The note for an image file that replaced other bytes at its path.</summary>
+    internal const string ImageReplaced =
+        "another file was at that path in the images folder and has been REPLACED (an earlier call's PNG of this path, " +
+        "or this call's own for a path given twice); houseCARL keeps no backup.";
 
     /// <summary>The row's header when it is a DDS; the shape facts of a file that is not one are null, not zero.</summary>
     static TextureHeader? Dds(TextureRow r) => r.Header is { HeaderKind: not null } h ? h : null;
