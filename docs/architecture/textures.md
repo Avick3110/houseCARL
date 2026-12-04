@@ -76,12 +76,14 @@ Exact counts only: no threshold, class, verdict or finding (Aaron's parity rulin
   nothing provides.
 - **One table.** Every row is written from `TextureFields` (key, unit, getter, when asked): the inline rows, the
   result file's rows, its `row_schema` order and its units note. `vram_bytes` is written only under `vram:true`,
-  `identical_to` only under `*all`, `error` only on a row that failed. Shape facts of a file that is not a DDS are null.
+  `identical_to` only under `*all`, `error` only on a row that failed; under `pixels:true`, `pixels_0_255` or
+  `pixels_float` only on a copy with pixel facts and `pixel_error` only on one without (Pixels, below). Shape facts of a file that is not a DDS are null.
   `size_bytes` is the file's length; an archived copy's is its unpacked length, the bytes the archive read returns.
 - **Caveats** are tokens, not prose: `installed_not_resident` on every VRAM figure, `vram_inferred` beside it on a
   format with no DXGI equivalent, `effect_unsettled:<fact>` for each validity fact.
 - **Identity** (`*all` only) is by bytes, size first: an archived copy is hashed (SHA-256) as it is read, because its
-  whole entry is read for the header anyway; a loose copy is hashed only when another copy of the path has its length.
+  whole entry is read for the header anyway; a loose copy is hashed only when another copy of the path has its length,
+  except under `pixels:true`, where every copy's whole bytes are read and hashed as they are (Pixels, below).
   `identical_to` names the other providers whose hash equals this copy's, among the copies that read: empty when none
   of them does or the path has one provider. A copy that cannot be read is an error row with `identical_to` null, and
   is left out of every other row's list, so a copy whose only twin would not read shows `[]`; that row's `error` says why.
