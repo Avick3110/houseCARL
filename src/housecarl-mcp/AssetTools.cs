@@ -398,7 +398,8 @@ public static class AssetTools
                      "item) and mip, in decode order: slice, mip, width_px, height_px, then r_min, r_max, r_mean, g_min, g_max, " +
                      "g_mean, b_min, b_max, b_mean, a_min, a_max, a_mean, and alpha_zero_share and alpha_full_share (the share of " +
                      "the image's texels whose alpha is 0, and whose alpha is full: 255, or 1.0 decoded as float). Under " +
-                     "pixels_0_255 for a format decoded to bytes, pixels_float for a 16-bit or BC6H one; a channel the format " +
+                     "pixels_0_255 for a format decoded to bytes, pixels_float for one decoded to floats (R16G16B16A16 and " +
+                     "BC6H); a channel the format " +
                      "lacks is reported as the decoder fills it (0, alpha full). Exact counts only: no threshold, class or " +
                      "verdict. A copy whose pixels are not read has pixel_error instead (a format with no decode checked " +
                      "against texconv, a volume, fewer bytes than its chain, a side over 16,384, more mips than reach 1x1, a " +
