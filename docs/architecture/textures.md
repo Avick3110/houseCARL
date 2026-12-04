@@ -9,9 +9,9 @@ covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.c
 first 148 bytes and the length of a loose file, or the whole entry a BSA read returns. It holds nothing
 between calls and decodes no pixels; `TextureDecode` (below) does.
 
-`asset_status project={form:"texture", vram, pixels}` answers with it: one JSON row per copy of each selected `.dds`
-path, the copies chosen by `source_provider=`, byte identity between a path's copies, and under `pixels` each copy's
-channel statistics (`TexturePixels`, below).
+`asset_status project={form:"texture", vram, pixels, images, crop, scale}` answers with it: one JSON row per copy of
+each selected `.dds` path, the copies chosen by `source_provider=`, byte identity between a path's copies, under
+`pixels` each copy's channel statistics (`TexturePixels`, below), and under `images` PNGs of the copies (Images, below).
 
 ## Contracts
 - Format is the DXGI name Microsoft's legacy-formats page maps the file's format to, or the D3D9 name where it lists
