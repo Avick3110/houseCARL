@@ -74,13 +74,13 @@ wholesale and says so (#1494).
 
 What the commit found rides the returned manifest as `Prior`, set at save and never written to line 1, so every
 `to_file=` lane says it through the one spill render: under the `to_file=` line, `replaced:` and
-`WriteSentences.Twins.FileReplacedToFile` (a file not shown to hold these bytes, no backup, a list the call read from it included) or
-`FileSameBytes`; in json, `spilled.replaced`, `replaced_same_bytes` and `replaced_note`, the write_seq and place
-spellings, written only when a file was there, so a fresh path answers as before. The same bytes are found by comparing
-the staged temp with the old file before the commit (`AtomicFile.CommitStaged`, which `WriteAllBytes` also narrows
-through), which keeps the `.tmp-<id>` name the
-results-folder prune knows and the artifact in memory once. A file held open is refused with the held-file sentence
-alone, the file kept. A path named in another case replaces the file under the spelling given.
+`WriteSentences.Twins.FileReplacedToFile` (a file not shown to hold these bytes, no backup, a list the call read from
+it included) or `FileSameBytes`; in json, `spilled.replaced`, `replaced_same_bytes` and `replaced_note`, the write_seq
+and place spellings, written only when a file was there, so a fresh path answers as before. The same bytes are found by
+comparing the staged temp with the old file before the commit (`AtomicFile.CommitStaged`, which `WriteAllBytes` also
+narrows through), which keeps the `.tmp-<id>` name the results-folder prune knows and the artifact in memory once. A
+file held open is refused with the held-file sentence alone, the file kept. A path named in another case replaces the
+file under the spelling given.
 
 ### Re-entering an artifact
 
@@ -145,8 +145,8 @@ file into a temp on the SAME volume as the final path, then hands it here: an ex
 The swap says what it found (`PriorFile`): `Commit` returns `None` or `Replaced` from which of the two ran, and
 `WriteAllBytes` narrows `Replaced` to `SameBytes` when the old file held exactly the new bytes. An old file that cannot
 be read is `Replaced`, never `None`. A caller that tells the modder about a replaced file takes it from here, not from
-its own `File.Exists` (place, compile_script, write_seq, a `to_file=` artifact). write_seq's same-bytes note alone comes from its own
-first read, the one whose timestamp refresh failed and sent the identical file down the write.
+its own `File.Exists` (place, compile_script, write_seq, a `to_file=` artifact). write_seq's same-bytes note alone
+comes from its own first read, the one whose timestamp refresh failed and sent the identical file down the write.
 
 Two contracts hold it. Same-volume staging is the caller's, and the `FileNotFoundException`-ONLY catch is what
 keeps that honest: a cross-volume swap surfaces as `IOException` and an EFS or special-ACL target as a
