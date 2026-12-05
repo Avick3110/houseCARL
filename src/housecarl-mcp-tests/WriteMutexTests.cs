@@ -147,9 +147,7 @@ public sealed class WriteMutexTests : IDisposable
             w = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "60") }, null, "HcWmxOther");
 
         Assert.False(w.Success);
-        Assert.Equal($"'{seed.OutputPath}' is open in another program (xEdit, the game or a virus scan, for example), so "
-                   + "houseCARL could not replace it; the existing file is untouched. Close the program holding it and rerun the call.",
-                     w.Error);
+        Assert.Equal(AtomicCommitGuardTests.Held(seed.OutputPath), w.Error);
         Assert.Equal(before, File.ReadAllBytes(seed.OutputPath));
     }
 

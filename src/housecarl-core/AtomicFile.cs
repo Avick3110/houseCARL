@@ -29,7 +29,7 @@ public static class AtomicFile
     public static PriorFile Commit(string stagedPath, string finalPath)
     {
         try { return Swap(stagedPath, finalPath); }
-        // A sharing violation: since every houseCARL read shares Delete, another program holds the target.
+        // A sharing violation on the target or the staged copy, whose holder the swap cannot name.
         catch (IOException ex) when (HeldOpen(ex)) { throw new TargetHeldOpenException(finalPath, ex); }
     }
 
@@ -73,7 +73,8 @@ public static class AtomicFile
     }
 }
 
-/// <summary>A commit refused because another program holds the target open; the prior file is untouched.</summary>
+/// <summary>A commit refused because the target or its staged copy is held open; the target is as it was.</summary>
 public sealed class TargetHeldOpenException(string path, IOException inner) : IOException(
-    $"'{path}' is open in another program (xEdit, the game or a virus scan, for example), so houseCARL could not " +
-    "replace it; the existing file is untouched. Close the program holding it and rerun the call.", inner);
+    $"houseCARL could not write '{path}': it or the copy staged beside it is open, in another program (xEdit, the " +
+    "game or a virus scan, for example) or in another houseCARL call reading it, so the file is as it was; close any " +
+    "program holding it and rerun the call.", inner);
