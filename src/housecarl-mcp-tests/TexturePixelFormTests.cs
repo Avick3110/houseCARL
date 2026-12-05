@@ -205,6 +205,15 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
         Assert.False(Row(rows, "PxLow").TryGetProperty("pixel_error", out _));
     }
 
+    /// <summary>A float copy holding none of the asked levels has an empty list under pixels_float, not pixels_0_255.</summary>
+    [Fact]
+    public void AFloatCopyWithNoAskedLevelKeepsItsUnitsKey()
+    {
+        var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Float }, project: Mips("[1]"))));
+        Assert.Empty(row.GetProperty("pixels_float").EnumerateArray());
+        Assert.False(row.TryGetProperty("pixels_0_255", out _) || row.TryGetProperty("pixel_error", out _));
+    }
+
     /// <summary>mips without pixels is refused, as images is; so is a value that is not a list of levels or "all".</summary>
     [Theory]
     [InlineData("[0]", false, "project.mips needs project.pixels=true; it picks the mip levels whose pixel facts are given.")]
