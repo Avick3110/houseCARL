@@ -128,5 +128,8 @@ public sealed class FileHeldOpenException : IOException
         : base($"houseCARL could not read '{path}': another program has it open, one writing it (Synthesis or another " +
                "patcher, MO2 installing over it, xEdit saving it, another houseCARL session committing it) or a scan, " +
                "so houseCARL changed nothing in it; rerun the call when that program is done.", inner)
-        => HResult = inner.HResult;
+        => (FilePath, HResult) = (path, inner.HResult);
+
+    /// <summary>The file another program holds.</summary>
+    public string FilePath { get; }
 }

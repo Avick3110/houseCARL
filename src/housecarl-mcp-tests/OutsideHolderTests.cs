@@ -128,9 +128,10 @@ public sealed class OutsideHolderTests : IDisposable
         Assert.Contains(HeldSentence, a);
     }
 
-    // INDEX-BUILD ROW: a plugin held when the index builds is excluded, its reason the door's sentence, not the .NET text.
+    // INDEX-BUILD ROW: a plugin held when the index builds is excluded, its reason naming it held until the order
+    // changes, not the .NET text and not the door's "rerun the call".
     [Fact]
-    public void APluginHeldAtTheIndexBuildIsExcludedWithTheHeldSentence()
+    public void APluginHeldAtTheIndexBuildIsExcludedNamingItHeld()
     {
         _svc.Dispose();
         string status;
@@ -140,7 +141,11 @@ public sealed class OutsideHolderTests : IDisposable
             Read(_fid);
             status = StatusTools.LoadOrderStatus(_svc, Tools(), filter: "HcOhHeld.esp");
         }
-        Assert.Contains("EXCLUDED this session: could not be opened — " + HeldSentence, status);
+        Assert.Contains($"EXCLUDED this session: could not be opened — another program held '{_held}' open while houseCARL " +
+                        "indexed the load order, so it stays excluded until a plugin file or the plugin order changes; the " +
+                        "records it overrides", status);
+        Assert.DoesNotContain("rerun the call", status);
+        Assert.DoesNotContain(".;", status);
         Assert.DoesNotContain("System.IO.IOException", status);
     }
 

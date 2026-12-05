@@ -189,6 +189,31 @@ public sealed class ExcludedPluginTouchTests : IDisposable
         Assert.Contains("the records it overrides cannot be listed, so reads of them are not marked and writes to them are not refused", status);
     }
 
+    // #1541: the header walk's door open of the bad plugin throws the door's held exception; the reason names the file
+    // as held, with no .NET type name. The overlay keeps its own handle through the walk, so the seam throws what the
+    // door would rather than taking a real hold.
+    [Fact]
+    public void AHeaderWalkMeetingAHeldPluginNamesItHeld()
+    {
+        var bad = Path.Combine(_root, "inst", "mods", "BadMod", BadName);
+        SharedRead.BeforeOpen.Value = p =>
+        {
+            if (string.Equals(Path.GetFullPath(p), bad, StringComparison.OrdinalIgnoreCase)
+                && new System.Diagnostics.StackTrace().ToString().Contains(nameof(RecordHeaderKeys)))
+                throw new FileHeldOpenException(p, new IOException("held", unchecked((int)0x80070020)));
+        };
+        string status;
+        try
+        {
+            using var svc = LoadOrderService.WithInstance(Path.Combine(_root, "inst"), 0, new UserConfigStore(Path.Combine(_root, "user.json")));
+            status = StatusTools.LoadOrderStatus(svc, new ToolPathResolver(new UserConfigStore(Path.Combine(_root, "user.json"))), filter: BadName);
+        }
+        finally { SharedRead.BeforeOpen.Value = null; }
+        Assert.Contains($"the records it overrides could not be listed either (another program held '{bad}' open while houseCARL " +
+                        "indexed the load order, so it stays excluded until a plugin file or the plugin order changes)", status);
+        Assert.DoesNotContain("FileHeldOpenException", status);
+    }
+
     [Fact]
     public void AScanRowOfATouchedRecordCarriesTheNote()
     {
