@@ -428,7 +428,7 @@ public sealed class LoadOrderResolver : IDisposable
             try { ov = OpenOverlay(_paths[i], _dataDir); }
             catch (Exception ex)
             {
-                Exclude(i, $"could not be opened — {(ex is FileHeldOpenException ? ex.Message : Concise(ex))}; the records it overrides cannot be listed, so reads of them are not marked and writes to them are not refused",
+                Exclude(i, $"could not be opened — {Concise(ex)}; the records it overrides cannot be listed, so reads of them are not marked and writes to them are not refused",
                         failures, excluded, excludedPlugins);
                 unopenable.Add(i);   // cannot serve as a master overlay either; the write path must skip it
                 // The header is unreadable, so only the extension can settle whether this one loads into the light block.
@@ -587,6 +587,10 @@ public sealed class LoadOrderResolver : IDisposable
     /// <summary>One-line essence of an exception for a user-facing reason: the message lines up to the stack trace, newlines flattened, bounded, keeping the WHICH-record context.</summary>
     static string Concise(Exception ex)
     {
+        // A held file is excluded until the index rebuilds, so the door's "rerun the call" does not hold here.
+        if (ex is FileHeldOpenException held)
+            return $"another program held '{held.FilePath}' open while houseCARL indexed the load order, so it stays " +
+                   "excluded until a plugin file or the plugin order changes";
         var s = ex.ToString();
         // The en-US stack-frame prefix; on a localized runtime the whole ToString() is flattened and capped instead.
         int at = s.IndexOf("\n   at ", StringComparison.Ordinal);
