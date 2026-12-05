@@ -233,7 +233,7 @@ public static class NifTools
     [McpServerTool(Name = ToolNames.NifSet, Title = "Write a whitelisted data value into a Skyrim mesh (.nif)"),
      Description(
          "Write one whitelisted data value into a Skyrim SE mesh (.nif), beneath NifSkope, and verify it before " +
-         "anything lands. The write counterpart to " + ToolNames.NifInspect + ", which reads the values this edits; " +
+         "anything lands. The write counterpart to " + ToolNames.NifInspect + ", which reads the values this edits. " +
          "To make a different existing copy win instead of editing " +
          "one, use " + ToolNames.Place + ".\n\n" +
          "It edits source_provider='s copy, else into='s own, else " +
