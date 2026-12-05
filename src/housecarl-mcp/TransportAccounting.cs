@@ -114,6 +114,23 @@ internal static class TransportAccounting
         return sb.ToString();
     }
 
+    /// <summary>How many leading <paramref name="rows"/> fit <paramref name="cap"/> in the json document
+    /// <paramref name="measure"/> writes around the rows it is given: each row costs its own json and the writer's
+    /// separator, probed once with stand-in rows, so a compact or indented writer is priced as it writes.</summary>
+    internal static int FitLeading(IReadOnlyList<string> rows, Func<string[], int> measure, int cap)
+    {
+        int bare = measure([]), first = measure(["0"]) - bare - 1, next = measure(["0", "0"]) - bare - 2 - first;
+        int size = bare, fit = 0;
+        foreach (var r in rows)
+        {
+            int cost = r.Length + (fit == 0 ? first : next);
+            if (size + cost > cap) break;
+            size += cost;
+            fit++;
+        }
+        return fit;
+    }
+
     /// <summary>Whether rows remain but max_chars cut every one: the next page would be this call's own offset, so
     /// both transports name the offset past that row as a skip instead.</summary>
     internal static bool NoneFitted(TransportCounts c) => c.Remaining > 0 && c.Rendered == 0 && c.Truncated > 0;
