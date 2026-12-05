@@ -557,6 +557,11 @@ internal static class WriteSentences
             "a different file was already at that path in this houseCARL folder and has been REPLACED (an earlier "
           + "houseCARL write, or a file put there since); houseCARL keeps no backup.";
 
+        [MustState("was already at that path", "REPLACED", "keeps no backup")]
+        internal const string FileReplacedToFile =
+            "a different file was already at that path and has been REPLACED by this result (to_file= writes over "
+          + "whatever is there, a list this call read from it included); houseCARL keeps no backup.";
+
         [MustState("EXACTLY these bytes", "nothing was lost")]
         internal const string FileSameBytes =
             "the file already at that path held EXACTLY these bytes, so nothing was lost.";

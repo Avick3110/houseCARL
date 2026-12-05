@@ -108,6 +108,26 @@ public static class AtomicFile
         }
         catch { return false; }
     }
+
+    /// <summary>Whether the file at <paramref name="path"/> holds exactly the bytes of the file at <paramref name="stagedPath"/>, compared in chunks that stop at the first difference; a file that cannot be read is not the same.</summary>
+    public static bool HoldsFileBytes(string path, string stagedPath)
+    {
+        try
+        {
+            using var old = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1, FileOptions.SequentialScan);
+            using var staged = new FileStream(stagedPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1, FileOptions.SequentialScan);
+            if (old.Length != staged.Length) return false;
+            var a = new byte[1 << 17];
+            var b = new byte[a.Length];
+            while (true)
+            {
+                int n = staged.ReadAtLeast(b, b.Length, throwOnEndOfStream: false);
+                if (n == 0) return true;
+                if (old.ReadAtLeast(a.AsSpan(0, n), n, throwOnEndOfStream: false) != n || !a.AsSpan(0, n).SequenceEqual(b.AsSpan(0, n))) return false;
+            }
+        }
+        catch { return false; }
+    }
 }
 
 /// <summary>A commit refused because the target or its staged copy is held open; the target is as it was.</summary>

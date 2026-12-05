@@ -24,6 +24,27 @@ public sealed class AssetStatusSetTests : IClassFixture<AssetSelectWorld>
     static AssetPathResult Row(AssetStatusData d, string path) =>
         d.Results.Single(r => string.Equals(r.RelPath, path, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>to_file= onto another file says on both transports that it was replaced (#1494).</summary>
+    [Fact]
+    public void ToFileOntoAnotherFileSaysItWasReplaced()
+    {
+        var text = Temp("mine-text.jsonl");
+        var json = Temp("mine-json.jsonl");
+        File.WriteAllText(text, ToFileReplaceTests.Mine);
+        File.WriteAllText(json, ToFileReplaceTests.Mine);
+        try
+        {
+            Assert.Contains(ToFileReplaceTests.ReplacedLine,
+                AssetTools.AssetStatus(_w.Svc, formids: new[] { AssetSelectWorld.SplitFormId }, to_file: text));
+            var s = JsonDocument.Parse(AssetTools.AssetStatus(_w.Svc, formids: new[] { AssetSelectWorld.SplitFormId },
+                                                              format: "json", to_file: json)).RootElement.GetProperty("spilled");
+            Assert.True(s.GetProperty("replaced").GetBoolean());
+            Assert.False(s.GetProperty("replaced_same_bytes").GetBoolean());
+            Assert.Equal(WriteSentences.Twins.FileReplacedToFile, s.GetProperty("replaced_note").GetString());
+        }
+        finally { File.Delete(text); File.Delete(json); }
+    }
+
     /// <summary>A path list re-entered from a file answers one row per path, each with its winner and whether that
     /// winner is loose or a BSA — the same answer an inline list gives, with the list somewhere the caller's own
     /// tools wrote it.</summary>

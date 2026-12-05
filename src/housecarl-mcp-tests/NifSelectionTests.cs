@@ -206,6 +206,16 @@ public sealed class NifSelectionTests : IDisposable
         Assert.Equal(files, _svc.Counters.FileFreshnessChecks);
     }
 
+    /// <summary>to_file= onto another file says it was replaced (#1494).</summary>
+    [Fact]
+    public void ToFileOntoAnotherFileSaysItWasReplaced()
+    {
+        var file = Path.Combine(_p.Root, "hcns-mine.jsonl");
+        File.WriteAllText(file, ToFileReplaceTests.Mine);
+
+        Assert.Contains(ToFileReplaceTests.ReplacedLine, NifTools.NifInspect(_svc, paths: new[] { Arch1 }, to_file: file));
+    }
+
     /// <summary>The json row and the to_file= row of a mods-tree file carry the address the text answer gives.</summary>
     [Fact]
     public void JsonAndToFileRowsOfAModsTreeFileCarryItsAddress()

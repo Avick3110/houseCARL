@@ -131,6 +131,17 @@ public sealed class CheckPluginListAtFileTests : IClassFixture<CheckWorldFixture
         }
     }
 
+    /// <summary>to_file= onto another file says it was replaced (#1494).</summary>
+    [Fact]
+    public void AToFileOntoAnotherFileSaysItWasReplaced()
+    {
+        var artifact = Path.Combine(W.Root, "mine-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        File.WriteAllText(artifact, ToFileReplaceTests.Mine);
+
+        Assert.Contains(ToFileReplaceTests.ReplacedLine,
+            CheckTools.CheckTool(W.Svc, plugins: new[] { "HcCeWireMod.esp" }, to_file: artifact));
+    }
+
     /// <summary>A to_file manifest echoes the list file, not the names it held.</summary>
     [Fact]
     public void AToFileManifestEchoesTheListFile()
