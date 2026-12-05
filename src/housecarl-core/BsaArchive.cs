@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.IO.Abstractions;
-using Mutagen.Bethesda;
 using Mutagen.Bethesda.Archives;
 
 namespace HousecarlCore;
@@ -45,8 +43,6 @@ public delegate (int exit, string stdout, string stderr, string? runError) BsaPa
 /// The header cross-check, traversal guard and pack provenance are in docs/architecture/assets.md.</summary>
 public static class BsaArchive
 {
-    static readonly IFileSystem Fs = new FileSystem();
-
     // One archived entry is read into memory in-process, so bound that allocation: a corrupt or hostile header
     // declaring a multi-GB entry must fail loud rather than OOM the single-process server.
     const long MaxEntryBytes = 2L * 1024 * 1024 * 1024;
@@ -57,7 +53,7 @@ public static class BsaArchive
     {
         var hdr = ReadBsaHeader(archive);   // independent of Mutagen — the public IArchiveReader doesn't expose the count
         IArchiveReader reader;
-        try { reader = Archive.CreateReader(GameRelease.SkyrimSE, archive, Fs); }
+        try { reader = SharedRead.Archive(archive); }
         catch (Exception ex) { return new BsaListResult(false, null, 0, Array.Empty<string>(), "", OpenError(archive, ex)); }
         try
         {
@@ -81,7 +77,7 @@ public static class BsaArchive
         Directory.CreateDirectory(destFolder);
         var hdr = ReadBsaHeader(archive);
         IArchiveReader reader;
-        try { reader = Archive.CreateReader(GameRelease.SkyrimSE, archive, Fs); }
+        try { reader = SharedRead.Archive(archive); }
         catch (Exception ex) { return new BsaResult(false, "", OpenError(archive, ex)); }
 
         string destFull = Path.GetFullPath(destFolder);
@@ -151,7 +147,7 @@ public static class BsaArchive
     {
         try
         {
-            using var fs = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var fs = SharedRead.File(archive);
             var h = new byte[24];
             if (fs.Read(h, 0, 24) < 24) return null;
             if (h[0] != 0x42 || h[1] != 0x53 || h[2] != 0x41 || h[3] != 0x00) return null;   // not "BSA\0"

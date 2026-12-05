@@ -278,7 +278,7 @@ public static class WritePatchBuilder
         {
             if (!File.Exists(outPath))
                 return PatchOutcome.Fail($"cannot extend: no existing patch at {outPath}. Omit into= to create it fresh.");
-            try { patchMod = MidCallChange.Open(outPath, () => SkyrimMod.CreateFromBinary(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath))); }
+            try { patchMod = MidCallChange.Open(outPath, () => SharedRead.Mod(outPath, PluginTextEncoding.ReadFor(outPath))); }
             catch (Exception ex) { return PatchOutcome.Fail($"cannot open patch to extend ({fileName}): {ex.GetType().Name}: {ex.Message}"); }
         }
         else
@@ -737,7 +737,7 @@ public static class WritePatchBuilder
         if (!File.Exists(targetPath))
             return PatchOutcome.Fail($"in-place target '{fileName}' not found on disk at {targetPath} — the file is untouched.");
         SkyrimMod targetMod;
-        try { targetMod = MidCallChange.Open(targetPath, () => SkyrimMod.CreateFromBinary(targetPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(targetPath))); }
+        try { targetMod = MidCallChange.Open(targetPath, () => SharedRead.Mod(targetPath, PluginTextEncoding.ReadFor(targetPath))); }
         catch (Exception ex)
             { return PatchOutcome.Fail($"cannot open '{fileName}' to edit in place ({WriteEngine.Describe(ex)}) — a plugin Mutagen can't parse is refused, not re-emitted minus what it couldn't read (Q3). The file is UNTOUCHED."); }
         if (!string.Equals(targetMod.ModKey.FileName.String, fileName, StringComparison.OrdinalIgnoreCase))
@@ -988,7 +988,7 @@ public static class WritePatchBuilder
                 return Array.Empty<ISkyrimModGetter>();
             }
             ISkyrimModGetter ov;
-            try { ov = MidCallChange.Open(mpath, () => SkyrimMod.CreateFromBinaryOverlay(mpath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(mpath))); }
+            try { ov = MidCallChange.Open(mpath, () => SharedRead.Overlay(mpath, PluginTextEncoding.ReadFor(mpath))); }
             catch (Exception ex)
             {
                 // A master that opens fine at index time can still fail here (the file changed). Named, never an escaping throw.
@@ -1028,7 +1028,7 @@ public static class WritePatchBuilder
             return RemovalOutcome.Fail($"cannot remove: no existing patch at {outPath}. Removal targets a patch houseCARL already created.");
 
         SkyrimMod patchMod;
-        try { patchMod = MidCallChange.Open(outPath, () => SkyrimMod.CreateFromBinary(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath))); }
+        try { patchMod = MidCallChange.Open(outPath, () => SharedRead.Mod(outPath, PluginTextEncoding.ReadFor(outPath))); }
         catch (Exception ex) { return RemovalOutcome.Fail($"cannot open patch to remove from ({fileName}): {ex.GetType().Name}: {ex.Message}"); }
 
         // Present-check in one enumeration: type+editorid for the report, and the record's FLAT GROUP's T for the routing.
@@ -1089,7 +1089,7 @@ public static class WritePatchBuilder
         ISkyrimModGetter? back = null;
         try
         {
-            back = SkyrimMod.CreateFromBinaryOverlay(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath));
+            back = SharedRead.Overlay(outPath, PluginTextEncoding.ReadFor(outPath));
             masters = back.ModHeader.MasterReferences.Select(m => m.Master.FileName.ToString()).ToList();
             remaining = back.EnumerateMajorRecords().Count();
             bytes = new FileInfo(outPath).Length;
@@ -1168,7 +1168,7 @@ public static class WritePatchBuilder
         if (!File.Exists(targetPath))
             return RemovalOutcome.Fail($"in-place target '{fileName}' not found on disk at {targetPath} — the file is untouched.");
         SkyrimMod targetMod;
-        try { targetMod = MidCallChange.Open(targetPath, () => SkyrimMod.CreateFromBinary(targetPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(targetPath))); }
+        try { targetMod = MidCallChange.Open(targetPath, () => SharedRead.Mod(targetPath, PluginTextEncoding.ReadFor(targetPath))); }
         catch (Exception ex)
             { return RemovalOutcome.Fail($"cannot open '{fileName}' to remove from in place ({WriteEngine.Describe(ex)}) — a plugin Mutagen can't parse is refused, not re-emitted minus what it couldn't read (Q3). The file is UNTOUCHED."); }
         if (!string.Equals(targetMod.ModKey.FileName.String, fileName, StringComparison.OrdinalIgnoreCase))
@@ -1231,6 +1231,7 @@ public static class WritePatchBuilder
             try { WriteEngine.WriteInPlace(targetMod, ownMasters, targetPath, resolver.DataDir, isFaction: OwnerRanks.FactionIn(view)); }
             // The localized-target refusal names its own whole sentence, which this lane's lead would contradict.
             catch (LocalizedTargetUnsupportedException ex) { return RemovalOutcome.Fail(ex.Message); }
+            catch (TargetHeldOpenException ex) { return RemovalOutcome.Fail(ex.Message); }
             catch (Exception ex)
                 { return RemovalOutcome.Fail($"writing '{fileName}' in place after removal failed (serialize or commit; the existing file is untouched): {WriteEngine.Describe(ex)}"); }
         }
@@ -1242,7 +1243,7 @@ public static class WritePatchBuilder
         ISkyrimModGetter? back = null;
         try
         {
-            back = SkyrimMod.CreateFromBinaryOverlay(targetPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(targetPath));
+            back = SharedRead.Overlay(targetPath, PluginTextEncoding.ReadFor(targetPath));
             var removedKeys = toRemove.Select(rr => rr.Target).ToHashSet();
             var stillThere = new List<FormKey>();
             foreach (var r in back.EnumerateMajorRecords())
@@ -1407,7 +1408,7 @@ public static class WritePatchBuilder
         if (!File.Exists(targetPath))
             return ForwardOutcome.Fail($"in-place target '{fileName}' not found on disk at {targetPath} — the file is untouched.");
         SkyrimMod targetMod;
-        try { targetMod = MidCallChange.Open(targetPath, () => SkyrimMod.CreateFromBinary(targetPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(targetPath))); }
+        try { targetMod = MidCallChange.Open(targetPath, () => SharedRead.Mod(targetPath, PluginTextEncoding.ReadFor(targetPath))); }
         catch (Exception ex)
             { return ForwardOutcome.Fail($"cannot open '{fileName}' to forward into in place ({WriteEngine.Describe(ex)}) — a plugin Mutagen can't parse is refused, not re-emitted minus what it couldn't read (Q3). The file is UNTOUCHED."); }
         if (!string.Equals(targetMod.ModKey.FileName.String, fileName, StringComparison.OrdinalIgnoreCase))
@@ -1496,7 +1497,7 @@ public static class WritePatchBuilder
         ISkyrimModGetter? back = null;
         try
         {
-            back = SkyrimMod.CreateFromBinaryOverlay(targetPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(targetPath));
+            back = SharedRead.Overlay(targetPath, PluginTextEncoding.ReadFor(targetPath));
             masters = back.ModHeader.MasterReferences.Select(m => m.Master.FileName.ToString()).ToList();
             bytes = new FileInfo(targetPath).Length;
             if (fullReadback) readBack = ReadBackInFull(back, resolved.Select(r => r.spec.Target));
@@ -1596,6 +1597,8 @@ public static class WritePatchBuilder
             if (b is UnspellableTextException ut) return ut.Message;
             // And for a light patch this write would take past its window, whose message carries the rebuild.
             if (b is LightWindowExceededException lw) return lw.Message;
+            // And for a target another program holds open, which no phase of the write caused.
+            if (b is TargetHeldOpenException th) return th.Message;
         }
         var body = lead + WriteEngine.Describe(ex) + UnopenableMasterClause(ex, session);
         if (trailer.Length == 0) return body;
@@ -1748,7 +1751,7 @@ public static class WritePatchBuilder
         {
             if (!File.Exists(outPath))
                 return ForwardOutcome.Fail($"cannot extend: no existing patch at {outPath}. Omit into= to create it fresh.");
-            try { patchMod = MidCallChange.Open(outPath, () => SkyrimMod.CreateFromBinary(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath))); }
+            try { patchMod = MidCallChange.Open(outPath, () => SharedRead.Mod(outPath, PluginTextEncoding.ReadFor(outPath))); }
             catch (Exception ex) { return ForwardOutcome.Fail($"cannot open patch to extend ({fileName}): {ex.GetType().Name}: {ex.Message}"); }
         }
         else
@@ -1849,7 +1852,7 @@ public static class WritePatchBuilder
         ISkyrimModGetter? back = null;
         try
         {
-            back = SkyrimMod.CreateFromBinaryOverlay(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath));
+            back = SharedRead.Overlay(outPath, PluginTextEncoding.ReadFor(outPath));
             masters = back.ModHeader.MasterReferences.Select(m => m.Master.FileName.ToString()).ToList();
             bytes = new FileInfo(outPath).Length;
             if (fullReadback) readBack = ReadBackInFull(back, resolved.Select(r => r.spec.Target));
@@ -1890,7 +1893,7 @@ public static class WritePatchBuilder
         ISkyrimModGetter? back = null;
         try
         {
-            back = SkyrimMod.CreateFromBinaryOverlay(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath));
+            back = SharedRead.Overlay(outPath, PluginTextEncoding.ReadFor(outPath));
             masters = back.ModHeader.MasterReferences.Select(m => m.Master.FileName.ToString()).ToList();
             recordCount = back.EnumerateMajorRecords().Count();
             eslBack = back.IsSmallMaster;
@@ -1971,7 +1974,7 @@ public static class WritePatchBuilder
                     "re-serialize a plugin it can't fully parse (that would risk dropping a record it couldn't read, Q3). The file is UNTOUCHED.");
             if (!File.Exists(outPath))
                 return CreateOutcome.Fail($"in-place target '{fileName}' not found on disk at {outPath} — the file is untouched.");
-            try { patchMod = MidCallChange.Open(outPath, () => SkyrimMod.CreateFromBinary(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath))); }
+            try { patchMod = MidCallChange.Open(outPath, () => SharedRead.Mod(outPath, PluginTextEncoding.ReadFor(outPath))); }
             catch (Exception ex)
                 { return CreateOutcome.Fail($"cannot open '{fileName}' to create into it in place ({WriteEngine.Describe(ex)}) — a plugin Mutagen can't parse is refused, not re-emitted minus what it couldn't read (Q3). The file is UNTOUCHED."); }
         }
@@ -1979,7 +1982,7 @@ public static class WritePatchBuilder
         {
             if (!File.Exists(outPath))
                 return CreateOutcome.Fail($"cannot extend: no existing patch at {outPath}. Omit into= to create it fresh.");
-            try { patchMod = MidCallChange.Open(outPath, () => SkyrimMod.CreateFromBinary(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath))); }
+            try { patchMod = MidCallChange.Open(outPath, () => SharedRead.Mod(outPath, PluginTextEncoding.ReadFor(outPath))); }
             catch (Exception ex) { return CreateOutcome.Fail($"cannot open patch to extend ({fileName}): {ex.GetType().Name}: {ex.Message}"); }
         }
         else

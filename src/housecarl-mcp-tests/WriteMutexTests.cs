@@ -60,22 +60,97 @@ public sealed class WriteMutexTests : IDisposable
         Assert.All(all, x => Assert.Equal((ushort)x.Dmg, Written(x.O.OutputPath).Damage));
     }
 
-    // EXTEND: both extends succeeded; BOTH edits survive in the final file (no lost update)
+    // EXTEND: both extends succeeded, each answer carrying its light offer or none; BOTH edits survive in the final
+    // file (no lost update). Repeated, because the offer's read of the patch can overlap the other write's commit.
     [Fact]
     public void TwoSimultaneousExtendsOfOnePatchBothLand()
     {
-        var seed = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "50") }, "HcWmxExtend", null);
-        Assert.True(seed.Success, seed.Error);
-        using var barrier = new Barrier(2);
-        var tA = Task.Run(() => { barrier.SignalAndWait(); return _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "60") }, null, "HcWmxExtend"); });
-        var tB = Task.Run(() => { barrier.SignalAndWait(); return _svc.ApplyEdits(new[] { Op("BasicStats.Weight", "7") }, null, "HcWmxExtend"); });
-        var (oA, oB) = (tA.GetAwaiter().GetResult(), tB.GetAwaiter().GetResult());
-        Assert.True(oA.Success, oA.Error);
-        Assert.True(oB.Success, oB.Error);
+        for (int i = 0; i < 20; i++)
+        {
+            var name = "HcWmxExtend" + i;
+            var seed = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "50") }, name, null);
+            Assert.True(seed.Success, seed.Error);
+            using var barrier = new Barrier(2);
+            var tA = Task.Run(() => { barrier.SignalAndWait(); return _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "60") }, null, name); });
+            var tB = Task.Run(() => { barrier.SignalAndWait(); return _svc.ApplyEdits(new[] { Op("BasicStats.Weight", "7") }, null, name); });
+            foreach (var o in new[] { tA.GetAwaiter().GetResult(), tB.GetAwaiter().GetResult() })
+            {
+                Assert.True(o.Success, o.Error);
+                Assert.True(o.Note is null || o.Note.Contains("fits the light (ESL) window"), o.Note);
+            }
 
-        var w = Written(seed.OutputPath);
-        Assert.Equal((ushort)60, w.Damage);
-        Assert.Equal(7f, w.Weight);
+            var w = Written(seed.OutputPath);
+            Assert.Equal((ushort)60, w.Damage);
+            Assert.Equal(7f, w.Weight);
+        }
+    }
+
+    // HELD READ: a read of the patch opened through the door and held across an into= write lets the write land, and
+    // keeps reading the bytes it opened (the deterministic form of the race above).
+    [Fact]
+    public void AReadHeldOnThePatchLetsAnExtendLandAndKeepsReadingItsOwnBytes()
+    {
+        var seed = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "50") }, "HcWmxHeld", null);
+        Assert.True(seed.Success, seed.Error);
+        var held = LoadOrderResolver.OpenOverlay(seed.OutputPath, null);
+        try
+        {
+            Assert.Equal((ushort)50, held.Weapons.Single().BasicStats!.Damage);
+            var w = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "60") }, null, "HcWmxHeld");
+            Assert.True(w.Success, w.Error);
+            Assert.Equal((ushort)50, held.Weapons.Single().BasicStats!.Damage);
+        }
+        finally { ((IDisposable)held).Dispose(); }
+        Assert.Equal((ushort)60, Written(seed.OutputPath).Damage);
+    }
+
+    // READ ROW: with the patch enabled, a records read of its record started together with an into= write into it
+    // never refuses the write. The read itself may refuse (it spans the commit, or opens during the swap).
+    [Fact]
+    public void ReadsOfAnEnabledPatchBesideItsExtendsNeverRefuseTheWrite()
+    {
+        var seed = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "50") }, "HcWmxLive", null);
+        Assert.True(seed.Success, seed.Error);
+        _mo2.Profile("HcWmxMaster.esm\r\nHcWmxLive.esp\r\n", "*HcWmxMaster.esm\r\n*HcWmxLive.esp\r\n",
+            "+houseCARL - HcWmxLive\r\n+MasterMod\r\n");
+        for (int i = 0; i < 300; i++)
+        {
+            using var barrier = new Barrier(2);
+            var dmg = (100 + i % 50).ToString();
+            var tW = Task.Run(() => { barrier.SignalAndWait(); return _svc.ApplyEdits(new[] { Op("BasicStats.Damage", dmg) }, null, "HcWmxLive"); });
+            var tR = Task.Run(() =>
+            {
+                barrier.SignalAndWait();
+                for (int k = 0; k < 3; k++)
+                {
+                    try { _svc.ResolveBatch(new[] { _fid }, null, true); }
+                    catch (LoadOrderChangedMidCallException) { }
+                    catch (IOException) { }
+                }
+            });
+            var w = tW.GetAwaiter().GetResult();
+            tR.GetAwaiter().GetResult();
+            Assert.True(w.Success, $"iteration {i}: {w.Error}");
+        }
+    }
+
+    // SENTENCE: a commit refused because another program holds the patch names the file, says to close that program
+    // and rerun, and does not blame a serialize; the file is untouched.
+    [Fact]
+    public void ACommitRefusedByAnotherProgramNamesTheFileAndSaysToCloseIt()
+    {
+        var seed = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "50") }, "HcWmxOther", null);
+        Assert.True(seed.Success, seed.Error);
+        var before = File.ReadAllBytes(seed.OutputPath);
+        WritePatchBuilder.PatchOutcome w;
+        using (new FileStream(seed.OutputPath, FileMode.Open, FileAccess.Read, FileShare.Read))   // another program's handle
+            w = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "60") }, null, "HcWmxOther");
+
+        Assert.False(w.Success);
+        Assert.Equal($"'{seed.OutputPath}' is open in another program (xEdit, the game or a virus scan, for example), so "
+                   + "houseCARL could not replace it; the existing file is untouched. Close the program holding it and rerun the call.",
+                     w.Error);
+        Assert.Equal(before, File.ReadAllBytes(seed.OutputPath));
     }
 
     // ORPHAN: both bad writes refused; refusal says NO patch written; no orphan folder remains;

@@ -28,6 +28,15 @@ public static class AtomicFile
     /// <summary>Commit a fully-written <paramref name="stagedPath"/> onto <paramref name="finalPath"/>, which must be on the same volume, and say whether a file was there; throws rather than degrading.</summary>
     public static PriorFile Commit(string stagedPath, string finalPath)
     {
+        try { return Swap(stagedPath, finalPath); }
+        // A sharing violation: since every houseCARL read shares Delete, another program holds the target.
+        catch (IOException ex) when (ex.HResult == SharingViolation) { throw new TargetHeldOpenException(finalPath, ex); }
+    }
+
+    const int SharingViolation = unchecked((int)0x80070020);
+
+    static PriorFile Swap(string stagedPath, string finalPath)
+    {
         try
         {
             File.Replace(stagedPath, finalPath, destinationBackupFileName: null);
@@ -47,7 +56,7 @@ public static class AtomicFile
     {
         try
         {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+            using var fs = SharedRead.File(path, 1, FileOptions.SequentialScan);
             if (fs.Length != bytes.Length) return false;
             var buf = new byte[Math.Min(bytes.Length, 1 << 17)];
             for (int at = 0; at < bytes.Length;)
@@ -60,4 +69,12 @@ public static class AtomicFile
         }
         catch { return false; }
     }
+}
+
+/// <summary>A commit refused because another program holds the target open; the prior file is untouched.</summary>
+public sealed class TargetHeldOpenException(string path, IOException inner) : IOException(
+    $"'{path}' is open in another program (xEdit, the game or a virus scan, for example), so houseCARL could not " +
+    "replace it; the existing file is untouched. Close the program holding it and rerun the call.", inner)
+{
+    public string Path { get; } = path;
 }

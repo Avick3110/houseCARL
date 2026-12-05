@@ -105,7 +105,7 @@ public static class LightFlag
         using var session = resolver.OpenSession();
         resolver.Capture();                                                // the build the commit check holds this call to
         SkyrimMod mod;
-        try { mod = MidCallChange.Open(outPath, () => SkyrimMod.CreateFromBinary(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath))); }
+        try { mod = MidCallChange.Open(outPath, () => SharedRead.Mod(outPath, PluginTextEncoding.ReadFor(outPath))); }
         catch (Exception ex) { return SetOutcome.Fail($"cannot open '{fileName}': {ex.GetType().Name}: {ex.Message}. Nothing was written."); }
 
         SetOutcome Done(ISkyrimModGetter m, bool changed, Fit fit)
@@ -135,7 +135,7 @@ public static class LightFlag
 
         try
         {
-            using var back = SkyrimMod.CreateFromBinaryOverlay(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath));
+            using var back = SharedRead.Overlay(outPath, PluginTextEncoding.ReadFor(outPath));
             return Done(back, true, fit);                                  // ids did not move, so the fit read before the write holds
         }
         catch (Exception ex) { return SetOutcome.Fail($"'{fileName}' was written but could not be re-opened to confirm it: {ex.Message}"); }
@@ -147,7 +147,7 @@ public static class LightFlag
     {
         try
         {
-            using var mod = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(path));
+            using var mod = SharedRead.Overlay(path, PluginTextEncoding.ReadFor(path));
             return mod.IsSmallMaster ? null : Offer(Path.GetFileName(path), Assess(mod));
         }
         catch (Exception) { return null; }

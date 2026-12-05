@@ -186,7 +186,7 @@ public static class FaceGenCheck
                     ISkyrimModGetter? ov = null;
                     try
                     {
-                        ov = MidCallChange.Open(path, () => SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(path)));
+                        ov = MidCallChange.Open(path, () => SharedRead.Overlay(path, PluginTextEncoding.ReadFor(path)));
                         foreach (var body in SweepScope.RecordsFrom(ov, new SweepScope(null, null, NpcTypes, "NPC_")))
                             Judge(body.FormKey, body, name, offOrderFile: true, next++);
                     }

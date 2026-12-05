@@ -359,7 +359,7 @@ public static class ClosureCopy
         SkyrimMod patch;
         if (extend)
         {
-            try { patch = MidCallChange.Open(outPath, () => SkyrimMod.CreateFromBinary(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath))); }
+            try { patch = MidCallChange.Open(outPath, () => SharedRead.Mod(outPath, PluginTextEncoding.ReadFor(outPath))); }
             catch (Exception ex) { return ClosureCopyOutcome.Fail(engine: ex.Message, sources: consulted); }
             // The whole existing patch is re-serialized, so it runs the round-trip check before anything is copied in.
             if (roundTripRefusal?.Invoke(patch) is { } lost) return ClosureCopyOutcome.Fail(engine: lost, sources: consulted);
@@ -507,7 +507,7 @@ public static class ClosureCopy
         long bytes = 0; bool sourceAmong = false; string? warning = null;
         try
         {
-            var back = SkyrimMod.CreateFromBinaryOverlay(outPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(outPath));
+            var back = SharedRead.Overlay(outPath, PluginTextEncoding.ReadFor(outPath));
             try
             {
                 masters = back.ModHeader.MasterReferences.Select(m => m.Master.FileName.ToString()).ToList();

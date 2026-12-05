@@ -121,7 +121,7 @@ public static class SubrecordInventory
         List<RecordDiff> losses;
         try
         {
-            var file = Walk(File.ReadAllBytes(path), parsed.ModKey);
+            var file = Walk(SharedRead.AllBytes(path), parsed.ModKey);
             if (dropped is not null) foreach (var k in dropped) file.Remove(k);
             losses = Losses(Diff(file, Walk(written.Value, parsed.ModKey)), Renames, InformationFree);
         }

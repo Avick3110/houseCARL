@@ -14,7 +14,7 @@ public static class RecordHeaderKeys
     public static List<FormKey> Read(string path)
     {
         var meta = GameConstants.SkyrimSE;
-        ReadOnlyMemorySlice<byte> all = File.ReadAllBytes(path);
+        ReadOnlyMemorySlice<byte> all = SharedRead.AllBytes(path);
         var self = ModKey.FromFileName(Path.GetFileName(path));
         var header = new MajorRecordFrame(meta, all);
         var masters = Masters(header, meta);
@@ -31,7 +31,7 @@ public static class RecordHeaderKeys
     {
         var meta = GameConstants.SkyrimSE;
         var places = new Dictionary<FormKey, int>();
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
+        using var fs = SharedRead.File(path, 1 << 16);
         int len = meta.MajorConstants.HeaderLength;
         var head = new byte[len];
         if (fs.Read(head, 0, len) < len) return places;

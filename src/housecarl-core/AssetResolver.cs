@@ -217,7 +217,7 @@ public sealed class AssetResolver : IDisposable
     static HashSet<string> ReadArchiveTable(string archivePath)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in Archive.CreateReader(GameRelease.SkyrimSE, archivePath).Files)
+        foreach (var file in SharedRead.Archive(archivePath).Files)
             set.Add(Normalize(file.Path));
         return set;
     }
