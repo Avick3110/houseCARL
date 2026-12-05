@@ -89,6 +89,30 @@ public sealed class OutsideHolderTests : IDisposable
         Assert.Equal("error: " + HeldSentence, a.Text);
     }
 
+    // READ-BACK ROW: another program takes the patch an apply just committed before its read-back opens it; the
+    // answer says the patch was written, not that houseCARL changed nothing and to rerun.
+    [Fact]
+    public void AHeldReadBackOfTheCallsOwnPatchSaysItWasWritten()
+    {
+        FileStream? held = null;
+        SharedRead.BeforeOpen.Value = p =>
+        {
+            if (held is null && Path.GetFileName(p) == "HcOhPatch.esp" && File.Exists(p))
+                held = new FileStream(p, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        };
+        string a;
+        try
+        {
+            a = ApplyTools.Apply(_svc, patch: "HcOhPatch", ops: System.Text.Json.JsonDocument.Parse(
+                "[{\"formid\":\"" + _ownFid + "\",\"field_path\":\"BasicStats.Damage\",\"value\":\"12\"}]").RootElement.Clone());
+        }
+        finally { SharedRead.BeforeOpen.Value = null; held?.Dispose(); }
+        Assert.NotNull(held);
+        Assert.StartsWith("error: patch written but could not be re-opened", a);
+        Assert.DoesNotContain("changed nothing", a);
+        Assert.DoesNotContain("rerun the call", a);
+    }
+
     // COLLECT-MODE ROW: a type scan still answers, the held plugin named as a coverage gap with the scan's own outer
     // sentence (unchanged), and the door's sentence inside it in place of the .NET text.
     [Fact]

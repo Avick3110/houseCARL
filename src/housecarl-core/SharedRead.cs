@@ -22,14 +22,14 @@ public static class SharedRead
 
     /// <summary>Open <paramref name="path"/>; an open that fails while another call in this process commits that path
     /// met the commit's swap, so it is that call's change on disk, the mid-call refusal (#1539); any other sharing or
-    /// lock violation is another program holding the file, named as that (#1541).</summary>
+    /// lock violation is another program holding the file, named as that (#1541), unless the call wrote the file.</summary>
     static T Opening<T>(string path, Func<T> open)
     {
         var mark = AtomicFile.SwapMark(path);
         BeforeOpen.Value?.Invoke(path);
         try { return open(); }
         catch (IOException) when (AtomicFile.SwappedSince(path, mark)) { throw MidCallChange.SwappedUnder(path); }
-        catch (IOException ex) when (AtomicFile.HeldOpen(ex)) { throw new FileHeldOpenException(path, ex); }
+        catch (IOException ex) when (AtomicFile.HeldOpen(ex) && !MidCallChange.Wrote(path)) { throw new FileHeldOpenException(path, ex); }
     }
 
     /// <summary>Test seam: runs with the path in each open, after its swap mark is taken and before the open.</summary>
