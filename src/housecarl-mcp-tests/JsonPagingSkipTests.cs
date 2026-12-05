@@ -138,6 +138,25 @@ public sealed class JsonPagingSkipTests : IDisposable
     }
 }
 
+/// <summary><see cref="TransportAccounting.FitLeading"/> prices the first row with its own framing, apart from each
+/// later row's separator: a measure whose first row adds 20 chars of framing and each later row 1. Pins unchanged
+/// behaviour.</summary>
+[Trait("tier", "unit")]
+public sealed class FitLeadingTests
+{
+    [Fact]
+    public void TheFirstRowPaysItsOwnFraming()
+    {
+        static int Measure(string[] rows) => rows.Length == 0 ? 10 : 30 + rows.Sum(r => r.Length) + rows.Length - 1;
+        string[] rows = ["abc", "abc"];
+
+        Assert.Equal(0, TransportAccounting.FitLeading(rows, Measure, 32));
+        Assert.Equal(1, TransportAccounting.FitLeading(rows, Measure, 33));
+        Assert.Equal(1, TransportAccounting.FitLeading(rows, Measure, 36));
+        Assert.Equal(2, TransportAccounting.FitLeading(rows, Measure, 37));
+    }
+}
+
 /// <summary>The paged asset walk's json at a cap where no node fits names skip_offset, not a next_offset equal to its
 /// own offset (#1533).</summary>
 [Trait("tier", "unit")]
