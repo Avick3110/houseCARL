@@ -502,7 +502,7 @@ public static class NifService
             expectedBlocks.Add(id);
         }
 
-        // ---- what the save changes with no edit: named on the answer, or a refusal for a changed root list ----
+        // ---- what the save changes with no edit: named on the answer, or a refusal for a root list it cannot write back or check ----
         var (baseline, saveChanges, rtErr) = NifSaveChanges.Measure(bytes);
         if (baseline is null) return NifSetOutcome.Fail(rtErr!);
 
