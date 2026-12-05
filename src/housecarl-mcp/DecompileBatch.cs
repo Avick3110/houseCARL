@@ -355,16 +355,30 @@ internal static class DecompileBatch
 
     static string RenderJson(Answer a, bool countsOnly, int cap, (string Name, string Value)? lane)
     {
-        // The rows that fit the ceiling, judged on each row's own json; the document closes with the accounting either way.
+        if (countsOnly) return RowsDocument(a, true, lane, Array.Empty<string>(), false, Counts(a, 0), everySentence: false);
+        // Every row when the uncut document fits; else the rows that fit beside the document as written with none,
+        // measured cut and at the widest accounting, each row after the first paying its comma.
+        var all = a.Rows.Select(RowJson).ToList();
+        var whole = RowsDocument(a, false, lane, all, false, Counts(a, all.Count), everySentence: false);
+        if (whole.Length <= cap) return whole;
         var rowsJson = new List<string>();
-        int used = 0, room = Math.Max(cap - 4096, 0);
-        foreach (var d in countsOnly ? Array.Empty<Done>() : a.Rows)
+        var widest = TransportAccounting.Widest(a.Total, a.Rows.Count, a.Window, a.Notes.Count);
+        int size = RowsDocument(a, false, lane, rowsJson, rowsCut: true, widest, everySentence: true).Length;
+        foreach (var one in all)
         {
-            var one = RowJson(d);
-            if (used + one.Length > room) break;
+            int cost = one.Length + (rowsJson.Count > 0 ? 1 : 0);
+            if (size + cost > cap) break;
+            size += cost;
             rowsJson.Add(one);
-            used += one.Length;
         }
+        return RowsDocument(a, false, lane, rowsJson, rowsJson.Count < all.Count, Counts(a, rowsJson.Count), everySentence: false);
+    }
+
+    /// <summary>The json document over the rows given; <paramref name="everySentence"/> writes every advice member at
+    /// the counts given, the widest case the row fit measures.</summary>
+    static string RowsDocument(Answer a, bool countsOnly, (string Name, string Value)? lane, IReadOnlyList<string> rowsJson,
+                               bool rowsCut, TransportCounts counts, bool everySentence)
+    {
         using var ms = new MemoryStream();
         using (var w = new Utf8JsonWriter(ms))
         {
@@ -385,17 +399,16 @@ internal static class DecompileBatch
                 w.WriteEndArray();
             }
             w.WriteStartArray("notes");
-            foreach (var line in Tail(a, !countsOnly && rowsJson.Count < a.Rows.Count).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var line in Tail(a, rowsCut).Split('\n', StringSplitOptions.RemoveEmptyEntries))
                 w.WriteStringValue(line.StartsWith("note: ", StringComparison.Ordinal) ? line[6..] : line);
             w.WriteEndArray();
-            var counts = Counts(a, rowsJson.Count);
             if (countsOnly) w.WriteNumber("total", a.Total);
             else TransportAccounting.WriteJson(w, counts);
             // The next page starts after the window, not after the rows listed; offset_note never sits beside it.
             // counts_only= gives the next page too, and nothing else of the accounting.
             if (!countsOnly || counts.Remaining > 0)
-                TransportAccounting.WritePageAdviceJson(w, counts with { Rendered = a.Rows.Count }, "script(s)");
-            if (counts.Remaining > 0 && lane is { } l) w.WriteString("next_" + l.Name, l.Value);
+                TransportAccounting.WritePageAdviceJson(w, counts with { Rendered = a.Rows.Count }, "script(s)", everySentence);
+            if ((everySentence || counts.Remaining > 0) && lane is { } l) w.WriteString("next_" + l.Name, l.Value);
             w.WriteEndObject();
         }
         return Encoding.UTF8.GetString(ms.ToArray());
