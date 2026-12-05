@@ -74,7 +74,7 @@ wholesale and says so (#1494).
 
 What the commit found rides the returned manifest as `Prior`, set at save and never written to line 1, so every
 `to_file=` lane says it through the one spill render: under the `to_file=` line, `replaced:` and
-`WriteSentences.Twins.FileReplacedToFile` (another file, no backup, a list the call read from it included) or
+`WriteSentences.Twins.FileReplacedToFile` (a file not shown to hold these bytes, no backup, a list the call read from it included) or
 `FileSameBytes`; in json, `spilled.replaced`, `replaced_same_bytes` and `replaced_note`, the write_seq and place
 spellings, written only when a file was there, so a fresh path answers as before. The same bytes are found by comparing
 the staged temp with the old file before the commit (`AtomicFile.CommitStaged`, which `WriteAllBytes` also narrows
