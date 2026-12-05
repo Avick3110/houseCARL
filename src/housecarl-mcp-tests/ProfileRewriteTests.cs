@@ -215,4 +215,18 @@ public sealed class ProfileRewriteTests
 
         Assert.Equal(w.LoadOrderPath, ex.ProfilePath);
     }
+
+    /// <summary>A byte-range lock on the file (a lock violation, not a sharing one) is the same transient.</summary>
+    [Fact]
+    public void ReadingAProfileWhoseFileIsByteRangeLockedThrowsTheNamedTransient()
+    {
+        using var w = new RewriteWorld();
+        using var locker = new FileStream(w.LoadOrderPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        locker.Lock(0, Math.Max(1, locker.Length));
+
+        var ex = Assert.Throws<ProfileUnreadableException>(() => Mo2LoadOrder.ReadComposition(w.ProfileDir));
+
+        Assert.Equal(w.LoadOrderPath, ex.ProfilePath);
+        Assert.Equal(33, ex.InnerException!.HResult & 0xFFFF);
+    }
 }
