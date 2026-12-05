@@ -1,1 +1,0 @@
-- **A read of a plugin another program is writing (Synthesis, MO2, xEdit) now says "another program has it open … rerun the call", not "internal houseCARL failure".**

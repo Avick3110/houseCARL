@@ -1,1 +1,0 @@
-- **`nif_inspect` names texture slots from one sourced table, the new `texture-reference` skill: face slot 3 is `Detail`; skin tint slot 2 and skin/hair tint slot 6 are `not read`, as is any unread slot naming no file, never ABSENT, also in `asset_status links=`.** Check: `nif_inspect sections=paths` on a FaceGen head.

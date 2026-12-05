@@ -1,1 +1,0 @@
-- **A write into a plugin another call is reading or writing now lands; a file another program holds is named, with what to do.** Check: read an enabled patch beside a hundred `into=` writes into it; every write lands.

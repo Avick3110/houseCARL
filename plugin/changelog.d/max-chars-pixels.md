@@ -1,1 +1,0 @@
-- **`asset_status` json answers now stay inside `max_chars`: a small one no longer forces in the first path, and a path too wide for any page gets a `truncated_note` with the `max_chars` that shows it.** Check: a cube texture, `pixels`, `*all`, `max_chars:20000`.
