@@ -411,7 +411,7 @@ public sealed class ReadDuringSwapTests : IDisposable
         string text;
         try { text = Read(); }
         finally { MidCallChange.BeforeCheck.Value = null; held?.Dispose(); }
-        Assert.Equal("error: " + new FileHeldOpenException(path, new IOException()).Message, text);
+        Assert.Equal("error: " + OutsideHolderTests.Held(path), text);
         Assert.DoesNotContain(Changed, text);
     }
 
