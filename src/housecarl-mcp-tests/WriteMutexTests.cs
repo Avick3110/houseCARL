@@ -64,11 +64,14 @@ public sealed class WriteMutexTests : IDisposable
 
     // EXTEND: both extends succeeded, each answer carrying its light offer or none; BOTH edits survive in the final
     // file (no lost update). Repeated, because the offer's read of the patch can overlap the other write's commit.
+    // The lone seed write carries the offer, so a read that never yields one fails here; a racing answer may drop
+    // it, since its read can open during the other write's swap and be refused (#1539).
     [Fact]
     public void TwoSimultaneousExtendsOfOnePatchBothLand()
     {
         var seed = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "50") }, "HcWmxExtend", null);
         Assert.True(seed.Success, seed.Error);
+        Assert.Contains("fits the light (ESL) window", seed.Note);
         for (int i = 0; i < 20; i++)
         {
             string dmg = (60 + i).ToString(), weight = (7 + i).ToString();

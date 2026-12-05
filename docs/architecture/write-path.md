@@ -497,7 +497,8 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   of the archive is held open; and no type in the product assemblies but `SharedRead` calls Mutagen's plugin or
   archive path factories or `File.OpenRead` (read off the IL). `WriteMutexTests` — an overlay held through
   `OpenOverlay` across an `into=` write; the light offer's read opening while a handle holds the patch with the
-  Delete access a swap takes; two concurrent extends, 20 times, each landing with its offer or none; 300
+  Delete access a swap takes; two concurrent extends, 20 times, each landing with its offer or none, after a lone
+  first write that carries it; 300
   records reads of an enabled patch beside its extends, no write refused. `InPlaceHeldReadTests` — an in-place write
   under a held read lands. `WriteMutexTests.ACommitRefusedByAnotherProgramNamesTheFileAndSaysToCloseIt` and
   `InPlaceHeldReadTests.AnInPlaceRemovalOfATargetAnotherProgramHoldsNamesTheFile` — the sentence, file untouched.
