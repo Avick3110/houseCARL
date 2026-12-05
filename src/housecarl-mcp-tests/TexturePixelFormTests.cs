@@ -179,6 +179,7 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
     [InlineData("[1]", new[] { 1 })]
     [InlineData("\"all\"", new[] { 0, 1 })]
     [InlineData("\"ALL\"", new[] { 0, 1 })]
+    [InlineData("\" all \"", new[] { 0, 1 })]
     public void AskedMipsGiveExactlyThoseLevels(string mips, int[] levels)
     {
         var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Cube, TexturePixelWorld.Items }, project: Mips(mips)));
@@ -223,6 +224,9 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
     [InlineData("[1.5]", true, "project.mips=[1.5] is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
     [InlineData("\"some\"", true, "project.mips=\"some\" is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
     [InlineData("1", true, "project.mips=1 is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
+    [InlineData("[\"0\"]", true, "project.mips=[\"0\"] is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
+    [InlineData("[3000000000]", true, "project.mips=[3000000000] is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
+    [InlineData("[null]", true, "project.mips=[null] is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
     public void MipsIsRefusedWithoutPixelsOrALevelList(string mips, bool pixels, string error) =>
         Assert.Equal(error, Error(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain },
             project: new AssetTools.AssetProject { form = "texture", pixels = pixels, mips = JsonDocument.Parse(mips).RootElement })));
