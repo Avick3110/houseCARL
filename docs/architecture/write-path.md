@@ -182,8 +182,10 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   index and `references=`, the errors check, and one that refuses a write: closure
   copy's leak check on an attach target (`FindBoundLeak`, on the target's override before it is settled) (#1235).
 - Every write stages into a `.housecarl-tmp` sibling of the target and commits through `AtomicFile.Commit`, so the
-  target only ever holds the old or the new complete file; the caller must release every handle it holds on the
-  target first, and a failed stage leaves nothing behind.
+  target only ever holds the old or the new complete file, and a failed stage leaves nothing behind. The in-place,
+  extend and light-flag lanes release their session's overlay on the target before the swap
+  (`OverlaySession.ReleaseOverlay`): the overlay shares Delete, so it would not block the swap, but held past it, it
+  would go on reading the old bytes, and a later read in the same call reopens the written file instead.
 - No read in this process can block that commit, whichever call holds it: every plugin and archive read opens through
   one door, `SharedRead`, whose handles share Delete (#1535). The server runs tool calls concurrently and the write
   gate serializes writes only, so a read call's overlay on an enabled patch, or the light offer's read after the
