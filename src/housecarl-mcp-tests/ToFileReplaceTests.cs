@@ -105,6 +105,22 @@ public sealed class ToFileReplaceTests : ArtifactTestBase, IClassFixture<Artifac
         Assert.Contains(ReplacedLine, RecordsTools.Records(Svc, types: new[] { "SPEL" }, to_file: art));
     }
 
+    /// <summary>A path named in another case replaces the file under the spelling given; either spelling re-enters it.</summary>
+    [Fact]
+    public void APathInAnotherCaseKeepsTheSpellingGiven()
+    {
+        var dir = Path.GetDirectoryName(W.Scratch("tofile-case", "x"))!;
+        var onDisk = Path.Combine(dir, "case-old.jsonl");
+        File.WriteAllText(onDisk, Mine);
+        var given = Path.Combine(dir, "CASE-OLD.jsonl");
+
+        Assert.Contains(ReplacedLine, RecordsTools.Records(Svc, types: new[] { "SPEL" }, to_file: given));
+
+        Assert.Equal(new[] { "CASE-OLD.jsonl" }, Directory.GetFiles(dir).Select(Path.GetFileName).ToArray());
+        Assert.Equal(ToolNames.Records, ManifestOf(onDisk).Tool);
+        Assert.Equal(ToolNames.Records, ManifestOf(given).Tool);
+    }
+
     /// <summary>Unchanged: a folder at the path is refused, the folder kept and no temp left.</summary>
     [Fact]
     public void AFolderAtThePathIsRefusedAndKept()
