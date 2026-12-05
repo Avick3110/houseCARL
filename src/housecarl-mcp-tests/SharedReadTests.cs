@@ -167,10 +167,21 @@ public sealed class SharedReadTests : IDisposable
         "RecordWrites.SeqStaleInPlaceNote",       // a .seq
     };
 
+    /// <summary>The product methods that open their own read FileStream sharing Delete, outside the door's swap mark, by
+    /// top-level type and method (write-path.md).</summary>
+    static readonly HashSet<string> OwnDeleteSharingReads = new(StringComparer.Ordinal)
+    {
+        "TextureCopyReader.ReadOne",              // a loose texture's header
+        "TextureCopyReader.HashFile",             // a loose texture's hash
+        "PluginTextEncoding.IsLocalized",         // the localized-flag peek
+        "SksePluginReader.Read",                  // an SKSE DLL
+        "AtomicFile.HoldsBytes",                  // a write's same-bytes probe, which must not mark its call
+    };
+
     // CONSTRUCTION: the door is the only caller of Mutagen's path factories for a plugin or an archive, and of
     // File.OpenRead, in the product assemblies; a read opened any other way would not share Delete. Nor does any
-    // product code open a read FileStream without Delete in its share, or read a whole file with File.ReadAllBytes,
-    // outside the loose-file reads named above.
+    // product code open a read FileStream without Delete in its share, or with it outside the reads named above (such
+    // a read skips the door's swap mark), or read a whole file with File.ReadAllBytes outside the loose-file reads named above.
     [Fact]
     public void NoProductCodeOpensAPluginOrArchiveOutsideTheDoor()
     {
@@ -198,8 +209,11 @@ public sealed class SharedReadTests : IDisposable
                         var at = $"{type.FullName}.{m.Name} calls {callee.DeclaringType?.Name}.{callee.Name}";
                         if (banned.Any(b => b.Module == callee.Module && b.MetadataToken == callee.MetadataToken)) hits.Add(at);
                         else if (Same(callee, readAll) && !LooseWholeReads.Contains(Owner(type, m))) hits.Add(at + $" (as {Owner(type, m)})");
-                        else if (callee is ConstructorInfo { DeclaringType: var d } c && d == typeof(FileStream) && ReadWithoutDelete(c, body, k))
-                            hits.Add(at + " for reading without FileShare.Delete");
+                        else if (callee is ConstructorInfo { DeclaringType: var d } c && d == typeof(FileStream) && ReadShare(c, body, k) is { } share)
+                        {
+                            if (!share) hits.Add(at + " for reading without FileShare.Delete");
+                            else if (!OwnDeleteSharingReads.Contains(Owner(type, m))) hits.Add(at + $" for reading outside the door (as {Owner(type, m)})");
+                        }
                     }
                 }
             }
@@ -219,16 +233,16 @@ public sealed class SharedReadTests : IDisposable
         return $"{top.Name}.{name}";
     }
 
-    /// <summary>Whether a FileStream constructor taking a share opens for reading without Delete in that share; an
-    /// access or share not passed as a constant counts as such a read.</summary>
-    static bool ReadWithoutDelete(ConstructorInfo ctor, List<(int? I4, MethodBase? Callee)> body, int at)
+    /// <summary>For a FileStream constructor taking a share that opens for reading, whether that share holds Delete; null
+    /// for any other open. An access not passed as a constant counts as reading, a share not passed as one as no Delete.</summary>
+    static bool? ReadShare(ConstructorInfo ctor, List<(int? I4, MethodBase? Callee)> body, int at)
     {
         var ps = ctor.GetParameters();
         int access = Array.FindIndex(ps, p => p.ParameterType == typeof(FileAccess)), share = Array.FindIndex(ps, p => p.ParameterType == typeof(FileShare));
-        if (access < 0 || share < 0) return false;
+        if (access < 0 || share < 0) return null;
         int? Arg(int index) => at - (ps.Length - index) is var j and >= 0 ? body[j].I4 : null;
-        if (Arg(access) is { } a && (FileAccess)a != FileAccess.Read) return false;
-        return Arg(share) is not { } s || ((FileShare)s & FileShare.Delete) == 0;
+        if (Arg(access) is { } a && (FileAccess)a != FileAccess.Read) return null;
+        return Arg(share) is { } s && ((FileShare)s & FileShare.Delete) != 0;
     }
 
     /// <summary>Every instruction of a body, with the constant an ldc.i4 form pushes and the method a call or newobj names.</summary>
