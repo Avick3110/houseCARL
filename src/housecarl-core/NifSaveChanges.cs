@@ -8,7 +8,7 @@ namespace HousecarlCore;
 
 /// <summary>What NiflySharp's save changes in a mesh with no edit made: the unedited original saved and reloaded, each
 /// block's bytes compared with the file's own, and the footer's root list with the file's. nif_set writes these changes
-/// and names each one; a root list the save would not write back as read is refused (docs/architecture/nif.md).</summary>
+/// and names each one; an empty or unreadable root list, or one naming no block, is refused (docs/architecture/nif.md).</summary>
 static class NifSaveChanges
 {
     /// <summary>The save every nif_set path uses: the library's own options that keep the file's block and child order
