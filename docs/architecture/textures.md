@@ -58,7 +58,8 @@ mean, and the share of texels whose alpha is 0 and whose alpha is full (255; 1.0
 1 counts as neither). It keeps four running sums per image, so no image outlives its own pass. Values are in the decoded
 unit: bytes for an `Rgba8` decode, the decoded float for `RgbaFloat`. A channel the format lacks is reported as the
 decoder fills it (Decode above: 0, alpha opaque), so BC5's blue is 0 and every opaque format's alpha shares are 0 and 1.
-A float image holding NaN or an infinity is refused (`TexturePixels.NotFinite`): no number states it and JSON has none.
+A copy with a float image holding NaN or an infinity, in any mip whether asked or not, is refused
+(`TexturePixels.NotFinite`): no number states it and JSON has none.
 Exact counts only: no threshold, class, verdict or finding (Aaron's parity ruling, 2026-12-04).
 
 ## The texture form
@@ -186,8 +187,8 @@ refused without `images`; nothing else changes when `images` is absent, and unde
   by provider count and on `to_file=` (each sentence, `*all` too), no bound on header reads, every pixel key from
   `TextureFields` with its units note, and the described bound; mip 0 of every slice of a 2D, cube and array copy when
   `mips` is unset, exactly the listed levels or every level under `"all"`, a level past one copy's chain left out of
-  that copy only, `mips` refused without `pixels` or as no level list, and the head keys, query echo and note from
-  `TextureFields`.
+  that copy only, a non-finite value in an unasked mip refusing the copy, `mips` refused without `pixels` or as no
+  level list, and the head keys, query echo and note from `TextureFields`.
 - `DevInstanceTexturePixelBudgetTests` (local) — a header read of every copy ranks them by decoded texels; the paths
   of the largest (BC7 first among equals), each taken whole, fill a 60-copy window, archived and loose; one `pixels:true`
   call over it, then images fitted over it and at native size over as many of its paths as the caps hold, written to
@@ -197,7 +198,7 @@ refused without `images`; nothing else changes when `images` is absent, and unde
   fitted PNG within 1,568 px with 1, 4 and 40 copies (numbered past one, never under 256 px), the exact scale beside a
   non-power-of-two copy and at native size, an archived copy drawn, a crop's same region at two resolutions, a crop mip
   past a one-mip chain and its texels, a crop exactly 1,568 px wide or tall drawn, a refused copy's empty labelled
-  panel, a same-bytes, replaced and failed write, every other key unchanged under images, the head and `to_file=` echo,
+  panel (a non-finite value in a lower mip too), a same-bytes, replaced and failed write, every other key unchanged under images, the head and `to_file=` echo,
   each refusal sentence, the caps summed across paths, at their bounds, the byte figure exact and refused before any
   decode, and the described sizes.
 - `DevInstanceTextureDecodeTests` (local, `HOUSECARL_DEV_INSTANCE` and `HOUSECARL_TEXCONV` = texconv.exe with

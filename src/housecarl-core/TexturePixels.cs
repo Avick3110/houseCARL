@@ -17,7 +17,7 @@ public static class TexturePixels
 {
     /// <summary>The facts of every image whose mip <paramref name="mip"/> takes (null: every mip), in
     /// <see cref="TextureDecode.Decode"/>'s order; or, with no facts, why not: <see cref="TextureDecode.Refusal"/>'s
-    /// sentence, or <see cref="NotFinite"/> when a counted float image holds a value no statistic can state.
+    /// sentence, or <see cref="NotFinite"/> when any float image, counted or not, holds a value no statistic can state.
     /// <paramref name="each"/> sees every decoded image, counted or not, so a caller drawing it decodes nothing twice.</summary>
     public static (PixelFacts? Facts, string? Refusal) Measure(byte[] file, TextureHeader header, Action<DecodedImage>? each = null,
                                                                Func<int, bool>? mip = null)
