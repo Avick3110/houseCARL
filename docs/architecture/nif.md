@@ -23,7 +23,9 @@ past its stored size stops the load. Both throw
 `NifService` words that case apart from a count that does not fit the file by that key, never by the message text.
 The key does not say whether the count or the stored size is wrong, so that wording leads with the count, the usual cause.
 The second is upstream's own footer change (#1553): the library reads the footer's root list after the blocks
-(`NiHeader.RootBlockIds`) and writes it back as read, where 1.1.0 read none and wrote one root, block 0.
+(`NiHeader.RootBlockIds`) and writes it back as read, where 1.1.0 read none and wrote one root, block 0. It still
+writes block 0 for a list it read empty or whose count it could not use (below 0 or over 1,048,576); a list the file
+ends inside is kept as far as it was read.
 How the package is built and checked is under *The vendored NiflySharp fork* below. One library quirk binds every read: the
 alpha / shader / skin refs are read DIRECTLY off `INiShape`, never via `NifFile.GetPropertyOfType<T>`, which NREs on
 SE-style shapes whose legacy `Properties` list is null.
@@ -250,7 +252,7 @@ the edit.
 The gates see what the EDIT changed: both sides went through the same save. The save itself also changes some meshes
 whatever the edit (#1434), in the library, with no option to stop it: it rewrites a skinned SE shape's partition to
 the shape's vertex layout, so eye data or vertex colours are added or dropped (`FinalizeData`); it drops empty slots
-from every ref list; it writes an empty or unreadable root list as one root, block 0; and it writes nothing it did not
+from every ref list; it writes a root list it read empty, or whose count it could not use, as one root, block 0; and it writes nothing it did not
 read, such as bytes past the root list. `NifSaveChanges.Measure` measures these once per write, on the UNEDITED original: saved with
 the same options and reloaded, each block's bytes in the save are compared with that block's bytes in the file,
 both sliced by their own header's block sizes from where the header ends, as the library reads it, string refs
@@ -272,14 +274,18 @@ changed", and the write goes ahead: Aaron's ruling, write and name. An empty lis
 The footer is the exception. Both sides' root lists are the library's own read (`Header.RootBlockIds`), and the
 blocks end where the header ends plus every block's stored size (`NifSaveChanges.LoadAt`, which `SliceBlocks` uses
 too). The library writes the list back as read, so a cart whose root is a `BSFadeNode` at block 1, or a skeleton
-whose footer names three roots, is written with that list. A save that would change the list is refused, naming the
-roots, the library, the roots the save would drop and add, and a NIF editor that keeps the list as the way on
-(Aaron, Q2: refuse). That is an empty list, which the library writes as block 0, and a list the library could not
-read where the blocks end (a count below 0 or over 1,048,576, a file that ends first, or a list that is not the one
-the library read), which it writes as block 0 too; the refusal quotes what the file holds there. A list naming a block
-the mesh does not have is written back as read by the library but refused, quoting it: nothing can say what it roots.
-Bytes between the blocks and the list are read by the library as the list, so such a mesh is refused as a root
-change, naming the bytes that follow. A value the library reads lossily
+whose footer names three roots, is written with that list. A save that would change the list is refused, with a NIF
+editor that keeps the list as the way on (Aaron, Q2: refuse). Three lists are refused, nothing written, each quoting
+what the file holds:
+- one naming a block the mesh does not have: the library writes it back as read, but nothing can say what it roots;
+- one the library could not read where the blocks end (a count below 0 or over 1,048,576, a file that ends before or
+  inside the list, or a list other than the one the library read, as when it read a block short): the refusal names
+  what the save writes in its place, block 0 for a count it could not use, else what the library read;
+- an empty list, which the library writes as block 0: the refusal names that root as the one the save would add.
+
+Bytes between the blocks and the list are read by the library as the list. When they read as an empty list the mesh is
+refused as one, naming the bytes that follow, and as an unusable list it is refused as one; any other read is written
+as the root list, and the bytes after it are named as not written. A value the library reads lossily
 is lossy on both sides of the compare and stays unseen: the library's limit, as Mutagen's is for plugins.
 
 Known limits of the compare (no dev mesh shows the first):
@@ -447,8 +453,9 @@ worse.
   really would move it.
 - *What the save changes on its own*: `NifSetSaveChangesTests` — a partition whose eye data the save drops or adds is
   written and named (`EyeDataTheSaveDropsIsWrittenAndNamed`, `EyeDataTheSaveAddsIsWrittenAndNamed`), an empty child
-  slot is named with the node and its count, bytes past the blocks are named (after the root list and before it), a
-  root list other than block 0, several roots, or more than 64, are written back as read
+  slot is named with the node and its count, bytes after the root list are named and bytes before it that read as an
+  empty list are refused (`BytesAfterTheFooterAreNamed`, `BytesBeforeTheRootListReadAsAnEmptyListAreRefused`), a root
+  list other than block 0, several roots, or more than 64, are written back as read
   (`ARootListOtherThanBlockZeroIsWrittenBack`, `SeveralRootsAreWrittenBack`, `ARootListOfAnyLengthIsWrittenBack`,
   `AnUneditedSaveWritesTheRootListBackByteForByte`), a root or a block nothing references is kept
   (`ARootNothingReferencesIsWrittenWithItsBlock`, `ASceneRootAfterItsChildNodeIsKept`, `ABlockNothingReferencesIsWritten`),
