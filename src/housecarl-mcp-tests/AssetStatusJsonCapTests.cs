@@ -27,6 +27,42 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
     static string Note(JsonElement doc) => doc.TryGetProperty("truncated_note", out var n) ? n.GetString()! : "";
     static int Needed(string note) => JsonOverrun.Stated(note, "raise max_chars to at least ");
 
+    /// <summary>The widest collision suffix a spill name can take.</summary>
+    static readonly int WidestSuffix = ("-" + int.MaxValue).Length;
+
+    static readonly System.Text.RegularExpressions.Regex SpillName =
+        new(@"^(asset_status_)\d{8}-\d{6}(_[0-9A-Za-z-]*?)(-\d+)?\.jsonl$");
+
+    /// <summary>A spill file name's collision suffix, "" for the bare name.</summary>
+    static string SpillSuffix(string fileName)
+    {
+        var m = SpillName.Match(fileName);
+        Assert.True(m.Success, fileName);
+        return m.Groups[3].Value;
+    }
+
+    /// <summary>Take every name a later spill of <paramref name="fileName"/>'s tool and epoch could reserve in the next
+    /// ten seconds, up to suffix -<paramref name="fill"/>; returns the files made, for the caller to delete.</summary>
+    static List<string> TakeSpillNames(string dir, string fileName, int fill)
+    {
+        var m = SpillName.Match(fileName);
+        Assert.True(m.Success, fileName);
+        var taken = new List<string>();
+        var now = DateTime.UtcNow;
+        for (int s = 0; s < 10; s++)
+        {
+            var stem = Path.Combine(dir, m.Groups[1].Value + now.AddSeconds(s).ToString("yyyyMMdd-HHmmss") + m.Groups[2].Value);
+            for (int n = 1; n <= fill; n++)
+            {
+                var path = n == 1 ? stem + ".jsonl" : $"{stem}-{n}.jsonl";
+                if (File.Exists(path)) continue;
+                File.WriteAllText(path, "");
+                taken.Add(path);
+            }
+        }
+        return taken;
+    }
+
     /// <summary>A wide pixel path after a narrow one, over caps from below the fixed part until both render: the
     /// response fits max_chars at each cap the fixed part fits, and at every cap that admits the narrow one but not the wide, the wide path is
     /// cut whole and the result file holds every row.</summary>
@@ -121,26 +157,11 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
         // Every name the re-call could take in the next ten seconds is taken while its suffix is no wider than this
         // call's file's, so the re-call's suffix is wider.
         var first = Path.GetFileName(doc.GetProperty("spilled").GetProperty("path").GetString()!);
-        var m = System.Text.RegularExpressions.Regex.Match(first, @"^(asset_status_)\d{8}-\d{6}(_[0-9A-Za-z-]*?)(-\d+)?\.jsonl$");
-        Assert.True(m.Success, first);
-        int suffix = m.Groups[3].Length;
+        int suffix = SpillSuffix(first).Length;
         int fill = Math.Max(9, (int)Math.Pow(10, Math.Max(suffix - 1, 1)) - 1);
-        var taken = new List<string>();
+        var taken = TakeSpillNames(_px.Svc.ResultsDir, first, fill);
         try
         {
-            var now = DateTime.UtcNow;
-            for (int s = 0; s < 10; s++)
-            {
-                var stem = Path.Combine(_px.Svc.ResultsDir, m.Groups[1].Value + now.AddSeconds(s).ToString("yyyyMMdd-HHmmss") + m.Groups[2].Value);
-                for (int n = 1; n <= fill; n++)
-                {
-                    var path = n == 1 ? stem + ".jsonl" : $"{stem}-{n}.jsonl";
-                    if (File.Exists(path)) continue;
-                    File.WriteAllText(path, "");
-                    taken.Add(path);
-                }
-            }
-
             var again = Call(needed);
             var redoc = Doc(again);
             Assert.True(redoc.TryGetProperty("spilled", out var spilled), "the re-call cut no later path");
@@ -156,27 +177,27 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
     }
 
     /// <summary>The plain form, with links= and without, and with several selector notes ahead of the rows: each
-    /// band's results directory and its call at a cap and offset.</summary>
-    (string Name, string Dir, Func<int, int, string> Call)[] Bands()
+    /// band's service and its call at a cap and offset.</summary>
+    (string Name, LoadOrderService Svc, Func<int, int, string> Call)[] Bands()
     {
         // Selectors that match nothing each add a note, so the head as written grows past its fixed part.
         var noted = Enumerable.Range(0, 6).Select(i => $"meshes/hcnothing{i}/**/*.nif").Append(@"meshes\actors\**\*.nif").ToArray();
-        return new (string, string, Func<int, int, string>)[]
+        return new (string, LoadOrderService, Func<int, int, string>)[]
         {
-            ("plain", _select.Svc.ResultsDir, (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: new[] { @"meshes\actors\**\*.nif" },
-                                                                                       offset: offset, format: "json", max_chars: cap)),
-            ("notes", _select.Svc.ResultsDir, (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: noted, offset: offset, format: "json",
-                                                                                       max_chars: cap)),
-            ("links", _walk.Svc.ResultsDir, (cap, offset) => AssetTools.AssetStatus(_walk.Svc, new[] { AssetWalkWorld.HairNif, AssetWalkWorld.CapeNif,
-                                                                                     AssetWalkWorld.FxNif, AssetWalkWorld.OvHairNif, AssetWalkWorld.DupNif },
-                                                                                     links: true, offset: offset, format: "json", max_chars: cap)),
+            ("plain", _select.Svc, (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: new[] { @"meshes\actors\**\*.nif" },
+                                                                            offset: offset, format: "json", max_chars: cap)),
+            ("notes", _select.Svc, (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: noted, offset: offset, format: "json",
+                                                                            max_chars: cap)),
+            ("links", _walk.Svc, (cap, offset) => AssetTools.AssetStatus(_walk.Svc, new[] { AssetWalkWorld.HairNif, AssetWalkWorld.CapeNif,
+                                                                          AssetWalkWorld.FxNif, AssetWalkWorld.OvHairNif, AssetWalkWorld.DupNif },
+                                                                          links: true, offset: offset, format: "json", max_chars: cap)),
         };
     }
 
     /// <summary>What the page's spilled block may add over the cut's, which the verdict does not forecast (#1546): a
     /// collision suffix the cut's name did not take, at its widest, and <c>"complete": false</c> for a window where the
     /// cut's file held the whole selection.</summary>
-    static readonly int PageSpillSlack = ("-" + int.MaxValue).Length + "false".Length - "true".Length;
+    static readonly int PageSpillSlack = WidestSuffix + "false".Length - "true".Length;
 
     /// <summary>A cut that says page: the next page renders a path at the same max_chars, less nothing but what its
     /// spilled block may add.</summary>
@@ -211,7 +232,7 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
                 {
                     named++;
                     // Less the widest collision suffix, by which the two calls' spill names can differ.
-                    int pageCap = cap - ("-" + int.MaxValue).Length;
+                    int pageCap = cap - WidestSuffix;
                     Assert.True(Acct(Doc(page(pageCap, rendered)), "rendered") == 0, $"{name}: the page after {rendered} at max_chars={pageCap} renders a path the note says paging cannot reach");
                     int needed = Needed(Note(doc));
                     var again = call(needed);
@@ -234,35 +255,28 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
     [Fact]
     public void ThePageRendersWhenItsSpillNameIsWiderThanTheCuts()
     {
-        foreach (var (name, dir, page) in Bands())
+        foreach (var (name, svc, page) in Bands())
         {
             int whole = page(1_000_000, 0).Length;
             int paged = 0;
-            for (int cap = 200; cap <= whole + 50; cap += Math.Max(7, whole / 120))
+            try
             {
-                // No spill of this tool left in the directory, so the cut's name has no suffix in any second.
-                foreach (var f in Directory.EnumerateFiles(dir, "asset_status_*.jsonl")) File.Delete(f);
-                var doc = Doc(page(cap, 0));
-                int rendered = Acct(doc, "rendered");
-                if (Acct(doc, "truncated") == 0 || Note(doc).Contains(Oversize)) continue;
-                paged++;
-                var first = Path.GetFileName(doc.GetProperty("spilled").GetProperty("path").GetString()!);
-                var m = System.Text.RegularExpressions.Regex.Match(first, @"^(asset_status_)\d{8}-\d{6}(_[0-9A-Za-z-]*?)\.jsonl$");
-                Assert.True(m.Success, first);
-                // Every bare and one-digit name for the next ten seconds is taken, so the page's takes -10.
-                var now = DateTime.UtcNow;
-                for (int s = 0; s < 10; s++)
+                for (int cap = 200; cap <= whole + 50; cap += Math.Max(7, whole / 120))
                 {
-                    var stem = Path.Combine(dir, m.Groups[1].Value + now.AddSeconds(s).ToString("yyyyMMdd-HHmmss") + m.Groups[2].Value);
-                    for (int n = 1; n <= 9; n++)
-                    {
-                        var path = n == 1 ? stem + ".jsonl" : $"{stem}-{n}.jsonl";
-                        if (!File.Exists(path)) File.WriteAllText(path, "");
-                    }
+                    // An empty results folder, so the cut's name has no suffix in any second.
+                    var dir = SpillFolders.Emptied(svc);
+                    var doc = Doc(page(cap, 0));
+                    int rendered = Acct(doc, "rendered");
+                    if (Acct(doc, "truncated") == 0 || Note(doc).Contains(Oversize)) continue;
+                    paged++;
+                    var first = Path.GetFileName(doc.GetProperty("spilled").GetProperty("path").GetString()!);
+                    Assert.Equal("", SpillSuffix(first));
+                    // Every bare and one-digit name for the next ten seconds is taken, so the page's takes -10.
+                    TakeSpillNames(dir, first, 9);
+                    AssertThePageRenders(name, page, cap, rendered);
                 }
-                AssertThePageRenders(name, page, cap, rendered);
             }
-            foreach (var f in Directory.EnumerateFiles(dir, "asset_status_*.jsonl")) File.Delete(f);
+            finally { SpillFolders.Emptied(svc); }
             Assert.True(paged > 0, $"{name}: the band cut to page at no max_chars");
         }
     }
