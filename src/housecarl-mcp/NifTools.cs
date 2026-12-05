@@ -846,7 +846,8 @@ static class NifSetWire
         sb.Append("  verification: ")
           .Append(report.HeaderChanged ? "string table rebuilt, new string read back" : "no header change")
           .Append(report.ChangedBlocks.Count > 0 ? $" + block(s) [{string.Join(", ", report.ChangedBlocks)}]" : " + 0 blocks")
-          .Append("; net size vs source ").Append(report.SizeDelta >= 0 ? "+" : "").Append(report.SizeDelta).Append(" byte(s)\n");
+          .Append("; net size vs source ").Append(report.SizeDelta >= 0 ? "+" : "").Append(report.SizeDelta)
+          .Append(" byte(s) (the whole file: the edit, the save's own changes and its rebuilt header)\n");
         if (report.SaveChanges.Count > 0)
         {
             sb.Append("  the save also changed (NiflySharp's save does this with or without the edit; written as listed):\n");

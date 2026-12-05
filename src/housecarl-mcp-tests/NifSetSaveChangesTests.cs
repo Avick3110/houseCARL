@@ -177,6 +177,8 @@ public sealed class NifSetSaveChangesTests
                                                   null, "Guard", null, inPlace: false, acknowledge: false));
         Assert.Contains("applied + VERIFIED", text);
         Assert.DoesNotContain("the save also changed", text);
+        // With no save line the net size still counts the rebuilt header, so it says what it counts.
+        Assert.Contains(" byte(s) (the whole file: the edit, the save's own changes and its rebuilt header)\n", text);
     }
 
     [Fact]
