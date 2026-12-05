@@ -67,11 +67,12 @@ the answer is the header, any alarms, the meshes before it, the oversize notice 
 one call (#1475), then the notes, the spill and the `[accounting]` line. A mesh that would fit right after the header
 but not where it falls (after the alarms or the meshes before it) gets the plain cut notice, with no number. When the
 capped render differs from the uncapped one (a mesh not shown, or an alarm list clamped to the budget), the window is
-written whole to the results directory, and the answer names the file (§2.1.1). The json lane lays whole rows beside
-the document as written with none (its notes, the accounting at its widest counts, every advice member, and, once a row
-is cut, the spill state, then measured again), each row costing its own json and the indented writer's framing, and it
-names no `max_chars`: a mesh that does not fit leaves the rows before it, `next_offset` at it, and the spill, which it
-writes when its rows do not all fit. When no mesh fitted, `skip_offset` (the offset past it, the text lane's skip)
+written whole to the results directory, and the answer names the file (§2.1.1). The json lane returns the uncut
+document when it fits `max_chars`, or when the window holds no mesh. Otherwise a row is cut, so the window is spilled
+once, and the leading rows that fit beside the document as written with none (its notes, the accounting at its widest
+counts, every advice member and the spill state) are listed in one pass (`TransportAccounting.FitLeading`), each row
+costing its own json and the indented writer's framing. It names no `max_chars`: a mesh that does not fit leaves the
+rows before it, `next_offset` at it, and the spill. When no mesh fitted, `skip_offset` (the offset past it, the text lane's skip)
 replaces `next_limit`/`next_offset`, which would repeat the call's own offset (#1533). One view is captured per call, so each archive's table is read once.
 
 `sections=shapes` carries each skinned shape's bone COUNT (`bones: 46`); the names are under `sections=bones` (and
