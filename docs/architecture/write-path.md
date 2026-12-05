@@ -203,7 +203,10 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   at the commit can also be a handle on the staged copy (a virus scan opening the fresh file), and the swap cannot
   tell whose handle it met: `AtomicFile.Commit` throws `TargetHeldOpenException`, whose message names the target, says
   it or its staged copy is open in another program or another houseCARL call, that the file is as it was, and to
-  rerun, and the write lanes answer with that sentence alone.
+  rerun. The record writes, the in-place removal, `create_plugin`, `nif_set` in place and the config save answer
+  with that sentence alone; `nif_set` into a folder, `place` and `write_seq` give it without their own lead, followed
+  by any folder-residue clause; `bsa_repack` puts it after the packer's output in the raw text; `compile_script` keeps
+  its own lead before it.
 - A localized plugin carries only integer indices into sibling `.STRINGS` tables, and a write commits the PLUGIN
   alone, so a rewrite's renumbered indices would be read against the old tables and values would land on records
   they do not belong to — which is why no arrangement of those tables is rewritten in place.
@@ -499,17 +502,26 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
 - `FormIdFloorWorkflowTests` — the 0x800 floor before an allocation and the in-memory counter persisted verbatim by the
   serialize.
 - `AtomicCommitGuardTests` — the staged commit lands a fresh file, replaces an existing one
-  byte-exact, and throws with the prior target intact when the source is missing or the target is held.
+  byte-exact, and throws with the prior target intact when the source is missing or the target is held; the held
+  sentence, word for word, for a held target, a held staged copy over an existing target, and a held staged copy
+  onto a fresh one.
 - `SharedReadTests` — every read-open form of the door's file system, and `SharedRead.File`, held across a commit:
   the commit lands and the handle reads its old bytes; a whole read holds nothing after; a repack lands while a file
-  of the archive is held open; and no type in the product assemblies but `SharedRead` calls Mutagen's plugin or
-  archive path factories or `File.OpenRead` (read off the IL). `WriteMutexTests` — an overlay held through
-  `OpenOverlay` across an `into=` write; the light offer's read opening while a handle holds the patch with the
-  Delete access a swap takes; two concurrent extends, 20 times, each landing with its offer or none, after a lone
-  first write that carries it; 300
-  records reads of an enabled patch beside its extends, no write refused. `InPlaceHeldReadTests` — an in-place write
-  under a held read lands. `WriteMutexTests.ACommitRefusedByAnotherProgramNamesTheFileAndSaysToCloseIt` and
-  `InPlaceHeldReadTests.AnInPlaceRemovalOfATargetAnotherProgramHoldsNamesTheFile` — the sentence, file untouched.
+  of the archive is held open; a held archive gives the sentence once in the raw text; and no type in the product
+  assemblies but `SharedRead` calls Mutagen's plugin or archive path factories or `File.OpenRead`, opens a read
+  `FileStream` without Delete, or calls `File.ReadAllBytes` outside the named loose-file reads (read off the IL).
+  `WriteMutexTests` — an overlay held through `OpenOverlay` across an `into=` write; the light offer's read opening
+  while a handle holds the patch with the Delete access a swap takes; two concurrent extends, 20 times, each landing
+  with its offer or none, after a lone first write that carries it; 300 records reads of an enabled patch beside its
+  extends, no write refused and no read failing but by the mid-call refusal or a sharing violation.
+  `InPlaceHeldReadTests` — an in-place write under a held read lands.
+  `WriteMutexTests.ACommitRefusedByAnotherProgramNamesTheFileAndSaysToCloseIt` and
+  `InPlaceHeldReadTests.AnInPlaceRemovalOfATargetAnotherProgramHoldsNamesTheFile` — the sentence, file untouched;
+  `CreatePluginBuilderTests`, `NifSetServiceLaneTests`, `NifSetIntoFolderCopyTests`, `PlaceReplaceTests` and
+  `SeqWriteServiceTests` — each lane's held answer, the sentence once; on `create_plugin`, `nif_set` in place and
+  the repack, a non-held failure keeping its lead.
+  `ProfileRewriteTests.ReadingAProfileWhoseFileIsByteRangeLockedThrowsTheNamedTransient` — a lock violation (33) on
+  a profile file reads as the held transient.
 - `LocalizedWriteShapeTests`, `LocalizedInPlaceRefusalTests` and `LocalizedUnclassifiableDestinationTests` — the
   in-place refusal over every arrangement, each named accurately and ending on no lane clause, the plugin and its
   tables byte-untouched, and a destination that cannot be classified refusing rather than reading as not-localized.
