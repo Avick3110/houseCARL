@@ -1,1 +1,1 @@
-- **`to_file=` onto a file that already exists now says it was REPLACED, with no backup (json: `spilled.replaced`), and a file another program holds open is refused with "close any program holding it and rerun the call".** Check: write a small file, then pass its path as `to_file=`.
+- **`to_file=` onto an existing file now says it was REPLACED, with no backup (json: `spilled.replaced`); a file another program holds open is refused and kept as it was.** Check: pass a small file's path as `to_file=`.
