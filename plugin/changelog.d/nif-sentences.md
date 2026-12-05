@@ -1,0 +1,1 @@
+- **`nif_inspect` and `nif_set` stop calling a named loser the winner, or an off-order read "the copy just placed"; `nif_set` refusals name the mesh and profile, and `in_place` beside `into=` says which to drop.** Check: `nif_inspect source_provider=<a loser>`.
