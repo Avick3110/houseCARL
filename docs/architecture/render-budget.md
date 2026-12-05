@@ -111,6 +111,11 @@ sections, per-record sections, dialogue topic blocks, facegen finding rows and h
   window), so it never names a skip; the SKSE json lanes write the accounting and no paging advice. The tail
   reserve prices that note's widest spelling and both advice spellings (#1530: one texture path under pixels and `*all` is ~86k chars, and the old loop admitted it whole whenever the
   document was under budget, forcing the first).
+  Known limit (#1546): asset_status's page-or-oversize verdict holds back only this call's own `spilled` block (json
+  `JsonWire.cs:2878`; text `BatchRender.cs:46`, reserve from `AssetTools.cs:627`), while the page it promises writes a
+  wider one, with a collision suffix this call's name may not have taken and the window form (json `"complete": false`,
+  1 char; text's WINDOW sentence, about 100), so at a cap inside that difference the page at the same `max_chars`
+  renders nothing.
 - **An allocated subject's units are measured before the render**, in both transports, by the demand pass
   composing them with the same helper that will write them. For the dialogue topic blocks that measurement is
   exact: composing the blocks independently and concatenating them is byte-identical to a one-pass render, and

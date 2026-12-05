@@ -155,25 +155,43 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
         }
     }
 
-    /// <summary>The plain form, with links= and without, and with several selector notes ahead of the rows, over a band
-    /// of caps: the response passes max_chars only with max_chars_overrun, only when no path was written, and that
-    /// member's number clears it in one step. Each cut's remedy works: the next page at the same cap renders the next
-    /// path, or, where paging cannot help, it renders nothing and the named max_chars renders the path.</summary>
-    [Fact]
-    public void ThePlainFormPassesMaxCharsOnlyWhenItsFixedPartDoes()
+    /// <summary>The plain form, with links= and without, and with several selector notes ahead of the rows: each
+    /// band's results directory and its call at a cap and offset.</summary>
+    (string Name, string Dir, Func<int, int, string> Call)[] Bands()
     {
         // Selectors that match nothing each add a note, so the head as written grows past its fixed part.
         var noted = Enumerable.Range(0, 6).Select(i => $"meshes/hcnothing{i}/**/*.nif").Append(@"meshes\actors\**\*.nif").ToArray();
-        var calls = new (string Name, Func<int, int, string> Call)[]
+        return new (string, string, Func<int, int, string>)[]
         {
-            ("plain", (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: new[] { @"meshes\actors\**\*.nif" }, offset: offset,
-                                                              format: "json", max_chars: cap)),
-            ("notes", (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: noted, offset: offset, format: "json", max_chars: cap)),
-            ("links", (cap, offset) => AssetTools.AssetStatus(_walk.Svc, new[] { AssetWalkWorld.HairNif, AssetWalkWorld.CapeNif,
-                                                                              AssetWalkWorld.FxNif, AssetWalkWorld.OvHairNif, AssetWalkWorld.DupNif },
-                                                              links: true, offset: offset, format: "json", max_chars: cap)),
+            ("plain", _select.Svc.ResultsDir, (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: new[] { @"meshes\actors\**\*.nif" },
+                                                                                       offset: offset, format: "json", max_chars: cap)),
+            ("notes", _select.Svc.ResultsDir, (cap, offset) => AssetTools.AssetStatus(_select.Svc, under: noted, offset: offset, format: "json",
+                                                                                       max_chars: cap)),
+            ("links", _walk.Svc.ResultsDir, (cap, offset) => AssetTools.AssetStatus(_walk.Svc, new[] { AssetWalkWorld.HairNif, AssetWalkWorld.CapeNif,
+                                                                                     AssetWalkWorld.FxNif, AssetWalkWorld.OvHairNif, AssetWalkWorld.DupNif },
+                                                                                     links: true, offset: offset, format: "json", max_chars: cap)),
         };
-        foreach (var (name, page) in calls)
+    }
+
+    /// <summary>What the page's spilled block may add over the cut's, which the verdict does not forecast (#1546): a
+    /// collision suffix the cut's name did not take, at its widest, and <c>"complete": false</c> for a window where the
+    /// cut's file held the whole selection.</summary>
+    static readonly int PageSpillSlack = ("-" + int.MaxValue).Length + "false".Length - "true".Length;
+
+    /// <summary>A cut that says page: the next page renders a path at the same max_chars, less nothing but what its
+    /// spilled block may add.</summary>
+    static void AssertThePageRenders(string name, Func<int, int, string> page, int cap, int rendered) =>
+        Assert.True(Acct(Doc(page(cap + PageSpillSlack, rendered)), "rendered") > 0,
+                    $"{name}: the page after {rendered} at max_chars={cap} (+{PageSpillSlack} for its spilled block) renders nothing");
+
+    /// <summary>Over a band of caps per form: the response passes max_chars only with max_chars_overrun, only when no
+    /// path was written, and that member's number clears it in one step. Each cut's remedy works: the next page at the
+    /// same cap, plus what its spilled block may add, renders the next path, or, where paging cannot help, it renders nothing
+    /// and the named max_chars renders the path.</summary>
+    [Fact]
+    public void ThePlainFormPassesMaxCharsOnlyWhenItsFixedPartDoes()
+    {
+        foreach (var (name, _, page) in Bands())
         {
             string call(int cap) => page(cap, 0);
             int whole = call(1_000_000).Length;
@@ -187,7 +205,7 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
                 {
                     // Not wider than the whole budget: the next page at this cap renders it.
                     paged++;
-                    Assert.True(Acct(Doc(page(cap, rendered)), "rendered") > 0, $"{name}: the page after {rendered} at max_chars={cap} renders nothing");
+                    AssertThePageRenders(name, page, cap, rendered);
                 }
                 else if (Acct(doc, "truncated") > 0)
                 {
@@ -208,6 +226,44 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
                              $"{name}: max_chars_overrun's {clears} does not clear it");
             }
             Assert.True(paged > 0 && named > 0, $"{name}: the band cut {paged} time(s) to page and named {named} oversize path(s)");
+        }
+    }
+
+    /// <summary>The paged branch with the spill names pinned at their widest gap (#1546): the cut call takes the bare
+    /// name, as the first spill of its UTC second does, and the page a -10. Over each band, the page still renders.</summary>
+    [Fact]
+    public void ThePageRendersWhenItsSpillNameIsWiderThanTheCuts()
+    {
+        foreach (var (name, dir, page) in Bands())
+        {
+            int whole = page(1_000_000, 0).Length;
+            int paged = 0;
+            for (int cap = 200; cap <= whole + 50; cap += Math.Max(7, whole / 120))
+            {
+                // No spill of this tool left in the directory, so the cut's name has no suffix in any second.
+                foreach (var f in Directory.EnumerateFiles(dir, "asset_status_*.jsonl")) File.Delete(f);
+                var doc = Doc(page(cap, 0));
+                int rendered = Acct(doc, "rendered");
+                if (Acct(doc, "truncated") == 0 || Note(doc).Contains(Oversize)) continue;
+                paged++;
+                var first = Path.GetFileName(doc.GetProperty("spilled").GetProperty("path").GetString()!);
+                var m = System.Text.RegularExpressions.Regex.Match(first, @"^(asset_status_)\d{8}-\d{6}(_[0-9A-Za-z-]*?)\.jsonl$");
+                Assert.True(m.Success, first);
+                // Every bare and one-digit name for the next ten seconds is taken, so the page's takes -10.
+                var now = DateTime.UtcNow;
+                for (int s = 0; s < 10; s++)
+                {
+                    var stem = Path.Combine(dir, m.Groups[1].Value + now.AddSeconds(s).ToString("yyyyMMdd-HHmmss") + m.Groups[2].Value);
+                    for (int n = 1; n <= 9; n++)
+                    {
+                        var path = n == 1 ? stem + ".jsonl" : $"{stem}-{n}.jsonl";
+                        if (!File.Exists(path)) File.WriteAllText(path, "");
+                    }
+                }
+                AssertThePageRenders(name, page, cap, rendered);
+            }
+            foreach (var f in Directory.EnumerateFiles(dir, "asset_status_*.jsonl")) File.Delete(f);
+            Assert.True(paged > 0, $"{name}: the band cut to page at no max_chars");
         }
     }
 }
