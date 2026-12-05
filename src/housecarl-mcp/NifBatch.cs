@@ -122,31 +122,56 @@ internal static class NifBatch
     {
         var c = ctx.C;
         int total = ctx.Sel.Rows.Count;
-        // The rows that fit the ceiling, judged on each row's own json; the document closes with the accounting either way.
-        var rowsJson = new List<string>();
-        int used = 0, room = Math.Max(c.Cap - 4096 - notes.Sum(n => n.Length + 8), 0);
-        for (int i = 0; i < results.Count; i++)
+        var rows = results.Select((d, i) => RowJson(window[i], d, c.Want)).ToList();
+        var whole = RowsDocument(ctx, notes, rows, TransportAccounting.Tally(total, results.Count, rows.Count, c.Window, notes.Count),
+                                 null, everySentence: false);
+        if (whole.Length <= c.Cap) return whole;
+        var widest = TransportAccounting.Widest(total, results.Count, c.Window, notes.Count);
+        // Else the rows that fit beside the document as written; a cut spills, and the rows are fitted again beside its state.
+        var fit = FitRows(ctx, notes, rows, widest, null);
+        SpillState? spill = null;
+        if (fit.Count < rows.Count)
         {
-            var one = RowJson(window[i], results[i], c.Want);
-            if (used + one.Length > room) break;
-            rowsJson.Add(one);
-            used += one.Length;
+            spill = Spill(svc, ctx, window, results, notes);
+            fit = FitRows(ctx, notes, rows, widest, spill);
         }
-        SpillState? spill = rowsJson.Count < results.Count ? Spill(svc, ctx, window, results, notes) : null;
-        var counts = TransportAccounting.Tally(total, results.Count, rowsJson.Count, c.Window, notes.Count);
-        return Document(ctx, notes, w =>
+        var counts = TransportAccounting.Tally(total, results.Count, fit.Count, c.Window, notes.Count);
+        return RowsDocument(ctx, notes, fit, counts, spill, everySentence: false);
+    }
+
+    /// <summary>The leading rows that fit max_chars beside the document with no rows, measured at the widest
+    /// accounting and every advice sentence, each row costing its own json and the indented writer's framing.</summary>
+    static List<string> FitRows(Ctx ctx, List<string> notes, IReadOnlyList<string> rows, TransportCounts widest, SpillState? spill)
+    {
+        int Measure(params string[] r) => RowsDocument(ctx, notes, r, widest, spill, everySentence: true).Length;
+        int bare = Measure(), first = Measure("0") - bare - 1, next = Measure("0", "0") - bare - 2 - first;
+        var fit = new List<string>();
+        int size = bare;
+        foreach (var r in rows)
+        {
+            int cost = r.Length + (fit.Count == 0 ? first : next);
+            if (size + cost > ctx.C.Cap) break;
+            size += cost;
+            fit.Add(r);
+        }
+        return fit;
+    }
+
+    /// <summary>The inline json document: the rows given, then the accounting, its advice and the spill state.</summary>
+    static string RowsDocument(Ctx ctx, List<string> notes, IReadOnlyList<string> rows, TransportCounts counts, SpillState? spill,
+                               bool everySentence) =>
+        Document(ctx, notes, w =>
         {
             w.WritePropertyName("rows");
             w.WriteStartArray();
-            foreach (var r in rowsJson) w.WriteRawValue(r, skipInputValidation: true);
+            foreach (var r in rows) w.WriteRawValue(r, skipInputValidation: true);
             w.WriteEndArray();
         }, w =>
         {
             TransportAccounting.WriteJson(w, counts);
-            TransportAccounting.WritePageAdviceJson(w, counts, Noun);
+            TransportAccounting.WritePageAdviceJson(w, counts, Noun, everySentence);
             if (spill is not null) Artifacts.WriteSpillStateJson(w, spill);
         });
-    }
 
     /// <summary>The window, written whole to the results directory: the spill a cut answer names.</summary>
     static SpillState Spill(LoadOrderService svc, Ctx ctx, IReadOnlyList<MeshRow> window, List<NifInspectData> results, List<string> notes)
