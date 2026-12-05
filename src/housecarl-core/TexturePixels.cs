@@ -24,17 +24,17 @@ public static class TexturePixels
     {
         if (TextureDecode.Refusal(header) is { } why) return (null, why);
         var stats = new List<PixelStats>();
-        bool isFloat = false;
+        bool? isFloat = null;
         foreach (var img in TextureDecode.Decode(file, header))
         {
             each?.Invoke(img);
-            isFloat = img.Rgba8 is null;
+            isFloat ??= img.Rgba8 is null;     // the format sets it, so the first image speaks for every one
             bool counted = mip?.Invoke(img.Mip) != false;
             if (img.Rgba8 is { } b) { if (counted) stats.Add(Bytes(img, b)); }
             else if (Floats(img, img.RgbaFloat!) is not { } f) return (null, NotFinite);
             else if (counted) stats.Add(f);
         }
-        return (new PixelFacts(isFloat, stats), null);
+        return (new PixelFacts(isFloat == true, stats), null);
     }
 
     /// <summary>The sentence a copy whose float pixels hold NaN or an infinity gets instead of its facts.</summary>
