@@ -17,10 +17,10 @@ static class NifSetMeshes
 
     static NiVersion Se => new() { FileVersion = NiVersion.ToFile("20.2.0.7"), UserVersion = 12, StreamVersion = 100 };
 
-    public static byte[] Save(NifFile f)
+    public static byte[] Save(NifFile f, NifFileSaveOptions? options = null)
     {
         using var ms = new MemoryStream();
-        Assert.Equal(0, f.Save(ms));
+        Assert.Equal(0, f.Save(ms, options));
         return ms.ToArray();
     }
 
@@ -497,9 +497,7 @@ static class NifSetMeshes
         root.ExtraDataList.AddBlockRef(bsx);
         root.NumExtraDataList = 1;
         root.Children.AddBlockRef(f.AddBlock(new BSTriShape { Name = new NiStringRef("GuardShape"), Flags_ui = 0xE, Scale = 1f }));
-        using var ms = new MemoryStream();
-        Assert.Equal(0, f.Save(ms, new NifFileSaveOptions { SortBlocks = false }));
-        return WithRoots(ms.ToArray(), 1);
+        return WithRoots(Save(f, NifSaveChanges.Options), 1);
     }
 
     /// <summary>Shaped like dlc2vvardenfellplume.nif: block 0 a NiNode holding GuardShape, the scene root a BSFadeNode at
@@ -513,9 +511,7 @@ static class NifSetMeshes
         f.AddBlock(root);
         root.Children.AddBlockRef(0);
         child.Children.AddBlockRef(f.AddBlock(new BSTriShape { Name = new NiStringRef("GuardShape"), Flags_ui = 0xE, Scale = 1f }));
-        using var ms = new MemoryStream();
-        Assert.Equal(0, f.Save(ms, new NifFileSaveOptions { SortBlocks = false, RemoveUnreferencedBlocks = false }));
-        return WithRoots(ms.ToArray(), 1);
+        return WithRoots(Save(f, NifSaveChanges.Options), 1);
     }
 
     public static NifShape? ShapeOf(byte[]? bytes, string name)

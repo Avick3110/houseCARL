@@ -51,19 +51,19 @@ static class NifSaveChanges
         // The save wrote the file back byte for byte: nothing to name.
         if (saved.AsSpan().SequenceEqual(original)) return (saved, [], null);
 
-        var (was, wasEnd) = LoadAt(original);
-        var (now, nowEnd) = LoadAt(saved);
+        var (was, wasStart, wasEnd) = LoadAt(original);
+        var (now, nowStart, nowEnd) = LoadAt(saved);
         if (was is null || now is null) return (null, [], CannotCompare);
 
         int[] nowRoots = [.. now.Header.RootBlockIds];
         if (RootsUnread(original, wasEnd, wasRoots) is { } unread)
             return (null, [], RootRefusal(unread, $"{Library} could not read that list and writes {RootsText(now, nowRoots)} in its place, so any save would change it"));
+        long wasUnread = Unread(original, wasEnd, wasRoots);
         if (!wasRoots.SequenceEqual(nowRoots))
             return (null, [], RootRefusal((wasRoots.Length == 0 ? "this mesh's footer lists no scene root" : $"this mesh's footer lists its scene root(s) as {RootsText(was, wasRoots)}")
-                                          + (Unread(original, wasEnd, wasRoots) is > 0 and var more ? $", then holds {more} more byte(s)" : ""),
+                                          + (wasUnread > 0 ? $", then holds {wasUnread} more byte(s)" : ""),
                                           $"{Library} writes that list as {RootsText(now, nowRoots)}, so any save would {RootsChange(was, wasRoots, now, nowRoots)}"));
-        var (wasAt, nowAt) = (BlockStarts(was, wasEnd), BlockStarts(now, nowEnd));
-        if (wasAt is null || nowAt is null) return (null, [], CannotCompare);
+        var (wasAt, nowAt) = (BlockStarts(was, wasStart), BlockStarts(now, nowStart));
 
         var changes = new List<string>();
         try
@@ -79,33 +79,32 @@ static class NifSaveChanges
             }
         }
         catch { return (null, [], CannotCompare); }
-        long wasUnread = Unread(original, wasEnd, wasRoots), nowUnread = Unread(saved, nowEnd, nowRoots);
-        if (wasUnread != nowUnread)
+        if (wasUnread != Unread(saved, nowEnd, nowRoots))
             changes.Add($"the {wasUnread} byte(s) the file holds outside its blocks and root list are not written");
         return (saved, changes, null);
     }
 
-    /// <summary>A loaded mesh and where its blocks end: the end of the header, as the library reads it, plus every
+    /// <summary>A loaded mesh, where its header ends, as the library reads it, and where its blocks end: that plus every
     /// block's stored size. The library reads the footer's root list from where its read of the blocks stopped.</summary>
-    internal static (NifFile? Nif, long BlocksEnd) LoadAt(byte[] buf)
+    internal static (NifFile? Nif, long HeaderEnd, long BlocksEnd) LoadAt(byte[] buf)
     {
         try
         {
             var n = new NifFile();
             using (var ms = new MemoryStream(buf, writable: false))
-                if (n.Load(ms) != 0) return (null, 0);
+                if (n.Load(ms) != 0) return (null, 0, 0);
             using var hs = new MemoryStream(buf, writable: false);
             new NiHeader().Read(new NiStreamReader(hs, n));
             long end = hs.Position;
             for (int i = 0; i < n.Header.BlockCount; i++)
             {
                 int size = n.Header.GetBlockSize(i);
-                if (size < 0) return (null, 0);
+                if (size < 0) return (null, 0, 0);
                 end += size;
             }
-            return end <= buf.LongLength ? (n, end) : (null, 0);
+            return end <= buf.LongLength ? (n, hs.Position, end) : (null, 0, 0);
         }
-        catch { return (null, 0); }
+        catch { return (null, 0, 0); }
     }
 
     /// <summary>The bytes past the blocks other than the root list.</summary>
@@ -157,13 +156,13 @@ static class NifSaveChanges
     static string[] StringValues(INiObject block)
         => NifService.BlockStringRefs(block).Select(r => r.String ?? "").ToArray();
 
-    /// <summary>Where each block starts in the file: the header's block sizes counted back from where the blocks end.</summary>
-    static long[]? BlockStarts(NifFile nif, long blocksEnd)
+    /// <summary>Where each block starts in the file: the header's block sizes counted on from where the header ends.</summary>
+    static long[] BlockStarts(NifFile nif, long headerEnd)
     {
         var starts = new long[nif.Blocks.Count];
-        long at = blocksEnd;
-        for (int i = starts.Length - 1; i >= 0; i--) starts[i] = at -= nif.Header.GetBlockSize(i);
-        return at < 0 ? null : starts;
+        long at = headerEnd;
+        for (int i = 0; i < starts.Length; i++) { starts[i] = at; at += nif.Header.GetBlockSize(i); }
+        return starts;
     }
 
     /// <summary>Block <paramref name="i"/> as the file holds it, each string ref's table index zeroed so a renumbered

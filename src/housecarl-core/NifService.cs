@@ -825,13 +825,13 @@ public static class NifService
     /// <summary>Slice a normalized NIF buffer into header, per-block content and footer bytes; null if the layout cannot be recovered.</summary>
     static (byte[] header, byte[][] blocks, string[] types, byte[] footer)? SliceBlocks(byte[] buf)
     {
-        var (nif, blocksEnd) = NifSaveChanges.LoadAt(buf);
+        var (nif, headerEnd, blocksEnd) = NifSaveChanges.LoadAt(buf);
         if (nif is null) return null;
 
         int bc = nif.Header.BlockCount;
-        long sum = 0; var sizes = new int[bc]; var types = new string[bc];
-        for (int i = 0; i < bc; i++) { sizes[i] = nif.Header.GetBlockSize(i); types[i] = nif.Header.GetBlockTypeNameById(i) ?? "?"; sum += sizes[i]; }
-        long headerEnd = blocksEnd - sum, footerLen = buf.LongLength - blocksEnd;
+        var sizes = new int[bc]; var types = new string[bc];
+        for (int i = 0; i < bc; i++) { sizes[i] = nif.Header.GetBlockSize(i); types[i] = nif.Header.GetBlockTypeNameById(i) ?? "?"; }
+        long footerLen = buf.LongLength - blocksEnd;
 
         var header = new byte[headerEnd];
         Array.Copy(buf, 0, header, 0, headerEnd);
