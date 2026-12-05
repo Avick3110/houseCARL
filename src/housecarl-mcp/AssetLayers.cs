@@ -967,11 +967,16 @@ internal sealed partial class AssetLayers
 
         // One parse gives the model and, when the paths section wants them, the links of the copy read, every site.
         var outcome = NifService.Inspect(bytes, links);
-        var data = new NifInspectData(rel, NifProviderFor(chosen), providers, place.Ambiguous, false, outcome.Inspect, outcome.Error);
+        var data = new NifInspectData(rel, NifProviderFor(chosen), providers, place.Ambiguous, false, outcome.Inspect, outcome.Error)
+            { ReadIsWinner = IsWinner(place, chosen) };
         if (!links || outcome.Inspect is null) return data;
         var (read, linksErr) = ResolveLinks(view, (outcome.Links, outcome.LinksError));
         return data with { Links = read, LinksError = linksErr };
     }
+
+    /// <summary>Whether the chosen copy is the VFS winner; a named loser or an off-order copy is not.</summary>
+    static bool IsWinner(PlacementResolution place, PlacementSource chosen)
+        => place.Sources.Count > 0 && ReferenceEquals(chosen, place.Sources[0]);
 
     /// <summary>The provider record for a CHOSEN source, carrying the off-order provenance only the copy actually read can have.</summary>
     static NifProvider NifProviderFor(PlacementSource s)
@@ -1096,7 +1101,7 @@ internal sealed partial class AssetLayers
         var outcome = NifService.Set(bytes, ops);
         var chosenProv = NifProviderFor(chosen);
         // Whether the edited copy is the VFS winner or a source_provider=-named loser. Drives the "is it live" wording.
-        bool editedIsWinner = place.Sources.Count > 0 && ReferenceEquals(chosen, place.Sources[0]);
+        bool editedIsWinner = IsWinner(place, chosen);
         // Already there: answered before either lane, so no folder is cut, no file overwritten, no consent asked or spent.
         if (outcome.Unchanged)
             return NifSetResult.Fail(outcome.Error + $" Compared against the copy read: {chosenProv.Text}."

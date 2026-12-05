@@ -232,7 +232,8 @@ static class NifInspectFixtures
     public static NifInspectBatchData FakeData(NifInspect? inspect, string? error, bool ambiguous = false, IReadOnlyList<string>? bsaFailures = null)
     {
         var provs = new List<NifProvider> { new("ModA", "loose"), new("Base.bsa", "BSA") };
-        var one = new NifInspectData(@"meshes\test.nif", inspect is null ? null : provs[0], provs, ambiguous, false, inspect, error);
+        var one = new NifInspectData(@"meshes\test.nif", inspect is null ? null : provs[0], provs, ambiguous, false, inspect, error)
+            { ReadIsWinner = inspect is not null };
         return new NifInspectBatchData(new[] { one }, bsaFailures ?? Array.Empty<string>(), Array.Empty<string>(),
             Array.Empty<string>(), "Default");
     }

@@ -532,7 +532,8 @@ static class NifWire
             if (d.Inspected!.Provenance is { } prov) sb.Append("  [!] ").Append(prov).Append(".\n");
             AppendProviders(sb, d.Providers);
         }
-        if (d.Ambiguous)
+        // The note holds only when the winner is the copy read.
+        if (d.Ambiguous && d.ReadIsWinner)
             sb.Append("  note: more than one source provides this mesh — the winner above was read (loose beats BSA). " +
                       "Pass source_provider= to inspect another provider's copy.\n");
 
