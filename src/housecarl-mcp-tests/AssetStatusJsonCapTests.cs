@@ -20,7 +20,7 @@ public sealed class AssetStatusJsonCapTests : IClassFixture<TexturePixelWorld>, 
 
     static readonly AssetTools.AssetProject Pixels = new() { form = "texture", pixels = true };
 
-    const string Oversize = "the next path alone is wider than this response's whole budget";
+    const string Oversize = "the next path does not fit beside this response's head";
 
     static JsonElement Doc(string answer) => JsonDocument.Parse(answer).RootElement;
     static int Acct(JsonElement doc, string key) => doc.GetProperty("accounting").GetProperty(key).GetInt32();

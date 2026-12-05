@@ -101,7 +101,7 @@ sections, per-record sections, dialogue topic blocks, facegen finding rows and h
   asset_status's json row loop is its twin (`JsonWire.RenderAssetStatus`): each path, the first too, is measured
   with `JsonWire.MeasureUnit` and written only if it fits the room left, so the document passes `max_chars` only
   when its fixed part does. A path that would not fit an empty rows array under the head as written (its caveats cut
-  to the budget, which every page repeats) gets `truncated_note` worded as `BatchRender`'s oversize marker, with the
+  to the budget, which every page repeats) gets `truncated_note` saying it does not fit beside the head, with the
   `max_chars` that renders it: the uncut head, the paths before it and its own cost, plus the tail reserve settled at
   that cap, plus room for a spill file's collision suffix. When no path fitted, `skip_offset` (the offset past that
   path, the text lane's skip) replaces `next_limit`/`next_offset`, which would repeat the call's own offset. The tail
