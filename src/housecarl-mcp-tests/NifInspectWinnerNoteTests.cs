@@ -43,4 +43,25 @@ public sealed class NifInspectWinnerNoteTests : IClassFixture<NifSourceLaneWorld
     [InlineData(W.LooseMod)]
     public void TheWinnerStillCarriesTheNote(string source)
         => Assert.Contains(Note, Inspect(source));
+
+    // Unchanged: a mesh one source provides carries no note, though the copy read is the winner.
+    [Fact]
+    public void ASoleProvidersWinnerCarriesNoNote()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hc-nif-sole-winner-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var inst = Path.Combine(root, "inst");
+            var (mods, prof) = NifSourceLaneInstance.Make(inst);
+            NifSourceLaneInstance.Loose(Path.Combine(mods, "Only Mod"), W.FaceRel, NifInspectFixtures.BuildSyntheticSe());
+            NifSourceLaneInstance.Profile(prof, Array.Empty<string>(), Array.Empty<string>(), new[] { "+Only Mod" });
+            using var svc = LoadOrderService.WithInstance(inst, 0, new UserConfigStore(Path.Combine(root, "u.json")));
+
+            var text = NifTools.NifInspect(svc, new[] { W.FaceRel });
+
+            Assert.Contains("Only Mod", text);
+            Assert.DoesNotContain(Note, text);
+        }
+        finally { try { Directory.Delete(root, true); } catch { /* temp cleanup best-effort */ } }
+    }
 }
