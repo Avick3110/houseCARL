@@ -3,7 +3,7 @@ namespace HousecarlCore;
 /// <summary>What a write found at its path, from the swap it made: nothing, the same bytes, or another file it replaced.</summary>
 public enum PriorFile { None, SameBytes, Replaced }
 
-/// <summary>Atomic file commit — the <c>File.Replace</c> swap every houseCARL write's FINAL step funnels through; contract in docs/architecture/output-and-artifacts.md.</summary>
+/// <summary>Atomic file commit — the <c>File.Replace</c> swap houseCARL's plugin, asset, archive, config and <c>to_file=</c> writes end in (not <c>meta.ini</c> stamps or the auto-spill); contract in docs/architecture/output-and-artifacts.md.</summary>
 public static class AtomicFile
 {
     /// <summary>Atomically write <paramref name="bytes"/> to <paramref name="finalPath"/> via a sibling temp and say what was there; throws on any failure, leaving the prior file byte-intact.</summary>
