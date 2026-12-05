@@ -111,15 +111,17 @@ public static class ResultArtifact
             try
             {
                 // The target decides where the bytes land, and cleans up after itself if this throws.
-                target.Write(fs =>
+                var prior = target.Write(fs =>
                 {
                     using (var w = new Utf8JsonWriter(fs, JsonTextEncoder.OneLine)) { manifest.WriteTo(w); w.Flush(); }
                     fs.WriteByte((byte)'\n');
                     _rows.Position = 0;
                     _rows.CopyTo(fs);
                 });
-                return (manifest, null);
+                return (manifest with { Prior = prior }, null);
             }
+            // The held-file sentence already names the path and the recovery; it is said whole.
+            catch (TargetHeldOpenException ex) { return (null, ex.Message); }
             catch (Exception ex)
             {
                 return (null, $"could not write the result artifact to '{target.Path}' — {ex.GetType().Name}: {ex.Message}");
@@ -151,6 +153,9 @@ public static class ResultArtifact
         /// <summary>The short statement over the cut rows a response shows beside this manifest; set by the writer and
         /// not written to the file, whose <see cref="Notes"/> carry the longer one.</summary>
         public string? CutNote { get; init; }
+
+        /// <summary>What the write found at the file's path; set by the writer and not written to the file.</summary>
+        public PriorFile Prior { get; init; }
 
         /// <summary>Several rows carry one identity value (one row per copy of a path), so re-entry takes each value once.</summary>
         public bool IdentityRepeats { get; init; }
@@ -375,20 +380,20 @@ public sealed class ArtifactTarget : IDisposable
     /// <summary>The file this artifact is written to — what the response names.</summary>
     public string Path { get; }
 
-    /// <summary>A caller-named target: no reservation, written through a temp moved into place.</summary>
+    /// <summary>A caller-named target: no reservation, written through a temp committed over any file there.</summary>
     public static ArtifactTarget Named(string path) => new(path, null);
 
     /// <summary>A reserved target: the open, exclusive handle that holds the name.</summary>
     public static ArtifactTarget Reserved(string path, FileStream held) => new(path, held);
 
-    /// <summary>Put the artifact on disk: a reservation writes through the handle that claimed the name, a named target through a same-directory temp moved into place — one path per kind, because the hazards are opposite.</summary>
-    internal void Write(Action<Stream> writeInto)
+    /// <summary>Put the artifact on disk and say what was at the path: a reservation writes through the handle that claimed the name (nothing was there), a named target through a same-directory temp committed by <see cref="AtomicFile.Commit"/> — one path per kind, because the hazards are opposite.</summary>
+    internal PriorFile Write(Action<Stream> writeInto)
     {
         if (_reserved is not null)
         {
             using (_reserved) writeInto(_reserved);
             _wrote = true;
-            return;
+            return PriorFile.None;
         }
 
         var dir = System.IO.Path.GetDirectoryName(Path);
@@ -397,8 +402,10 @@ public sealed class ArtifactTarget : IDisposable
         try
         {
             using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) writeInto(fs);
-            File.Move(tmp, Path, overwrite: true);
+            bool same = AtomicFile.HoldsFileBytes(Path, tmp);
+            var prior = AtomicFile.Commit(tmp, Path);
             _wrote = true;
+            return prior == PriorFile.Replaced && same ? PriorFile.SameBytes : prior;
         }
         catch (Exception)
         {

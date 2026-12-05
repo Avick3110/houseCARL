@@ -153,7 +153,7 @@ public sealed class RecordsArtifactTests : ArtifactTestBase, IClassFixture<Artif
     }
 
     /// <summary>A failed <c>to_file=</c> write must not take the caller's existing file with it. The whole artifact
-    /// is written to a temp first, so the failure here lands on the move INTO the destination — after every byte was
+    /// is written to a temp first, so the failure here lands on the swap INTO the destination — after every byte was
     /// written — and the file the caller already had is still exactly what it was, with the temp cleaned up.</summary>
     [Fact]
     public void ToFile_AWriteThatFailsAfterItStartedLeavesTheCallersFileAsItWas()
@@ -162,11 +162,12 @@ public sealed class RecordsArtifactTests : ArtifactTestBase, IClassFixture<Artif
         const string mine = "the caller's own file\n";
         File.WriteAllText(art, mine);
 
-        // Held without share-delete: the temp writes fine and the move onto this file is what fails.
+        // Held without share-delete: the temp writes fine and the swap onto this file is what fails.
         using (new FileStream(art, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             var r = RecordsTools.Records(Svc, types: new[] { "SPEL" }, to_file: art);
-            Assert.Contains("could not write the result artifact", r);
+            // The held-file sentence once, whole, not wrapped in the generic write failure.
+            Assert.Equal("error: " + new TargetHeldOpenException(art, new IOException()).Message, r);
         }
 
         Assert.Equal(mine, File.ReadAllText(art));

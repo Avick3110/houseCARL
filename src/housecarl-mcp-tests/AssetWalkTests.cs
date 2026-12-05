@@ -54,6 +54,17 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
         Assert.DoesNotContain("links (", AssetTools.AssetStatus(_w.Svc, paths: new[] { AssetWalkWorld.CapeNif }));
     }
 
+    /// <summary>to_file= of a walk onto another file says it was replaced (#1494).</summary>
+    [Fact]
+    public void ToFileOfAWalkOntoAnotherFileSaysItWasReplaced()
+    {
+        var file = Path.Combine(_w.Root, "mine-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        File.WriteAllText(file, ToFileReplaceTests.Mine);
+
+        Assert.Contains(ToFileReplaceTests.ReplacedLine,
+            AssetTools.AssetStatus(_w.Svc, records: new[] { _w.Id("HcWalkLoopA") }, walk: Walks.On, to_file: file));
+    }
+
     /// <summary>links= on the whole-selection arms: a to_file= file and a ceiling spill carry each mesh row's links, and
     /// counts_only= is refused in one sentence.</summary>
     [Fact]

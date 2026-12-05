@@ -150,6 +150,18 @@ public sealed class TwinRenderSweep : IDisposable
             }, @"C:\mods\houseCARL - W2Twin", Array.Empty<string>(), null, null);
         Observe(PlaceWire.Render(placeOver, Wire.Cap(0)), JsonWire.RenderPlaceOutcome(placeOver, 0));
 
+        // A to_file= artifact over another file.
+        var spill = new SpillInfo(@"C:\results\w2twin.jsonl", new ResultArtifact.Manifest(ToolNames.Records,
+            Array.Empty<KeyValuePair<string, string>>(), "formid", new[] { "formid" }, "scan order", 1, 1, null, "", "")
+            { Prior = PriorFile.Replaced }, "to_file");
+        var spillText = new StringBuilder();
+        Artifacts.AppendSpillText(spillText, spill);
+        using (var ms = new MemoryStream())
+        {
+            using (var w = new Utf8JsonWriter(ms)) { w.WriteStartObject(); Artifacts.WriteSpillJson(w, spill); w.WriteEndObject(); }
+            Observe(spillText.ToString(), Encoding.UTF8.GetString(ms.ToArray()));
+        }
+
         // One-transport renders: their sentences only have to reach a render.
         foreach (var chose in new[] { true, false })
             Observe(CompileRenderFixtures.Render(CompileRenderFixtures.Ok with { Prior = PriorFile.Replaced },

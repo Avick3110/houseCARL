@@ -86,6 +86,26 @@ public sealed class AtomicFilePriorTests : IDisposable
         Assert.Equal(PriorFile.SameBytes, AtomicFile.WriteAllBytes(At("big.bin"), TwoChunks(1, 2)));
     }
 
+    /// <summary>The file-to-file compare to_file= stages through: one chunk at its own offset, a length, an unreadable or missing old file.</summary>
+    [Fact]
+    public void HoldsFileBytesComparesTheTwoFilesWhole()
+    {
+        File.WriteAllBytes(At("old"), TwoChunks(1, 2));
+        File.WriteAllBytes(At("same"), TwoChunks(1, 2));
+        File.WriteAllBytes(At("late"), TwoChunks(1, 1));
+        File.WriteAllBytes(At("short"), new byte[] { 1 });
+        Assert.True(AtomicFile.HoldsFileBytes(At("old"), At("same")));
+        Assert.False(AtomicFile.HoldsFileBytes(At("old"), At("late")));
+        Assert.False(AtomicFile.HoldsFileBytes(At("old"), At("short")));
+        Assert.False(AtomicFile.HoldsFileBytes(At("missing"), At("same")));
+
+        var fi = new FileInfo(At("old"));
+        var sec = fi.GetAccessControl();
+        sec.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().Name, FileSystemRights.ReadData, AccessControlType.Deny));
+        fi.SetAccessControl(sec);
+        Assert.False(AtomicFile.HoldsFileBytes(At("old"), At("same")));
+    }
+
     [Fact]
     public void CommitSaysWhetherAFileWasThere()
     {

@@ -1,0 +1,114 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text.Json;
+using HousecarlCore;
+using HousecarlMcp;
+using Xunit;
+
+namespace HousecarlMcpTests;
+
+/// <summary>to_file= onto a path that already holds a file says what was there (#1494): another file is REPLACED with no
+/// backup, the same bytes are said as the same file, and a fresh path answers as it always did.</summary>
+[Trait("tier", "integration")]
+public sealed class ToFileReplaceTests : ArtifactTestBase, IClassFixture<ArtifactFixture>
+{
+    public ToFileReplaceTests(ArtifactFixture f) : base(f) { }
+
+    internal const string Mine = "the caller's own file\n";
+
+    internal static string ReplacedLine => "  replaced: " + WriteSentences.Twins.FileReplacedToFile + "\n";
+
+    string Own(string name)
+    {
+        var p = Art(name);
+        File.WriteAllText(p, Mine);
+        return p;
+    }
+
+    static JsonElement Spilled(string json) => Je(json).GetProperty("spilled");
+
+    [Fact]
+    public void OntoAnotherFileTheTextSaysItWasReplaced()
+    {
+        var art = Own("replace-text.jsonl");
+
+        var text = RecordsTools.Records(Svc, types: new[] { "SPEL" }, to_file: art);
+
+        Assert.Contains(ReplacedLine, text);
+        Assert.NotEqual(Mine, File.ReadAllText(art));
+    }
+
+    [Fact]
+    public void OntoAnotherFileTheJsonSaysItWasReplaced()
+    {
+        var art = Own("replace-json.jsonl");
+
+        var s = Spilled(RecordsTools.Records(Svc, types: new[] { "SPEL" }, format: "json", to_file: art));
+
+        Assert.True(s.GetProperty("replaced").GetBoolean());
+        Assert.False(s.GetProperty("replaced_same_bytes").GetBoolean());
+        Assert.Equal(WriteSentences.Twins.FileReplacedToFile, s.GetProperty("replaced_note").GetString());
+    }
+
+    /// <summary>The manifest's created stamp is to the second, so the same bytes land only when both calls fall in
+    /// one second; a pair that crossed a second is tried again.</summary>
+    [Fact]
+    public void OntoTheSameBytesItSaysTheSameFile()
+    {
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            var first = Art($"same-a-{attempt}.jsonl");
+            var second = Art($"same-b-{attempt}.jsonl");
+            RecordsTools.Records(Svc, types: new[] { "SPEL" }, format: "json", to_file: first);
+            File.Copy(first, second, overwrite: true);
+            var json = RecordsTools.Records(Svc, types: new[] { "SPEL" }, format: "json", to_file: second);
+            if (!File.ReadAllBytes(first).AsSpan().SequenceEqual(File.ReadAllBytes(second))) continue;
+
+            var s = Spilled(json);
+            Assert.True(s.GetProperty("replaced").GetBoolean());
+            Assert.True(s.GetProperty("replaced_same_bytes").GetBoolean());
+            Assert.Equal(WriteSentences.Twins.FileSameBytes, s.GetProperty("replaced_note").GetString());
+            return;
+        }
+        Assert.Fail("five pairs of calls each crossed a second of the manifest's created stamp");
+    }
+
+    /// <summary>The list was read whole before the write, so the file it came from is replaced like any other, and said.</summary>
+    [Fact]
+    public void AListFileWrittenOverByItsOwnCallIsSaidReplaced()
+    {
+        var list = Art("own-list.jsonl");
+        File.WriteAllText(list, string.Join("\n", Ids) + "\n");
+
+        var text = RecordsTools.Records(Svc, formids: new[] { "@" + list }, project: SummaryForm, to_file: list);
+
+        Assert.Contains(ReplacedLine, text);
+        Assert.Equal(ToolNames.Records, ManifestOf(list).Tool);
+    }
+
+    [Fact]
+    public void AnOldFileThatCannotBeReadIsSaidReplaced()
+    {
+        var art = Own("unreadable.jsonl");
+        var fi = new FileInfo(art);
+        var sec = fi.GetAccessControl();
+        sec.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().Name, FileSystemRights.ReadData, AccessControlType.Deny));
+        fi.SetAccessControl(sec);
+        Assert.ThrowsAny<UnauthorizedAccessException>(() => File.ReadAllBytes(art));
+
+        Assert.Contains(ReplacedLine, RecordsTools.Records(Svc, types: new[] { "SPEL" }, to_file: art));
+    }
+
+    /// <summary>Unchanged: nothing at the path says nothing about a replace, on either transport.</summary>
+    [Fact]
+    public void AFreshPathSaysNoReplace()
+    {
+        var text = RecordsTools.Records(Svc, types: new[] { "SPEL" }, to_file: Art("fresh-" + Guid.NewGuid().ToString("N") + ".jsonl"));
+        var s = Spilled(RecordsTools.Records(Svc, types: new[] { "SPEL" }, format: "json",
+                                             to_file: Art("fresh-" + Guid.NewGuid().ToString("N") + ".jsonl")));
+
+        Assert.DoesNotContain("replaced", text);
+        Assert.False(s.TryGetProperty("replaced", out _));
+        Assert.False(s.TryGetProperty("replaced_note", out _));
+    }
+}
