@@ -754,7 +754,7 @@ public static class NifService
 
     static string ShapeNames(NifFile nif) => string.Join(", ", nif.GetShapes().Select(s => "'" + (s.Name?.String ?? "") + "'"));
 
-    /// <summary>The block id of a block by reference identity — call it AFTER the save, which re-sorts the list.</summary>
+    /// <summary>The block id of a block by reference identity — call it AFTER the save, which can drop an unreferenced block.</summary>
     static int BlockIndexOf(NifFile nif, NiflySharp.INiObject block)
     {
         var blocks = nif.Blocks;
