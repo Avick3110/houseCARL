@@ -28,10 +28,17 @@ public static class AtomicFile
     /// <summary>Commit a fully-written <paramref name="stagedPath"/> onto <paramref name="finalPath"/>, which must be on the same volume, and say whether a file was there; throws rather than degrading.</summary>
     public static PriorFile Commit(string stagedPath, string finalPath)
     {
-        try { return Swap(stagedPath, finalPath); }
+        try
+        {
+            BeforeSwap.Value?.Invoke(finalPath);
+            return Swap(stagedPath, finalPath);
+        }
         // A sharing violation on the target or the staged copy, whose holder the swap cannot name.
         catch (IOException ex) when (HeldOpen(ex)) { throw new TargetHeldOpenException(finalPath, ex); }
     }
+
+    /// <summary>Test seam: runs with the target path inside each commit, before the swap.</summary>
+    internal static readonly AsyncLocal<Action<string>?> BeforeSwap = new();
 
     /// <summary>Whether <paramref name="ex"/> is the Win32 sharing or lock violation another handle on the file causes.</summary>
     internal static bool HeldOpen(IOException ex)
