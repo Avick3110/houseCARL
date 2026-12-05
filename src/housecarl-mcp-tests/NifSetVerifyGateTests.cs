@@ -49,6 +49,17 @@ public sealed class NifSetVerifyGateTests
             NifService.VerifyBlockContent(_guard, WithRoots(_guard, 0, child), new HashSet<int>(), expectHeader: false));
     }
 
+    // Pins unchanged behaviour: gate 2's census check, on a write that adds a block.
+    [Fact]
+    public void ReadBackGateRefusesAChangedCensus()
+    {
+        var pre = NifService.Inspect(_guard).Inspect!;
+        var nif = Load(_guard);
+        nif.AddBlock(new NiflySharp.Blocks.NiNode { Name = new NiflySharp.NiStringRef("Added"), Flags_ui = 0xE, Scale = 1f });
+        var edited = Save(nif, new NiflySharp.NifFileSaveOptions { SortBlocks = false, RemoveUnreferencedBlocks = false });
+        Assert.Contains("block census changed", NifService.VerifyReadBack(edited, pre, [], out _));
+    }
+
     // probe: "gate 2 REFUSES a no-op write (read-back != requested)"
     [Fact]
     public void ReadBackGateRefusesANoOpWrite()
