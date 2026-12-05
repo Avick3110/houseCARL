@@ -12,8 +12,8 @@ public sealed class TexturePixelTests
     static IReadOnlyList<PixelStats> Measure(byte[] head, params byte[] data)
     {
         var file = head.Concat(data).ToArray();
-        var (stats, why) = TexturePixels.Measure(file, TextureHeader.Read(file));
-        return stats ?? throw new InvalidOperationException(why);
+        var (facts, why) = TexturePixels.Measure(file, TextureHeader.Read(file));
+        return facts?.Images ?? throw new InvalidOperationException(why);
     }
 
     static void Channels(PixelStats s, float[] min, float[] max, double[] mean)

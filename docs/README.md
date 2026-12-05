@@ -60,7 +60,7 @@ Grouped to match the "Where things live" table in [CLAUDE.md](../CLAUDE.md), so 
 | [`architecture/flm-layer.md`](architecture/flm-layer.md) | FLM's `_FLM.ini` lines read as FLM 1.8.1 reads them: its passes and names, each line's filter verdict, and what each kept line adds to which form list. |
 | [`architecture/runtime-formats.md`](architecture/runtime-formats.md) | One data file holds each runtime-layer format's discovery, order, conflict, grammar and target-spelling rules; the server reads it, and the generator's `skill-text` mode, run by hand, prints the skill paragraphs from it. |
 | [`architecture/nif.md`](architecture/nif.md) | Reading mesh values and the two write gates: `NifService` is pure format logic, and the service layer resolves the winning bytes. |
-| [`architecture/textures.md`](architecture/textures.md) | What a DDS file's header states and the VRAM its whole mip chain takes, from its bytes alone, and the decode and per-copy pixel facts (each channel's min, max and mean per slice and mip); `asset_status` answers with them under `project={form:"texture"}`, the pixel facts under `pixels:true`, and under `images` labelled PNGs of each path's copies: an overview and a native-texel detail. |
+| [`architecture/textures.md`](architecture/textures.md) | What a DDS file's header states and the VRAM its whole mip chain takes, from its bytes alone, and the decode and per-copy pixel facts (each channel's min, max and mean per slice and mip); `asset_status` answers with them under `project={form:"texture"}`, the pixel facts under `pixels:true` (mip 0 unless `mips` asks for more), and under `images` labelled PNGs of each path's copies: an overview and a native-texel detail. |
 
 ### Output, render, wire, schema, shim
 

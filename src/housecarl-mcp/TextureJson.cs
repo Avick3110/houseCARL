@@ -14,6 +14,7 @@ internal static class TextureJson
         w.WriteString("form", "texture");
         w.WriteString("copies", t.Ask.Token);
         w.WriteNumber("non_dds_paths", t.NotDds);
+        foreach (var (key, value) in TextureFields.PixelHead(t.Ask)) w.WriteString(key, value);
         if (t.Ask.Images is not null) foreach (var (key, value) in ImageEcho(t.Ask)) w.WriteString(key, value);
     }
 
@@ -53,9 +54,9 @@ internal static class TextureJson
                       "the others' lists.");
         if (t.Ask.Pixels)
             notes.Add("'pixels_0_255' (a format decoded to bytes) or 'pixels_float' (decoded to floats: R16G16B16A16 and BC6H) holds one entry per slice and " +
-                      "mip in decode order: each channel's min, max and mean, and the share of texels whose alpha is 0 and whose " +
+                      "asked mip in decode order: each channel's min, max and mean, and the share of texels whose alpha is 0 and whose " +
                       "alpha is full (255, or 1.0); a channel the format lacks is as the decoder fills it. 'pixel_error' says why a " +
-                      "copy's pixels were not read; that copy's header facts and identity stand.");
+                      "copy's pixels were not read; that copy's header facts and identity stand. " + TextureFields.MipsNote(t.Ask));
         if (t.Ask.Images is not null)
             notes.Add("'images' (on a path's first row; none on a path with no copy to read, whose row is its error) lists the path's PNGs: kind (overview or detail), part of parts, file, " +
                       "written, error, and replaced, replaced_same_bytes and replaced_note for a file the write found there.");

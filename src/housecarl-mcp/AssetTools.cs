@@ -194,7 +194,7 @@ public static class AssetTools
             int max_chars = 0,
         [Description("Retired: renamed paths=, the one name for a list of file paths on every file tool. A call passing this is refused.")]
             JsonElement? asset_paths = null,
-        [Description("Optional. The shape of the answer; omitted, the rows above. {form: \"texture\", vram, pixels, images, crop, scale}: the DDS header " +
+        [Description("Optional. The shape of the answer; omitted, the rows above. {form: \"texture\", vram, pixels, mips, images, crop, scale}: the DDS header " +
                      "facts of each selected .dds file, one row per copy read, in JSON only (format=\"text\" is refused; a " +
                      "selected path that is not .dds has no row and is counted in non_dds_paths). source_provider= picks the copies. " +
                      "Each row: path, provider, provider_kind, provider_mod, wins, provider_count, generated (the tool whose output folder ships " +
@@ -229,8 +229,11 @@ public static class AssetTools
             if (!json)
                 return ToolAnswer.Refusal(false, "error: the texture form answers in JSON only; leave format unset or pass format=\"json\".");
             if (ImagesError(project) is { } imagesErr) return ToolAnswer.Refusal(json, imagesErr);
+            var (mips, mipsErr) = ParseMips(project);
+            if (mipsErr is not null) return ToolAnswer.Refusal(json, mipsErr);
             texture = TextureAsk.Parse(source_provider, project.vram, project.pixels) with
             {
+                Mips = mips,
                 Images = project.images?.Trim(),
                 Crop = project.crop is { } c ? new TextureCrop(c.u ?? 0.5, c.v ?? 0.5, c.size, c.mip ?? 0) : null,
                 NativeScale = project.scale is not null,
@@ -359,6 +362,7 @@ public static class AssetTools
                 e.Add(new("project", string.Join(", ", new[] { "texture", texture.Vram ? "vram" : null, texture.Pixels ? "pixels" : null,
                                                                 texture.Images is null ? null : "images" }.OfType<string>())));
                 e.Add(new("copies", texture.Token));
+                if (texture.Pixels) e.Add(new("mips", texture.Mips.Echo));
                 if (texture.Images is not null) e.AddRange(TextureJson.ImageEcho(texture));
             }
             // WHICH rows the file holds, in the records lane's spelling — a re-read months later has no conversation to recover it from. Never on the to_file= arm, which is never a window.
@@ -404,7 +408,7 @@ public static class AssetTools
         public bool vram { get; set; }
 
         [Description("texture form: decode each copy read and add its pixel facts, one entry per slice (cube face or array " +
-                     "item) and mip, in decode order: slice, mip, width_px, height_px, then r_min, r_max, r_mean, g_min, g_max, " +
+                     "item) and mip, of mip 0 only unless mips asks for more, in decode order: slice, mip, width_px, height_px, then r_min, r_max, r_mean, g_min, g_max, " +
                      "g_mean, b_min, b_max, b_mean, a_min, a_max, a_mean, and alpha_zero_share and alpha_full_share (the share of " +
                      "the image's texels whose alpha is 0, and whose alpha is full: 255, or 1.0 decoded as float). Under " +
                      "pixels_0_255 for a format decoded to bytes, pixels_float for one decoded to floats (R16G16B16A16 and " +
@@ -417,6 +421,11 @@ public static class AssetTools
                      "provider's under '" + AssetSourceChoice.AllToken + "', none for a path with no such copy (to_file=: the " +
                      "whole selection). Default false.")]
         public bool pixels { get; set; }
+
+        [Description("texture form, with pixels: the mip levels whose pixel facts are given, for every slice: a list of " +
+                     "levels such as [0, 1], or \"all\" for every level. Default [0], the full-size image. A level past a " +
+                     "copy's chain is left out of that copy's entries (its mips gives the chain's length).")]
+        public JsonElement? mips { get; set; }
 
         [Description("texture form, with pixels: an absolute folder to draw each path's copies into as PNGs, winner first. " +
                      "'<name>__<8 hex>__overview_<n>.png' (name: the path's file name, lower-cased, no extension): every copy's top level " +
@@ -451,6 +460,19 @@ public static class AssetTools
         public double? v { get; set; }
         public double? size { get; set; }
         public int? mip { get; set; }
+    }
+
+    /// <summary>The mip levels project.mips asks for, ascending (mip 0 unset), or why it is refused.</summary>
+    static (TextureMips Mips, string? Error) ParseMips(AssetProject p)
+    {
+        if (p.mips is not { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } m) return (TextureMips.Top, null);
+        if (!p.pixels) return (TextureMips.Top, "error: project.mips needs project.pixels=true; it picks the mip levels whose pixel facts are given.");
+        if (m.ValueKind == JsonValueKind.String && m.GetString()!.Trim().Equals("all", StringComparison.OrdinalIgnoreCase))
+            return (new TextureMips(null), null);
+        if (m.ValueKind == JsonValueKind.Array && m.GetArrayLength() > 0
+            && m.EnumerateArray().All(e => e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out var level) && level >= 0))
+            return (new TextureMips(m.EnumerateArray().Select(e => e.GetInt32()).Distinct().Order().ToList()), null);
+        return (TextureMips.Top, $"error: project.mips={m.GetRawText()} is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".");
     }
 
     /// <summary>Why the texture form's image members do not go together, or null.</summary>
