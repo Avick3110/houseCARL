@@ -59,10 +59,10 @@ static class NifSaveChanges
         if (RootsUnread(original, wasEnd, wasRoots) is { } unread)
             return (null, [], RootRefusal(unread, $"{Library} could not read that list and writes {RootsText(now, nowRoots)} in its place, so any save would change it"));
         long wasUnread = Unread(original, wasEnd, wasRoots);
-        if (!wasRoots.SequenceEqual(nowRoots))
-            return (null, [], RootRefusal((wasRoots.Length == 0 ? "this mesh's footer lists no scene root" : $"this mesh's footer lists its scene root(s) as {RootsText(was, wasRoots)}")
-                                          + (wasUnread > 0 ? $", then holds {wasUnread} more byte(s)" : ""),
-                                          $"{Library} writes that list as {RootsText(now, nowRoots)}, so any save would {RootsChange(was, wasRoots, now, nowRoots)}"));
+        // The library writes a list back as read and fills an empty one, so an empty list is the one a save changes.
+        if (wasRoots.Length == 0)
+            return (null, [], RootRefusal("this mesh's footer lists no scene root" + (wasUnread > 0 ? $", then holds {wasUnread} more byte(s)" : ""),
+                                          $"{Library} writes that list as {RootsText(now, nowRoots)}, so any save would add {RootsText(now, nowRoots)}"));
         var (wasAt, nowAt) = (BlockStarts(was, wasStart), BlockStarts(now, nowStart));
 
         var changes = new List<string>();
@@ -125,16 +125,6 @@ static class NifSaveChanges
         var file = Enumerable.Range(0, n).Select(r => BitConverter.ToInt32(buf, (int)(at + 4 + 4L * r))).ToArray();
         return file.SequenceEqual(roots) ? null
              : $"this mesh's footer root list, where its blocks end, is [{string.Join(", ", file)}], which NiflySharp read as [{string.Join(", ", roots)}]";
-    }
-
-    /// <summary>The roots a save drops from the file's list and the ones it adds.</summary>
-    static string RootsChange(NifFile was, int[] wasRoots, NifFile now, int[] nowRoots)
-    {
-        var (dropped, added) = (wasRoots.Except(nowRoots).ToArray(), nowRoots.Except(wasRoots).ToArray());
-        var parts = new List<string>();
-        if (dropped.Length > 0) parts.Add($"drop {RootsText(was, dropped)} from it");
-        if (added.Length > 0) parts.Add($"add {RootsText(now, added)}");
-        return parts.Count > 0 ? string.Join(" and ", parts) : "change it";
     }
 
     static string RootsText(NifFile nif, int[] roots)
