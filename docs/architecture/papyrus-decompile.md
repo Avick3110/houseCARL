@@ -129,7 +129,9 @@ are [`papyrus.md`](papyrus.md); this note is the decompiler's own contracts.
   of the patch written (`TheNextPageAdviceLandsInThePatchThisWindowWrote`, `TheJsonNextPageNamesTheFreshPatchByItsStem`),
   the lane as given while nothing landed (`TheNextPageAdviceKeepsTheLaneAsGivenWhenNothingLanded`) and `out_path=`
   (`TheNextPageAdviceUnderOutPathNamesTheSameFolder`); json rows cut at the first that does not fit, under a measured
-  reserve (`JsonListsRowsInOrderUpToTheFirstThatDoesNotFit`); a fresh folder nothing landed in removed
+  reserve (`JsonListsRowsInOrderUpToTheFirstThatDoesNotFit`): the document as written with no rows, cut, at the
+  widest accounting and every advice member, so a small cap lists the rows that fit
+  (`JsonAtASmallCapListsTheRowsThatFitBesideTheMeasuredDocument`, #1533); a fresh folder nothing landed in removed
   (`AFreshPatchFolderNothingLandedInIsRemoved`); json (`JsonCarriesTheRowsAndTheAccounting`).
 - `DecompileGuardTests` — the golden source for a canonical `.pex`, zero optimizer hints on
   canonical output, the hint firing on a statement-level `JMPT`, the refusal on an existing target

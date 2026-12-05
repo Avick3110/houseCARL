@@ -233,6 +233,25 @@ public sealed class DecompileSelectionTests : IDisposable
         Assert.Equal(2, doc.RootElement.GetProperty("accounting").GetProperty("truncated").GetInt32());
     }
 
+    /// <summary>#1533: the json rows fit beside the document as written, not beside a fixed 4,096-char guess, so a
+    /// cap the size of the whole document lists every row, and one that cuts stays within it.</summary>
+    [Fact]
+    public void JsonAtASmallCapListsTheRowsThatFitBesideTheMeasuredDocument()
+    {
+        string Call(string folder, int cap) => DecompileTools.DecompileScript(_svc, paths: new[] { Arch1, LooseRel }, format: "json",
+                                                                              out_path: Path.Combine(_p.Root, "sc", folder), max_chars: cap);
+        var whole = Call("a", 0);
+        Assert.True(whole.Length < 4096, $"{whole.Length} chars");
+
+        using var all = System.Text.Json.JsonDocument.Parse(Call("b", whole.Length));
+        Assert.Equal(2, all.RootElement.GetProperty("rows").GetArrayLength());
+
+        var cut = Call("c", whole.Length - 1);
+        using var some = System.Text.Json.JsonDocument.Parse(cut);
+        Assert.True(some.RootElement.GetProperty("rows").GetArrayLength() < 2);
+        Assert.True(cut.Length < whole.Length, $"{cut.Length} chars at max_chars={whole.Length - 1}");
+    }
+
     [Fact]
     public void ABareScriptNameIsRefusedNamingItsDataPathAndTheSearch()
     {
