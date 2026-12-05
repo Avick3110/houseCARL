@@ -43,8 +43,6 @@ static class NifSaveChanges
         var (was, wasEnd) = LoadAt(original);
         var (now, nowEnd) = LoadAt(saved);
         if (was is null || now is null) return (null, [], CannotCompare);
-        // The save dropped a block: gate 2's census refuses the write, as it always has.
-        if (was.Blocks.Count != now.Blocks.Count) return (saved, [], null);
 
         var wasFooter = Footer(original, wasEnd, was.Blocks.Count);
         var nowFooter = Footer(saved, nowEnd, now.Blocks.Count);
@@ -53,6 +51,8 @@ static class NifSaveChanges
             return (null, [], $"this mesh's footer names its scene root(s) as {RootsText(was, wasFooter.Value.Roots)}; NiflySharp, the library "
                             + $"houseCARL saves meshes with, does not read the footer and writes every mesh with one root, {RootsText(now, nowFooter.Value.Roots)}, "
                             + "so any save would change the mesh's scene root. Refusing, nothing written.");
+        // The save dropped a block: gate 2's census refuses the write, as it always has.
+        if (was.Blocks.Count != now.Blocks.Count) return (saved, [], null);
 
         var changes = new List<string>();
         try

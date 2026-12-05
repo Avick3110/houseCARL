@@ -72,6 +72,17 @@ public sealed class NifSetSaveChangesTests
         Assert.StartsWith($"this mesh's footer names its scene root(s) as blocks 0 NiNode 'GuardRoot', {child} NiNode 'GuardChildA'; ", o.Error);
     }
 
+    // Shaped like sos_skeleton.nif: its extra roots are blocks nothing references, which the save also drops; the
+    // answer names the roots, not only the census.
+    [Fact]
+    public void ARootTheSaveDropsIsRefusedAsARootChange()
+    {
+        int orphan = BlockIndex(Unreferenced(), b => b is NiNode n && n.Name?.String == "Orphan");
+        var o = FlagGuard(WithRoots(Unreferenced(), 0, orphan));
+        Assert.Null(o.WrittenBytes);
+        Assert.StartsWith($"this mesh's footer names its scene root(s) as blocks 0 NiNode 'LooseRoot', {orphan} NiNode 'Orphan'; ", o.Error);
+    }
+
     [Fact]
     public void BytesAfterTheFooterAreNamed()
     {
