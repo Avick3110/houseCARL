@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-01
+updated: 2026-12-05
 covers: [src/housecarl-mcp/RecordWrites.cs, src/housecarl-mcp/RecordCopy.cs, src/housecarl-mcp/RecordCreates.cs,
   src/housecarl-mcp/RecordLightFlag.cs, src/housecarl-core/LightFlag.cs,
   src/housecarl-mcp/RecordReshape.cs, src/housecarl-mcp/WriteMappers.cs, src/housecarl-mcp/InPlaceConsent.cs,
@@ -196,10 +196,18 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   found as before. Loose `.STRINGS` tables are read whole by that file system's `File.ReadAllBytes`, which the door
   does not override, so they keep `FileShare.Read` for the length of the read; no lane commits a `.STRINGS`. A
   held handle keeps reading the bytes it opened; a read call that spans the commit still refuses with the mid-call
-  sentence, its stamp checked before the open. The raw reads of a plugin or archive (`SharedRead.File`,
-  `SharedRead.AllBytes`) share Delete too. Loose-file reads do not go through the door and open with `FileShare.Read`:
-  a loose mesh (`nif_inspect`), a placed file's source, a `.seq`, and every `.pex` read through Mutagen's
-  `PexFile.CreateFromFile`; one held by a concurrent call can refuse a commit of that same file. A sharing violation
+  sentence, its stamp checked before the open. An open that lands inside another call's commit of the same file fails
+  (`File.Replace` holds the target, or has its name briefly absent); `Commit` marks its target by full path for the
+  length of the swap, and the door turns an open that fails while that mark moved into the mid-call refusal, recorded
+  on the call's mark unless the call wrote the file (#1539, `load-order-resolver.md`, ruling F). The raw reads
+  (`SharedRead.File`, `SharedRead.AllBytes`) share Delete too, and the ungated loose reads take them: a loose mesh
+  (`nif_inspect`), a resolved placement source (`AssetResolver.ReadSource`) and the dialogue check's `.seq`. The
+  localized-flag peek (`PluginTextEncoding.IsLocalized`) opens its own handle sharing Delete; one failing inside a
+  swap counts the plugin as localized, and the call still refuses, at the plugin's own open through the door or at the
+  stamp check before it answers. The loose
+  reads left outside the door open with `FileShare.Read` and run inside the write gate
+  (`place`'s sources, the in-place `.seq` note) or read a file no gated lane commits; every `.pex` read through
+  Mutagen's `PexFile.CreateFromFile` is one, and a concurrent `compile_script` commit of it can meet it. A sharing violation
   at the commit can also be a handle on the staged copy (a virus scan opening the fresh file), and the swap cannot
   tell whose handle it met: `AtomicFile.Commit` throws `TargetHeldOpenException`, whose message names the target, says
   it or its staged copy is open in another program or another houseCARL call, that the file is as it was, and to
@@ -513,8 +521,14 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   `WriteMutexTests` — an overlay held through `OpenOverlay` across an `into=` write; the light offer's read opening
   while a handle holds the patch with the Delete access a swap takes; two concurrent extends, 20 times, each landing
   with its offer or none, after a lone first write that carries it; 300 records reads of an enabled patch beside its
-  extends, no write refused and no read failing but by the mid-call refusal, a sharing violation or a file not found
-  (opened inside the other call's swap, #1539).
+  extends, no write refused and no read failing but by the mid-call refusal.
+  `ReadDuringSwapTests` — a read opened inside another commit of its file, at a seam in `Commit` before the swap,
+  refuses the call with the mid-call sentence: a records read of the patch held as `File.Replace` holds it, and one
+  whose open finds it absent; a type scan, with no row blaming another program; an off-order pole read; a
+  `nif_inspect` of a loose mesh; the dialogue check's `.seq`; an archive read inside a `bsa_repack`; an open that
+  fails after a commit ended since its mark. Unchanged: a call that wrote the file is not marked, and a foreign holder
+  with no commit overlapping keeps its answer. A load row, reads beside `into=` writes, never answers raw
+  (`HC_RDS_N` sets its rounds).
   `InPlaceHeldReadTests` — an in-place write under a held read lands.
   `WriteMutexTests.ACommitRefusedByAnotherProgramNamesTheFileAndSaysToCloseIt` and
   `InPlaceHeldReadTests.AnInPlaceRemovalOfATargetAnotherProgramHoldsNamesTheFile` — the sentence, file untouched;

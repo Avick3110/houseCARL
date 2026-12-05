@@ -20,14 +20,17 @@ public static class SharedRead
     public static FileStream File(string path, int bufferSize = 4096, FileOptions options = FileOptions.None)
         => Opening(path, () => new FileStream(path, FileMode.Open, FileAccess.Read, Share, bufferSize, options));
 
-    /// <summary>Open <paramref name="path"/>.</summary>
+    /// <summary>Open <paramref name="path"/>; an open that fails while another call in this process commits that path
+    /// met the commit's swap, so it is that call's change on disk, the mid-call refusal (#1539).</summary>
     static T Opening<T>(string path, Func<T> open)
     {
+        var mark = AtomicFile.SwapMark(path);
         BeforeOpen.Value?.Invoke(path);
-        return open();
+        try { return open(); }
+        catch (IOException) when (AtomicFile.SwappedSince(path, mark)) { throw MidCallChange.SwappedUnder(path); }
     }
 
-    /// <summary>Test seam: runs with the path in each open, before the open.</summary>
+    /// <summary>Test seam: runs with the path in each open, after its swap mark is taken and before the open.</summary>
     internal static readonly AsyncLocal<Action<string>?> BeforeOpen = new();
 
     /// <summary>The whole file at <paramref name="path"/>, read on a handle that shares Delete.</summary>

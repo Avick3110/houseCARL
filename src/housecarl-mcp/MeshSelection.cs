@@ -83,7 +83,7 @@ internal sealed partial class AssetLayers
         { return NifInspectData.Fail(path, $"invalid path — {ex.Message}") with { OnDisk = true }; }
         if (!File.Exists(full)) return NifInspectData.Fail(full, $"no such file: '{full}'.") with { OnDisk = true };
         byte[] bytes;
-        try { bytes = File.ReadAllBytes(full); }
+        try { bytes = SharedRead.AllBytes(full); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { return NifInspectData.Fail(full, $"could not read the file — {ex.Message}") with { OnDisk = true }; }
 

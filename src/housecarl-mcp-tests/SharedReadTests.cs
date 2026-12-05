@@ -158,15 +158,12 @@ public sealed class SharedReadTests : IDisposable
     /// top-level type and method; a loose file is outside the door (write-path.md).</summary>
     static readonly HashSet<string> LooseWholeReads = new(StringComparer.Ordinal)
     {
-        "AssetResolver.ReadSource",               // a placed file's source
         "BsaArchive.SameOnDisk",                  // a loose file compared with an archive body
-        "DialogueValidate.CheckSeq",              // a .seq
         "Mo2LoadOrder.ReadPluginsLines",          // plugins.txt
         "PapyrusCompile.Run",                     // the compiler's private build .pex
         "SksePeek.Scan",                          // an SKSE DLL
         "AssetLayers.ReadExplicitSource",         // a placed file's named source
         "AssetLayers.ReadResolvedSource",         // a placed file's resolved source
-        "AssetLayers.InspectFile",                // a loose mesh (MeshSelection.cs)
         "RecordWrites.SeqStaleInPlaceNote",       // a .seq
     };
 

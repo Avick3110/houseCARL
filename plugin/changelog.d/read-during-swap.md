@@ -1,0 +1,1 @@
+- **A read that opens a plugin, archive, mesh or `.seq` while another call is saving it now answers "changed on disk during this call … Rerun the call", not "failed unexpectedly … internal houseCARL failure".** Rerunning the call answers.
