@@ -3064,11 +3064,7 @@ static class JsonWire
     static void WriteAssetAdvice(Utf8JsonWriter w, TransportCounts c, int cap, bool caveatsCut, int? oversize = null,
                                  bool everySentence = false)
     {
-        // No path fitted: next_offset would be this call's own offset, so the offset past that path is named as a skip, as
-        // the text twin names it.
-        bool noneFitted = c.Remaining > 0 && c.Rendered == 0 && c.Truncated > 0;
-        if (everySentence || noneFitted) w.WriteNumber("skip_offset", c.Offset + 1);
-        if (everySentence || !noneFitted) TransportAccounting.WritePageAdviceJson(w, c, "path(s)", everySentence);
+        TransportAccounting.WritePageAdviceJson(w, c, "path(s)", everySentence);
         // The oversize spelling is the wider one, so the reserve measures it.
         if (everySentence || c.Truncated > 0 || caveatsCut)
             w.WriteString("truncated_note", AssetCutNote(cap, everySentence ? int.MaxValue : oversize));

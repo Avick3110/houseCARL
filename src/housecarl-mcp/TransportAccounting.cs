@@ -101,7 +101,7 @@ internal static class TransportAccounting
               .Append(" offset=").Append(c.Offset + c.Rendered).Append(" for the next page.");
         // Where one row is wider than the whole budget, offset= is the only knob that moves, so the offset past
         // that row is named — and named as a SKIP, since it is a row the caller has not seen.
-        if (everySentence || (c.Remaining > 0 && c.Rendered == 0 && c.Truncated > 0))
+        if (everySentence || NoneFitted(c))
             sb.Append("\nno ").Append(rowNoun).Append(" fitted this window: raise max_chars for the one at offset=")
               .Append(c.Offset).Append(", or skip it with offset=").Append(c.Offset + 1)
               .Append(" to reach the rest of the selection.");
@@ -114,6 +114,10 @@ internal static class TransportAccounting
         return sb.ToString();
     }
 
+    /// <summary>Whether rows remain but max_chars cut every one: the next page would be this call's own offset, so
+    /// both transports name the offset past that row as a skip instead.</summary>
+    internal static bool NoneFitted(TransportCounts c) => c.Remaining > 0 && c.Rendered == 0 && c.Truncated > 0;
+
     /// <summary>Whether the window starts past the end of a non-empty selection.</summary>
     internal static bool PastEnd(TransportCounts c) => c.Remaining == 0 && c.Total > 0 && c.Offset >= c.Total;
 
@@ -121,11 +125,14 @@ internal static class TransportAccounting
     internal static string PastEndSentence(TransportCounts c, string rowNoun) =>
         $"offset={c.Offset} is past the end of the selection ({c.Total} {rowNoun}) — the last page starts before it.";
 
-    /// <summary>The json paging advice beside the accounting object: the next page while rows remain, and the
-    /// past-the-end sentence. <paramref name="everySentence"/> writes both, the widest case a reserve measures.</summary>
+    /// <summary>The json paging advice beside the accounting object: the next page while rows remain, the skip
+    /// (<c>skip_offset</c>) in its place when no row fitted, and the past-the-end sentence.
+    /// <paramref name="everySentence"/> writes them all, the widest case a reserve measures.</summary>
     internal static void WritePageAdviceJson(Utf8JsonWriter w, TransportCounts c, string rowNoun, bool everySentence = false)
     {
-        if (everySentence || c.Remaining > 0)
+        bool noneFitted = NoneFitted(c);
+        if (everySentence || noneFitted) w.WriteNumber("skip_offset", c.Offset + 1);
+        if (everySentence || (c.Remaining > 0 && !noneFitted))
         {
             w.WriteNumber("next_limit", c.NextLimit);
             w.WriteNumber("next_offset", c.Offset + c.Rendered);
