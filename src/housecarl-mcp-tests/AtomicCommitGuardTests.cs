@@ -124,7 +124,7 @@ public sealed class AtomicCommitGuardTests : IDisposable
     /// <summary>The held-file sentence for <paramref name="path"/>, word for word: true whoever holds the target or its
     /// staged copy, and whether or not a file was there.</summary>
     public static string Held(string path)
-        => $"houseCARL could not write '{path}': it or the copy staged beside it is open, in another program (xEdit, the "
+        => $"houseCARL could not write '{path}': it or houseCARL's staged copy of it is open, in another program (xEdit, the "
          + "game or a virus scan, for example) or in another houseCARL call reading it, so the file is as it was; close any "
          + "program holding it and rerun the call.";
 
