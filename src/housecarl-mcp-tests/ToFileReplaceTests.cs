@@ -105,6 +105,39 @@ public sealed class ToFileReplaceTests : ArtifactTestBase, IClassFixture<Artifac
         Assert.Contains(ReplacedLine, RecordsTools.Records(Svc, types: new[] { "SPEL" }, to_file: art));
     }
 
+    /// <summary>Unchanged: a folder at the path is refused, the folder kept and no temp left.</summary>
+    [Fact]
+    public void AFolderAtThePathIsRefusedAndKept()
+    {
+        var art = W.Scratch("tofile-folder", "folder.jsonl");
+        Directory.CreateDirectory(art);
+
+        var text = RecordsTools.Records(Svc, types: new[] { "SPEL" }, to_file: art);
+
+        Assert.Contains("could not write the result artifact to '" + art + "'", text);
+        Assert.True(Directory.Exists(art));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(art)!, "*.tmp-*"));
+    }
+
+    /// <summary>Unchanged: a read-only file at the path is refused, the file kept as it was and no temp left.</summary>
+    [Fact]
+    public void AReadOnlyFileAtThePathIsRefusedAndKept()
+    {
+        var art = W.Scratch("tofile-readonly", "readonly.jsonl");
+        File.WriteAllText(art, Mine);
+        File.SetAttributes(art, FileAttributes.ReadOnly);
+        try
+        {
+            var text = RecordsTools.Records(Svc, types: new[] { "SPEL" }, to_file: art);
+
+            Assert.Contains("could not write the result artifact to '" + art + "'", text);
+            Assert.Equal(Mine, File.ReadAllText(art));
+            Assert.True(File.GetAttributes(art).HasFlag(FileAttributes.ReadOnly));
+            Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(art)!, "*.tmp-*"));
+        }
+        finally { File.SetAttributes(art, FileAttributes.Normal); }
+    }
+
     /// <summary>Unchanged: nothing at the path says nothing about a replace, on either transport.</summary>
     [Fact]
     public void AFreshPathSaysNoReplace()
