@@ -115,6 +115,22 @@ public sealed class JsonPagingSkipTests : IDisposable
         }
         Assert.True(seen > 0, "no cap cut a row and rendered one");
     }
+
+    /// <summary>Three hundred narrow rows cut just under the uncut document: the writer's separator between rows is
+    /// paid per row, so the page stays within max_chars however many rows it holds.</summary>
+    [Fact]
+    public void NifJsonPaysEachRowsSeparator()
+    {
+        var paths = Enumerable.Range(1, 300).Select(i => $@"meshes\hcjp\many{i:D3}.nif").ToArray();
+        string Call(int cap) => NifTools.NifInspect(_svc, paths: paths, format: "json", max_chars: cap);
+        int whole = Call(400_000).Length;
+        foreach (int cap in new[] { whole - 1, whole - 200, whole - 400 })
+        {
+            var answer = Call(cap);
+            Assert.True(Acct(Doc(answer), "rendered") > 250, $"{Acct(Doc(answer), "rendered")} rendered at max_chars={cap}");
+            Assert.True(answer.Length <= cap, $"{answer.Length} chars at max_chars={cap}");
+        }
+    }
 }
 
 /// <summary>The paged asset walk's json at a cap where no node fits names skip_offset, not a next_offset equal to its
