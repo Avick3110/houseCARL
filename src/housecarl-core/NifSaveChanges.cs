@@ -47,14 +47,12 @@ static class NifSaveChanges
         var wasFooter = Footer(original, wasEnd, was.Blocks.Count);
         var nowFooter = Footer(saved, nowEnd, now.Blocks.Count);
         if (nowFooter is null) return (null, [], CannotCompare);
-        if (wasFooter is null)
-            return (null, [], $"{UnreadRoots(original, wasEnd, was.Blocks.Count)}; NiflySharp, the library houseCARL saves meshes with, does not read "
-                            + $"that list and writes every mesh with one root, {RootsText(now, nowFooter.Value.Roots)}, so any save would change it. "
-                            + "Refusing, nothing written. Edit this mesh in a NIF editor that keeps its root list.");
-        if (!wasFooter.Value.Roots.SequenceEqual(nowFooter.Value.Roots))
-            return (null, [], $"this mesh's footer names its scene root(s) as {RootsText(was, wasFooter.Value.Roots)}; NiflySharp, the library "
-                            + $"houseCARL saves meshes with, does not read the footer and writes every mesh with one root, {RootsText(now, nowFooter.Value.Roots)}, "
-                            + "so any save would change the mesh's scene root. Refusing, nothing written.");
+        var nowRoots = nowFooter.Value.Roots;
+        if (wasFooter is null) return (null, [], RootRefusal(UnreadRoots(original, wasEnd, was.Blocks.Count), now, nowRoots, "change it"));
+        var wasRoots = wasFooter.Value.Roots;
+        if (!wasRoots.SequenceEqual(nowRoots))
+            return (null, [], RootRefusal($"this mesh's footer lists its scene root(s) as {RootsText(was, wasRoots)}", now, nowRoots,
+                                          RootsChange(was, wasRoots, now, nowRoots)));
         // The save dropped a block: gate 2's census refuses the write, as it always has.
         if (was.Blocks.Count != now.Blocks.Count) return (saved, [], null);
         var (wasAt, nowAt) = (BlockStarts(was, wasEnd), BlockStarts(now, nowEnd));
@@ -115,6 +113,20 @@ static class NifSaveChanges
             if (roots[r] < 0 || roots[r] >= blockCount) return null;
         }
         return roots;
+    }
+
+    static string RootRefusal(string what, NifFile now, int[] nowRoots, string change)
+        => $"{what}; NiflySharp, the library houseCARL saves meshes with, does not read that list and writes every mesh with one root, "
+         + $"{RootsText(now, nowRoots)}, so any save would {change}. Refusing, nothing written. Edit this mesh in a NIF editor that keeps its root list.";
+
+    /// <summary>The roots a save drops from the file's list and the ones it adds.</summary>
+    static string RootsChange(NifFile was, int[] wasRoots, NifFile now, int[] nowRoots)
+    {
+        var (dropped, added) = (wasRoots.Except(nowRoots).ToArray(), nowRoots.Except(wasRoots).ToArray());
+        var parts = new List<string>();
+        if (dropped.Length > 0) parts.Add($"drop {RootsText(was, dropped)} from it");
+        if (added.Length > 0) parts.Add($"add {RootsText(now, added)}");
+        return parts.Count > 0 ? string.Join(" and ", parts) : "change it";
     }
 
     /// <summary>What a root list <see cref="Footer"/> cannot read holds, as read where the blocks end.</summary>

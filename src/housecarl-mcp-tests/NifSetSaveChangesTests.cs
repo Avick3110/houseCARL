@@ -81,9 +81,10 @@ public sealed class NifSetSaveChangesTests
         int child = BlockIndex(Guard(), b => b is NiNode n && n.Name?.String == "GuardChildA");
         var o = FlagGuard(WithRoots(Guard(), child));
         Assert.Null(o.WrittenBytes);
-        Assert.Equal($"this mesh's footer names its scene root(s) as block {child} NiNode 'GuardChildA'; NiflySharp, the library houseCARL "
-                   + "saves meshes with, does not read the footer and writes every mesh with one root, block 0 NiNode 'GuardRoot', so any "
-                   + "save would change the mesh's scene root. Refusing, nothing written.", o.Error);
+        Assert.Equal($"this mesh's footer lists its scene root(s) as block {child} NiNode 'GuardChildA'; NiflySharp, the library houseCARL "
+                   + "saves meshes with, does not read that list and writes every mesh with one root, block 0 NiNode 'GuardRoot', so any "
+                   + $"save would drop block {child} NiNode 'GuardChildA' from it and add block 0 NiNode 'GuardRoot'. Refusing, nothing "
+                   + "written. Edit this mesh in a NIF editor that keeps its root list.", o.Error);
     }
 
     [Fact]
@@ -92,7 +93,9 @@ public sealed class NifSetSaveChangesTests
         int child = BlockIndex(Guard(), b => b is NiNode n && n.Name?.String == "GuardChildA");
         var o = FlagGuard(WithRoots(Guard(), 0, child));
         Assert.Null(o.WrittenBytes);
-        Assert.StartsWith($"this mesh's footer names its scene root(s) as blocks 0 NiNode 'GuardRoot', {child} NiNode 'GuardChildA'; ", o.Error);
+        Assert.StartsWith($"this mesh's footer lists its scene root(s) as blocks 0 NiNode 'GuardRoot', {child} NiNode 'GuardChildA'; ", o.Error);
+        Assert.EndsWith($"so any save would drop block {child} NiNode 'GuardChildA' from it. Refusing, nothing written. Edit this mesh in a "
+                      + "NIF editor that keeps its root list.", o.Error);
     }
 
     [Fact]
@@ -114,7 +117,7 @@ public sealed class NifSetSaveChangesTests
         int orphan = BlockIndex(Unreferenced(), b => b is NiNode n && n.Name?.String == "Orphan");
         var o = FlagGuard(WithRoots(Unreferenced(), 0, orphan));
         Assert.Null(o.WrittenBytes);
-        Assert.StartsWith($"this mesh's footer names its scene root(s) as blocks 0 NiNode 'LooseRoot', {orphan} NiNode 'Orphan'; ", o.Error);
+        Assert.StartsWith($"this mesh's footer lists its scene root(s) as blocks 0 NiNode 'LooseRoot', {orphan} NiNode 'Orphan'; ", o.Error);
     }
 
     [Fact]
