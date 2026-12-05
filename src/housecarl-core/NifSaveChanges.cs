@@ -211,7 +211,7 @@ static class NifSaveChanges
     {
         if (Same(a, b, depth)) return;
         string at = path.Length == 0 ? "" : path + " ";
-        var members = a is null || b is null || a.GetType() != b.GetType() || IsLeaf(a.GetType()) || a is NiStringRef or NiRef || depth > MaxDepth
+        var members = a is null || b is null || a.GetType() != b.GetType() || IsLeaf(a.GetType()) || a is NiStringRef or NiRef
             ? null : Members(a.GetType());
         if (members is null || (members.Length == 0 && a is not IEnumerable))
         {
