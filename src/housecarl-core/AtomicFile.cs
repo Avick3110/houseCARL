@@ -43,6 +43,9 @@ public static class AtomicFile
     /// <summary>Test seam: runs with the target path inside each commit, after its swap mark is set and before the swap.</summary>
     internal static readonly AsyncLocal<Action<string>?> BeforeSwap = new();
 
+    /// <summary>Test seam: runs as each commit ends, between its two swap-count steps.</summary>
+    internal static readonly AsyncLocal<Action?> Leaving = new();
+
     /// <summary>Per target path, the commits of it this process has under way; a read open that fails with this moved met one (#1539).
     /// An entry is never removed: removing it when idle would race a read holding its mark.</summary>
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SwapState> Swaps = new(StringComparer.OrdinalIgnoreCase);
@@ -53,7 +56,8 @@ public static class AtomicFile
         int _active;
         long _moves;
         public void Enter() { Interlocked.Increment(ref _active); Interlocked.Increment(ref _moves); }
-        public void Leave() { Interlocked.Decrement(ref _active); Interlocked.Increment(ref _moves); }
+        /// <summary>Bump the count before lowering the active number, so a read that sees no commit active sees the count moved.</summary>
+        public void Leave() { Interlocked.Increment(ref _moves); Leaving.Value?.Invoke(); Interlocked.Decrement(ref _active); }
         public long Moves => Interlocked.Read(ref _moves);
         public bool Active => Volatile.Read(ref _active) > 0;
     }

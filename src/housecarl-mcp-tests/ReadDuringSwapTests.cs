@@ -266,6 +266,60 @@ public sealed class ReadDuringSwapTests : IDisposable
         finally { SharedRead.BeforeOpen.Value = null; held?.Dispose(); }
     }
 
+    /// <summary>Read a new file <paramref name="name"/> through the door in a call, its mark taken inside a commit of it;
+    /// the open goes ahead under a stand-in holder as that commit ends, between its two count steps, or after it ended.</summary>
+    (Exception? Thrown, string? Why) OpenMarkedInsideCommit(string name, bool asItEnds)
+    {
+        var path = Path.Combine(_mo2.Root, name);
+        File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+        using var marked = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var caller = ExecutionContext.Capture()!;
+        (Exception?, string?) result = default;
+        Task? reader = null;
+        void OpenHeld()
+        {
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Delete))
+            {
+                go.Set();
+                Assert.True(reader!.Wait(Limit), "the read did not finish");
+            }
+        }
+        Task writer;
+        using (ExecutionContext.SuppressFlow())
+            writer = Task.Run(() =>
+            {
+                AtomicFile.BeforeSwap.Value = p =>
+                {
+                    if (!Same(p, path) || reader is not null) return;
+                    using (ExecutionContext.SuppressFlow())
+                        reader = Task.Run(() => ExecutionContext.Run(caller, _ =>
+                        {
+                            SharedRead.BeforeOpen.Value = q => { if (Same(q, path)) { marked.Set(); go.Wait(Limit); } };
+                            using var call = MidCallChange.Begin();
+                            var thrown = Record.Exception(() => SharedRead.AllBytes(path));
+                            result = (thrown, call.Settle());
+                        }, null));
+                    Assert.True(marked.Wait(Limit), "the read took no mark");
+                };
+                if (asItEnds) AtomicFile.Leaving.Value = () => { if (reader is not null) OpenHeld(); };
+                Recommit(path);
+            });
+        Assert.True(writer.Wait(Limit), "the commit did not finish");
+        if (!asItEnds) OpenHeld();
+        return result;
+    }
+
+    // SWAP COUNT, as the commit ends: an open marked inside a commit that fails between the commit's two count steps
+    // refuses mid-call, not raw.
+    [Fact]
+    public void AnOpenMarkedInsideACommitThatFailsAsItEndsRefuses()
+    {
+        var (thrown, why) = OpenMarkedInsideCommit("HcRdsLeave.esp", asItEnds: true);
+        Assert.IsType<LoadOrderChangedMidCallException>(thrown);
+        Assert.Equal(new LoadOrderChangedMidCallException("HcRdsLeave.esp").Message, why);
+    }
+
     // OWN WRITE: a call that wrote the file, meeting another call's commit of it on a later open, is not marked, so
     // the light offer's read after the gate still only drops its line.
     [Fact]
