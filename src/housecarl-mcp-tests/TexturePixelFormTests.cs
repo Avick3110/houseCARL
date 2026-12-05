@@ -262,6 +262,17 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
                      "'mips' is its chain's length, and project.mips asks for the smaller ones: a list of levels such as [0, 1], or \"all\".",
                      TextureFields.MipsNote(new TextureAsk(TextureCopies.Winner, null, false, true)));
 
+    /// <summary>Pins the note's words for "all" and for a level list.</summary>
+    [Fact]
+    public void TheNoteSaysWhichMipsForAllAndForAList()
+    {
+        Assert.Equal("The pixel entries cover every mip of every slice.",
+                     TextureFields.MipsNote(new TextureAsk(TextureCopies.Winner, null, false, true) { Mips = new TextureMips(null) }));
+        Assert.Equal("The pixel entries cover mip(s) 0, 2 of every slice (each cube face and array item); a level past a copy's " +
+                     "chain (its 'mips' is the chain's length) is left out of that copy's entries, and project.mips=\"all\" gives every level.",
+                     TextureFields.MipsNote(new TextureAsk(TextureCopies.Winner, null, false, true) { Mips = new TextureMips([0, 2]) }));
+    }
+
     /// <summary>Without pixels neither the head nor the to_file= query echo has mip keys.</summary>
     [Fact]
     public void WithoutPixelsTheHeadHasNoMipKeys()
