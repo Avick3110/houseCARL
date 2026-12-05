@@ -192,7 +192,7 @@ public sealed class NifSetHeaderStringTests
     // A swap rewrites its owner blocks and the header; the gates clause names both.
     [Fact]
     public void ASwapReportSaysItsBlocksAndTheHeaderChanged()
-        => Assert.Contains("two gates: only the op's block(s) and the header changed; ", Rendered(MergeStaleTri(TwoTri())));
+        => Assert.Contains("two gates: only the op's block(s) and the header changed by the edit; ", Rendered(MergeStaleTri(TwoTri())));
 
     // #1482: the success line lists the block whose ref moved.
     [Fact]

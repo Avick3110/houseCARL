@@ -1,0 +1,1 @@
+- **`nif_set` keeps a mesh's block and child order, names every other change the save makes (a partition's eye data or colours, an empty child slot), and refuses a mesh whose root is not block 0.** Edit a FaceGen head: the answer lists "the save also changed".

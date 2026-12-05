@@ -340,6 +340,89 @@ static class NifSetMeshes
         return (Save(nif), shapeIdx, childIdx);
     }
 
+    /// <summary>Root, a Mouth node, and a skinned shape Eyes (three vertices) whose skin partition stores its vertices
+    /// with eye data or without: the shape's own vertex layout is patched in the bytes, as a save would copy it over
+    /// the partition's. Shaped like Serana's head (partition with, shape without) and Aval Atheron's (the reverse).</summary>
+    public static byte[] SkinnedEyes(bool shapeHasEye, bool partitionHasEye)
+    {
+        byte[] Build(bool eye)
+        {
+            var f = new NifFile();
+            f.Create(Se, withRootNode: true);
+            var root = f.GetRootNodes().First(); root.Name = new NiStringRef("EyesRoot"); root.Flags_ui = 0xE;
+            root.Children.AddBlockRef(f.AddBlock(new NiNode { Name = new NiStringRef("Mouth"), Flags_ui = 0xE, Scale = 1f }));
+            var shape = new BSTriShape { Name = new NiStringRef("Eyes"), Flags_ui = 0xE, Scale = 1f };
+            var tri = new NiflySharp.Structs.Triangle(0, 1, 2);
+            shape.Create(Se, new List<System.Numerics.Vector3> { new(0, 0, 0), new(1, 0, 0), new(0, 1, 0) }, new List<NiflySharp.Structs.Triangle> { tri },
+                new List<NiflySharp.Structs.TexCoord> { new(0, 0), new(1, 0), new(0, 1) },
+                new List<System.Numerics.Vector3> { new(0, 0, 1), new(0, 0, 1), new(0, 0, 1) });
+            shape.IsSkinned = true;
+            if (eye) shape.SetEyeData(new List<float> { 1, 1, 1 });
+            root.Children.AddBlockRef(f.AddBlock(shape));
+            var part = new NiflySharp.Structs.SkinPartition
+            {
+                NumVertices = 3, NumTriangles = 1, Bones = new(), HasVertexMap = false, HasVertexWeights = false, StripLengths = new(),
+                HasFaces = true, Triangles = new() { tri }, TrianglesCopy = new() { tri }, HasBoneIndices = false,
+                VertexDesc = new NiflySharp.Bitfields.BSVertexDesc(),
+            };
+            var skin = new BSDismemberSkinInstance { Partitions = new(), NumPartitions = 0 };
+            skin.Data = new NiBlockRef<NiSkinData>(f.AddBlock(new NiSkinData()));
+            skin.SkinPartition = new NiBlockRef<NiSkinPartition>(f.AddBlock(new NiSkinPartition { Partitions = new() { part }, NumPartitions = 1 }));
+            shape.SkinInstanceRef = new NiBlockRef<NiObject>(f.AddBlock(skin));
+            return Save(f);
+        }
+        ulong Desc(byte[] b) => Load(b).GetShapes().OfType<BSTriShape>().Single().VertexDesc.Value;
+
+        var bytes = Build(partitionHasEye);
+        if (shapeHasEye == partitionHasEye) return bytes;
+        // The shape's layout is the first copy of the word in the file: the shape block is written before its partition.
+        var (from, to) = (Desc(bytes), Desc(Build(shapeHasEye)));
+        int at = bytes.AsSpan().IndexOf(BitConverter.GetBytes(from));
+        BitConverter.GetBytes(to).CopyTo(bytes, at);
+        var back = Load(bytes);
+        Assert.Equal(to, back.GetShapes().OfType<BSTriShape>().Single().VertexDesc.Value);
+        Assert.Equal(from, back.Blocks.OfType<NiSkinPartition>().Single().VertexDesc.Value);
+        return bytes;
+    }
+
+    /// <summary>Root whose child list holds Kept and then an empty slot, kept on save the way an exporter that writes
+    /// its own lists keeps it.</summary>
+    public static byte[] EmptyChildSlot()
+    {
+        var f = new NifFile();
+        f.Create(Se, withRootNode: true);
+        var root = f.GetRootNodes().First(); root.Name = new NiStringRef("SlotRoot"); root.Flags_ui = 0xE;
+        root.Children.AddBlockRef(f.AddBlock(new NiNode { Name = new NiStringRef("Kept"), Flags_ui = 0xE, Scale = 1f }));
+        root.Children.AddBlockRef(-1);
+        root.Children.KeepEmptyRefs = true;
+        var bytes = Save(f);
+        Assert.Equal(2, Load(bytes).Blocks.OfType<NiNode>().Single(n => n.Name?.String == "SlotRoot").Children.Count);
+        return bytes;
+    }
+
+    /// <summary>Root, a GuardShape, and a NiNode nothing references, kept on save the way an exporter keeps one.</summary>
+    public static byte[] Unreferenced()
+    {
+        var f = new NifFile();
+        f.Create(Se, withRootNode: true);
+        var root = f.GetRootNodes().First(); root.Name = new NiStringRef("LooseRoot"); root.Flags_ui = 0xE;
+        root.Children.AddBlockRef(f.AddBlock(new BSTriShape { Name = new NiStringRef("GuardShape"), Flags_ui = 0xE, Scale = 1f }));
+        f.AddBlock(new NiNode { Name = new NiStringRef("Orphan"), Flags_ui = 0xE, Scale = 1f });
+        using var ms = new MemoryStream();
+        Assert.Equal(0, f.Save(ms, new NifFileSaveOptions { RemoveUnreferencedBlocks = false }));
+        Assert.Equal(3, Load(ms.ToArray()).Blocks.Count);
+        return ms.ToArray();
+    }
+
+    /// <summary>A mesh's bytes with its footer's root list replaced, the way a file whose scene root is not block 0, or
+    /// that lists several roots, ends.</summary>
+    public static byte[] WithRoots(byte[] mesh, params int[] roots)
+    {
+        // NiflySharp ends every save with one root, block 0: the count 1 and the ref 0.
+        Assert.Equal(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0 }, mesh[^8..]);
+        return mesh[..^8].Concat(BitConverter.GetBytes(roots.Length)).Concat(roots.SelectMany(BitConverter.GetBytes)).ToArray();
+    }
+
     public static NifShape? ShapeOf(byte[]? bytes, string name)
         => bytes is null ? null : NifService.Inspect(bytes).Inspect?.Shapes.FirstOrDefault(s => s.Name == name);
 
