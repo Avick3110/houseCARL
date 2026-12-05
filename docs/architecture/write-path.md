@@ -186,8 +186,8 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   extend and light-flag lanes release their session's overlay on the target before the swap
   (`OverlaySession.ReleaseOverlay`): the overlay shares Delete, so it would not block the swap, but held past it, it
   would go on reading the old bytes, and a later read in the same call reopens the written file instead.
-- No read in this process can block that commit, whichever call holds it: every plugin and archive read opens through
-  one door, `SharedRead`, whose handles share Delete (#1535). The server runs tool calls concurrently and the write
+- No plugin or archive read in this process can block that commit, whichever call holds it: every such read opens
+  through one door, `SharedRead`, whose handles share Delete (#1535). The server runs tool calls concurrently and the write
   gate serializes writes only, so a read call's overlay on an enabled patch, or the light offer's read after the
   gate, can be open while another write swaps the file. The door hands Mutagen's own path factories
   (`CreateFromBinaryOverlay`, `CreateFromBinary`, `Archive.CreateReader`) a file system whose read opens add Delete
@@ -195,9 +195,13 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   through the file system it is handed, so reads stay lazy and a localized plugin's tables are found as before. A
   held handle keeps reading the bytes it opened; a read call that spans the commit still refuses with the mid-call
   sentence, its stamp checked before the open. The raw reads of a plugin or archive (`SharedRead.File`,
-  `SharedRead.AllBytes`) share Delete too. A sharing violation at the commit is therefore another program's handle
-  (xEdit, the game, a virus scan): `AtomicFile.Commit` throws `TargetHeldOpenException`, whose message names the file
-  and says to close the program and rerun, and the write lanes answer with that sentence alone.
+  `SharedRead.AllBytes`) share Delete too. Loose-file reads do not go through the door and open with `FileShare.Read`:
+  a loose mesh (`nif_inspect`), a placed file's source, a `.seq`, and every `.pex` read through Mutagen's
+  `PexFile.CreateFromFile`; one held by a concurrent call can refuse a commit of that same file. A sharing violation
+  at the commit can also be a handle on the staged copy (a virus scan opening the fresh file), and the swap cannot
+  tell whose handle it met: `AtomicFile.Commit` throws `TargetHeldOpenException`, whose message names the target, says
+  it or its staged copy is open in another program or another houseCARL call, that the file is as it was, and to
+  rerun, and the write lanes answer with that sentence alone.
 - A localized plugin carries only integer indices into sibling `.STRINGS` tables, and a write commits the PLUGIN
   alone, so a rewrite's renumbered indices would be read against the old tables and values would land on records
   they do not belong to — which is why no arrangement of those tables is rewritten in place.
