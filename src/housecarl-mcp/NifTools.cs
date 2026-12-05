@@ -336,7 +336,7 @@ public static class NifTools
             JsonElement? mesh_path = null) => Guard.Tool(ToolNames.NifSet, call =>
     {
         if (svc.ConfigPromptOrNull() is { } prompt) return ToolAnswer.Refusal(prompt);
-        // in_place= ignores patch=, so with it the conflict is into= beside in_place=, which the service refuses before any work.
+        // With in_place= the service refuses into= first and names patch= in what to drop with it.
         if (!in_place && LaneSentences.PatchIntoFolderRefusal(patch, into, "edited mesh") is { } patchInto)
             return ToolAnswer.Refusal("error: " + patchInto);
         if (mesh_path is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) })

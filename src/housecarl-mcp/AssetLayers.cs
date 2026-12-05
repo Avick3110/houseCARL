@@ -1029,7 +1029,9 @@ internal sealed partial class AssetLayers
             : inPlace && !string.IsNullOrWhiteSpace(into)
                 ? "in_place and into are different lanes — in_place overwrites the chosen loose copy (the winner, or the copy "
                   + "source_provider= names) where it sits; into= writes into an existing houseCARL folder. Drop into= to edit "
-                  + "in place, or drop in_place to write into that folder."
+                  + (string.IsNullOrWhiteSpace(patchName)
+                      ? "in place, or drop in_place to write into that folder."
+                      : "in place, or drop in_place and patch= (a new folder's name, which into= cannot sit beside) to write into that folder.")
             : null;
         if (argError is not null) return NifSetResult.Fail(argError, profileName: HeldProfile());
 
