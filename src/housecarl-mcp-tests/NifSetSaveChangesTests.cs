@@ -240,6 +240,18 @@ public sealed class NifSetSaveChangesTests
         Assert.Equal("the 1 byte(s) the file holds outside its blocks and root list are not written", Assert.Single(o.Report!.SaveChanges));
     }
 
+    // Pins unchanged behaviour: the bytes past a list of several roots are counted past every root, shaped like
+    // norextwallbg1way01water.nif (roots [0, 11, 20]) with a byte after its list.
+    [Fact]
+    public void BytesAfterASeveralRootListAreNamed()
+    {
+        var mesh = WithRoots(Guard(), 0, GuardChild).Append((byte)0).ToArray();
+        var o = FlagGuard(mesh);
+        Assert.Null(o.Error);
+        Assert.Equal(new[] { 0, GuardChild }, RootsOf(o.WrittenBytes!));
+        Assert.Equal("the 1 byte(s) the file holds outside its blocks and root list are not written", Assert.Single(o.Report!.SaveChanges));
+    }
+
     // The library reads the root list where the blocks end, so bytes there are read as the list: four zero bytes are an
     // empty one, refused, and the real list after them is named as the bytes it is.
     [Fact]
