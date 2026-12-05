@@ -432,6 +432,9 @@ public sealed record NifInspectData(
     /// <summary>On a formids= mesh that is a template root's, the face door's line naming it; null otherwise.</summary>
     public string? FaceNote { get; init; }
 
+    /// <summary>Whether the copy read is the VFS winner, not a loser or off-order copy source_provider= named.</summary>
+    public bool ReadIsWinner { get; init; }
+
     /// <summary>A paths= entry that is a file on disk, read as that file: no winner and no providers.</summary>
     public bool OnDisk { get; init; }
 
