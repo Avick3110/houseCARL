@@ -87,7 +87,7 @@ public sealed class AssetStatusJsonLaneTests : IClassFixture<AssetSelectWorld>
         Assert.Empty(root.GetProperty("results").EnumerateArray());
         Assert.Equal(1, root.GetProperty("accounting").GetProperty("truncated").GetInt32());
         var note = root.GetProperty("truncated_note").GetString()!;
-        Assert.Contains("the next path alone is wider than this response's whole budget", note);
+        Assert.Contains("the next path does not fit beside this response's head", note);
 
         int needed = JsonOverrun.Stated(note, "raise max_chars to at least ");
         var again = Call(needed);
@@ -96,6 +96,33 @@ public sealed class AssetStatusJsonLaneTests : IClassFixture<AssetSelectWorld>
         Assert.True(needed < 3 * again.Length, $"max_chars={needed} named for a {again.Length}-char answer");
         var row = Assert.Single(Parse(again).GetProperty("results").EnumerateArray());
         Assert.Equal(_w.Rel("0001.nif"), row.GetProperty("path").GetString());
+    }
+
+    /// <summary>A narrow path crowded out by caveat entries is told it does not fit beside the head, not that it is
+    /// wider than the whole budget; the response fits its max_chars, and the named max_chars renders the path.</summary>
+    [Fact]
+    public void APathCrowdedOutByCaveatsIsNotCalledWiderThanTheBudget()
+    {
+        const int Cap = 4_000;
+        var path = new[] { _w.Rel("0001.nif") };
+        var many = Enumerable.Range(0, 400).Select(i => $"meshes/hcnothing{i}/**/*.nif").ToArray();
+        string Call(int cap) => AssetTools.AssetStatus(_w.Svc, path, under: many, format: "json", max_chars: cap);
+        // Alone, the path fits this cap.
+        Assert.Single(Parse(AssetTools.AssetStatus(_w.Svc, path, format: "json", max_chars: Cap)).GetProperty("results").EnumerateArray());
+
+        var text = Call(Cap);
+        Assert.True(text.Length <= Cap, $"{text.Length} chars at max_chars={Cap}");
+        var root = Parse(text);
+        Assert.Empty(root.GetProperty("results").EnumerateArray());
+        var note = root.GetProperty("truncated_note").GetString()!;
+        Assert.Contains("the next path does not fit beside this response's head", note);
+        Assert.DoesNotContain("wider than", note);
+        Assert.DoesNotContain("paging cannot help", note);
+
+        int needed = JsonOverrun.Stated(note, "raise max_chars to at least ");
+        var again = Call(needed);
+        Assert.True(again.Length <= needed, $"{again.Length} chars at the named max_chars={needed}");
+        Assert.Single(Parse(again).GetProperty("results").EnumerateArray());
     }
 
     /// <summary>The build-level caveats are bounded by the same max_chars the rows are. Unbounded they are the one

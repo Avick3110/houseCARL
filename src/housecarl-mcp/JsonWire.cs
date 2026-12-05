@@ -2873,8 +2873,8 @@ static class JsonWire
                 int cost = MeasureUnit(depth, rendered > 0, WritePath);
                 int at = Size(w, ms);
                 if (at + cost <= budget) { WritePath(w); rendered++; continue; }
-                // "Wider than the whole budget" when it would not fit an empty rows array under the head as written, which
-                // every page repeats; a later path pays the separator a first one does not.
+                // Named with its max_chars when it would not fit an empty rows array under the head as written; a later
+                // path pays the separator a first one does not.
                 if (rowsOpen + cost - (rendered > 0 ? Framing.Separator : 0) > budget)
                     oversize = AssetNeeded(d, AssetLead(d, int.MaxValue / 2) + (at - rowsOpen) + cost, spill);
                 break;
@@ -3059,7 +3059,7 @@ static class JsonWire
 
     /// <summary>The three conditional sentences the text accounting composes, on the same conditions: the next page,
     /// an offset past the end, and the max_chars cut. Siblings of the <c>accounting</c> object, not members.</summary>
-    /// <param name="oversize">the max_chars that renders the next path, when it alone is wider than the whole budget.</param>
+    /// <param name="oversize">the max_chars that renders the next path, when it does not fit beside the head as written.</param>
     /// <param name="everySentence">write them all — the widest case the reserve measures.</param>
     static void WriteAssetAdvice(Utf8JsonWriter w, TransportCounts c, int cap, bool caveatsCut, int? oversize = null,
                                  bool everySentence = false)
@@ -3074,13 +3074,13 @@ static class JsonWire
             w.WriteString("truncated_note", AssetCutNote(cap, everySentence ? int.MaxValue : oversize));
     }
 
-    /// <summary>The cut statement; with <paramref name="oversize"/>, worded as <see cref="BatchRender"/>'s oversize
-    /// marker, because no page of the list can render a path wider than the whole budget.</summary>
+    /// <summary>The cut statement; with <paramref name="oversize"/>, the next path does not fit beside the head as
+    /// written, and the max_chars that renders it.</summary>
     static string AssetCutNote(int cap, int? oversize) =>
         $"max_chars={cap} cut content from this document — accounting.truncated names the resolved path(s) " +
         "dropped and each *_omitted counter the caveat entries; " +
         (oversize is { } needed
-            ? $"the next path alone is wider than this response's whole budget, so paging cannot help; raise max_chars to at least {needed}."
+            ? $"the next path does not fit beside this response's head (everything before its rows); raise max_chars to at least {needed}."
             : "raise max_chars, or page with limit=/offset=.");
 
     /// <summary>The chars held back from max_chars for what this document writes outside the budgeted body, measured
