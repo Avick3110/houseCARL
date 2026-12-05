@@ -43,6 +43,8 @@ public sealed class TextureImageWorld : IDisposable
     public const string Float = @"textures\img\float.dds";
     /// <summary>A 1×1 float texel whose red is an infinity, in ImgBig: decoded, then refused.</summary>
     public const string Infinite = @"textures\img\infinite.dds";
+    /// <summary>A 2×2 float texture with 2 mips, mip 0 finite and mip 1 an infinity, in ImgBig.</summary>
+    public const string InfiniteMip1 = @"textures\img\infinitemip1.dds";
     /// <summary>A 4×4 R8G8B8A8 cubemap in ImgBig, each face one colour: face f's red is 40 × (f + 1).</summary>
     public const string Cube = @"textures\img\cube.dds";
     /// <summary>A 4×4 B8G8R8X8 texture, which stores no alpha, in ImgBig.</summary>
@@ -102,6 +104,7 @@ public sealed class TextureImageWorld : IDisposable
         Put(mods, CyrillicMod, Cyrillic, Picture(4, 4, 1));
         Put(mods, "ImgBig", Float, [.. TextureHeaderTests.Dds(1, 1, dxgi: 10), .. TexturePixelTests.Halves(0.25f, 0.5f, 2f, 1f)]);
         Put(mods, "ImgBig", Infinite, [.. TextureHeaderTests.Dds(1, 1, dxgi: 10), .. TexturePixelTests.Halves(float.PositiveInfinity, 0f, 0f, 1f)]);
+        Put(mods, "ImgBig", InfiniteMip1, TexturePixelWorld.InfiniteBelowTop);
         Put(mods, "ImgBig", Cube, [.. TextureHeaderTests.Dds(4, 4, dxgi: 28, cube: true),
                                    .. Enumerable.Range(0, 6).SelectMany(f => Enumerable.Repeat(new byte[] { (byte)(40 * (f + 1)), 0, 0, 255 }, 16).SelectMany(t => t))]);
         Put(mods, "ImgBig", NoAlpha, [.. TextureHeaderTests.Dds(4, 4, dxgi: 88), .. Enumerable.Repeat((byte)100, 64)]);

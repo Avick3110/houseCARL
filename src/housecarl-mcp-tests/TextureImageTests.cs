@@ -272,6 +272,29 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         }
     }
 
+    /// <summary>A float copy whose mip 1 holds an infinity, cropped at mip 1, has every panel emptied and says why.</summary>
+    [Fact]
+    public void ACopyNonFiniteInALowerMipHasAnEmptyPanel()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TextureImageWorld.InfiniteMip1 },
+                                               project: Images(new AssetTools.TextureCropArg { mip = 1 })));
+        Assert.Equal(TexturePixels.NotFinite, rows[0].GetProperty("pixel_error").GetString());
+        var files = Files(rows);
+        Assert.Equal(["overview", "detail"], files.Select(f => f.GetProperty("kind").GetString()));
+        foreach (var f in files)
+        {
+            var file = Written(f);
+            using var png = SKBitmap.Decode(file);
+            foreach (var p in Panels(file))
+            {
+                Assert.Contains("pixels not drawn", p.Lines);
+                Assert.Equal(TexturePixels.NotFinite, p.Get("pixel_error"));
+                var px = png.GetPixel(p.X, p.Y);
+                Assert.Equal((32, 32, 32), (px.Red, px.Green, px.Blue));
+            }
+        }
+    }
+
     /// <summary>A cubemap is drawn from its first face, and its label says which slice of how many.</summary>
     [Fact]
     public void ACubeIsDrawnFromItsFirstFace()

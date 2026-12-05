@@ -19,6 +19,8 @@ public sealed class TexturePixelWorld : IDisposable
     public const string Empty = @"textures\px\empty.dds";
     /// <summary>A 1×1 float texture whose red is an infinity, in PxHigh.</summary>
     public const string Infinite = @"textures\px\infinite.dds";
+    /// <summary>A 2×2 float texture with 2 mips, mip 0 finite and mip 1 an infinity, in PxHigh.</summary>
+    public const string InfiniteMip1 = @"textures\px\infinitemip1.dds";
     /// <summary>A 6×4 BC1 texture, in PxHigh and PxLow, the same bytes.</summary>
     public const string BcOdd = @"textures\px\bcodd.dds";
     /// <summary>61 paths: a00-a30 shipped by PxHigh and PxLow, b00-b29 by PxHigh alone.</summary>
@@ -57,6 +59,11 @@ public sealed class TexturePixelWorld : IDisposable
 
     static byte[] Half(params float[] v) => [.. TextureHeaderTests.Dds(1, 1, dxgi: 10), .. TexturePixelTests.Halves(v)];
 
+    /// <summary>A 2×2 R16G16B16A16_FLOAT file with 2 mips: mip 0's four texels finite, mip 1's red an infinity.</summary>
+    internal static readonly byte[] InfiniteBelowTop =
+        [.. TextureHeaderTests.Dds(2, 2, 2, dxgi: 10),
+         .. TexturePixelTests.Halves([.. Enumerable.Repeat(new[] { 0.25f, 0.5f, 2f, 1f }, 4).SelectMany(t => t), float.PositiveInfinity, 0f, 0f, 1f])];
+
     public TexturePixelWorld()
     {
         Root = Path.Combine(Path.GetTempPath(), "hc-texture-pixels-" + Guid.NewGuid().ToString("N"));
@@ -75,6 +82,7 @@ public sealed class TexturePixelWorld : IDisposable
         Put(mods, "PxHigh", Float, Half(0.25f, 0.5f, 2f, 1f));
         Put(mods, "PxHigh", Empty, []);
         Put(mods, "PxHigh", Infinite, Half(float.PositiveInfinity, 0f, 0f, 1f));
+        Put(mods, "PxHigh", InfiniteMip1, InfiniteBelowTop);
         byte[] bcOdd = [.. TextureHeaderTests.Dds(6, 4, dxgi: 71), .. new byte[16]];
         Put(mods, "PxHigh", BcOdd, bcOdd);
         Put(mods, "PxLow", BcOdd, bcOdd);

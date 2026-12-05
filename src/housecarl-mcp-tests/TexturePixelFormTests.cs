@@ -76,6 +76,19 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
         Assert.True(rows[1].TryGetProperty("pixels_float", out _));
     }
 
+    /// <summary>A float copy whose mip 1 holds an infinity is refused whichever mips are asked, its finite mip 0 too.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("[0]")]
+    [InlineData("\"all\"")]
+    public void ANonFiniteValueInAnyMipRefusesTheCopy(string? mips)
+    {
+        var project = mips is null ? Pixels : new AssetTools.AssetProject { form = "texture", pixels = true, mips = JsonDocument.Parse(mips).RootElement };
+        var row = Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.InfiniteMip1 }, project: project)));
+        Assert.Equal(TexturePixels.NotFinite, row.GetProperty("pixel_error").GetString());
+        Assert.False(row.TryGetProperty("pixels_0_255", out _) || row.TryGetProperty("pixels_float", out _));
+    }
+
     /// <summary>A refused copy keeps its header facts and, under '*all', its identity.</summary>
     [Fact]
     public void ARefusedCopyKeepsItsHeaderFactsAndIdentity()
