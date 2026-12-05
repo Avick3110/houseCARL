@@ -66,8 +66,6 @@ public sealed class ReadDuringSwapTests : IDisposable
         return new Undo(() => File.Move(away, target));
     }
 
-    sealed class Undo(Action undo) : IDisposable { public void Dispose() => undo(); }
-
     static bool Same(string a, string b) => string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A commit of <paramref name="target"/>'s own bytes over it, as every write lane's final step makes.</summary>
@@ -341,4 +339,6 @@ public sealed class ReadDuringSwapTests : IDisposable
         if (Environment.GetEnvironmentVariable("HC_RDS_OUT") is { } outFile) File.AppendAllText(outFile, counts + "\n");
         Assert.True(kinds.Keys.All(k => k is "answered" or "mid-call"), counts + "\n" + string.Join("\n", kinds.Keys));
     }
+
+    sealed class Undo(Action undo) : IDisposable { public void Dispose() => undo(); }
 }
