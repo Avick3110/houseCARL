@@ -65,6 +65,24 @@ public sealed class SharedReadTests : IDisposable
         Assert.Equal(new byte[] { 2, 2 }, File.ReadAllBytes(path));
     }
 
+    // Each read form, opened inside a commit of the file while the target is held, refuses mid-call naming the file.
+    [Theory]
+    [MemberData(nameof(Opens))]
+    public void AnOpenInsideACommitOfTheFileRefusesMidCall(string form)
+    {
+        var path = Path.Combine(_dir, "b.esp");
+        File.WriteAllBytes(path, new byte[] { 1, 1 });
+        Exception? seen = null;
+        AtomicFile.BeforeSwap.Value = p =>
+        {
+            using var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Delete);
+            seen = Record.Exception(() => Forms[form](SharedRead.Files, path).Dispose());
+        };
+        try { Assert.Equal(PriorFile.Replaced, CommitOver(path, new byte[] { 2 })); }
+        finally { AtomicFile.BeforeSwap.Value = null; }
+        Assert.Equal(new LoadOrderChangedMidCallException("b.esp").Message, Assert.IsType<LoadOrderChangedMidCallException>(seen).Message);
+    }
+
     // A plugin's whole read into memory through the door, so a commit right after it meets no handle left behind.
     [Fact]
     public void AWholeReadThroughTheDoorReadsThePluginAndHoldsNothing()
