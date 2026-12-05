@@ -4,9 +4,9 @@ namespace HousecarlCore;
 // image outlives its own pass (a drawing caller keeps only what it draws). Contract in docs/architecture/textures.md, Pixel facts.
 
 /// <summary>One decoded image's channel facts: its slice, mip and size; per channel (R, G, B, A) the lowest, highest and
-/// mean value in the decoded unit (0-255 when <see cref="Float"/> is false, the decoded float when true); and the share of
-/// its texels whose alpha is 0 and whose alpha is full (255, or 1.0 for a float image).</summary>
-public sealed record PixelStats(int Slice, int Mip, int Width, int Height, bool Float,
+/// mean value in the decoded unit (0-255, or the decoded float when its copy's <see cref="PixelFacts.Float"/>); and the
+/// share of its texels whose alpha is 0 and whose alpha is full (255, or 1.0 for a float image).</summary>
+public sealed record PixelStats(int Slice, int Mip, int Width, int Height,
                                 float[] Min, float[] Max, double[] Mean, double AlphaZeroShare, double AlphaFullShare);
 
 /// <summary>One copy's facts: whether it decodes to floats, and one entry per image counted (none when no counted mip is
@@ -58,7 +58,7 @@ public static class TexturePixels
             else if (px[i + 3] == 255) full++;
         }
         long n = px.Length / 4;
-        return new PixelStats(img.Slice, img.Mip, img.Width, img.Height, false,
+        return new PixelStats(img.Slice, img.Mip, img.Width, img.Height,
             min.Select(v => (float)v).ToArray(), max.Select(v => (float)v).ToArray(),
             sum.Select(s => (double)s / n).ToArray(), (double)zero / n, (double)full / n);
     }
@@ -84,7 +84,7 @@ public static class TexturePixels
             else if (px[i + 3] == 1f) full++;
         }
         long n = px.Length / 4;
-        return new PixelStats(img.Slice, img.Mip, img.Width, img.Height, true, min, max,
+        return new PixelStats(img.Slice, img.Mip, img.Width, img.Height, min, max,
             sum.Select(s => s / n).ToArray(), (double)zero / n, (double)full / n);
     }
 }
