@@ -210,7 +210,9 @@ public sealed class ExcludedPluginTouchTests : IDisposable
         }
         finally { SharedRead.BeforeOpen.Value = null; }
         Assert.Contains($"the records it overrides could not be listed either (another program held '{bad}' open while houseCARL " +
-                        "indexed the load order, so it stays excluded until a plugin file or the plugin order changes)", status);
+                        "indexed the load order; the load order is indexed again only when a plugin file, the plugin set or " +
+                        "order, a watched folder, or the instance or profile changes, or houseCARL restarts)", status);
+        Assert.DoesNotContain("stays excluded until", status);   // the parse fault keeps it excluded; no recovery is promised
         Assert.DoesNotContain("FileHeldOpenException", status);
     }
 

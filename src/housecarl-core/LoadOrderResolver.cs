@@ -587,10 +587,11 @@ public sealed class LoadOrderResolver : IDisposable
     /// <summary>One-line essence of an exception for a user-facing reason: the message lines up to the stack trace, newlines flattened, bounded, keeping the WHICH-record context.</summary>
     static string Concise(Exception ex)
     {
-        // A held file is excluded until the index rebuilds, so the door's "rerun the call" does not hold here.
+        // A rerun does not rebuild the index, so the door's "rerun the call" does not hold here; see write-path.md.
         if (ex is FileHeldOpenException held)
-            return $"another program held '{held.FilePath}' open while houseCARL indexed the load order, so it stays " +
-                   "excluded until a plugin file or the plugin order changes";
+            return $"another program held '{held.FilePath}' open while houseCARL indexed the load order; the load order is " +
+                   "indexed again only when a plugin file, the plugin set or order, a watched folder, or the instance or " +
+                   "profile changes, or houseCARL restarts";
         var s = ex.ToString();
         // The en-US stack-frame prefix; on a localized runtime the whole ToString() is flattened and capped instead.
         int at = s.IndexOf("\n   at ", StringComparison.Ordinal);
