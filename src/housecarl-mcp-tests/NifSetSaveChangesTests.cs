@@ -52,6 +52,18 @@ public sealed class NifSetSaveChangesTests
         Assert.Equal("block 0 NiNode 'SlotRoot': NumChildren 2 -> 1; Children [1, -1] -> [1]", Assert.Single(o.Report!.SaveChanges));
     }
 
+    // The before side is the file's own bytes, not the library's writer over the loaded file, which writes the
+    // array size back as 2 and would put the change on both sides.
+    [Fact]
+    public void AValueTheLibraryRewritesOnSaveIsNamed()
+    {
+        var mesh = BlendInterpolator();
+        var o = NifService.Set(mesh, new[] { new NifSetOp(NifSetOpKind.SetFlags, "Flame", Flags: 0x100E) });
+        Assert.Null(o.Error);
+        int blend = BlockIndex(mesh, b => b is NiBlendFloatInterpolator);
+        Assert.StartsWith($"block {blend} NiBlendFloatInterpolator (of 'Flame'): ", Assert.Single(o.Report!.SaveChanges));
+    }
+
     [Fact]
     public void ARootListOtherThanBlockZeroIsRefused()
     {
