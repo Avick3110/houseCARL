@@ -206,8 +206,9 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   `FileHeldOpenException`, an `IOException` that keeps the violation's HResult, names the path and says another
   program has it open and to rerun when it is done (#1541). `Guard` renders it as a named refusal; scan lanes keep
   their own row, with that sentence as the inner text. An index-build exclusion names the file as held while the
-  index was built and excluded until a plugin file or the order changes (`LoadOrderResolver.Concise`), since a rerun
-  alone does not rebuild the index. A violation on a file the call itself committed (a write's read-back, checked
+  index was built and names what rebuilds the index (a plugin file, the plugin set or order, a moved watched folder,
+  an instance or profile switch, a restart; `LoadOrderResolver.Concise`), since a rerun alone does not; it claims no
+  recovery for the plugin, which inside a parse-fault reason stays excluded for the parse fault. A violation on a file the call itself committed (a write's read-back, checked
   against the call's mark as the mid-call refusal is) passes through as the raw `IOException`, so the lane's
   "written but could not be re-opened" answer does not also say nothing changed. Any other failure (a missing file,
   access denied) passes through as before; so a second process's `File.Replace`, in the phase where the target's

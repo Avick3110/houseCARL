@@ -145,7 +145,8 @@ public sealed class OutsideHolderTests : IDisposable
             status = StatusTools.LoadOrderStatus(_svc, Tools(), filter: "HcOhHeld.esp");
         }
         Assert.Contains($"EXCLUDED this session: could not be opened — another program held '{_held}' open while houseCARL " +
-                        "indexed the load order, so it stays excluded until a plugin file or the plugin order changes; the " +
+                        "indexed the load order; the load order is indexed again only when a plugin file, the plugin set or " +
+                        "order, a watched folder, or the instance or profile changes, or houseCARL restarts; the " +
                         "records it overrides", status);
         Assert.DoesNotContain("rerun the call", status);
         Assert.DoesNotContain(".;", status);
