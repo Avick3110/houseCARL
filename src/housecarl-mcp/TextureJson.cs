@@ -7,8 +7,8 @@ namespace HousecarlMcp;
 
 internal static class TextureJson
 {
-    /// <summary>The members a texture answer adds ahead of its rows: the form, which copies were read, and how many
-    /// selected paths were not .dds files.</summary>
+    /// <summary>The members a texture answer adds ahead of its rows: the form, which copies were read, how many
+    /// selected paths were not .dds files, under pixels the mips asked and their note, and under images the image echo.</summary>
     internal static void WriteHead(Utf8JsonWriter w, TextureAnswer t)
     {
         w.WriteString("form", "texture");
