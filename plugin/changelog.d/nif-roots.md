@@ -1,0 +1,1 @@
+- **`nif_set` now edits a mesh whose footer root list is not block 0 alone, writing that list and every block back as the file held them, loose ones included.** Flag a shape in `sos_skeleton.nif` (roots 0, 125, 128): it writes where it was refused, and `nif_inspect` counts the same blocks.
