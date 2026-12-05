@@ -555,7 +555,7 @@ internal static class WriteSentences
 
         [MustState("was already at that path", "REPLACED", "keeps no backup")]
         internal const string FileReplacedToFile =
-            "a different file was already at that path and has been REPLACED by this result (to_file= writes over "
+            "a file was already at that path and has been REPLACED by this result (to_file= writes over "
           + "whatever is there, a list this call read from it included); houseCARL keeps no backup.";
 
         [MustState("EXACTLY these bytes", "nothing was lost")]
