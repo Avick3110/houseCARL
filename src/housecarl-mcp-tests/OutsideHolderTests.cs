@@ -1,0 +1,173 @@
+using HousecarlCore;
+using HousecarlMcp;
+using Mutagen.Bethesda;
+using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Skyrim;
+using Xunit;
+
+namespace HousecarlMcpTests;
+
+/// <summary>A plugin another program holds open for writing, or without sharing it, through a call (#1541): the read
+/// door names the file as held by another program and the call refuses with that sentence, not an internal failure.</summary>
+[Trait("tier", "integration")]
+public sealed class OutsideHolderTests : IDisposable
+{
+    readonly ScratchMo2 _mo2 = new("hc-oh-");
+    LoadOrderService _svc;
+    readonly string _fid;
+    readonly string _ownFid;
+    readonly string _held;
+
+    public OutsideHolderTests()
+    {
+        var key = new ModKey("HcOhMaster", ModType.Master);
+        var m = new SkyrimMod(key, SkyrimRelease.SkyrimSE);
+        var w = m.Weapons.AddNew(); w.EditorID = "HcOhWeap"; w.BasicStats = new WeaponBasicStats { Damage = 10 };
+        m.BeginWrite.ToPath(_mo2.InMod("MasterMod", key)).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
+        // The plugin the holder takes: it wins the master's weapon and defines a record of its own.
+        var pkey = new ModKey("HcOhHeld", ModType.Plugin);
+        var p = new SkyrimMod(pkey, SkyrimRelease.SkyrimSE);
+        var ov = (Weapon)w.DeepCopy(); ov.BasicStats!.Damage = 50; p.Weapons.Add(ov);
+        var own = p.Weapons.AddNew(); own.EditorID = "HcOhOwn"; own.BasicStats = new WeaponBasicStats { Damage = 7 };
+        _held = _mo2.InMod("HeldMod", pkey);
+        p.BeginWrite.ToPath(_held).WithLoadOrder(new[] { m }).Write();
+        _mo2.Profile("HcOhMaster.esm\r\nHcOhHeld.esp\r\n", "*HcOhMaster.esm\r\n*HcOhHeld.esp\r\n", "+HeldMod\r\n+MasterMod\r\n");
+        _fid = ScratchMo2.Fid(w.FormKey);
+        _ownFid = ScratchMo2.Fid(own.FormKey);
+        _svc = _mo2.Open();
+    }
+
+    public void Dispose() { _svc.Dispose(); _mo2.Delete(); }
+
+    string HeldSentence => new FileHeldOpenException(_held, new IOException()).Message;
+
+    string Read(string fid) => RecordsTools.Records(_svc, formids: new[] { fid });
+
+    ToolPathResolver Tools() => new(new UserConfigStore(Path.Combine(_mo2.Root, "user.json")));
+
+    FileStream Hold(FileAccess access, FileShare share) => new(_held, FileMode.Open, access, share);
+
+    static bool Answered(string a) => !a.StartsWith("error") && !a.StartsWith("refused");
+
+    // SESSION ROW: a holder taken after the index is built and kept through the call, share None (xEdit's new-plugin
+    // save, a second houseCARL's commit) or Write sharing Read (Mutagen's in-place write): the read refuses naming the file.
+    [Theory]
+    [InlineData(FileAccess.ReadWrite, FileShare.None)]
+    [InlineData(FileAccess.Write, FileShare.Read)]
+    public void ARecordsReadOfAHeldPluginRefusesNamingTheFile(FileAccess access, FileShare share)
+    {
+        Assert.True(Answered(Read(_fid)));
+        (string Text, bool Refused) winner, own;
+        using (Hold(access, share))
+        {
+            winner = TypedAnswerTests.Answer(() => Read(_fid));
+            own = TypedAnswerTests.Answer(() => Read(_ownFid));
+        }
+        foreach (var (text, refused) in new[] { winner, own })
+        {
+            Assert.True(refused, text);
+            Assert.Equal("error: " + HeldSentence, text);
+        }
+        Assert.True(Answered(Read(_fid)));
+    }
+
+    // PATH-OPENED ROW: forward source= opens the held plugin by path and refuses with the same sentence.
+    [Fact]
+    public void AForwardFromAHeldPluginRefusesNamingTheFile()
+    {
+        Assert.True(Answered(Read(_fid)));
+        (string Text, bool Refused) a;
+        using (Hold(FileAccess.ReadWrite, FileShare.None))
+            a = TypedAnswerTests.Answer(() => ForwardTools.Forward(_svc, formids: new[] { _fid }, source: "HcOhHeld.esp", patch: "HcOhFwd"));
+        Assert.True(a.Refused, a.Text);
+        Assert.Equal("error: " + HeldSentence, a.Text);
+    }
+
+    // COLLECT-MODE ROW: a type scan still answers, the held plugin named as a coverage gap with the scan's own outer
+    // sentence (unchanged), and the door's sentence inside it in place of the .NET text.
+    [Fact]
+    public void ATypeScanNamesTheHeldPluginAsACoverageGap()
+    {
+        Assert.True(Answered(Read(_fid)));
+        string a;
+        using (Hold(FileAccess.ReadWrite, FileShare.None))
+            a = RecordsTools.Records(_svc, types: new[] { "WEAP" });
+        Assert.True(Answered(a), a);
+        Assert.Contains("coverage gap", a);
+        Assert.Contains("could not read 'HcOhHeld.esp': it opened when the load order was indexed but not now — another program is probably holding it open", a);
+        Assert.Contains(HeldSentence, a);
+    }
+
+    // INDEX-BUILD ROW: a plugin held when the index builds is excluded, its reason the door's sentence, not the .NET text.
+    [Fact]
+    public void APluginHeldAtTheIndexBuildIsExcludedWithTheHeldSentence()
+    {
+        _svc.Dispose();
+        string status;
+        using (Hold(FileAccess.ReadWrite, FileShare.None))
+        {
+            _svc = _mo2.Open();
+            Read(_fid);
+            status = StatusTools.LoadOrderStatus(_svc, Tools(), filter: "HcOhHeld.esp");
+        }
+        Assert.Contains("EXCLUDED this session: could not be opened — " + HeldSentence, status);
+        Assert.DoesNotContain("System.IO.IOException", status);
+    }
+
+    // GUARD ROW: the held exception renders as a named refusal, text with the refusal prefix on every transport.
+    [Fact]
+    public void TheGuardRendersTheHeldExceptionAsARefusal()
+    {
+        var ex = new FileHeldOpenException(_held, new IOException("held"));
+        ToolAnswer Throw(ToolCall _) => throw ex;
+        var (text, refused) = TypedAnswerTests.Answer(() => Guard.Tool("housecarl_probe", Throw));
+        Assert.True(refused, text);
+        Assert.Equal("error: " + ex.Message, text);
+    }
+
+    // UNCHANGED: a read-only holder sharing Read (xEdit's mapping) does not block a read.
+    [Fact]
+    public void AReadOnlyHolderSharingReadLetsReadsAnswer()
+    {
+        Assert.True(Answered(Read(_fid)));
+        string a;
+        using (Hold(FileAccess.Read, FileShare.Read))
+            a = Read(_fid);
+        Assert.True(Answered(a), a);
+        Assert.Contains("winner=HcOhHeld.esp", a);
+    }
+
+    // UNCHANGED: the header read status makes swallows the hold and says only that the header could not be read.
+    [Fact]
+    public void StatusOfAHeldPluginKeepsTheUnreadHeaderLine()
+    {
+        Assert.True(Answered(Read(_fid)));
+        string a;
+        using (Hold(FileAccess.ReadWrite, FileShare.None))
+            a = StatusTools.LoadOrderStatus(_svc, Tools(), filter: "HcOhHeld.esp");
+        Assert.Contains("localized:   UNKNOWN — houseCARL could not read this plugin's header", a);
+        Assert.DoesNotContain(HeldSentence, a);
+    }
+
+    // UNCHANGED: a missing file through the door keeps its own exception, not the held one.
+    [Fact]
+    public void AMissingFileThroughTheDoorIsNotHeld()
+    {
+        var gone = Path.Combine(_mo2.Root, "HcOhGone.esp");
+        Assert.IsType<FileNotFoundException>(Record.Exception(() => SharedRead.AllBytes(gone)));
+    }
+
+    // DOOR: the held exception is an IOException carrying the path and the violation's HResult, so lanes that catch
+    // IOException, or test HeldOpen, keep working.
+    [Fact]
+    public void TheDoorThrowsTheHeldExceptionKeepingTheViolation()
+    {
+        Exception? thrown;
+        using (Hold(FileAccess.ReadWrite, FileShare.None))
+            thrown = Record.Exception(() => SharedRead.AllBytes(_held));
+        var held = Assert.IsType<FileHeldOpenException>(thrown);
+        Assert.Equal(_held, held.FilePath);
+        Assert.Equal(32, held.HResult & 0xFFFF);
+        Assert.IsAssignableFrom<IOException>(held.InnerException);
+    }
+}

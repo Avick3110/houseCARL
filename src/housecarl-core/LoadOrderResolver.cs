@@ -428,7 +428,7 @@ public sealed class LoadOrderResolver : IDisposable
             try { ov = OpenOverlay(_paths[i], _dataDir); }
             catch (Exception ex)
             {
-                Exclude(i, $"could not be opened — {Concise(ex)}; the records it overrides cannot be listed, so reads of them are not marked and writes to them are not refused",
+                Exclude(i, $"could not be opened — {(ex is FileHeldOpenException ? ex.Message : Concise(ex))}; the records it overrides cannot be listed, so reads of them are not marked and writes to them are not refused",
                         failures, excluded, excludedPlugins);
                 unopenable.Add(i);   // cannot serve as a master overlay either; the write path must skip it
                 // The header is unreadable, so only the extension can settle whether this one loads into the light block.

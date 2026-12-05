@@ -395,10 +395,10 @@ public sealed class ReadDuringSwapTests : IDisposable
         Assert.Null(why);
     }
 
-    // UNCHANGED: a foreign holder taken after the read's check, with no in-process commit overlapping the open, keeps
-    // today's answer (#1541 owns that sentence).
+    // A foreign holder taken after the read's check, with no in-process commit overlapping the open, is another
+    // program holding the file, not a change mid-call (#1541).
     [Fact]
-    public void AForeignHolderAfterTheCheckKeepsItsAnswer()
+    public void AForeignHolderAfterTheCheckIsNamedHeldNotMidCall()
     {
         var path = Patch();
         Assert.True(Answered(Read()));
@@ -411,8 +411,8 @@ public sealed class ReadDuringSwapTests : IDisposable
         string text;
         try { text = Read(); }
         finally { MidCallChange.BeforeCheck.Value = null; held?.Dispose(); }
-        Assert.Contains("failed unexpectedly", text);
-        Assert.Contains("being used by another process", text);
+        Assert.Equal("error: " + new FileHeldOpenException(path, new IOException()).Message, text);
+        Assert.DoesNotContain(Changed, text);
     }
 
     // LOAD ROW: tool-level reads of the enabled patch beside tool-level into= writes into it; every read answers or

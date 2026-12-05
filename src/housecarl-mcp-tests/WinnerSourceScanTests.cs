@@ -215,7 +215,7 @@ public sealed class WinnerSourceScanTests : IClassFixture<WinnerSourceFixture>
         using var doc = JsonDocument.Parse(json);
         var notes = string.Join(" ", doc.RootElement.GetProperty("notes").EnumerateArray().Select(n => n.GetString()));
         Assert.Contains($"could not read '{_w.MidName}'", notes);
-        Assert.Contains("being used by another process", notes);
+        Assert.Contains("another program has it open", notes);
         Assert.DoesNotContain("did not yield the record on winner-source re-fetch", notes);
     }
 
