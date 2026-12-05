@@ -471,10 +471,51 @@ static class NifSetMeshes
     /// <summary>A mesh's bytes with its footer's root list replaced, the way a file whose scene root is not block 0, or
     /// that lists several roots, ends.</summary>
     public static byte[] WithRoots(byte[] mesh, params int[] roots)
+        => WithFooter(mesh, BitConverter.GetBytes(roots.Length).Concat(roots.SelectMany(BitConverter.GetBytes)).ToArray());
+
+    /// <summary><paramref name="mesh"/> with its root list replaced by <paramref name="footer"/>'s bytes.</summary>
+    public static byte[] WithFooter(byte[] mesh, byte[] footer)
     {
-        // NiflySharp ends every save with one root, block 0: the count 1 and the ref 0.
+        // A mesh built here has no root list of its own, so the library saves it with one root, block 0: the count 1 and the ref 0.
         Assert.Equal(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0 }, mesh[^8..]);
-        return mesh[..^8].Concat(BitConverter.GetBytes(roots.Length)).Concat(roots.SelectMany(BitConverter.GetBytes)).ToArray();
+        return mesh[..^8].Concat(footer).ToArray();
+    }
+
+    /// <summary>The root list the library reads from <paramref name="bytes"/>.</summary>
+    public static int[] RootsOf(byte[] bytes) => [.. Load(bytes).Header.RootBlockIds];
+
+    /// <summary>Shaped like cart01.nif: a BSXFlags at block 0, the scene root a BSFadeNode at block 1 holding GuardShape;
+    /// root list [1].</summary>
+    public static byte[] ExtraDataFirst()
+    {
+        var f = new NifFile();
+        f.Create(Se);
+        var bsx = f.AddBlock(new BSXFlags { Name = new NiStringRef("BSX"), IntegerData = 2 });
+        var root = new BSFadeNode { Name = new NiStringRef("CartRoot"), Flags_ui = 0xE, Scale = 1f };
+        f.AddBlock(root);
+        root.ExtraDataList = new NiBlockRefArray<NiExtraData>();
+        root.ExtraDataList.AddBlockRef(bsx);
+        root.NumExtraDataList = 1;
+        root.Children.AddBlockRef(f.AddBlock(new BSTriShape { Name = new NiStringRef("GuardShape"), Flags_ui = 0xE, Scale = 1f }));
+        using var ms = new MemoryStream();
+        Assert.Equal(0, f.Save(ms, new NifFileSaveOptions { SortBlocks = false }));
+        return WithRoots(ms.ToArray(), 1);
+    }
+
+    /// <summary>Shaped like dlc2vvardenfellplume.nif: block 0 a NiNode holding GuardShape, the scene root a BSFadeNode at
+    /// block 1 whose child it is, which nothing references; root list [1].</summary>
+    public static byte[] RootAfterItsChild()
+    {
+        var f = new NifFile();
+        f.Create(Se, withRootNode: true);
+        var child = f.GetRootNodes().First(); child.Name = new NiStringRef("PlumeChild"); child.Flags_ui = 0xE;
+        var root = new BSFadeNode { Name = new NiStringRef("Plume"), Flags_ui = 0xE, Scale = 1f };
+        f.AddBlock(root);
+        root.Children.AddBlockRef(0);
+        child.Children.AddBlockRef(f.AddBlock(new BSTriShape { Name = new NiStringRef("GuardShape"), Flags_ui = 0xE, Scale = 1f }));
+        using var ms = new MemoryStream();
+        Assert.Equal(0, f.Save(ms, new NifFileSaveOptions { SortBlocks = false, RemoveUnreferencedBlocks = false }));
+        return WithRoots(ms.ToArray(), 1);
     }
 
     public static NifShape? ShapeOf(byte[]? bytes, string name)

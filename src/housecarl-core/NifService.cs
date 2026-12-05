@@ -493,7 +493,7 @@ public static class NifService
         }
         catch (Exception ex) { return NifSetOutcome.Fail($"saving the edited mesh threw — {ex.GetType().Name}: {ex.Message}. Nothing was written."); }
 
-        // Ids are resolved after the save, which can drop an unreferenced block; see docs/architecture/nif.md.
+        // Ids are resolved after the save, from the blocks it wrote; see docs/architecture/nif.md.
         var expectedBlocks = new HashSet<int>();
         foreach (var b in touched)
         {
@@ -754,7 +754,7 @@ public static class NifService
 
     static string ShapeNames(NifFile nif) => string.Join(", ", nif.GetShapes().Select(s => "'" + (s.Name?.String ?? "") + "'"));
 
-    /// <summary>The block id of a block by reference identity — call it AFTER the save, which can drop an unreferenced block.</summary>
+    /// <summary>The block id of a block by reference identity — call it AFTER the save, so the id is the one it wrote.</summary>
     static int BlockIndexOf(NifFile nif, NiflySharp.INiObject block)
     {
         var blocks = nif.Blocks;
@@ -825,37 +825,13 @@ public static class NifService
     /// <summary>Slice a normalized NIF buffer into header, per-block content and footer bytes; null if the layout cannot be recovered.</summary>
     static (byte[] header, byte[][] blocks, string[] types, byte[] footer)? SliceBlocks(byte[] buf)
     {
-        NifFile nif;
-        try
-        {
-            nif = new NifFile();
-            using var ms = new MemoryStream(buf, writable: false);
-            if (nif.Load(ms) != 0) return null;
-        }
-        catch { return null; }
+        var (nif, blocksEnd) = NifSaveChanges.LoadAt(buf);
+        if (nif is null) return null;
 
         int bc = nif.Header.BlockCount;
         long sum = 0; var sizes = new int[bc]; var types = new string[bc];
         for (int i = 0; i < bc; i++) { sizes[i] = nif.Header.GetBlockSize(i); types[i] = nif.Header.GetBlockTypeNameById(i) ?? "?"; sum += sizes[i]; }
-
-        // Recover the header/footer boundary: scan numRoots up from 1, accepting the first candidate whose own
-        // Num-Roots field matches and whose every root ref indexes a real block.
-        long headerEnd = -1; long footerLen = 0;
-        for (int nRoots = 1; nRoots <= 64; nRoots++)
-        {
-            long fl = 4 + 4L * nRoots; long cand = buf.LongLength - fl - sum;
-            if (cand <= 0) break;
-            if (cand + sum + fl > buf.LongLength) continue;
-            if (BitConverter.ToUInt32(buf, (int)(cand + sum)) != (uint)nRoots) continue;
-            bool refsValid = true;
-            for (int r = 0; r < nRoots; r++)
-            {
-                uint rootRef = BitConverter.ToUInt32(buf, (int)(cand + sum + 4 + 4L * r));
-                if (rootRef >= (uint)bc) { refsValid = false; break; }   // a root ref must index a real block
-            }
-            if (refsValid) { headerEnd = cand; footerLen = fl; break; }
-        }
-        if (headerEnd < 0) return null;
+        long headerEnd = blocksEnd - sum, footerLen = buf.LongLength - blocksEnd;
 
         var header = new byte[headerEnd];
         Array.Copy(buf, 0, header, 0, headerEnd);
@@ -863,13 +839,12 @@ public static class NifService
         long pos = headerEnd;
         for (int i = 0; i < bc; i++)
         {
-            if (pos + sizes[i] > buf.LongLength) return null;
             blocks[i] = new byte[sizes[i]];
             Array.Copy(buf, pos, blocks[i], 0, sizes[i]);
             pos += sizes[i];
         }
         var footer = new byte[footerLen];
-        if (footerLen > 0 && pos + footerLen <= buf.LongLength) Array.Copy(buf, pos, footer, 0, footerLen);
+        Array.Copy(buf, pos, footer, 0, footerLen);
         return (header, blocks, types, footer);
     }
 
