@@ -64,18 +64,23 @@ public sealed class JsonPagingSkipTests : IDisposable
     [Fact]
     public void NifJsonWhereTheFirstRowDoesNotFitNamesASkipThatMoves()
     {
-        int whole = Nif(0).Length, skipAt = 0;
-        for (int cap = 200; cap <= whole; cap += 5)
+        // The smallest cap that renders the wide row; the cap below it renders nothing.
+        int lo = 1, hi = Nif(0).Length;
+        while (lo < hi)
+        {
+            int mid = lo + (hi - lo) / 2;
+            if (Acct(Doc(Nif(mid)), "rendered") > 0) hi = mid; else lo = mid + 1;
+        }
+        int skipAt = lo - 1;
+        foreach (int cap in new[] { 200, skipAt })
         {
             var doc = Doc(Nif(cap));
-            if (Acct(doc, "rendered") > 0) break;
+            Assert.Equal(0, Acct(doc, "rendered"));
             Assert.Equal(1, doc.GetProperty("skip_offset").GetInt32());
             Assert.False(doc.TryGetProperty("next_offset", out _), $"next_offset at max_chars={cap}");
             Assert.False(doc.TryGetProperty("next_limit", out _), $"next_limit at max_chars={cap}");
             Assert.False(doc.TryGetProperty("truncated_note", out _), $"truncated_note at max_chars={cap}");
-            skipAt = cap;
         }
-        Assert.True(skipAt > 0, "no cap rendered nothing");
 
         var next = Doc(Nif(skipAt, offset: 1));
         Assert.Equal(1, Acct(next, "offset"));

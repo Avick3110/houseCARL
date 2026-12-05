@@ -356,22 +356,14 @@ internal static class DecompileBatch
     static string RenderJson(Answer a, bool countsOnly, int cap, (string Name, string Value)? lane)
     {
         if (countsOnly) return RowsDocument(a, true, lane, Array.Empty<string>(), false, Counts(a, 0), everySentence: false);
-        // Every row when the uncut document fits; else the rows that fit beside the document as written with none,
-        // measured cut and at the widest accounting, each row after the first paying its comma.
+        // Every row when the uncut document fits; else a row is cut, and the rows that fit beside the document as
+        // written, cut and at the widest accounting, are listed.
         var all = a.Rows.Select(RowJson).ToList();
         var whole = RowsDocument(a, false, lane, all, false, Counts(a, all.Count), everySentence: false);
         if (whole.Length <= cap) return whole;
-        var rowsJson = new List<string>();
         var widest = TransportAccounting.Widest(a.Total, a.Rows.Count, a.Window, a.Notes.Count);
-        int size = RowsDocument(a, false, lane, rowsJson, rowsCut: true, widest, everySentence: true).Length;
-        foreach (var one in all)
-        {
-            int cost = one.Length + (rowsJson.Count > 0 ? 1 : 0);
-            if (size + cost > cap) break;
-            size += cost;
-            rowsJson.Add(one);
-        }
-        return RowsDocument(a, false, lane, rowsJson, rowsJson.Count < all.Count, Counts(a, rowsJson.Count), everySentence: false);
+        int fit = TransportAccounting.FitLeading(all, r => RowsDocument(a, false, lane, r, rowsCut: true, widest, everySentence: true).Length, cap);
+        return RowsDocument(a, false, lane, all.Take(fit).ToList(), fit < all.Count, Counts(a, fit), everySentence: false);
     }
 
     /// <summary>The json document over the rows given; <paramref name="everySentence"/> writes every advice member at

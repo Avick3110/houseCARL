@@ -125,36 +125,15 @@ internal static class NifBatch
         var rows = results.Select((d, i) => RowJson(window[i], d, c.Want)).ToList();
         var whole = RowsDocument(ctx, notes, rows, TransportAccounting.Tally(total, results.Count, rows.Count, c.Window, notes.Count),
                                  null, everySentence: false);
-        if (whole.Length <= c.Cap) return whole;
+        // An empty window has no row to cut, so it is never spilled.
+        if (whole.Length <= c.Cap || rows.Count == 0) return whole;
+        // Else a row is cut, so the window spills, and the rows that fit beside the document as written with its spill
+        // state, at the widest accounting and every advice member, are listed.
+        var spill = Spill(svc, ctx, window, results, notes);
         var widest = TransportAccounting.Widest(total, results.Count, c.Window, notes.Count);
-        // Else the rows that fit beside the document as written; a cut spills, and the rows are fitted again beside its state.
-        var fit = FitRows(ctx, notes, rows, widest, null);
-        SpillState? spill = null;
-        if (fit.Count < rows.Count)
-        {
-            spill = Spill(svc, ctx, window, results, notes);
-            fit = FitRows(ctx, notes, rows, widest, spill);
-        }
-        var counts = TransportAccounting.Tally(total, results.Count, fit.Count, c.Window, notes.Count);
-        return RowsDocument(ctx, notes, fit, counts, spill, everySentence: false);
-    }
-
-    /// <summary>The leading rows that fit max_chars beside the document with no rows, measured at the widest
-    /// accounting and every advice sentence, each row costing its own json and the indented writer's framing.</summary>
-    static List<string> FitRows(Ctx ctx, List<string> notes, IReadOnlyList<string> rows, TransportCounts widest, SpillState? spill)
-    {
-        int Measure(params string[] r) => RowsDocument(ctx, notes, r, widest, spill, everySentence: true).Length;
-        int bare = Measure(), first = Measure("0") - bare - 1, next = Measure("0", "0") - bare - 2 - first;
-        var fit = new List<string>();
-        int size = bare;
-        foreach (var r in rows)
-        {
-            int cost = r.Length + (fit.Count == 0 ? first : next);
-            if (size + cost > ctx.C.Cap) break;
-            size += cost;
-            fit.Add(r);
-        }
-        return fit;
+        int fit = TransportAccounting.FitLeading(rows, r => RowsDocument(ctx, notes, r, widest, spill, everySentence: true).Length, c.Cap);
+        var counts = TransportAccounting.Tally(total, results.Count, fit, c.Window, notes.Count);
+        return RowsDocument(ctx, notes, rows.Take(fit).ToList(), counts, spill, everySentence: false);
     }
 
     /// <summary>The inline json document: the rows given, then the accounting, its advice and the spill state.</summary>
