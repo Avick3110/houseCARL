@@ -385,6 +385,33 @@ static class NifSetMeshes
         return bytes;
     }
 
+    /// <summary>Root, a Mouth node, and a shape Strands (three vertices, UVs, normals) whose stored vertex layout gives
+    /// the UVs another offset than the library computes and writes. Shaped like Visual Animated Enchants'
+    /// L3sChilldrenFX.nif block 70 (UV1 offset 4 on disk, written as 0), or, dynamic, like VHR's 00hairbase.nif hairline.</summary>
+    public static byte[] StaleVertexLayout(bool dynamic)
+    {
+        var f = new NifFile();
+        f.Create(Se, withRootNode: true);
+        var root = f.GetRootNodes().First(); root.Name = new NiStringRef("StrandsRoot"); root.Flags_ui = 0xE;
+        root.Children.AddBlockRef(f.AddBlock(new NiNode { Name = new NiStringRef("Mouth"), Flags_ui = 0xE, Scale = 1f }));
+        var shape = dynamic ? new BSDynamicTriShape() : new BSTriShape();
+        shape.Name = new NiStringRef("Strands"); shape.Flags_ui = 0xE; shape.Scale = 1f;
+        shape.Create(Se, new List<System.Numerics.Vector3> { new(0, 0, 0), new(1, 0, 0), new(0, 1, 0) },
+            new List<NiflySharp.Structs.Triangle> { new(0, 1, 2) },
+            new List<NiflySharp.Structs.TexCoord> { new(0, 0), new(1, 0), new(0, 1) },
+            new List<System.Numerics.Vector3> { new(0, 0, 1), new(0, 0, 1), new(0, 0, 1) });
+        root.Children.AddBlockRef(f.AddBlock(shape));
+        var bytes = Save(f);
+
+        var desc = Load(bytes).GetShapes().OfType<BSTriShape>().Single().VertexDesc;
+        ulong from = desc.Value;
+        desc.UV1Offset += 1;
+        int at = bytes.AsSpan().IndexOf(BitConverter.GetBytes(from));
+        BitConverter.GetBytes(desc.Value).CopyTo(bytes, at);
+        Assert.Equal(desc.Value, Load(bytes).GetShapes().OfType<BSTriShape>().Single().VertexDesc.Value);
+        return bytes;
+    }
+
     /// <summary>Root whose child list holds Kept and then an empty slot, kept on save the way an exporter that writes
     /// its own lists keeps it.</summary>
     public static byte[] EmptyChildSlot()
