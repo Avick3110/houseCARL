@@ -100,6 +100,19 @@ public sealed class JsonPagingSkipTests : IDisposable
         Assert.Equal(whole, capped);
     }
 
+    /// <summary>An offset past the end at a max_chars below its document: the window holds no row to cut, so nothing is
+    /// spilled. Pins unchanged behaviour.</summary>
+    [Fact]
+    public void NifJsonPastTheEndBelowItsDocumentNamesNoSpill()
+    {
+        var whole = Nif(0, offset: 5);
+        var answer = Nif(100, offset: 5);
+
+        Assert.True(whole.Length > 100, whole);
+        Assert.Equal(0, Acct(Doc(answer), "rendered"));
+        Assert.False(Doc(answer).TryGetProperty("spilled", out _), answer);
+    }
+
     /// <summary>Eight narrow rows, at every seventh cap below the uncut document down to the first that renders none: each
     /// document that renders a row and cuts one stays within max_chars, the spill state it writes included, and the
     /// indented writer's framing paid per row.</summary>
