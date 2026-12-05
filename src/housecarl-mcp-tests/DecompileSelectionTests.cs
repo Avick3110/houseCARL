@@ -234,22 +234,34 @@ public sealed class DecompileSelectionTests : IDisposable
     }
 
     /// <summary>#1533: the json rows fit beside the document as written, not beside a fixed 4,096-char guess, so a
-    /// cap the size of the whole document lists every row, and one that cuts stays within it.</summary>
+    /// cap the size of the whole document lists every row, and caps that cut list the rows that fit, within max_chars.</summary>
     [Fact]
     public void JsonAtASmallCapListsTheRowsThatFitBesideTheMeasuredDocument()
     {
-        string Call(string folder, int cap) => DecompileTools.DecompileScript(_svc, paths: new[] { Arch1, LooseRel }, format: "json",
-                                                                              out_path: Path.Combine(_p.Root, "sc", folder), max_chars: cap);
-        var whole = Call("a", 0);
+        // The last row is the widest (a long folder on disk), so a cap just under the whole cuts it and leaves the rest.
+        var wide = Path.Combine(_p.Root, new string('w', 120), "HcDsDisk.pex");
+        Directory.CreateDirectory(Path.GetDirectoryName(wide)!);
+        File.WriteAllBytes(wide, Pex("HcDsDisk", null, "DiskThing"));
+        int probes = 0;
+        string Call(int cap) => DecompileTools.DecompileScript(_svc, paths: new[] { Arch1, LooseRel, Shared, wide }, format: "json",
+                                                               out_path: Path.Combine(_p.Root, "sc", $"{probes++:D3}"), max_chars: cap);
+        var whole = Call(0);
         Assert.True(whole.Length < 4096, $"{whole.Length} chars");
 
-        using var all = System.Text.Json.JsonDocument.Parse(Call("b", whole.Length));
-        Assert.Equal(2, all.RootElement.GetProperty("rows").GetArrayLength());
+        using var all = System.Text.Json.JsonDocument.Parse(Call(whole.Length));
+        Assert.Equal(4, all.RootElement.GetProperty("rows").GetArrayLength());
 
-        var cut = Call("c", whole.Length - 1);
-        using var some = System.Text.Json.JsonDocument.Parse(cut);
-        Assert.True(some.RootElement.GetProperty("rows").GetArrayLength() < 2);
-        Assert.True(cut.Length < whole.Length, $"{cut.Length} chars at max_chars={whole.Length - 1}");
+        int seen = 0;
+        for (int cap = whole.Length - 1; cap > 0; cap -= 25)
+        {
+            var cut = Call(cap);
+            using var doc = System.Text.Json.JsonDocument.Parse(cut);
+            int rows = doc.RootElement.GetProperty("rows").GetArrayLength();
+            if (rows == 0) break;
+            Assert.True(rows < 4 && cut.Length <= cap, $"{rows} rows, {cut.Length} chars at max_chars={cap}");
+            seen++;
+        }
+        Assert.True(seen > 0, "no cap under the whole document listed a row");
     }
 
     [Fact]
