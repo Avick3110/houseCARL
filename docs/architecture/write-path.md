@@ -184,6 +184,18 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
 - Every write stages into a `.housecarl-tmp` sibling of the target and commits through `AtomicFile.Commit`, so the
   target only ever holds the old or the new complete file; the caller must release every handle it holds on the
   target first, and a failed stage leaves nothing behind.
+- No read in this process can block that commit, whichever call holds it: every plugin and archive read opens through
+  one door, `SharedRead`, whose handles share Delete (#1535). The server runs tool calls concurrently and the write
+  gate serializes writes only, so a read call's overlay on an enabled patch, or the light offer's read after the
+  gate, can be open while another write swaps the file. The door hands Mutagen's own path factories
+  (`CreateFromBinaryOverlay`, `CreateFromBinary`, `Archive.CreateReader`) a file system whose read opens add Delete
+  to their share; Mutagen opens a plugin's header, body, record-type cache and strings, and an archive's every read,
+  through the file system it is handed, so reads stay lazy and a localized plugin's tables are found as before. A
+  held handle keeps reading the bytes it opened; a read call that spans the commit still refuses with the mid-call
+  sentence, its stamp checked before the open. The raw reads of a plugin or archive (`SharedRead.File`,
+  `SharedRead.AllBytes`) share Delete too. A sharing violation at the commit is therefore another program's handle
+  (xEdit, the game, a virus scan): `AtomicFile.Commit` throws `TargetHeldOpenException`, whose message names the file
+  and says to close the program and rerun, and the write lanes answer with that sentence alone.
 - A localized plugin carries only integer indices into sibling `.STRINGS` tables, and a write commits the PLUGIN
   alone, so a rewrite's renumbered indices would be read against the old tables and values would land on records
   they do not belong to — which is why no arrangement of those tables is rewritten in place.
@@ -480,6 +492,14 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   serialize.
 - `AtomicCommitGuardTests` — the staged commit lands a fresh file, replaces an existing one
   byte-exact, and throws with the prior target intact when the source is missing or the target is held.
+- `SharedReadTests` — every read-open form of the door's file system, and `SharedRead.File`, held across a commit:
+  the commit lands and the handle reads its old bytes; a whole read holds nothing after; a repack lands while a file
+  of the archive is held open; and no type in the product assemblies but `SharedRead` calls Mutagen's plugin or
+  archive path factories or `File.OpenRead` (read off the IL). `WriteMutexTests` — an overlay held through
+  `OpenOverlay` across an `into=` write; two concurrent extends, 20 times, each landing with its offer or none; 300
+  records reads of an enabled patch beside its extends, no write refused. `InPlaceHeldReadTests` — an in-place write
+  under a held read lands. `WriteMutexTests.ACommitRefusedByAnotherProgramNamesTheFileAndSaysToCloseIt` and
+  `InPlaceHeldReadTests.AnInPlaceRemovalOfATargetAnotherProgramHoldsNamesTheFile` — the sentence, file untouched.
 - `LocalizedWriteShapeTests`, `LocalizedInPlaceRefusalTests` and `LocalizedUnclassifiableDestinationTests` — the
   in-place refusal over every arrangement, each named accurately and ending on no lane clause, the plugin and its
   tables byte-untouched, and a destination that cannot be classified refusing rather than reading as not-localized.
