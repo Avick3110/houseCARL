@@ -320,6 +320,16 @@ public sealed class ReadDuringSwapTests : IDisposable
         Assert.Equal(new LoadOrderChangedMidCallException("HcRdsLeave.esp").Message, why);
     }
 
+    // SWAP COUNT, after the commit: an open marked inside a commit that fails once that commit has ended refuses
+    // mid-call; the commit's end alone moved the count since the mark.
+    [Fact]
+    public void AnOpenMarkedInsideACommitThatFailsAfterItEndedRefuses()
+    {
+        var (thrown, why) = OpenMarkedInsideCommit("HcRdsAfter.esp", asItEnds: false);
+        Assert.IsType<LoadOrderChangedMidCallException>(thrown);
+        Assert.Equal(new LoadOrderChangedMidCallException("HcRdsAfter.esp").Message, why);
+    }
+
     // OWN WRITE: a call that wrote the file, meeting another call's commit of it on a later open, is not marked, so
     // the light offer's read after the gate still only drops its line.
     [Fact]
