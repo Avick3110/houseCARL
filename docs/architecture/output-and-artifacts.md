@@ -140,7 +140,7 @@ Two contracts hold it. Same-volume staging is the caller's, and the `FileNotFoun
 keeps that honest: a cross-volume swap surfaces as `IOException` and an EFS or special-ACL target as a
 metadata-merge error, and both must stay loud with the original byte-intact rather than degrade into a non-atomic
 copy. The 3-argument overload is deliberate — the 4-argument `ignoreMetadataErrors: true` would swallow that
-failure. `AtomicFile` holds no handle at rest. A sharing violation from either swap is rethrown as
+failure. `AtomicFile` holds no handle at rest. A sharing or lock violation from either swap is rethrown as
 `TargetHeldOpenException`, still an `IOException`, whose message names the target and says to close the program
 holding it: no houseCARL read can hold it, since every read shares Delete ([`write-path.md`](write-path.md)).
 

@@ -62,7 +62,7 @@ public static class DialogueScriptCheck
         ISkyrimModGetter? patch = null;
         try
         {
-            patch = SharedRead.Overlay(patchPath, PluginTextEncoding.ReadFor(patchPath));
+            patch = SharedRead.Overlay(patchPath);
             return RunOver(patch, infoKeys, assets);
         }
         catch (Exception ex)

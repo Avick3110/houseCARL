@@ -74,7 +74,7 @@ public sealed class SharedReadTests : IDisposable
         mod.Weapons.AddNew().EditorID = "HcSharedWeap";
         mod.BeginWrite.ToPath(path).WithNoLoadOrder().Write();
 
-        var read = SharedRead.Mod(path, PluginTextEncoding.ReadFor(path));
+        var read = SharedRead.Mod(path);
 
         Assert.Equal("HcSharedWeap", read.Weapons.Single().EditorID);
         Assert.Equal(PriorFile.Replaced, CommitOver(path, new byte[] { 3 }));

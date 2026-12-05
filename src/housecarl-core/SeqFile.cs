@@ -47,7 +47,7 @@ public static class SeqFile
     /// .seq.</summary>
     public static SeqBuild Build(string pluginPath)
     {
-        using var mod = SharedRead.Overlay(pluginPath, PluginTextEncoding.ReadFor(pluginPath));
+        using var mod = SharedRead.Overlay(pluginPath);
         var masters = mod.ModHeader.MasterReferences.Select(m => m.Master).ToList();
         var quests = new List<SeqQuest>();
         foreach (var q in mod.Quests)
@@ -64,7 +64,7 @@ public static class SeqFile
     /// that plugin's own ordered master list. Read-only; THROWS on an unreadable plugin.</summary>
     public static uint OnDiskFormIdFromPlugin(string pluginPath, FormKey fk)
     {
-        using var mod = SharedRead.Overlay(pluginPath, PluginTextEncoding.ReadFor(pluginPath));
+        using var mod = SharedRead.Overlay(pluginPath);
         var masters = mod.ModHeader.MasterReferences.Select(m => m.Master).ToList();
         return OnDiskFormId(fk, masters);
     }

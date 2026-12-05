@@ -275,7 +275,7 @@ public static class ScriptPropertyCheck
         {
             offOrderScanned.Add(name);
             ISkyrimModGetter ov;
-            try { ov = MidCallChange.Open(path, () => SharedRead.Overlay(path, PluginTextEncoding.ReadFor(path))); }
+            try { ov = MidCallChange.Open(path, () => SharedRead.Overlay(path)); }
             catch (Exception ex)
             {
                 reports.Add(RecordScriptFindings.PluginScanError(name,

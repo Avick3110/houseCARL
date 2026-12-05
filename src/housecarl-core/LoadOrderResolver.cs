@@ -364,10 +364,10 @@ public sealed class LoadOrderResolver : IDisposable
     internal static string? ComputeDataDir(Dictionary<string, int> nameToIdx, string[] paths)
         => nameToIdx.TryGetValue("Skyrim.esm", out var i) ? Path.GetDirectoryName(paths[i]) : null;
 
-    /// <summary>Open one plugin as a lazy binary overlay — THE single overlay-open choke point, wiring localized-string resolution; contract in docs/architecture/load-order-resolver.md.
+    /// <summary>Open one plugin as a lazy binary overlay through <see cref="SharedRead"/>, wiring localized-string resolution; contract in docs/architecture/load-order-resolver.md.
     /// Public because the off-order and donor read lanes reuse it as a pure (path, dataDir) factory that touches no resolver index.</summary>
     public static ISkyrimModGetter OpenOverlay(string path, string? dataDir)
-        => SharedRead.Overlay(path, PluginTextEncoding.ReadFor(path, dataDir));
+        => SharedRead.Overlay(path, dataDir);
 
     /// <summary>Take the plugin paths already in priority order and build the index without holding any plugin open; the order is INJECTED, and open failures land in <see cref="LoadFailures"/>.</summary>
     public static LoadOrderResolver Build(IReadOnlyList<string> orderedPluginPaths,

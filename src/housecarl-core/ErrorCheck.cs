@@ -256,7 +256,7 @@ public static class ErrorCheck
                 ISkyrimModGetter? ov = null;
                 try
                 {
-                    ov = MidCallChange.Open(path, () => SharedRead.Overlay(path, PluginTextEncoding.ReadFor(path)));
+                    ov = MidCallChange.Open(path, () => SharedRead.Overlay(path));
 
                     if (wantMasters)
                     {

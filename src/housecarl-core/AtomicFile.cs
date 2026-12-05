@@ -30,10 +30,12 @@ public static class AtomicFile
     {
         try { return Swap(stagedPath, finalPath); }
         // A sharing violation: since every houseCARL read shares Delete, another program holds the target.
-        catch (IOException ex) when (ex.HResult == SharingViolation) { throw new TargetHeldOpenException(finalPath, ex); }
+        catch (IOException ex) when (HeldOpen(ex)) { throw new TargetHeldOpenException(finalPath, ex); }
     }
 
-    const int SharingViolation = unchecked((int)0x80070020);
+    /// <summary>Whether <paramref name="ex"/> is the Win32 sharing or lock violation another handle on the file causes.</summary>
+    internal static bool HeldOpen(IOException ex)
+        => ex is not (FileNotFoundException or DirectoryNotFoundException) && (ex.HResult & 0xFFFF) is 32 or 33;
 
     static PriorFile Swap(string stagedPath, string finalPath)
     {
@@ -74,7 +76,4 @@ public static class AtomicFile
 /// <summary>A commit refused because another program holds the target open; the prior file is untouched.</summary>
 public sealed class TargetHeldOpenException(string path, IOException inner) : IOException(
     $"'{path}' is open in another program (xEdit, the game or a virus scan, for example), so houseCARL could not " +
-    "replace it; the existing file is untouched. Close the program holding it and rerun the call.", inner)
-{
-    public string Path { get; } = path;
-}
+    "replace it; the existing file is untouched. Close the program holding it and rerun the call.", inner);
