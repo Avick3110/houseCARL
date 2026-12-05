@@ -155,7 +155,8 @@ public sealed class WriteMutexTests : IDisposable
                 {
                     try { _svc.ResolveBatch(new[] { _fid }, null, true); }
                     catch (LoadOrderChangedMidCallException) { }
-                    catch (IOException ex) when (AtomicFile.HeldOpen(ex)) { }   // opened during the other call's swap (#1539)
+                    // Opened during the other call's swap, which holds the name or has it briefly absent (#1539).
+                    catch (IOException ex) when (AtomicFile.HeldOpen(ex) || ex is FileNotFoundException) { }
                 }
             });
             var w = tW.GetAwaiter().GetResult();

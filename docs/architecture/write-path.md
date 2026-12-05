@@ -513,7 +513,8 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   `WriteMutexTests` — an overlay held through `OpenOverlay` across an `into=` write; the light offer's read opening
   while a handle holds the patch with the Delete access a swap takes; two concurrent extends, 20 times, each landing
   with its offer or none, after a lone first write that carries it; 300 records reads of an enabled patch beside its
-  extends, no write refused and no read failing but by the mid-call refusal or a sharing violation.
+  extends, no write refused and no read failing but by the mid-call refusal, a sharing violation or a file not found
+  (opened inside the other call's swap, #1539).
   `InPlaceHeldReadTests` — an in-place write under a held read lands.
   `WriteMutexTests.ACommitRefusedByAnotherProgramNamesTheFileAndSaysToCloseIt` and
   `InPlaceHeldReadTests.AnInPlaceRemovalOfATargetAnotherProgramHoldsNamesTheFile` — the sentence, file untouched;
