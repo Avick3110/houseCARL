@@ -183,10 +183,12 @@ strings, and `nif_set` writes the string it is given (Pinned by: `NifOneReaderTe
 and `Set` also share one structure read (`ReadStructure`), so a mesh that will not open gets the same sentence from
 both tools; `Set` adds " Nothing was written." after one full stop (Pinned by: `NifSetRefusalTests`). That is how
 `Set` opens the mesh, not every parse in it: after the edit, the two gates parse again with their own `new NifFile()`,
-each over bytes this call already opened or nifly itself saved. `VerifyBlockContent` loads the original to normalize
-it and has its own refusal sentences; its block slicer, `SliceBlocks`, loads both buffers again and returns no
-sentence, only no layout, which `VerifyBlockContent` refuses by name; `VerifyReadBack` reloads the written mesh and
-reads its structure with its own `Build`, not `ReadStructure`, under its own sentences.
+each over bytes this call already opened or nifly itself saved. `NifSaveChanges.Measure` loads the original to save
+it unedited, then loads the original and that save again to compare them, under its own refusal sentences; gate 1,
+`CompareBlockContent`, takes that save as its baseline, and its block slicer, `SliceBlocks`, loads both buffers again
+and returns no sentence, only no layout, which gate 1 refuses by name; `VerifyReadBack` reloads the written mesh and
+reads its structure with its own `Build`, not `ReadStructure`, under its own sentences. `VerifyBlockContent`, which
+makes its own baseline before gate 1, is for tests only.
 
 An `INiShader` widening is narrowed back on read: emissive is a Color3 on disk and the interface widens it to Color4,
 so the fourth component is a synthetic 0 that would render as a fully transparent emissive. RGB only, on read, on
@@ -208,8 +210,8 @@ consent. `AssetLayers` adds the copy it compared against, and, when that copy is
 the way to make it win. Nothing changed, so a shared block names no other shapes. Every successful write passes two
 OFFSET-IMMUNE gates before its bytes are returned:
 
-1. **block-content diff** (`VerifyBlockContent`) — save the unedited and the edited mesh through nifly's writer
-   with the same options, slice BOTH by their own block-size tables, and compare block CONTENT by index. Content, not byte
+1. **block-content diff** (`CompareBlockContent`) — take the unedited save `NifSaveChanges.Measure` made and the
+   edited save, both through nifly's writer with the same options, slice BOTH by their own block-size tables, and compare block CONTENT by index. Content, not byte
    position: a raw position diff false-aborts on a length-changing rename. The compare is STRING-BLIND: a string ref's
    bytes are its index into the header table, and nifly rebuilds that table on every save (one entry per distinct
    string, in first-reference order, unreferenced entries dropped), so a swap onto a string already in the table
@@ -429,7 +431,8 @@ worse.
 ## Where
 
 `src/housecarl-core/NifService.cs` is the format layer: `Inspect`, `Set`, `ReallyReads`, `ReallyWrites`,
-`DecodeFlagWord`, `SlotUse` (from the slot table in `TextureSlots.cs`), and the two gates `VerifyBlockContent` and `VerifyReadBack`.
+`DecodeFlagWord`, `SlotUse` (from the slot table in `TextureSlots.cs`), and the two gates `CompareBlockContent` and `VerifyReadBack`. `src/housecarl-core/NifSaveChanges.cs` measures what
+the save changes on its own.
 `src/housecarl-mcp/NifTools.cs` is the tool front. Tools: `housecarl_nif_inspect`, `housecarl_nif_set`.
 `src/housecarl-mcp/NifBatch.cs` is `nif_inspect`'s transport: the window, census, json rows, spill and `to_file=`.
 `src/housecarl-mcp/MeshSelection.cs` is its selection (`SelectMeshes`) and its one-mesh read (`InspectMesh`).
