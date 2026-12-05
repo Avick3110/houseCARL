@@ -114,6 +114,8 @@ public sealed class ToFileReplaceTests : ArtifactTestBase, IClassFixture<Artifac
                                              to_file: Art("fresh-" + Guid.NewGuid().ToString("N") + ".jsonl")));
 
         Assert.DoesNotContain("replaced", text);
+        Assert.Matches(@"\n  written at your request \(to_file=\): only this manifest is rendered inline\.\n"
+                     + @"  manifest: rows=\d+  identity=formid  epoch=\S+\n", text);
         Assert.False(s.TryGetProperty("replaced", out _));
         Assert.False(s.TryGetProperty("replaced_note", out _));
     }
