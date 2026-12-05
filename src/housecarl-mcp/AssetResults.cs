@@ -401,7 +401,7 @@ public sealed record SkyPatcherFolderOutcome(
 public sealed record NifProvider(string Name, string Kind, bool OffOrder = false, bool OwnerEnabled = false, AssetKind SourceKind = AssetKind.Loose)
 {
     /// <summary>The provenance line when these bytes came out of a copy the game is NOT loading, null for an in-order provider; a response that did not say so would read as what the game shows.</summary>
-    public string? Provenance => OffOrder ? WriteSentences.PlaceSourceOffOrder(Name, OwnerEnabled, SourceKind) : null;
+    public string? Provenance => OffOrder ? WriteSentences.SourceOffOrder(Name, OwnerEnabled, SourceKind) : null;
 
     /// <summary>The spelling every listing prints, through the one formatter the asset surface uses; the printed token is the token <c>source_provider=</c> accepts, so a caller can copy it back verbatim (#340).</summary>
     public string Text => HousecarlCore.AssetSourceSelection.Describe(Name, Kind);
