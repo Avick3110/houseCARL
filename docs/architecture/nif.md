@@ -391,6 +391,24 @@ Before a new build replaces the vendored one, check it the way each earlier vers
   housecarl.4, each was refused in 27 ms at a 66 MB peak, with the 40 MB file already in memory. Unchanged, the mesh
   reads the same on all three in about 0.6 s at 167 MB.
 
+housecarl.5 against housecarl.4 (2026-12-05, #1553), on the dev instance (`D:/Modlists/ReSkyrimed`, 54,917 loose
+meshes of every version and the 22,047 in its two archives), with a scratch probe in place of `spike-nif`, which
+reads no archive:
+- Every mesh: 0 files changed load verdict or block count. With the library's default save, 0 archive meshes and 1
+  loose mesh wrote different bytes (`norextwallbg1way01water.nif`, whose extra roots something references, so they
+  now survive the removal). With `nif_set`'s options (housecarl.4 with `SortBlocks = false`, housecarl.5 with
+  `RemoveUnreferencedBlocks = false` too), 0 archive meshes and 121 loose meshes wrote different bytes: the 48 SE
+  meshes #1553 holds (37 root lists, 11 loose-block meshes) and 73 non-SE meshes `nif_set` refuses.
+- Random corruption, on a 903-byte real mesh (`shackwall02_lod_0.nif`) for want of the earlier harness and mesh:
+  seeds 0 to 22,112 and each of the 903 positions XOR 0xFF, each chunk in a child process capped at a 2 GB heap.
+  0 inputs ran away on either; 0 changed load verdict; the worst input took under 100 ms. With the default save, 12 seeds
+  and 1 position (a root ref the corruption made negative) throw `ArgumentOutOfRangeException` where housecarl.4
+  wrote `[0]`: upstream's re-sort remaps a root by indexing with it. `nif_set` never re-sorts, and with its options
+  0 inputs throw on save.
+- The footer count of the largest loose mesh (`alduin.nif`, 35 MB, 165 blocks) set to 0, -1, 2, 1,048,576,
+  1,048,577 and both int limits: each loads and saves in under 0.8 s, the largest list at 217 MB against 213 MB
+  unchanged. The block reads did not change, so the head's three corrupted counts were not re-run.
+
 Earlier, 1.0.0 to 1.1.0 (2026-07-26, #287) was checked the same way: 12 more loose meshes read, and no file read
 worse.
 
