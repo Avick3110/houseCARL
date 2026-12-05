@@ -457,21 +457,25 @@ internal static class WriteSentences
         + "named the folder, so houseCARL read it off disk";
 
     /// <summary>Where an off-order copy came from: an unticked folder, a ticked mod's archive no plugin loads, or a
-    /// ticked mod's loose file its folder's listing did not reach.</summary>
-    internal static string PlaceSourceOffOrder(string provider, bool ownerEnabled, AssetKind kind) => (ownerEnabled, kind) switch
+    /// ticked mod's loose file its folder's listing did not reach. True of any tool that read it; with
+    /// <paramref name="placed"/>, place's tail on what the source owes the copy just placed.</summary>
+    internal static string SourceOffOrder(string provider, bool ownerEnabled, AssetKind kind, bool placed = false) => (ownerEnabled, kind) switch
     {
         (true, AssetKind.Bsa) =>
             $"read from '{provider}', out of a root archive the engine does NOT load (no active plugin binds it) — you "
-          + "named the mod, so houseCARL looked inside its own archives; the bytes are that mod's, and nothing about "
-          + "that archive has to change for the copy just placed",
+          + "named the mod, so houseCARL looked inside its own archives; the bytes are that mod's"
+          + (placed ? ", and nothing about that archive has to change for the copy just placed" : ""),
         (true, _) =>
             // Reached only through a folder that would not list, which a test world can stage only with an ACL deny.
             $"read from '{provider}', a mod folder that IS enabled in MO2, but whose folder did not read this build — "
           + "you named it, so houseCARL read the file off disk; the bytes are that mod's",
-        _ =>
-            $"read from '{provider}', {OffOrderModFolder}; the bytes are that mod's, and enabling it is not required "
-          + "for the copy just placed",
+        _ => $"read from '{provider}', {OffOrderModFolder}; the bytes are that mod's"
+          + (placed ? ", and enabling it is not required for the copy just placed" : ""),
     };
+
+    /// <summary>place's off-order line: <see cref="SourceOffOrder"/> with place's tail.</summary>
+    internal static string PlaceSourceOffOrder(string provider, bool ownerEnabled, AssetKind kind)
+        => SourceOffOrder(provider, ownerEnabled, kind, placed: true);
 
     [MustState("only when source= is omitted")]
     internal const string PlaceBothSlotsPoleConstraint =
