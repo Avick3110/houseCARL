@@ -245,7 +245,8 @@ public static class BsaArchive
         {
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* best-effort */ }
             return new BsaPackResult(false, packedCount, scan?.Archivable, scan?.RootFiles ?? nothing,
-                (run.stdout + "\n" + run.stderr + $"\ncould not place the packed archive at '{archive}': {ex.Message}").Trim(), null, null);
+                (run.stdout + "\n" + run.stderr + "\n"
+                 + (ex is TargetHeldOpenException ? ex.Message : $"could not place the packed archive at '{archive}': {ex.Message}")).Trim(), null, null);
         }
         return new BsaPackResult(File.Exists(archive) && new FileInfo(archive).Length > 0, packedCount, scan?.Archivable,
             scan?.RootFiles ?? nothing, (run.stdout + "\n" + run.stderr).Trim(), null, null);

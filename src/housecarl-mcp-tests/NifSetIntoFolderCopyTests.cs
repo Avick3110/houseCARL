@@ -455,4 +455,18 @@ public sealed class NifSetIntoFolderCopyTests(ITestOutputHelper log)
         Assert.DoesNotContain("replaces its own earlier copy", text);
         BothOnDisk(w, folder);
     }
+
+    // HELD: a read handle on the folder's own copy refuses the into= edit with the held-file sentence alone.
+    [Fact]
+    public void AHeldCopyInTheFolderAnswersTheHeldSentenceAlone()
+    {
+        using var w = new NifSetInstance(Guard());
+        var folder = First(w);
+        var copy = CopyIn(w, folder);
+        NifSetResult r;
+        using (new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read))
+            r = Into(w, folder, Scale());
+
+        Assert.Equal(AtomicCommitGuardTests.Held(copy), r.Error);
+    }
 }

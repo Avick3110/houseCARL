@@ -145,4 +145,21 @@ public sealed class SeqWriteServiceTests : IDisposable
         Assert.Contains("never removes a folder you named", o.Error);
         Assert.True(Directory.Exists(Path.Combine(blocked, "SEQ")));
     }
+
+    // HELD: a read of the old .seq held open the way houseCARL's own .seq reads open it (FileShare.Read) refuses the
+    // rewrite with the held-file sentence alone; the old .seq is as it was.
+    [Fact]
+    public void AnOldSeqHeldByAReadAnswersTheHeldSentenceAlone()
+    {
+        var seq = Path.Combine(W.OwnedFolder, "SEQ", "HcSeqSvc.seq");
+        Directory.CreateDirectory(Path.GetDirectoryName(seq)!);
+        File.WriteAllBytes(seq, new byte[] { 9, 9 });
+        HousecarlMcp.SeqOutcome o;
+        using (File.OpenRead(seq))
+            o = W.Svc.WriteSeq(W.SvcPlugin, null, null);
+
+        Assert.False(o.Success);
+        Assert.Equal(AtomicCommitGuardTests.Held(seq), o.Error);
+        Assert.Equal(new byte[] { 9, 9 }, File.ReadAllBytes(seq));
+    }
 }

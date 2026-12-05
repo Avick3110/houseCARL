@@ -143,6 +143,30 @@ public sealed class NifSetServiceLaneTests
         Assert.True(untouched);
     }
 
+    // HELD: a read handle on the loose mesh (as houseCARL's own mesh read opens one) refuses the overwrite with the
+    // held-file sentence alone, the path named once.
+    [Fact]
+    public void AHeldTargetAnswersTheHeldSentenceAlone()
+    {
+        using var w = new NifSetInstance(Mesh);
+        Assert.Equal(AtomicCommitGuardTests.Held(w.LoosePath), HeldTarget(w).Blocked.Error);
+    }
+
+    // NOT HELD (unchanged behaviour): an overwrite refused for another reason keeps the lane's own lead.
+    [Fact]
+    public void AnOverwriteRefusedForAnotherReasonKeepsTheLead()
+    {
+        using var w = new NifSetInstance(Mesh);
+        File.SetAttributes(w.LoosePath, FileAttributes.ReadOnly);
+        try
+        {
+            var r = w.Svc.NifSet(MeshRel, Flags(), null, null, null, inPlace: true, acknowledge: true);
+            Assert.StartsWith($"could not overwrite '{w.LoosePath}' in place: ", r.Error);
+            Assert.EndsWith(". Nothing was written.", r.Error);
+        }
+        finally { File.SetAttributes(w.LoosePath, FileAttributes.Normal); }
+    }
+
     // probe: "the refused in-place edit records NO consent"
     [Fact]
     public void ARefusedInPlaceEditRecordsNoConsent()

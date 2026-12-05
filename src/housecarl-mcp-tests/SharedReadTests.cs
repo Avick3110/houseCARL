@@ -110,6 +110,50 @@ public sealed class SharedReadTests : IDisposable
         Assert.Equal(newBody, after);
     }
 
+    /// <summary>Repack <paramref name="target"/> with a stand-in packer that writes a valid one-file archive.</summary>
+    BsaPackResult RepackOver(string target)
+    {
+        var src = Path.Combine(_dir, "src", "meshes");
+        Directory.CreateDirectory(src);
+        var body = BsaBuilder.Bytes("NEW", 64);
+        File.WriteAllBytes(Path.Combine(src, "a.nif"), body);
+        var packed = BsaBuilder.Build(105, BsaBuilder.HasFolderNames | BsaBuilder.HasFileNames, new[] { ("meshes", new[] { ("a.nif", body) }) });
+        return BsaArchive.Pack("bsarch.exe", Path.GetDirectoryName(src)!, target, "-sse", compress: false,
+            packer: (_, _, tmp, _, _, _) => { File.WriteAllBytes(tmp, packed); return (0, "packed", "", null); });
+    }
+
+    // HELD, archive lane: an archive another program holds refuses the repack with the held-file sentence once, after
+    // the packer's own output, and no lead naming the archive again.
+    [Fact]
+    public void AHeldArchiveAnswersTheHeldSentenceOnce()
+    {
+        var target = Path.Combine(_dir, "Held.bsa");
+        File.WriteAllBytes(target, new byte[] { 1, 2, 3 });
+        BsaPackResult r;
+        using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read))
+            r = RepackOver(target);
+
+        Assert.False(r.Success);
+        Assert.Equal("packed\n\n" + AtomicCommitGuardTests.Held(target), r.Raw);   // stdout, the empty stderr, the sentence
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(target));
+    }
+
+    // NOT HELD (unchanged behaviour): a repack commit refused for another reason keeps the lane's own lead.
+    [Fact]
+    public void ARepackRefusedForAnotherReasonKeepsTheLead()
+    {
+        var target = Path.Combine(_dir, "ReadOnly.bsa");
+        File.WriteAllBytes(target, new byte[] { 1, 2, 3 });
+        File.SetAttributes(target, FileAttributes.ReadOnly);
+        try
+        {
+            var r = RepackOver(target);
+            Assert.False(r.Success);
+            Assert.Contains($"could not place the packed archive at '{target}': ", r.Raw);
+        }
+        finally { File.SetAttributes(target, FileAttributes.Normal); }
+    }
+
     // CONSTRUCTION: the door is the only caller of Mutagen's path factories for a plugin or an archive, and of
     // File.OpenRead, in the product assemblies; a read opened any other way would not share Delete.
     [Fact]

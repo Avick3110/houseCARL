@@ -347,7 +347,7 @@ internal sealed class OutputLocations
             catch (Exception ex)
             {
                 var residue = RemoveOrNameRiderResidue(rf);             // nothing landed → a fresh folder is an orphan
-                return SeqOutcome.Fail($"could not write '{seqName}': {ex.Message}"
+                return SeqOutcome.Fail((ex is TargetHeldOpenException ? ex.Message : $"could not write '{seqName}': {ex.Message}")
                     + (residue is null ? "" : $" The freshly created folder was left at '{residue}'.")
                     // out_path bypasses cleanup, so its SEQ\ folder is still there, and this call may not have cut it.
                     + (chosenOutput ? $" (the '{rf.OutputDir}' folder is left in place — houseCARL never removes a folder you named.)" : ""));

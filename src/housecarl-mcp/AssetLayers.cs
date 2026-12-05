@@ -1129,6 +1129,7 @@ internal sealed partial class AssetLayers
 
             if (InPlaceConsent.ParentUnwritable(targetPath, out var why)) return NifSetResult.Fail(why, providers, profileName);
             try { AtomicFile.WriteAllBytes(targetPath, editedBytes); }
+            catch (TargetHeldOpenException ex) { return NifSetResult.Fail(ex.Message, providers, profileName); }
             catch (Exception ex) { return NifSetResult.Fail($"could not overwrite '{targetPath}' in place: {ex.Message}. Nothing was written.", providers, profileName); }
             long sz; try { sz = new FileInfo(targetPath).Length; } catch { sz = -1; }
             if (sz != editedBytes.Length)
@@ -1154,7 +1155,7 @@ internal sealed partial class AssetLayers
         catch (Exception ex)
         {
             var residue = OutputLocations.RemoveOrNameRiderResidue(rf);
-            return NifSetResult.Fail($"could not write '{rel}' into the patch folder: {ex.Message}"
+            return NifSetResult.Fail((ex is TargetHeldOpenException ? ex.Message : $"could not write '{rel}' into the patch folder: {ex.Message}")
                 + (residue is null ? "" : $" The freshly created mod folder was left at '{residue}'."), providers, profileName);
         }
         long size; try { size = new FileInfo(dest).Length; } catch { size = -1; }
@@ -1403,7 +1404,8 @@ internal sealed partial class AssetLayers
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
             prior = AtomicFile.WriteAllBytes(dest, bytes);
         }
-        catch (Exception ex) { return PlaceResult.Fail(rel, $"could not write '{rel}' into the patch folder: {ex.Message}", winner); }
+        catch (Exception ex)
+            { return PlaceResult.Fail(rel, ex is TargetHeldOpenException ? ex.Message : $"could not write '{rel}' into the patch folder: {ex.Message}", winner); }
 
         // ---- integrity: truncation / short-write detection, not a content hash — the swap is atomic ----
         long size; try { size = new FileInfo(dest).Length; } catch { size = -1; }
