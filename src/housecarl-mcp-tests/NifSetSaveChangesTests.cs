@@ -290,7 +290,7 @@ public sealed class NifSetSaveChangesTests
     public void TheDescriptionAndConsentSayTheSaveCanChangeOtherBlocks()
     {
         var tool = typeof(NifTools).GetMethod(nameof(NifTools.NifSet))!.GetCustomAttribute<DescriptionAttribute>()!.Description;
-        Assert.Contains("The save can change other blocks too: the answer names each, and a mesh whose root list it would change is refused.", tool);
+        Assert.Contains("The save can change other blocks too: the answer names each; an empty, unreadable or dangling root list is refused.", tool);
 
         using var w = new NifSetInstance(Guard());
         var prompt = w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x100E) },

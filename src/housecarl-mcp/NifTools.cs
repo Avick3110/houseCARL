@@ -239,7 +239,7 @@ public static class NifTools
          "It edits source_provider='s copy, else into='s own, else " +
          "the VFS winner, then checks that the edit changed only the op's blocks/header (sharers: see op=), that a reload reads the new " +
          "value, and that the census and SE stream are intact. The save can change other blocks too: the answer names " +
-         "each, and a mesh whose root list it would change is refused. A failed check writes nothing and says why. A " +
+         "each; an empty, unreadable or dangling root list is refused. A failed check writes nothing and says why. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
          "and the render stay unseen, so report the render unverified until checked in game.\n\n" +
          "By default the verified mesh is written at the same path into a new houseCARL MO2 mod folder, originals " +
