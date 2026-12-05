@@ -344,8 +344,7 @@ public static class Mo2LoadOrder
     static T ReadProfile<T>(string path, Func<string, T> read)
     {
         try { return read(path); }
-        catch (IOException ex) when (ex is not (FileNotFoundException or DirectoryNotFoundException)
-                                     && (ex.HResult & 0xFFFF) is 32 or 33)   // ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION
+        catch (IOException ex) when (AtomicFile.HeldOpen(ex))
         {
             throw new ProfileUnreadableException(path, ex);
         }

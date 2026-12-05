@@ -65,14 +65,14 @@ public sealed class WriteMutexTests : IDisposable
     [Fact]
     public void TwoSimultaneousExtendsOfOnePatchBothLand()
     {
+        var seed = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "50") }, "HcWmxExtend", null);
+        Assert.True(seed.Success, seed.Error);
         for (int i = 0; i < 20; i++)
         {
-            var name = "HcWmxExtend" + i;
-            var seed = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "50") }, name, null);
-            Assert.True(seed.Success, seed.Error);
+            string dmg = (60 + i).ToString(), weight = (7 + i).ToString();
             using var barrier = new Barrier(2);
-            var tA = Task.Run(() => { barrier.SignalAndWait(); return _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "60") }, null, name); });
-            var tB = Task.Run(() => { barrier.SignalAndWait(); return _svc.ApplyEdits(new[] { Op("BasicStats.Weight", "7") }, null, name); });
+            var tA = Task.Run(() => { barrier.SignalAndWait(); return _svc.ApplyEdits(new[] { Op("BasicStats.Damage", dmg) }, null, "HcWmxExtend"); });
+            var tB = Task.Run(() => { barrier.SignalAndWait(); return _svc.ApplyEdits(new[] { Op("BasicStats.Weight", weight) }, null, "HcWmxExtend"); });
             foreach (var o in new[] { tA.GetAwaiter().GetResult(), tB.GetAwaiter().GetResult() })
             {
                 Assert.True(o.Success, o.Error);
@@ -80,8 +80,8 @@ public sealed class WriteMutexTests : IDisposable
             }
 
             var w = Written(seed.OutputPath);
-            Assert.Equal((ushort)60, w.Damage);
-            Assert.Equal(7f, w.Weight);
+            Assert.Equal((ushort)(60 + i), w.Damage);
+            Assert.Equal(7f + i, w.Weight);
         }
     }
 

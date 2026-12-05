@@ -95,7 +95,7 @@ public static class WriteEngine
         Console.WriteLine();
 
         var shaBefore = Sha(source);
-        var sourceMod = SharedRead.Overlay(source, PluginTextEncoding.ReadFor(source));
+        var sourceMod = SharedRead.Overlay(source);
 
         // Resolve the getter interface for the named type — absent => a real coverage gap, surfaced, never guessed.
         var iface = typeof(SkyrimMod).Assembly.GetType("Mutagen.Bethesda.Skyrim.I" + type + "Getter");
@@ -162,7 +162,7 @@ public static class WriteEngine
         Console.WriteLine($"Wrote patch ({new FileInfo(outPath).Length} bytes).");
 
         // Re-open the patch: surface its masters (cross-master cleanliness) + read every edited field back.
-        var patchBack = SharedRead.Overlay(outPath, PluginTextEncoding.ReadFor(outPath));
+        var patchBack = SharedRead.Overlay(outPath);
         var masters = patchBack.ModHeader.MasterReferences.Select(m => m.Master.ToString()).ToList();
         Console.WriteLine($"  masters: {(masters.Count == 0 ? "(none)" : string.Join(", ", masters))}");
         var patched = patchBack.EnumerateMajorRecords().FirstOrDefault(r => r.FormKey == target.FormKey);
@@ -258,7 +258,7 @@ public static class WriteEngine
         for (int i = 0; i < args.Length - 1; i++)
             if (string.Equals(args[i], "--path", StringComparison.OrdinalIgnoreCase)) paths.Add(args[i + 1]);
 
-        var sourceMod = SharedRead.Overlay(source, PluginTextEncoding.ReadFor(source));
+        var sourceMod = SharedRead.Overlay(source);
         Type? iface = type is null ? null : typeof(SkyrimMod).Assembly.GetType("Mutagen.Bethesda.Skyrim.I" + type + "Getter");
         if (type is not null && iface is null) { Console.Error.WriteLine($"error: unknown record type '{type}'"); return 1; }
         FormKey? wantFk = null;
@@ -299,7 +299,7 @@ public static class WriteEngine
         if (!File.Exists(source)) { Console.Error.WriteLine($"error: source plugin not found: {source}"); return 1; }
 
         var shaBefore = Sha(source);
-        var sourceMod = SharedRead.Overlay(source, PluginTextEncoding.ReadFor(source));
+        var sourceMod = SharedRead.Overlay(source);
         var cache = sourceMod.ToImmutableLinkCache();
 
         // Scan for the first FORM-mode condition target (no aliases, no package data, a populated FormKey).
@@ -377,7 +377,7 @@ public static class WriteEngine
         Console.WriteLine($"Wrote patch ({new FileInfo(outPath).Length} bytes).");
 
         // Reopen + read the new target back off the written patch; confirm masters + source untouched.
-        var back = SharedRead.Overlay(outPath, PluginTextEncoding.ReadFor(outPath));
+        var back = SharedRead.Overlay(outPath);
         var masters = back.ModHeader.MasterReferences.Select(m => m.Master.ToString()).ToList();
         var patched = back.EnumerateMajorRecords().FirstOrDefault(r => r.FormKey == owner.FormKey);
         FormKey? readBack = null;

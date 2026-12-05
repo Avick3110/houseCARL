@@ -14,7 +14,7 @@ public static class SharedRead
 {
     /// <summary>The share every read handle takes: other readers, and a swap or delete of the file under it, which the
     /// handle survives, still reading the bytes it opened.</summary>
-    public const FileShare Share = FileShare.Read | FileShare.Delete;
+    const FileShare Share = FileShare.Read | FileShare.Delete;
 
     /// <summary>A read stream on <paramref name="path"/> that shares Delete.</summary>
     public static FileStream File(string path, int bufferSize = 4096, FileOptions options = FileOptions.None)
@@ -33,13 +33,18 @@ public static class SharedRead
     /// record-type cache and strings, and an archive's every read, through the one it is handed.</summary>
     public static readonly IFileSystem Files = new ShareDeleteFileSystem();
 
-    /// <summary>A lazy overlay of the plugin at <paramref name="path"/>, Mutagen's own path overlay with its reads opened through <see cref="Files"/>.</summary>
-    public static ISkyrimModDisposableGetter Overlay(string path, BinaryReadParameters param)
-        => SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE, param with { FileSystem = Files });
+    /// <summary>A lazy overlay of the plugin at <paramref name="path"/>, Mutagen's own path overlay with its reads opened
+    /// through <see cref="Files"/>, in the read parameters <see cref="PluginTextEncoding.ReadFor"/> gives it.</summary>
+    public static ISkyrimModDisposableGetter Overlay(string path, string? dataDir = null)
+        => SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE, Params(path, dataDir));
 
-    /// <summary>The whole plugin at <paramref name="path"/> read into memory, Mutagen's own path read with its reads opened through <see cref="Files"/>.</summary>
-    public static SkyrimMod Mod(string path, BinaryReadParameters param)
-        => SkyrimMod.CreateFromBinary(path, SkyrimRelease.SkyrimSE, param with { FileSystem = Files });
+    /// <summary>The whole plugin at <paramref name="path"/> read into memory, Mutagen's own path read with its reads
+    /// opened through <see cref="Files"/>, in the read parameters <see cref="PluginTextEncoding.ReadFor"/> gives it.</summary>
+    public static SkyrimMod Mod(string path)
+        => SkyrimMod.CreateFromBinary(path, SkyrimRelease.SkyrimSE, Params(path, null));
+
+    static BinaryReadParameters Params(string path, string? dataDir)
+        => PluginTextEncoding.ReadFor(path, dataDir) with { FileSystem = Files };
 
     /// <summary>An archive reader whose every open shares Delete.</summary>
     public static IArchiveReader Archive(string path)
@@ -65,9 +70,9 @@ public static class SharedRead
                 => base.Open(path, mode, access, ForRead(access, share));
 
             public override FileSystemStream Open(string path, FileMode mode, FileAccess access)
-                => access == FileAccess.Read ? Open(path, mode, access, FileShare.Read) : base.Open(path, mode, access);
+                => access == FileAccess.Read ? base.Open(path, mode, access, Share) : base.Open(path, mode, access);
 
-            public override FileSystemStream OpenRead(string path) => Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            public override FileSystemStream OpenRead(string path) => base.Open(path, FileMode.Open, FileAccess.Read, Share);
         }
 
         sealed class ShareDeleteStreams(IFileSystem fs, IFileStreamFactory real) : IFileStreamFactory
