@@ -134,7 +134,15 @@ public sealed class PatchIntoLaneRefusalTests
                                 in_place: true);
 
         Assert.Contains("in_place and into are different lanes", r);
+        Assert.Contains("drop in_place and patch=", r);
         Assert.DoesNotContain("the two lanes are exclusive", r);
+
+        // Dropping what the refusal names is not refused for a conflict it did not name.
+        var next = NifTools.NifSet(own.Svc, paths: new[] { S.SoleRel }, op: "set_flags", target: "GuardShape",
+                                   flags: "0x800000E", source_provider: S.SoleMod, into: "HcLaneB");
+
+        Assert.DoesNotContain("the two lanes are exclusive", next);
+        Assert.DoesNotContain("different lanes", next);
         Assert.Equal(before, Folders(mods));
     }
 
