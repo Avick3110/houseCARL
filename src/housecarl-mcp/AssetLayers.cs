@@ -1017,7 +1017,9 @@ internal sealed partial class AssetLayers
         if (rel.Length == 0) return NifSetResult.Fail("no mesh path given. Pass a Data-relative path, e.g. 'meshes\\armor\\iron\\cuirass_1.nif'.");
         if (ops is null || ops.Count == 0) return NifSetResult.Fail("no write op given — pass at least one op (e.g. set_flags, rename_shape).");
         if (inPlace && !string.IsNullOrWhiteSpace(into))
-            return NifSetResult.Fail("in_place and into are mutually exclusive — in_place overwrites the winning file where it sits; into= names a NEW houseCARL folder.");
+            return NifSetResult.Fail("in_place and into are different lanes — in_place overwrites the chosen loose copy (the "
+                + "winner, or the copy source_provider= names) where it sits; into= writes into an existing houseCARL folder. "
+                + "Drop into= to edit in place, or drop in_place to write into that folder.");
 
         // Lock order is the write gate, then the capture's hold; contract in docs/architecture/load-order-service.md.
         lock (_host.WriteGate)
