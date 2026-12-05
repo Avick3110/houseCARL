@@ -47,7 +47,6 @@ public static class AtomicFile
     /// An entry is never removed: removing it when idle would race a read holding its mark.</summary>
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SwapState> Swaps = new(StringComparer.OrdinalIgnoreCase);
 
-
     /// <summary>How many commits of one path are under way, and a count bumped as each starts and ends.</summary>
     sealed class SwapState
     {
