@@ -94,7 +94,8 @@ public static class AtomicFile
     {
         try
         {
-            using var fs = SharedRead.File(path, 1, FileOptions.SequentialScan);
+            // Outside the door: a probe failing inside another call's commit is not a change under this call.
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1, FileOptions.SequentialScan);
             if (fs.Length != bytes.Length) return false;
             var buf = new byte[Math.Min(bytes.Length, 1 << 17)];
             for (int at = 0; at < bytes.Length;)

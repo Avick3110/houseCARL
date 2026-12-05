@@ -340,6 +340,51 @@ public sealed class ReadDuringSwapTests : IDisposable
         Assert.Null(call.Settle());
     }
 
+    // OWN PROBE: a write whose same-bytes probe opens its target inside another call's commit of it lands, and its call
+    // answers.
+    [Fact]
+    public void AWriteWhoseProbeMeetsAnotherCommitLandsAndAnswers()
+    {
+        var path = Path.Combine(_mo2.Root, "HcRdsProbe.pex");
+        File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+        using var inSwap = new ManualResetEventSlim();
+        using var probed = new ManualResetEventSlim();
+        Task other;
+        using (ExecutionContext.SuppressFlow())
+            other = Task.Run(() =>
+            {
+                AtomicFile.BeforeSwap.Value = p => { if (Same(p, path)) using (Enter(path, Phase.Held)) { inSwap.Set(); probed.Wait(Limit); } };
+                File.WriteAllBytes(path + ".other", new byte[] { 9 });   // a staged copy of its own, not the write's
+                AtomicFile.Commit(path + ".other", path);
+            });
+        Assert.True(inSwap.Wait(Limit), "the other commit did not reach its swap");
+        AtomicFile.BeforeSwap.Value = p => { if (Same(p, path)) { probed.Set(); Assert.True(other.Wait(Limit), "the other commit did not finish"); } };
+        try
+        {
+            using var call = MidCallChange.Begin();
+            Assert.Equal(PriorFile.Replaced, AtomicFile.WriteAllBytes(path, new byte[] { 4, 5 }));
+            Assert.Null(call.Settle());
+        }
+        finally { AtomicFile.BeforeSwap.Value = null; probed.Set(); }
+        Assert.Equal(new byte[] { 4, 5 }, File.ReadAllBytes(path));
+    }
+
+    // OWN PROBE, write_seq: the same-bytes check (SameBytesOnDisk) inside another call's commit of the .seq answers
+    // not the same and leaves the call unmarked.
+    [Fact]
+    public void ASameBytesCheckInsideAnotherCommitIsNotAChange()
+    {
+        var path = Path.Combine(_mo2.Root, "HcRdsProbe.seq");
+        File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+        var (same, why) = ReadInsideCommit(path, Phase.Held, () => Recommit(path), () =>
+        {
+            using var call = MidCallChange.Begin();
+            return (AtomicFile.HoldsBytes(path, new byte[] { 1, 2, 3 }), call.Settle());
+        });
+        Assert.False(same);
+        Assert.Null(why);
+    }
+
     // UNCHANGED: a foreign holder taken after the read's check, with no in-process commit overlapping the open, keeps
     // today's answer (#1541 owns that sentence).
     [Fact]
