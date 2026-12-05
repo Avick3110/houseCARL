@@ -72,7 +72,7 @@ public static class MidCallChange
         public void Dispose() { if (owns) Current.Value = null; }
     }
 
-    static string Key(string path) { try { return Path.GetFullPath(path); } catch { return path; } }
+    internal static string Key(string path) { try { return Path.GetFullPath(path); } catch { return path; } }
 
     static string Changed(Mark? m, string plugin)
     {
@@ -127,7 +127,7 @@ public static class MidCallChange
     {
         var m = Current.Value;
         var name = Path.GetFileName(path);
-        return new LoadOrderChangedMidCallException(m is not null && !WroteIt(m, path) ? Changed(m, name) : name);
+        return new LoadOrderChangedMidCallException(m is not null && WroteIt(m, path) ? name : Changed(m, name));
     }
 
     /// <summary>Check or pin <paramref name="path"/> as <see cref="PinOffOrder"/> does, then open it.</summary>
