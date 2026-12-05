@@ -122,7 +122,7 @@ internal static class Artifacts
         w.WriteStartObject("spilled");
         w.WriteString("path", s.Path);
         w.WriteString("reason", s.ToFile ? "to_file" : "over_inline_ceiling");
-        // write_seq's and place's keys for the same fact, written only when a file was there.
+        // write_seq's and place's key names for the same fact; unlike theirs, left out when nothing was there, so a fresh path's spilled block is as before.
         if (ReplacedNote(m.Prior) is { } replaced)
         {
             w.WriteBoolean("replaced", true);
