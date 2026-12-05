@@ -9,24 +9,32 @@ namespace HousecarlCore;
 public sealed record PixelStats(int Slice, int Mip, int Width, int Height, bool Float,
                                 float[] Min, float[] Max, double[] Mean, double AlphaZeroShare, double AlphaFullShare);
 
+/// <summary>One copy's facts: whether it decodes to floats, and one entry per image counted (none when no counted mip is
+/// in its chain).</summary>
+public sealed record PixelFacts(bool Float, IReadOnlyList<PixelStats> Images);
+
 public static class TexturePixels
 {
-    /// <summary>Every image's facts, in <see cref="TextureDecode.Decode"/>'s order; or, with no facts, why not:
-    /// <see cref="TextureDecode.Refusal"/>'s sentence, or <see cref="NotFinite"/> when a float image holds a value no
-    /// statistic can state. <paramref name="each"/> sees every decoded image before its facts are counted, so a caller
-    /// drawing it decodes nothing twice.</summary>
-    public static (IReadOnlyList<PixelStats>? Stats, string? Refusal) Measure(byte[] file, TextureHeader header, Action<DecodedImage>? each = null)
+    /// <summary>The facts of every image whose mip <paramref name="mip"/> takes (null: every mip), in
+    /// <see cref="TextureDecode.Decode"/>'s order; or, with no facts, why not: <see cref="TextureDecode.Refusal"/>'s
+    /// sentence, or <see cref="NotFinite"/> when a counted float image holds a value no statistic can state.
+    /// <paramref name="each"/> sees every decoded image, counted or not, so a caller drawing it decodes nothing twice.</summary>
+    public static (PixelFacts? Facts, string? Refusal) Measure(byte[] file, TextureHeader header, Action<DecodedImage>? each = null,
+                                                               Func<int, bool>? mip = null)
     {
         if (TextureDecode.Refusal(header) is { } why) return (null, why);
-        var stats = new List<PixelStats>(header.Slices * header.Mips);
+        var stats = new List<PixelStats>();
+        bool isFloat = false;
         foreach (var img in TextureDecode.Decode(file, header))
         {
             each?.Invoke(img);
+            isFloat = img.Rgba8 is null;
+            if (mip?.Invoke(img.Mip) == false) continue;
             if (img.Rgba8 is { } b) stats.Add(Bytes(img, b));
             else if (Floats(img, img.RgbaFloat!) is { } f) stats.Add(f);
             else return (null, NotFinite);
         }
-        return (stats, null);
+        return (new PixelFacts(isFloat, stats), null);
     }
 
     /// <summary>The sentence a copy whose float pixels hold NaN or an infinity gets instead of its facts.</summary>

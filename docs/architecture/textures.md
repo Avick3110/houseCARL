@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-04
+updated: 2026-12-05
 covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.cs, src/housecarl-core/TexturePixels.cs, src/housecarl-core/texture-slots.json, src/housecarl-core/TextureSlots.cs, src/housecarl-core/GeneratedOutput.cs, src/housecarl-mcp/TextureForm.cs, src/housecarl-mcp/TextureFields.cs, src/housecarl-mcp/TextureJson.cs, src/housecarl-mcp/TextureImages.cs]
 ---
 # Textures
@@ -9,7 +9,7 @@ covers: [src/housecarl-core/TextureHeader.cs, src/housecarl-core/TextureDecode.c
 first 148 bytes and the length of a loose file, or the whole entry a BSA read returns. It holds nothing
 between calls and decodes no pixels; `TextureDecode` (below) does.
 
-`asset_status project={form:"texture", vram, pixels, images, crop, scale}` answers with it: one JSON row per copy of
+`asset_status project={form:"texture", vram, pixels, mips, images, crop, scale}` answers with it: one JSON row per copy of
 each selected `.dds` path, the copies chosen by `source_provider=`, byte identity between a path's copies, under
 `pixels` each copy's channel statistics (`TexturePixels`, below), and under `images` PNGs of the copies (Images, below).
 
@@ -52,7 +52,8 @@ and the facts cannot disagree; `TextureHeader.Slices` is faces × array items.
   throws with that sentence.
 
 ## Pixel facts
-`TexturePixels.Measure` walks `Decode`'s images and, for each slice and mip, counts each channel's minimum, maximum and
+`TexturePixels.Measure` walks `Decode`'s images and, for each slice and each mip its caller asks for (every mip unless
+told), counts each channel's minimum, maximum and
 mean, and the share of texels whose alpha is 0 and whose alpha is full (255; 1.0 in a float image, where an alpha above
 1 counts as neither). It keeps four running sums per image, so no image outlives its own pass. Values are in the decoded
 unit: bytes for an `Rgba8` decode, the decoded float for `RgbaFloat`. A channel the format lacks is reported as the
@@ -100,6 +101,13 @@ Exact counts only: no threshold, class, verdict or finding (Aaron's parity rulin
   pixel facts, then dropped before the next copy. The facts go under `pixels_0_255` or `pixels_float`, the key naming the
   unit; a copy whose pixels are not read gets `pixel_error`, `Refusal`'s sentence or `NotFinite`, on its own row, and keeps
   its header facts and identity. Off, the answer is byte-identical to the header form's.
+- **Mips** (#1531). The entries are mip 0 of every slice (each cube face and array item) unless `project.mips` asks for
+  others: a list of levels, sorted and deduplicated, or `"all"`. Every image is still decoded (the images drawer sees each,
+  and the copy bound's figure is unchanged); only the asked levels are counted. A level past a copy's chain is left out
+  of that copy's entries, so a copy holding none of the asked levels has an empty list under its unit's key, no
+  `pixel_error`; its `mips` says why. No row says mips were left out: the head's `mips` (the levels, as the `to_file=`
+  query echoes them) and `pixel_note` (`TextureFields.MipsNote`: which mips the entries cover and how to ask for the
+  rest, also the end of the result file's pixel note) say it once. `mips` without `pixels` is refused, as `images` is.
 - **The copy bound** (R10). Pixel work is refused, before any copy is read, when the window (after `limit`/`offset`)
   holds more than `TextureAsk.PixelCopies` = 60 copies, the ones the form would read (`TextureCopyReader.Chosen`): the
   winner's, the named provider's or under `*all` every provider's; a `to_file=` call counts the whole selection and is told
@@ -176,7 +184,10 @@ refused without `images`; nothing else changes when `images` is absent, and unde
   `pixels`, an invalid path's error row under `*all`, the answer and its notes unchanged without `pixels`, the bound
   under `*winner`, under a named provider by the copies it ships, with no count for a path with no copy, under `*all`
   by provider count and on `to_file=` (each sentence, `*all` too), no bound on header reads, every pixel key from
-  `TextureFields` with its units note, and the described bound.
+  `TextureFields` with its units note, and the described bound; mip 0 of every slice of a 2D, cube and array copy when
+  `mips` is unset, exactly the listed levels or every level under `"all"`, a level past one copy's chain left out of
+  that copy only, `mips` refused without `pixels` or as no level list, and the head keys, query echo and note from
+  `TextureFields`.
 - `DevInstanceTexturePixelBudgetTests` (local) — a header read of every copy ranks them by decoded texels; the paths
   of the largest (BC7 first among equals), each taken whole, fill a 60-copy window, archived and loose; one `pixels:true`
   call over it, then images fitted over it and at native size over as many of its paths as the caps hold, written to

@@ -133,6 +133,121 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
                      Header(AssetTools.AssetStatus(w.Svc, paths, source_provider: "*all", project: Pixels)));
     }
 
+    // ---- which mips (#1531) ---------------------------------------------------------------------------------
+
+    static AssetTools.AssetProject Mips(string json) =>
+        new() { form = "texture", pixels = true, mips = JsonDocument.Parse(json).RootElement };
+
+    /// <summary>A row's pixel entries as (slice, mip), each checked against the texels the world wrote at its place.</summary>
+    static List<(int Slice, int Mip)> Entries(JsonElement row) =>
+        row.GetProperty("pixels_0_255").EnumerateArray().Select(e =>
+        {
+            var (slice, mip) = (e.GetProperty("slice").GetInt32(), e.GetProperty("mip").GetInt32());
+            Assert.Equal(TexturePixelWorld.Level(slice, mip), e.GetProperty("r_mean").GetDouble());
+            return (slice, mip);
+        }).ToList();
+
+    static List<(int, int)> Places(int slices, params int[] mips) =>
+        [.. Enumerable.Range(0, slices).SelectMany(s => mips.Select(m => (s, m)))];
+
+    /// <summary>Unset, each copy's entries are mip 0 of every slice: a 2D copy 1, a cube 6, an array of 3 items 3.</summary>
+    [Fact]
+    public void UnsetGivesMipZeroOfEverySlice()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain, TexturePixelWorld.Cube, TexturePixelWorld.Items }, project: Pixels));
+        Assert.Equal([Places(1, 0), Places(6, 0), Places(3, 0)], rows.Select(Entries));
+        Assert.Equal([3, 2, 2], rows.Select(r => r.GetProperty("mips").GetInt32()));
+    }
+
+    /// <summary>A list gives exactly those levels of every slice, in decode order however it is spelled; "all" every level.</summary>
+    [Theory]
+    [InlineData("[0, 1]", new[] { 0, 1 })]
+    [InlineData("[1, 0, 1]", new[] { 0, 1 })]
+    [InlineData("[1]", new[] { 1 })]
+    [InlineData("\"all\"", new[] { 0, 1 })]
+    [InlineData("\"ALL\"", new[] { 0, 1 })]
+    public void AskedMipsGiveExactlyThoseLevels(string mips, int[] levels)
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Cube, TexturePixelWorld.Items }, project: Mips(mips)));
+        Assert.Equal([Places(6, levels), Places(3, levels)], rows.Select(Entries));
+    }
+
+    /// <summary>"all" on a 3-mip chain gives its three levels.</summary>
+    [Fact]
+    public void AllGivesEveryLevelOfTheChain() =>
+        Assert.Equal(Places(1, 0, 1, 2), Entries(Assert.Single(Rows(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain }, project: Mips("\"all\""))))));
+
+    /// <summary>A level past one copy's chain is left out of that copy's entries only; a copy with none of the asked
+    /// levels has an empty list under its unit's key, and no pixel_error.</summary>
+    [Fact]
+    public void ALevelPastACopysChainIsLeftOutOfThatCopyOnly()
+    {
+        var rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain }, source_provider: "*all", project: Mips("[0, 2]")));
+        Assert.Equal(Places(1, 0, 2), Entries(Row(rows, "PxHigh")));
+        Assert.Equal(Places(1, 0), Entries(Row(rows, "PxLow")));
+
+        rows = Rows(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain }, source_provider: "*all", project: Mips("[2]")));
+        Assert.Equal(Places(1, 2), Entries(Row(rows, "PxHigh")));
+        Assert.Empty(Entries(Row(rows, "PxLow")));
+        Assert.False(Row(rows, "PxLow").TryGetProperty("pixel_error", out _));
+    }
+
+    /// <summary>mips without pixels is refused, as images is; so is a value that is not a list of levels or "all".</summary>
+    [Theory]
+    [InlineData("[0]", false, "project.mips needs project.pixels=true; it picks the mip levels whose pixel facts are given.")]
+    [InlineData("\"all\"", false, "project.mips needs project.pixels=true; it picks the mip levels whose pixel facts are given.")]
+    [InlineData("[]", true, "project.mips=[] is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
+    [InlineData("[-1]", true, "project.mips=[-1] is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
+    [InlineData("[1.5]", true, "project.mips=[1.5] is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
+    [InlineData("\"some\"", true, "project.mips=\"some\" is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
+    [InlineData("1", true, "project.mips=1 is not a list of mip levels (0 or more, e.g. [0, 1]) or \"all\".")]
+    public void MipsIsRefusedWithoutPixelsOrALevelList(string mips, bool pixels, string error) =>
+        Assert.Equal(error, Error(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain },
+            project: new AssetTools.AssetProject { form = "texture", pixels = pixels, mips = JsonDocument.Parse(mips).RootElement })));
+
+    /// <summary>The inline head's mip keys and note, the to_file= query echo and the result file's pixel note all come
+    /// from TextureFields, and the note says which mips the entries cover and how to ask for the rest.</summary>
+    [Theory]
+    [InlineData(null, "0")]
+    [InlineData("[2, 0, 2]", "0, 2")]
+    [InlineData("\"all\"", "all")]
+    public void TheMipKeysAndNoteComeFromTheFieldTable(string? mips, string echo)
+    {
+        var project = mips is null ? Pixels : Mips(mips);
+        var ask = new TextureAsk(TextureCopies.Winner, null, false, true)
+        {
+            Mips = mips switch { null => TextureMips.Top, "\"all\"" => new TextureMips(null), _ => new TextureMips([0, 2]) },
+        };
+        var head = Doc(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain }, project: project));
+        var pixelHead = TextureFields.PixelHead(ask).ToList();
+        Assert.Equal(["mips", "pixel_note"], pixelHead.Select(p => p.Key));
+        Assert.All(pixelHead, p => Assert.Equal(p.Value, head.GetProperty(p.Key).GetString()));
+        Assert.Equal(echo, head.GetProperty("mips").GetString());
+        Assert.Equal(TextureFields.MipsNote(ask), head.GetProperty("pixel_note").GetString());
+
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, Guid.NewGuid().ToString("N") + ".jsonl");
+        Assert.False(Doc(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain }, to_file: file, project: project)).TryGetProperty("error", out _));
+        var manifest = JsonDocument.Parse(File.ReadLines(file).First()).RootElement;
+        Assert.Equal(echo, manifest.GetProperty("query").GetProperty("mips").GetString());
+        Assert.Single(manifest.GetProperty("notes").EnumerateArray(), n => n.GetString()!.EndsWith(" " + TextureFields.MipsNote(ask)));
+    }
+
+    /// <summary>Pins the default note's words: mip 0 of every slice, and how to ask for the rest.</summary>
+    [Fact]
+    public void TheDefaultNoteSaysMipZeroAndHowToAskForMore() =>
+        Assert.Equal("The pixel entries cover mip 0, the full-size image, of every slice (each cube face and array item); a row's " +
+                     "'mips' is its chain's length, and project.mips asks for the smaller ones: a list of levels such as [0, 1], or \"all\".",
+                     TextureFields.MipsNote(new TextureAsk(TextureCopies.Winner, null, false, true)));
+
+    /// <summary>Without pixels the head has no mip keys.</summary>
+    [Fact]
+    public void WithoutPixelsTheHeadHasNoMipKeys()
+    {
+        var head = Doc(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain }, project: Texture));
+        Assert.False(head.TryGetProperty("mips", out _) || head.TryGetProperty("pixel_note", out _));
+    }
+
     // ---- the bound ------------------------------------------------------------------------------------------
 
     [Fact]

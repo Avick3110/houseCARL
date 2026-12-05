@@ -4,8 +4,8 @@ using HousecarlMcp;
 namespace HousecarlMcpTests;
 
 /// <summary>A synthetic MO2 instance for the texture form's pixel facts (#1525): a path three providers ship (two loose,
-/// one archived, the archived copy the winner's bytes), a float texture, copies whose pixels are refused, and a folder of
-/// 61 paths, 31 of them shipped twice, for the copy bound.</summary>
+/// one archived, the archived copy the winner's bytes), a float texture, copies whose pixels are refused, a folder of
+/// 61 paths, 31 of them shipped twice, for the copy bound, and a 2D, cube and array texture with mip chains (#1531).</summary>
 public sealed class TexturePixelWorld : IDisposable
 {
     public string Root { get; }
@@ -24,12 +24,36 @@ public sealed class TexturePixelWorld : IDisposable
     /// <summary>61 paths: a00-a30 shipped by PxHigh and PxLow, b00-b29 by PxHigh alone.</summary>
     public const string Many = @"textures\many";
 
+    /// <summary>R8G8B8A8 with a mip chain: PxHigh (wins) 4×4 with 3 mips, PxLow 2×2 with 1. Each image's channels are
+    /// <see cref="Level"/> of its slice and mip.</summary>
+    public const string Chain = @"textures\mip\chain.dds";
+    /// <summary>A 2×2 R8G8B8A8 cube with 2 mips, in PxHigh.</summary>
+    public const string Cube = @"textures\mip\cube.dds";
+    /// <summary>A 2×2 R8G8B8A8 array of 3 items with 2 mips, in PxHigh.</summary>
+    public const string Items = @"textures\mip\items.dds";
+
+    /// <summary>The red, green and blue of every texel of a mip-world image: 40 a slice plus its mip.</summary>
+    public static int Level(int slice, int mip) => 40 * slice + mip;
+
     public const string Archive = "PxArc.bsa";
 
     /// <summary>The winner's texels: alpha 0, 128, 255, 255.</summary>
     public static readonly byte[] WinnerTexels = [0, 10, 20, 0, 255, 30, 40, 128, 1, 50, 60, 255, 2, 70, 80, 255];
 
     static byte[] Rgba(int w, int h, byte[] texels) => [.. TextureHeaderTests.Dds(w, h, dxgi: 28), .. texels];
+
+    /// <summary>A square R8G8B8A8 file with <paramref name="mips"/> levels per slice, every texel <see cref="Level"/>.</summary>
+    static byte[] Leveled(int side, int mips, bool cube = false, uint items = 1)
+    {
+        var file = new List<byte>(TextureHeaderTests.Dds(side, side, mips, dxgi: 28, cube: cube, arraySize: items));
+        for (int s = 0; s < (cube ? 6 : 1) * items; s++)
+            for (int m = 0; m < mips; m++)
+            {
+                byte v = (byte)Level(s, m);
+                for (int t = 0; t < Math.Max(1, side >> m) * Math.Max(1, side >> m); t++) file.AddRange([v, v, v, 255]);
+            }
+        return [.. file];
+    }
 
     static byte[] Half(params float[] v) => [.. TextureHeaderTests.Dds(1, 1, dxgi: 10), .. TexturePixelTests.Halves(v)];
 
@@ -54,6 +78,10 @@ public sealed class TexturePixelWorld : IDisposable
         byte[] bcOdd = [.. TextureHeaderTests.Dds(6, 4, dxgi: 71), .. new byte[16]];
         Put(mods, "PxHigh", BcOdd, bcOdd);
         Put(mods, "PxLow", BcOdd, bcOdd);
+        Put(mods, "PxHigh", Chain, Leveled(4, 3));
+        Put(mods, "PxLow", Chain, Leveled(2, 1));
+        Put(mods, "PxHigh", Cube, Leveled(2, 2, cube: true));
+        Put(mods, "PxHigh", Items, Leveled(2, 2, items: 3));
         for (int i = 0; i < 31; i++)
         {
             Put(mods, "PxHigh", $@"{Many}\a{i:00}.dds", Rgba(1, 1, [1, 2, 3, 255]));

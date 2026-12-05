@@ -77,6 +77,22 @@ internal static partial class TextureFields
     internal static string UnitsNote(TextureAsk ask) =>
         "Units: " + string.Join(", ", For(ask).Where(f => f.Unit is not null).Select(f => $"{f.Key} in {f.Unit}")) + ".";
 
+    /// <summary>Under pixels, what the inline head adds: the mip levels asked, as the to_file= query echoes them, and
+    /// <see cref="MipsNote"/>.</summary>
+    internal static IEnumerable<KeyValuePair<string, string>> PixelHead(TextureAsk ask) =>
+        ask.Pixels ? [new("mips", ask.Mips.Echo), new("pixel_note", MipsNote(ask))] : [];
+
+    /// <summary>Which mips the pixel entries cover, and how to ask for the rest.</summary>
+    internal static string MipsNote(TextureAsk ask) => ask.Mips.Levels switch
+    {
+        null => "The pixel entries cover every mip of every slice.",
+        [0] => "The pixel entries cover mip 0, the full-size image, of every slice (each cube face and array item); a row's " +
+               "'mips' is its chain's length, and project.mips asks for the smaller ones: a list of levels such as [0, 1], or \"all\".",
+        var levels => $"The pixel entries cover mip(s) {string.Join(", ", levels)} of every slice (each cube face and array item); " +
+                       "a level past a copy's chain (its 'mips' is the chain's length) is left out of that copy's entries, and " +
+                       "project.mips=\"all\" gives every level.",
+    };
+
     /// <summary>One row as a JSON object, every column from the table.</summary>
     internal static void WriteRow(Utf8JsonWriter w, TextureRow r, TextureAsk ask)
     {
@@ -93,7 +109,7 @@ internal static partial class TextureFields
                 case bool b: w.WriteBooleanValue(b); break;
                 case int i: w.WriteNumberValue(i); break;
                 case long l: w.WriteNumberValue(l); break;
-                case IReadOnlyList<PixelStats> stats: WriteStats(w, stats); break;
+                case PixelFacts facts: WriteStats(w, facts.Images); break;
                 case IReadOnlyList<TextureImageFile> files: WriteImages(w, files); break;
                 case IEnumerable<string> list:
                     w.WriteStartArray();
@@ -108,7 +124,7 @@ internal static partial class TextureFields
 
     /// <summary>The row's pixel facts under the key for their unit: an 8-bit decode's under pixels_0_255, a float one's
     /// under pixels_float; null under the other.</summary>
-    static IReadOnlyList<PixelStats>? Stats(TextureRow r, bool isFloat) => r.Pixels is { Count: > 0 } p && p[0].Float == isFloat ? p : null;
+    static PixelFacts? Stats(TextureRow r, bool isFloat) => r.Pixels is { } p && p.Float == isFloat ? p : null;
 
     static readonly string[] Channels = ["r", "g", "b", "a"];
 

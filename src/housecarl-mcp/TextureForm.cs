@@ -18,12 +18,28 @@ public sealed record TextureCrop(double U, double V, double? Size, int Mip)
     public string Echo => FormattableString.Invariant($"u {U}, v {V}, size {(object?)Size ?? "default"}, mip {Mip}");
 }
 
+/// <summary>The mip levels whose pixel facts a call gives: <see cref="Levels"/> ascending, or null for every level.</summary>
+public sealed record TextureMips(IReadOnlyList<int>? Levels)
+{
+    /// <summary>The default: mip 0, the full-size image.</summary>
+    public static readonly TextureMips Top = new([0]);
+
+    /// <summary>Whether the facts of <paramref name="mip"/> are given.</summary>
+    public bool Has(int mip) => Levels is null || Levels.Contains(mip);
+
+    /// <summary>The levels as the head and the to_file= query echo them: "all", or the levels.</summary>
+    public string Echo => Levels is null ? "all" : string.Join(", ", Levels);
+}
+
 /// <summary>What one texture-form call asks: which copies (<see cref="Named"/> spelled as given), whether VRAM, whether
-/// each copy's pixel facts, and under <see cref="Images"/> (an absolute folder) the path's PNGs: the detail
+/// each copy's pixel facts and at which <see cref="Mips"/>, and under <see cref="Images"/> (an absolute folder) the path's PNGs: the detail
 /// <see cref="Crop"/> and whether the overview is drawn at native size.</summary>
 public sealed record TextureAsk(TextureCopies Copies, string? Named, bool Vram, bool Pixels = false,
                                 string? Images = null, TextureCrop? Crop = null, bool NativeScale = false)
 {
+    /// <summary>Under pixels, the mip levels whose facts are given; mip 0 unless asked.</summary>
+    public TextureMips Mips { get; init; } = TextureMips.Top;
+
     /// <summary>The copies token as the caller spells it: '*winner', '*all', or the provider's name.</summary>
     public string Token => Copies switch
     {
@@ -74,8 +90,8 @@ public sealed record TextureRow(
     IReadOnlyList<string>? IdenticalTo,
     string? Error)
 {
-    /// <summary>Under pixels, the copy's facts per slice and mip, or why its pixels were not read.</summary>
-    public IReadOnlyList<PixelStats>? Pixels { get; init; }
+    /// <summary>Under pixels, the copy's facts per slice and asked mip, or why its pixels were not read.</summary>
+    public PixelFacts? Pixels { get; init; }
     public string? PixelError { get; init; }
 
     /// <summary>Under images, on the path's first row: the PNGs drawn for the path.</summary>
@@ -163,7 +179,7 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
 
     sealed record CopyRead(PlacementSource Source, TextureHeader? Header, byte[]? Hash, string? Error)
     {
-        public IReadOnlyList<PixelStats>? Pixels { get; init; }
+        public PixelFacts? Pixels { get; init; }
         public string? PixelError { get; init; }
     }
 
@@ -192,7 +208,7 @@ internal sealed class TextureCopyReader(AssetResolver.AssetView view, TextureAsk
         var h = TextureHeader.Read(bytes);
         var read = new CopyRead(s, h, identity ? SHA256.HashData(bytes) : null, null);
         if (!whole) return read;
-        var (stats, why) = TexturePixels.Measure(bytes, h, draw);
+        var (stats, why) = TexturePixels.Measure(bytes, h, draw, ask.Mips.Has);
         return read with { Pixels = stats, PixelError = why };
     }
 
