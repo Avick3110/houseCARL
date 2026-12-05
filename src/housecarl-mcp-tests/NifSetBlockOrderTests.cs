@@ -78,8 +78,8 @@ public sealed class NifSetBlockOrderTests
         return f.Blocks.Select((b, i) => (b, i)).Single(p => ReferenceEquals(p.b, ts)).i;
     }
 
-    /// <summary>The fixture is only a test of #732 if the two id spaces really disagree on it. If NiflySharp ever
-    /// stops re-sorting on save, this fires and says the test below no longer proves anything.</summary>
+    /// <summary>The fixture is only a test of block order if NiflySharp's default save really moves it: if the library
+    /// ever stops re-sorting by default, this fires and says the tests below no longer prove anything.</summary>
     [Fact]
     public void TheFixtureMeshStoresItsTextureSetAtADifferentIdThanASaveGivesIt()
     {
@@ -87,8 +87,8 @@ public sealed class NifSetBlockOrderTests
         Assert.NotEqual(StoredTextureSetId(bytes), SavedTextureSetId(bytes));
     }
 
-    /// <summary>#732 itself: the swap goes through on such a mesh, and the block the verification confirms is the
-    /// texture set at its SAVED id — not the id it happened to hold in the loaded list.</summary>
+    /// <summary>#732 and #1434: the swap goes through on such a mesh, the save keeps the file's block order, so the
+    /// block the verification confirms is the texture set at its STORED id, and the save names no other change.</summary>
     [Fact]
     public void SetPathWritesOnAMeshWhoseStoredBlockOrderIsNotTheSaveOrder()
     {
@@ -99,9 +99,30 @@ public sealed class NifSetBlockOrderTests
 
         Assert.Null(outcome.Error);
         Assert.NotNull(outcome.WrittenBytes);
-        Assert.Equal(new[] { SavedTextureSetId(bytes) }, outcome.Report!.ChangedBlocks);
+        Assert.Equal(new[] { StoredTextureSetId(bytes) }, outcome.Report!.ChangedBlocks);
+        Assert.Empty(outcome.Report.SaveChanges);
 
         var back = NifService.Inspect(outcome.WrittenBytes!).Inspect!;
         Assert.Contains(back.Shapes.Single().Textures, t => t.Path == @"textures\probe\swapped.dds");
+    }
+
+    /// <summary>#1434: a node's children keep the file's order, the shape ahead of the nodes, where the default save
+    /// would put nodes first; a record's 3D index names a child by that order.</summary>
+    [Fact]
+    public void AnEditKeepsTheFilesBlockAndChildOrder()
+    {
+        var bytes = BuildUnsortedSe();
+        var outcome = NifService.Set(bytes, new[] { new NifSetOp(NifSetOpKind.SetFlags, "ProbeShape", Flags: 0x100E) });
+
+        Assert.Null(outcome.Error);
+        static string[] Order(byte[] b) => NifSetMeshes.Load(b).Blocks.Select(x => x.GetType().Name + ":" + ((x as NiObjectNET)?.Name?.String ?? "")).ToArray();
+        static string[] Children(byte[] b)
+        {
+            var f = NifSetMeshes.Load(b);
+            return f.GetRootNodes().First().Children.Indices.Select(i => (f.Blocks[i] as NiObjectNET)?.Name?.String ?? "").ToArray();
+        }
+        Assert.Equal(Order(bytes), Order(outcome.WrittenBytes!));
+        Assert.Equal("ProbeShape", Children(outcome.WrittenBytes!)[0]);
+        Assert.Equal(Children(bytes), Children(outcome.WrittenBytes!));
     }
 }

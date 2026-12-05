@@ -1243,7 +1243,8 @@ internal sealed partial class AssetLayers
     /// <summary>The mesh-specific in-place consent prompt: it shares its lead with the plugin handshake and diverges after it, because a mesh write is a whole-file re-serialization.</summary>
     string NifInPlaceHandshakeText(string meshName, string path) =>
         InPlaceConsent.HandshakeLead(meshName, path, "mesh", "overwrites") +
-        "  • The written mesh is a WHOLE-FILE re-serialization through NiflySharp's canonical writer (the way NifSkope / BodySlide rewrite a mesh on save), NOT a byte-surgical patch — then VERIFIED (only the block(s) the edit targets changed, plus the header for a path-string swap or a rename; every shape that shares an edited block changes with it, named in the answer; it reloads as a valid SE mesh).\n" +
+        "  • The written mesh is a WHOLE-FILE re-serialization through NiflySharp's canonical writer (the way NifSkope / BodySlide rewrite a mesh on save), NOT a byte-surgical patch — then VERIFIED (the edit changed only the block(s) it targets, plus the header for a path-string swap or a rename; every shape that shares an edited block changes with it, named in the answer; it reloads as a valid SE mesh).\n" +
+        "  • The save itself can change other blocks too (a skinned shape's partition layout, empty child slots): the answer names each one, and it is written as named, with no backup.\n" +
         "  • It still refuses if the mesh can't be parsed or isn't a Skyrim SE stream.\n" +
         "  • The default lane (a NEW mod folder, originals untouched) stays the recommended way — this is the explicit opt-in.\n" +
         "Re-call the SAME edit with acknowledge=true to proceed.";

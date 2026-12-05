@@ -208,8 +208,8 @@ consent. `AssetLayers` adds the copy it compared against, and, when that copy is
 the way to make it win. Nothing changed, so a shared block names no other shapes. Every successful write passes two
 OFFSET-IMMUNE gates before its bytes are returned:
 
-1. **block-content diff** (`VerifyBlockContent`) — normalize the unedited and the edited mesh through nifly's
-   canonical writer, slice BOTH by their own block-size tables, and compare block CONTENT by index. Content, not byte
+1. **block-content diff** (`VerifyBlockContent`) — save the unedited and the edited mesh through nifly's writer
+   with the same options, slice BOTH by their own block-size tables, and compare block CONTENT by index. Content, not byte
    position: a raw position diff false-aborts on a length-changing rename. The compare is STRING-BLIND: a string ref's
    bytes are its index into the header table, and nifly rebuilds that table on every save (one entry per distinct
    string, in first-reference order, unreferenced entries dropped), so a swap onto a string already in the table
@@ -230,10 +230,34 @@ OFFSET-IMMUNE gates before its bytes are returned:
 Cannot verify means will not write: a layout the diff cannot recover REFUSES rather than passing silently. Both gates
 are `internal` so a probe can feed them a collateral change and a write that did not take directly.
 
-Block ids are resolved only AFTER the save, because nifly's save re-sorts the block list into its own canonical tree
-order — a mesh whose on-disk order was not already that order is renumbered, and a gate comparing the right block at
-the wrong index refuses a correct edit. An id that no longer resolves means the save replaced or dropped the block, so
-nothing can vouch for the edit.
+Every `nif_set` save passes `SortBlocks = false` (`NifSaveChanges.Options`), the library's own option: its default
+re-sorts the block list into its own tree order and puts each node's child nodes ahead of its shapes, and a record's
+3D index names a child by that order (#1434: a sign's alternate texture moved to another shape). Block ids are
+still resolved after the save, which can drop a block nothing references (#732 was the re-sort renumbering them). An
+id that no longer resolves means the save replaced or dropped the block, so nothing can vouch for the edit.
+
+### What the save changes on its own
+
+The gates see what the EDIT changed: both sides went through the same save. The save itself also changes some meshes
+whatever the edit (#1434), in the library, with no option to stop it: it rewrites a skinned SE shape's partition to
+the shape's vertex layout, so eye data or vertex colours are added or dropped (`FinalizeData`); it drops empty slots
+from every ref list; it writes the footer as one root, block 0; and it writes nothing it did not read, such as bytes
+past the last block. `NifSaveChanges.Measure` measures these once per write, on the UNEDITED original: saved with
+the same options and reloaded, each block is compared with the original as loaded through the library's own
+per-block writer (`Sync`), string refs blinded and string values compared apart, as gate 1 does. Each block that
+differs is one line on `NifSetReport.SaveChanges`: block id, type, its own name or the nearest named block whose
+refs reach it (the library's `GetParentBlock` walk), and each stored value that differs, found by reflection over
+the library's model (public fields and publicly settable properties; a list as its counts and how many items
+differ; a one-bit-per-name enum as the flags added and dropped). Where no value the model shows differs, the line
+gives the block's size before and after. Bytes the file holds past its blocks other than the root list are one line.
+The answer prints the list under "the save also changed", and the write goes ahead: Aaron's ruling, write and name.
+
+The footer is the exception. The library does not read it, so a mesh whose root list is not exactly block 0 would be
+saved with a different scene root (a cart whose root is a `BSFadeNode` at block 1 would get its `BSXFlags` block):
+that mesh is refused, naming the roots and the library (Aaron, Q2: refuse). The file's root list is the one that ends
+the file, recovered as `SliceBlocks` does; where none does, it is read where the library's read of the blocks stopped.
+A save that drops a block is left to gate 2's census, which refuses it as before. A value the library reads lossily
+is lossy on both sides of the compare and stays unseen: the library's limit, as Mutagen's is for plugins.
 
 The gates are true of BLOCKS, and an op is addressed by SHAPE. `set_alpha`, `set_partition`, `set_shader_value` and
 `set_path` with a slot edit a block the named shape links, and other shapes can link the same block (a hair and its
@@ -276,8 +300,10 @@ build). The `in_place=` + `into=` refusal states each lane as the tool's descrip
 with `patch=` also given, it names `patch=` beside `in_place` as what to drop to write into the folder, since `patch=`
 cannot sit beside `into=`.
 
-A green verify proves the DATA VALUE landed — not that the face or the armour RENDERS right. The geometry, the pixels
-and the final render stay unseen, so a rewritten path or a renamed shape still needs the in-game check.
+A green verify proves the DATA VALUE landed and that the edit changed nothing else — not that the face or the armour
+RENDERS right, and not that only the edited value changed in the file: what the save changes on its own is written and
+listed in the answer, above. The geometry, the pixels and the final render stay unseen, so a rewritten path or a
+renamed shape still needs the in-game check.
 
 ### The vendored NiflySharp fork
 
@@ -357,9 +383,18 @@ worse.
 - *The two write gates*: both gates are fed a collateral change and a write that did not take directly, which
   `NifSetVerifyGateTests` does — gate 1 refuses the collateral change and gate 2 the write that did not take; `NifSetRefusalTests` pins
   the refusals — a target not found or ambiguous, an op that cannot apply, and a non-SE stream.
-- *The two write gates*: `NifSetBlockOrderTests.SetPathWritesOnAMeshWhoseStoredBlockOrderIsNotTheSaveOrder` — block
-  ids are resolved after the save's re-sort; `TheFixtureMeshStoresItsTextureSetAtADifferentIdThanASaveGivesIt` in the
-  same class — the fixture really is out of save order.
+- *The two write gates*: `NifSetBlockOrderTests.SetPathWritesOnAMeshWhoseStoredBlockOrderIsNotTheSaveOrder` — the
+  save keeps the file's block order, so the confirmed block is the texture set at its stored id;
+  `AnEditKeepsTheFilesBlockAndChildOrder` — children keep the file's order;
+  `TheFixtureMeshStoresItsTextureSetAtADifferentIdThanASaveGivesIt` in the same class — the library's default save
+  really would move it.
+- *What the save changes on its own*: `NifSetSaveChangesTests` — a partition whose eye data the save drops or adds is
+  written and named (`EyeDataTheSaveDropsIsWrittenAndNamed`, `EyeDataTheSaveAddsIsWrittenAndNamed`), an empty child
+  slot is named with the node and its count, bytes past the blocks are named (after the root list and before it), a
+  root list other than block 0, or several roots, is refused (`ARootListOtherThanBlockZeroIsRefused`,
+  `SeveralRootsAreRefusedAndNamed`), a dropped block is still refused by the census, a mesh the save leaves alone
+  names nothing, the answer, the description and the consent say so, and the field compare names each value that
+  differs and stops at a fixed depth.
 - *The two write gates*, string-blind: `NifSetVerifyGateTests.BlockContentGateRefusesACollateralStringValueChange` —
   a string value changed in an undeclared block is refused though its blinded bytes match.
 - *Refusals, and what a green verify proves*, the merge: `NifSetHeaderStringTests` — a replacement already in the table
