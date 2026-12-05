@@ -234,21 +234,19 @@ public static class NifTools
      Description(
          "Write one whitelisted data value into a Skyrim SE mesh (.nif), beneath NifSkope, and verify it before " +
          "anything lands. The write counterpart to " + ToolNames.NifInspect + ", which reads the values this edits; " +
-         "the facegen head-mesh repairs are its main use. To make a different existing copy win instead of editing " +
+         "To make a different existing copy win instead of editing " +
          "one, use " + ToolNames.Place + ".\n\n" +
-         "It edits source_provider='s copy, else into='s own (looked up in MO2's order, then on disk), else " +
+         "It edits source_provider='s copy, else into='s own, else " +
          "the VFS winner, then checks that the edit changed only the op's blocks/header (sharers: see op=), that a reload reads the new " +
-         "value, and that the census and SE stream are intact. The save itself can also change other blocks (a skinned " +
-         "shape's partition layout, empty child slots); the answer names each one, and a mesh whose root list the save " +
-         "would change is refused. A failed check writes nothing and says why. A " +
+         "value, and that the census and SE stream are intact. The save can change other blocks too: the answer names " +
+         "each, and a mesh whose root list it would change is refused. A failed check writes nothing and says why. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
-         "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
+         "and the render stay unseen, so report the render unverified until checked in game.\n\n" +
          "By default the verified mesh is written at the same path into a new houseCARL MO2 mod folder, originals " +
          "untouched; a BSA-packed source becomes a loose override. A new folder registers at MO2's highest " +
          "priority, so enabling it makes the edit win; an into= folder's response says, from its standing in MO2's list (unlisted ones register highest), whether it must still be enabled or sorted above a loose winner. Neither folder beats a winner in MO2's overwrite folder, which no mod " +
          "out-ranks. in_place=true instead overwrites the chosen loose copy (the winner, or the copy " +
-         "source_provider= names) where it sits, with no backup; editing a shadowed copy leaves the game loading " +
-         "the winner. Data " +
+         "source_provider= names) where it sits, with no backup; an edited shadowed copy still loses. Data " +
          "values only: never geometry, vertices or .dds pixels.\n\n" +
          "Select — paths= (the one mesh) x target= (what inside it the op edits).\n" +
          "Source — source_provider= (empty = winner, or into='s own copy).\n" +
