@@ -39,7 +39,13 @@ public sealed class OutsideHolderTests : IDisposable
 
     public void Dispose() { _svc.Dispose(); _mo2.Delete(); }
 
-    string HeldSentence => new FileHeldOpenException(_held, new IOException()).Message;
+    /// <summary>The door's held sentence for <paramref name="path"/>, word for word.</summary>
+    internal static string Held(string path) =>
+        $"houseCARL could not read '{path}': another program has it open, one writing it (Synthesis or another " +
+        "patcher, MO2 installing over it, xEdit saving it, another houseCARL session committing it) or a scan, so " +
+        "houseCARL changed nothing in it; rerun the call when that program is done.";
+
+    string HeldSentence => Held(_held);
 
     string Read(string fid) => RecordsTools.Records(_svc, formids: new[] { fid });
 
@@ -114,15 +120,17 @@ public sealed class OutsideHolderTests : IDisposable
         Assert.DoesNotContain("System.IO.IOException", status);
     }
 
-    // GUARD ROW: the held exception renders as a named refusal, text with the refusal prefix on every transport.
+    // GUARD ROW: a door open of a held file inside a tool body renders as a named refusal, text with the refusal prefix
+    // on every transport.
     [Fact]
-    public void TheGuardRendersTheHeldExceptionAsARefusal()
+    public void TheGuardRendersTheHeldOpenAsARefusal()
     {
-        var ex = new FileHeldOpenException(_held, new IOException("held"));
-        ToolAnswer Throw(ToolCall _) => throw ex;
-        var (text, refused) = TypedAnswerTests.Answer(() => Guard.Tool("housecarl_probe", Throw));
-        Assert.True(refused, text);
-        Assert.Equal("error: " + ex.Message, text);
+        ToolAnswer Open(ToolCall _) { SharedRead.AllBytes(_held); return ToolAnswer.Served("read"); }
+        (string Text, bool Refused) a;
+        using (Hold(FileAccess.ReadWrite, FileShare.None))
+            a = TypedAnswerTests.Answer(() => Guard.Tool("housecarl_probe", Open));
+        Assert.True(a.Refused, a.Text);
+        Assert.Equal("error: " + HeldSentence, a.Text);
     }
 
     // UNCHANGED: a read-only holder sharing Read (xEdit's mapping) does not block a read.
@@ -165,8 +173,8 @@ public sealed class OutsideHolderTests : IDisposable
         Exception? thrown;
         using (Hold(FileAccess.ReadWrite, FileShare.None))
             thrown = Record.Exception(() => SharedRead.AllBytes(_held));
-        var held = Assert.IsType<FileHeldOpenException>(thrown);
-        Assert.Equal(_held, held.FilePath);
+        var held = Assert.IsAssignableFrom<IOException>(thrown);
+        Assert.Equal(HeldSentence, held.Message);
         Assert.Equal(32, held.HResult & 0xFFFF);
         Assert.IsAssignableFrom<IOException>(held.InnerException);
     }
