@@ -272,13 +272,16 @@ refused the same way, quoting what it holds.
 A save that drops a block is left to gate 2's census, which refuses it as before. A value the library reads lossily
 is lossy on both sides of the compare and stays unseen: the library's limit, as Mutagen's is for plugins.
 
-Known limits of the compare, neither shown by any dev mesh:
+Known limits of the compare (no dev mesh shows the first two):
 - Where the blocks end is where the library's read stopped. A block it reads short (fewer bytes than its header size;
   the library accepts that) would put its unread bytes in the "outside its blocks and root list" line, which is
   right that they are not written and wrong about where they sit, and would shift every block's slice by that much.
 - An enum whose named values are each one bit is printed as flags added and dropped, so an ordinal one such as
   `CycleType` (loop 0, reverse 1, clamp 2) would read "+CYCLE_CLAMP -CYCLE_REVERSE" where "CYCLE_REVERSE ->
   CYCLE_CLAMP" is meant.
+- A mesh that ends at its last block, with no root list, is refused, nothing written, with "this mesh ends before its
+  footer's root list" and that any save would change it; the save would add a list naming block 0. Before #1434 such
+  a mesh was written. #1553 rewrites how the root list is read.
 
 The gates are true of BLOCKS, and an op is addressed by SHAPE. `set_alpha`, `set_partition`, `set_shader_value` and
 `set_path` with a slot edit a block the named shape links, and other shapes can link the same block (a hair and its
