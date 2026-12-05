@@ -35,17 +35,18 @@ public sealed class JsonPagingSkipTests : IDisposable
     static int Acct(JsonElement doc, string name) => doc.GetProperty("accounting").GetProperty(name).GetInt32();
 
     /// <summary>The helper itself: no row fitted with rows left gives skip_offset = offset + 1 and no next page, and
-    /// the text twin's skip sentence names the same offset; one row rendered keeps next_limit/next_offset.</summary>
+    /// the text twin's skip sentence names the same offset; one row rendered keeps next_limit/next_offset; everySentence
+    /// writes every member, skip_offset included.</summary>
     [Fact]
     public void TheHelperNamesTheSkipTheTextTwinNamesWhenNoRowFitted()
     {
-        static string Advice(TransportCounts c)
+        static string Advice(TransportCounts c, bool everySentence = false)
         {
             using var ms = new MemoryStream();
             using (var w = new Utf8JsonWriter(ms))
             {
                 w.WriteStartObject();
-                TransportAccounting.WritePageAdviceJson(w, c, "row(s)");
+                TransportAccounting.WritePageAdviceJson(w, c, "row(s)", everySentence);
                 w.WriteEndObject();
             }
             return Encoding.UTF8.GetString(ms.ToArray());
@@ -57,6 +58,11 @@ public sealed class JsonPagingSkipTests : IDisposable
 
         var one = none with { Rendered = 1, Truncated = 1, Remaining = 1 };
         Assert.Equal("{\"next_limit\":200,\"next_offset\":4}", Advice(one));
+
+        // The reserve's spelling writes every member, the skip included, whatever the counts.
+        var every = Doc(Advice(one, everySentence: true));
+        foreach (var name in new[] { "skip_offset", "next_limit", "next_offset", "offset_note" })
+            Assert.True(every.TryGetProperty(name, out _), $"no {name} with everySentence");
     }
 
     /// <summary>The issue's call: at a cap where the wide first row does not fit beside the document, the json names
