@@ -14,6 +14,9 @@ internal interface IAssetHost : ILoadOrderHost
     /// <summary>The installed game runtime version, or null.</summary>
     string? InstalledGameRuntime();
 
+    /// <summary>The active profile name the service holds; "" until the roots derive.</summary>
+    string ProfileName { get; }
+
     /// <summary>A walk's ordered record source universe (the from_source= pole list), off-order overlays appended to <paramref name="overlays"/> open.</summary>
     SourceChain? BuildWalkSources(LoadOrderResolver.IndexView view, LoadOrderResolver.OverlaySession session, Mo2Roots roots,
                                   IReadOnlyList<string> poles, List<IDisposable> overlays, out string? error, string param = "from_source");
@@ -1014,24 +1017,41 @@ internal sealed partial class AssetLayers
     public NifSetResult NifSet(string relPath, IReadOnlyList<NifSetOp> ops, string? sourceProvider, string? patchName, string? into, bool inPlace, bool acknowledge)
     {
         var rel = (relPath ?? "").Trim();
-        if (rel.Length == 0) return NifSetResult.Fail("no mesh path given. Pass a Data-relative path, e.g. 'meshes\\armor\\iron\\cuirass_1.nif'.");
-        if (ops is null || ops.Count == 0) return NifSetResult.Fail("no write op given — pass at least one op (e.g. set_flags, rename_shape).");
-        if (inPlace && !string.IsNullOrWhiteSpace(into))
-            return NifSetResult.Fail("in_place and into are different lanes — in_place overwrites the chosen loose copy (the "
-                + "winner, or the copy source_provider= names) where it sits; into= writes into an existing houseCARL folder. "
-                + "Drop into= to edit in place, or drop in_place to write into that folder.");
+        // Every answer names the mesh the call named, so no refusal arm has to remember it.
+        return NifSetAt(rel, ops, sourceProvider, patchName, into, inPlace, acknowledge) with { RelPath = rel };
+    }
+
+    /// <summary>nif_set on the trimmed path: the argument refusals, then the capture and <see cref="NifSetOn"/>.</summary>
+    NifSetResult NifSetAt(string rel, IReadOnlyList<NifSetOp> ops, string? sourceProvider, string? patchName, string? into, bool inPlace, bool acknowledge)
+    {
+        var argError = rel.Length == 0 ? "no mesh path given. Pass a Data-relative path, e.g. 'meshes\\armor\\iron\\cuirass_1.nif'."
+            : ops is null || ops.Count == 0 ? "no write op given — pass at least one op (e.g. set_flags, rename_shape)."
+            : inPlace && !string.IsNullOrWhiteSpace(into)
+                ? "in_place and into are different lanes — in_place overwrites the chosen loose copy (the winner, or the copy "
+                  + "source_provider= names) where it sits; into= writes into an existing houseCARL folder. Drop into= to edit "
+                  + "in place, or drop in_place to write into that folder."
+            : null;
+        if (argError is not null) return NifSetResult.Fail(argError, profileName: HeldProfile());
 
         // Lock order is the write gate, then the capture's hold; contract in docs/architecture/load-order-service.md.
         lock (_host.WriteGate)
         {
             AssetCapture captured;
             try { captured = _host.CaptureAssets(); }
-            catch (Exception ex) { return NifSetResult.Fail($"could not resolve the asset layer (the MO2 instance may not be readable): {ex.Message}"); }
+            catch (Exception ex) { return NifSetResult.Fail($"could not resolve the asset layer (the MO2 instance may not be readable): {ex.Message}", profileName: HeldProfile()); }
 
             // Every answer built off the view carries the roots it could not read, so no refusal arm has to remember them.
             return NifSetOn(captured.View, captured.Warnings, captured.ProfileName, rel, ops, sourceProvider, patchName, into, inPlace, acknowledge)
                    with { RootFailures = captured.View.RootFailures };
         }
+    }
+
+    /// <summary>The profile the instance holds, for a refusal raised without an asset build: the roots are derived
+    /// first (no build), so a first call names it too; "" when they will not derive.</summary>
+    string HeldProfile()
+    {
+        try { _host.CaptureRoots(); } catch (Exception) { /* underivable roots: the held name stays "" */ }
+        return _host.ProfileName;
     }
 
     /// <summary>nif_set once the asset view is captured: resolve, pick, apply, verify and write. Caller holds the write gate.</summary>
@@ -1041,7 +1061,7 @@ internal sealed partial class AssetLayers
     {
         PlacementResolution place;
         try { place = view.ResolveForPlacement(rel); }
-        catch (ArgumentException ex) { return NifSetResult.Fail($"invalid path — {ex.Message}"); }
+        catch (ArgumentException ex) { return NifSetResult.Fail($"invalid path — {ex.Message}", profileName: profileName); }
 
         var providers = place.Sources.Select(s => new NifProvider(s.ProviderName, KindLabel(s.Kind))).ToList();
         // An ABSENT over a build that did not fully read may merely be unscanned; nif_inspect hedges its own per mesh.
