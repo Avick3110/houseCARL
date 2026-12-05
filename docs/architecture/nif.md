@@ -253,8 +253,10 @@ the loaded file, are the before side, so a value the writer recomputes (a manage
 `NiBlendFloatInterpolator`'s array size, 0 on disk, written as 2) is named. Each block that
 differs is one line on `NifSetReport.SaveChanges`: block id, type, its own name or the nearest named block whose
 refs reach it (the library's `GetParentBlock` walk), and each stored value that differs, found by reflection over
-the library's model (public fields and publicly settable properties; a ref list as both index lists, any other list
-as its counts and how many items differ; a one-bit-per-name enum as the flags added and dropped). Where no value the model shows differs, the line
+the library's model (public fields and public properties with a setter, public or private, such as a shape's
+`VertexDesc`; a get-only property is derived and not read, and a value that throws when read is left out; a ref list
+as both index lists, any other list as its counts and how many items differ; a one-bit-per-name enum as the flags
+added and dropped). Where no value the model shows differs, the line
 gives the block's size before and after. Bytes the file holds past its blocks other than the root list are one line.
 The header is not measured: the save rebuilds it every time (its string table with unused strings dropped, its
 block-size table), and no line names that. When the list is not empty the answer prints it under "the save also

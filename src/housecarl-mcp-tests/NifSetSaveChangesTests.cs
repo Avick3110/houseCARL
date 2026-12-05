@@ -52,6 +52,23 @@ public sealed class NifSetSaveChangesTests
         Assert.Equal("block 0 NiNode 'SlotRoot': NumChildren 2 -> 1; Children [1, -1] -> [1]", Assert.Single(o.Report!.SaveChanges));
     }
 
+    // A shape's VertexDesc has a private setter (on BSTriShape, which a BSDynamicTriShape inherits); the save rewrites
+    // its offsets to the layout the library computes.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AVertexLayoutTheSaveRewritesIsNamedByField(bool dynamic)
+    {
+        var mesh = StaleVertexLayout(dynamic);
+        var o = FlagMouth(mesh);
+        Assert.Null(o.Error);
+        int strands = BlockIndex(mesh, b => b is BSTriShape);
+        var line = Assert.Single(o.Report!.SaveChanges);
+        Assert.StartsWith($"block {strands} {(dynamic ? "BSDynamicTriShape" : "BSTriShape")} 'Strands': ", line);
+        Assert.Contains(dynamic ? "VertexDesc.UV1Offset 1 -> 0" : "VertexDesc.UV1Offset 5 -> 4", line);
+        Assert.DoesNotContain("bytes differ", line);
+    }
+
     // The before side is the file's own bytes, not the library's writer over the loaded file, which writes the
     // array size back as 2 and would put the change on both sides.
     [Fact]
@@ -219,6 +236,18 @@ public sealed class NifSetSaveChangesTests
         Assert.Equal(new[] { "In.X 1 -> 2", "Scale 1 -> 1.5", "Type Skin -> Hair", "Flags +C -A", "Name 'a' -> 'b'", "Link ref 1 -> ref 2", "Items 2 -> 1 items, 1 differ" },
                      NifSaveChanges.FieldChanges(a, b));
     }
+
+    sealed class Throws
+    {
+        public int Broken { get => throw new InvalidOperationException(); private set { } }
+        public int V { get; private set; }
+        public Throws(int v) => V = v;
+    }
+
+    // A value that throws when read is left out; the block's other values are still named.
+    [Fact]
+    public void AValueThatThrowsWhenReadLeavesTheOtherLines()
+        => Assert.Equal(new[] { "V 1 -> 2" }, NifSaveChanges.FieldChanges(new Throws(1), new Throws(2)));
 
     sealed class Loop { public Loop? Next { get; set; } public int V { get; set; } }
 

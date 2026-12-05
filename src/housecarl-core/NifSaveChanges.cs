@@ -216,13 +216,28 @@ static class NifSaveChanges
 
     static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, (string Name, Func<object, object?> Get)[]> MemberCache = new();
 
-    /// <summary>A type's stored values: its public fields and its publicly settable properties.</summary>
+    /// <summary>A type's stored values: its public fields and its public properties that have a setter, public or not
+    /// (a shape's <c>VertexDesc</c> has a private one). A get-only property is derived and is not read.</summary>
     static (string Name, Func<object, object?> Get)[] Members(Type t) => MemberCache.GetOrAdd(t, static t =>
-        t.GetFields(BindingFlags.Public | BindingFlags.Instance).Select(f => (f.Name, (Func<object, object?>)f.GetValue))
+        t.GetFields(BindingFlags.Public | BindingFlags.Instance).Select(f => (f.Name, Read(f.GetValue)))
          .Concat(t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-             .Where(p => p.GetMethod is { IsPublic: true } && p.SetMethod is { IsPublic: true } && p.GetIndexParameters().Length == 0)
-             .Select(p => (p.Name, (Func<object, object?>)p.GetValue)))
+             .Where(p => p.GetMethod is { IsPublic: true } && HasSetter(p) && p.GetIndexParameters().Length == 0)
+             .Select(p => (p.Name, Read(p.GetValue))))
          .ToArray());
+
+    /// <summary>Whether a property has a setter; a base class's private setter shows only on its declaring type.</summary>
+    static bool HasSetter(PropertyInfo p)
+        => p.SetMethod is not null || p.DeclaringType!.GetProperty(p.Name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly,
+                                                                   null, p.PropertyType, Type.EmptyTypes, null)?.SetMethod is not null;
+
+    /// <summary>A value that threw when read; it compares equal to itself, so the block's other values are still named.</summary>
+    static readonly object Unreadable = new();
+
+    static Func<object, object?> Read(Func<object, object?> get) => o =>
+    {
+        try { return get(o); }
+        catch { return Unreadable; }
+    };
 
     static bool Same(object? a, object? b, int depth)
     {
@@ -288,6 +303,7 @@ static class NifSaveChanges
     static string Show(object? v) => v switch
     {
         null => "none",
+        _ when ReferenceEquals(v, Unreadable) => "(unreadable)",
         NiStringRef s => $"'{s.String}'",
         NiRef r => $"ref {r.Index}",
         IFormattable x => x.ToString(null, CultureInfo.InvariantCulture),
