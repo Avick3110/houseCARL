@@ -12,9 +12,9 @@
     "why": "No licence element of any kind in the nuspec. github.com/Noggog/CSharpExt is GPL-3.0-only, as is the rest of the Mutagen first-party ecosystem it belongs to."
   },
   "Nifly": {
-    "version": "1.1.0-housecarl.4",
+    "version": "1.1.0-housecarl.5",
     "licence": "GPL-3.0-only",
-    "why": "houseCARL's own build of the NiflySharp fork github.com/Avick3110/NiflySharp at commit 55da70711949f77b879dcf5b1d2f9c18a2405792 (issue #926), vendored in packages/local. The nuspec embeds the licence as a file rather than an expression, as upstream's does. The bundled LICENSE, the fork and upstream github.com/ousnius/NiflySharp are GPL-3.0-only."
+    "why": "houseCARL's own build of the NiflySharp fork github.com/Avick3110/NiflySharp at commit 9925867b30d8fe7cebc003826696aabb561911ec (issues #926, #1553), vendored in packages/local. The nuspec embeds the licence as a file rather than an expression, as upstream's does. The bundled LICENSE, the fork and upstream github.com/ousnius/NiflySharp are GPL-3.0-only."
   },
   "Reloaded.Memory": {
     "version": "9.4.2",
