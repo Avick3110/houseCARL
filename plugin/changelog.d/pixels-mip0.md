@@ -1,1 +1,1 @@
-- **`asset_status` texture `pixels:true` now gives only mip 0 of every cube face and array item; the new `mips` member asks for more, `[0, 1]` or `"all"`.** The head's `pixel_note` says which mips the entries cover.
+- **`asset_status` texture `pixels:true` now gives only mip 0 of every slice of every copy, 2D, cube or array; the new `project.mips` asks for more, `[0, 1]` or `"all"`.** Check: a cube texture with `pixels:true` gives 6 entries, each `mip` 0.
