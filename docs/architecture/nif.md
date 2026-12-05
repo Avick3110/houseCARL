@@ -257,8 +257,9 @@ gives the block's size before and after. Bytes the file holds past its blocks ot
 The answer prints the list under "the save also changed", and the write goes ahead: Aaron's ruling, write and name.
 
 The footer is the exception. The library does not read it, so a mesh whose root list is not exactly block 0 would be
-saved with a different scene root (a cart whose root is a `BSFadeNode` at block 1 would get its `BSXFlags` block):
-that mesh is refused, naming the roots and the library (Aaron, Q2: refuse). The file's root list is the one that ends
+saved with a different root list (a cart whose root is a `BSFadeNode` at block 1 would get its `BSXFlags` block; a
+list that starts with block 0 and names more loses the rest): that mesh is refused, naming the roots, the library,
+the roots the save would drop and add, and a NIF editor that keeps the list as the way on (Aaron, Q2: refuse). The file's root list is the one that ends
 the file, recovered as `SliceBlocks` does; where none does, it is read where the library's read of the blocks stopped.
 A root list read there that names a block the mesh does not have, gives more than 64 roots or runs past the file is
 refused the same way, quoting what it holds.
