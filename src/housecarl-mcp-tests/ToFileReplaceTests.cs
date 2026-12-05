@@ -1,5 +1,6 @@
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text;
 using System.Text.Json;
 using HousecarlCore;
 using HousecarlMcp;
@@ -80,6 +81,20 @@ public sealed class ToFileReplaceTests : ArtifactTestBase, IClassFixture<Artifac
             return;
         }
         Assert.Fail("five pairs of calls each crossed a second of the manifest's created stamp");
+    }
+
+    /// <summary>The text says the same bytes as the same file too; rendered from a manifest, since a call lands them only by timing.</summary>
+    [Fact]
+    public void TheTextSaysTheSameBytesAsTheSameFile()
+    {
+        var spill = new SpillInfo(Art("same-text.jsonl"), new ResultArtifact.Manifest(ToolNames.Records,
+            Array.Empty<KeyValuePair<string, string>>(), "formid", new[] { "formid" }, "scan order", 1, 1, null, "", "")
+            { Prior = PriorFile.SameBytes }, "to_file");
+        var text = new StringBuilder();
+
+        Artifacts.AppendSpillText(text, spill);
+
+        Assert.Contains("  replaced: " + WriteSentences.Twins.FileSameBytes + "\n", text.ToString());
     }
 
     /// <summary>The list was read whole before the write, so the file it came from is replaced like any other, and said.</summary>
