@@ -191,8 +191,10 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   gate serializes writes only, so a read call's overlay on an enabled patch, or the light offer's read after the
   gate, can be open while another write swaps the file. The door hands Mutagen's own path factories
   (`CreateFromBinaryOverlay`, `CreateFromBinary`, `Archive.CreateReader`) a file system whose read opens add Delete
-  to their share; Mutagen opens a plugin's header, body, record-type cache and strings, and an archive's every read,
-  through the file system it is handed, so reads stay lazy and a localized plugin's tables are found as before. A
+  to their share; Mutagen opens a plugin's header, body and record-type cache, string tables inside an archive, and an
+  archive's every read, through the file system it is handed, so reads stay lazy and a localized plugin's tables are
+  found as before. Loose `.STRINGS` tables are read whole by that file system's `File.ReadAllBytes`, which the door
+  does not override, so they keep `FileShare.Read` for the length of the read; no lane commits a `.STRINGS`. A
   held handle keeps reading the bytes it opened; a read call that spans the commit still refuses with the mid-call
   sentence, its stamp checked before the open. The raw reads of a plugin or archive (`SharedRead.File`,
   `SharedRead.AllBytes`) share Delete too. Loose-file reads do not go through the door and open with `FileShare.Read`:
