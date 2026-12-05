@@ -83,7 +83,7 @@ public static class SharedRead
                 => Opening(path, () => base.Open(path, mode, access, ForRead(access, share)));
 
             public override FileSystemStream Open(string path, FileMode mode, FileAccess access)
-                => access == FileAccess.Read ? Opening(path, () => base.Open(path, mode, access, Share)) : base.Open(path, mode, access);
+                => Opening(path, () => access == FileAccess.Read ? base.Open(path, mode, access, Share) : base.Open(path, mode, access));
 
             public override FileSystemStream OpenRead(string path)
                 => Opening(path, () => base.Open(path, FileMode.Open, FileAccess.Read, Share));
@@ -94,7 +94,7 @@ public static class SharedRead
             public IFileSystem FileSystem => fs;
             public FileSystemStream New(string path, FileMode mode) => real.New(path, mode);
             public FileSystemStream New(string path, FileMode mode, FileAccess access)
-                => access == FileAccess.Read ? Opening(path, () => real.New(path, mode, access, Share)) : real.New(path, mode, access);
+                => Opening(path, () => access == FileAccess.Read ? real.New(path, mode, access, Share) : real.New(path, mode, access));
             public FileSystemStream New(string path, FileMode mode, FileAccess access, FileShare share)
                 => Opening(path, () => real.New(path, mode, access, ForRead(access, share)));
             public FileSystemStream New(string path, FileMode mode, FileAccess access, FileShare share, int bufferSize)
