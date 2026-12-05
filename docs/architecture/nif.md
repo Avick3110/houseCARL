@@ -243,8 +243,12 @@ whatever the edit (#1434), in the library, with no option to stop it: it rewrite
 the shape's vertex layout, so eye data or vertex colours are added or dropped (`FinalizeData`); it drops empty slots
 from every ref list; it writes the footer as one root, block 0; and it writes nothing it did not read, such as bytes
 past the last block. `NifSaveChanges.Measure` measures these once per write, on the UNEDITED original: saved with
-the same options and reloaded, each block is compared with the original as loaded through the library's own
-per-block writer (`Sync`), string refs blinded and string values compared apart, as gate 1 does. Each block that
+the same options and reloaded, each block's bytes in the save are compared with that block's bytes in the file,
+both sliced by their own header's block sizes back from where the library's read of the blocks stopped, string refs
+blinded and string values compared apart, as gate 1 does. A ref's bytes are found where the library's per-block
+writer (`Sync`) puts two different table indices differently. The file's own bytes, not the library's writer over
+the loaded file, are the before side, so a value the writer recomputes (a manager-controlled
+`NiBlendFloatInterpolator`'s array size, 0 on disk, written as 2) is named. Each block that
 differs is one line on `NifSetReport.SaveChanges`: block id, type, its own name or the nearest named block whose
 refs reach it (the library's `GetParentBlock` walk), and each stored value that differs, found by reflection over
 the library's model (public fields and publicly settable properties; a list as its counts and how many items

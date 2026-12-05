@@ -414,6 +414,33 @@ static class NifSetMeshes
         return ms.ToArray();
     }
 
+    /// <summary>Shaped like Embers XD's fxfirewithembers04.nif: Flame's effect shader carries a float controller whose
+    /// interpolator is a manager-controlled NiBlendFloatInterpolator, its array size 0 on disk. The library writes it
+    /// back as 2, so the save changes that block.</summary>
+    public static byte[] BlendInterpolator()
+    {
+        var f = new NifFile();
+        f.Create(Se, withRootNode: true);
+        var root = f.GetRootNodes().First(); root.Name = new NiStringRef("BlendRoot"); root.Flags_ui = 0xE;
+        var blend = new NiBlendFloatInterpolator { Flags = NiflySharp.Enums.InterpBlendFlags.ManagerControlled };
+        var ctrl = new BSEffectShaderPropertyFloatController { Interpolator = new NiBlockRef<NiInterpolator>(f.AddBlock(blend)) };
+        var shader = new BSEffectShaderProperty { Controller = new NiBlockRef<NiTimeController>(f.AddBlock(ctrl)) };
+        root.Children.AddBlockRef(f.AddBlock(new BSTriShape
+        {
+            Name = new NiStringRef("Flame"), Flags_ui = 0xE, Scale = 1f, ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(f.AddBlock(shader)),
+        }));
+        var bytes = Save(f);
+
+        // The array size is the block's second byte, after the flags byte.
+        var nif = new NifFile();
+        using (var ms = new MemoryStream(bytes)) Assert.Equal(0, nif.Load(ms));
+        int at = bytes.Length - 8;
+        for (int i = nif.Blocks.Count - 1; i >= 0; i--) { at -= nif.Header.GetBlockSize(i); if (nif.Blocks[i] is NiBlendFloatInterpolator) break; }
+        Assert.Equal(2, (int)bytes[at + 1]);
+        bytes[at + 1] = 0;
+        return bytes;
+    }
+
     /// <summary>A mesh's bytes with its footer's root list replaced, the way a file whose scene root is not block 0, or
     /// that lists several roots, ends.</summary>
     public static byte[] WithRoots(byte[] mesh, params int[] roots)

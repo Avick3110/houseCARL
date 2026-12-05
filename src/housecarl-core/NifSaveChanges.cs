@@ -7,7 +7,7 @@ using NiflySharp.Stream;
 namespace HousecarlCore;
 
 /// <summary>What NiflySharp's save changes in a mesh with no edit made: the unedited original saved and reloaded, each
-/// block compared with the original as loaded, and the footer's root list with the file's. nif_set writes these changes
+/// block's bytes compared with the file's own, and the footer's root list with the file's. nif_set writes these changes
 /// and names each one; a changed root list is refused (docs/architecture/nif.md).</summary>
 static class NifSaveChanges
 {
@@ -53,6 +53,8 @@ static class NifSaveChanges
                             + "so any save would change the mesh's scene root. Refusing, nothing written.");
         // The save dropped a block: gate 2's census refuses the write, as it always has.
         if (was.Blocks.Count != now.Blocks.Count) return (saved, [], null);
+        var (wasAt, nowAt) = (BlockStarts(was, wasEnd), BlockStarts(now, nowEnd));
+        if (wasAt is null || nowAt is null) return (null, [], CannotCompare);
 
         var changes = new List<string>();
         try
@@ -60,7 +62,7 @@ static class NifSaveChanges
             for (int i = 0; i < was.Blocks.Count; i++)
             {
                 var a = was.Blocks[i]; var b = now.Blocks[i];
-                var (ba, bb) = (BlockBytes(was, i), BlockBytes(now, i));
+                var (ba, bb) = (FileBlockBytes(original, wasAt, was, i), FileBlockBytes(saved, nowAt, now, i));
                 if (StringValues(a).SequenceEqual(StringValues(b)) && ba.AsSpan().SequenceEqual(bb)) continue;
                 var fields = FieldChanges(a, b);
                 changes.Add($"block {i} {a.GetType().Name}{Whose(was, a)}: "
@@ -130,15 +132,36 @@ static class NifSaveChanges
     static string[] StringValues(INiObject block)
         => NifService.BlockStringRefs(block).Select(r => r.String ?? "").ToArray();
 
-    /// <summary>One block written by the library's own per-block writer, each string ref's table index set to 0 so a
-    /// renumbered table reads as no change; the indices are put back after.</summary>
-    static byte[] BlockBytes(NifFile nif, int i)
+    /// <summary>Where each block starts in the file: the header's block sizes counted back from where the blocks end.</summary>
+    static long[]? BlockStarts(NifFile nif, long blocksEnd)
+    {
+        var starts = new long[nif.Blocks.Count];
+        long at = blocksEnd;
+        for (int i = starts.Length - 1; i >= 0; i--) starts[i] = at -= nif.Header.GetBlockSize(i);
+        return at < 0 ? null : starts;
+    }
+
+    /// <summary>Block <paramref name="i"/> as the file holds it, each string ref's table index zeroed so a renumbered
+    /// table reads as no change. The refs sit where the library's writer puts two different indices differently.</summary>
+    static byte[] FileBlockBytes(byte[] buf, long[] starts, NifFile nif, int i)
+    {
+        var raw = buf.AsSpan((int)starts[i], (int)nif.Header.GetBlockSize(i)).ToArray();
+        if (!NifService.BlockStringRefs(nif.Blocks[i]).Any()) return raw;
+        var (zero, ones) = (BlockBytes(nif, i, 0), BlockBytes(nif, i, -1));
+        if (zero.Length == raw.Length)
+            for (int k = 0; k < raw.Length; k++) if (zero[k] != ones[k]) raw[k] = 0;
+        return raw;
+    }
+
+    /// <summary>One block written by the library's own per-block writer, each string ref's table index set to
+    /// <paramref name="index"/>; the indices are put back after.</summary>
+    static byte[] BlockBytes(NifFile nif, int i, int index)
     {
         var refs = nif.Blocks[i].StringRefs?.Where(r => r is not null).ToList() ?? [];
         var kept = refs.Select(r => r.Index).ToList();
         try
         {
-            foreach (var r in refs) r.Index = 0;
+            foreach (var r in refs) r.Index = index;
             using var ms = new MemoryStream();
             var w = new NiStreamWriter(ms, nif);
             ((INiStreamable)nif.Blocks[i]).Sync(new NiStreamReversible(w));
