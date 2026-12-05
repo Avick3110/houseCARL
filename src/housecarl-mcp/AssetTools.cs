@@ -408,7 +408,7 @@ public static class AssetTools
         public bool vram { get; set; }
 
         [Description("texture form: decode each copy read and add its pixel facts, one entry per slice (cube face or array " +
-                     "item) and mip, of mip 0 only unless mips asks for more, in decode order: slice, mip, width_px, height_px, then r_min, r_max, r_mean, g_min, g_max, " +
+                     "item) per asked mip (mip 0 unless mips says otherwise), in decode order: slice, mip, width_px, height_px, then r_min, r_max, r_mean, g_min, g_max, " +
                      "g_mean, b_min, b_max, b_mean, a_min, a_max, a_mean, and alpha_zero_share and alpha_full_share (the share of " +
                      "the image's texels whose alpha is 0, and whose alpha is full: 255, or 1.0 decoded as float). Under " +
                      "pixels_0_255 for a format decoded to bytes, pixels_float for one decoded to floats (R16G16B16A16 and " +
