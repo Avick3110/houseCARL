@@ -138,7 +138,10 @@ public sealed class OutsideHolderTests : IDisposable
         using (Hold(FileAccess.ReadWrite, FileShare.None))
         {
             _svc = _mo2.Open();
-            Read(_fid);
+            Assert.Contains("winner=HcOhMaster.esm", Read(_fid));
+            var scan = RecordsTools.Records(_svc, types: new[] { "WEAP" });   // excluded, so the scan does not open it
+            Assert.Contains("winner=HcOhMaster.esm", scan);
+            Assert.DoesNotContain("coverage gap", scan);
             status = StatusTools.LoadOrderStatus(_svc, Tools(), filter: "HcOhHeld.esp");
         }
         Assert.Contains($"EXCLUDED this session: could not be opened — another program held '{_held}' open while houseCARL " +
@@ -192,6 +195,19 @@ public sealed class OutsideHolderTests : IDisposable
     {
         var gone = Path.Combine(_mo2.Root, "HcOhGone.esp");
         Assert.IsType<FileNotFoundException>(Record.Exception(() => SharedRead.AllBytes(gone)));
+    }
+
+    // UNCHANGED: a missing file met through the door inside a tool body still reaches the Guard's internal-failure
+    // sentence, not a named refusal. A records read of a plugin removed after the index does not get here: the next
+    // call rebuilds the index and excludes it.
+    [Fact]
+    public void TheGuardKeepsAMissingFileAnInternalFailure()
+    {
+        var gone = Path.Combine(_mo2.Root, "HcOhGone.esp");
+        ToolAnswer Open(ToolCall _) { SharedRead.AllBytes(gone); return ToolAnswer.Served("read"); }
+        var a = TypedAnswerTests.Answer(() => Guard.Tool("housecarl_probe", Open));
+        Assert.True(a.Refused, a.Text);
+        Assert.Contains("failed unexpectedly", a.Text);
     }
 
     // DOOR: the held exception is an IOException carrying the path and the violation's HResult, so lanes that catch
