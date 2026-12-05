@@ -53,7 +53,7 @@ public sealed class ReadDuringSwapTests : IDisposable
 
     string Read() => RecordsTools.Records(_svc, formids: new[] { _fid });
 
-    static bool Answered(string a) => !a.StartsWith("error") && !a.StartsWith("refused");
+    internal static bool Answered(string a) => !a.StartsWith("error") && !a.StartsWith("refused");
 
     /// <summary>What a reader meets inside File.Replace: the target held for write and delete sharing only Delete, or its name absent.</summary>
     enum Phase { Held, Absent }

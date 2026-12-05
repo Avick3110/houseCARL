@@ -53,7 +53,7 @@ public sealed class OutsideHolderTests : IDisposable
 
     FileStream Hold(FileAccess access, FileShare share) => new(_held, FileMode.Open, access, share);
 
-    static bool Answered(string a) => !a.StartsWith("error") && !a.StartsWith("refused");
+    static bool Answered(string a) => ReadDuringSwapTests.Answered(a);
 
     // SESSION ROW: a holder taken after the index is built and kept through the call, share None (xEdit's new-plugin
     // save, a second houseCARL's commit) or Write sharing Read (Mutagen's in-place write): the read refuses naming the file.

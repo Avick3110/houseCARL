@@ -124,15 +124,9 @@ public static class SharedRead
 /// violation's HResult, so it still reads as held to <see cref="AtomicFile.HeldOpen"/>.</summary>
 public sealed class FileHeldOpenException : IOException
 {
-    /// <summary>The file that could not be read.</summary>
-    public string FilePath { get; }
-
     public FileHeldOpenException(string path, IOException inner)
         : base($"houseCARL could not read '{path}': another program has it open, one writing it (Synthesis or another " +
                "patcher, MO2 installing over it, xEdit saving it, another houseCARL session committing it) or a scan, " +
                "so houseCARL changed nothing in it; rerun the call when that program is done.", inner)
-    {
-        FilePath = path;
-        HResult = inner.HResult;
-    }
+        => HResult = inner.HResult;
 }
