@@ -14,7 +14,7 @@ public static class AtomicFile
         try
         {
             File.WriteAllBytes(staged, bytes);
-            return CommitStaged(staged, finalPath, HoldsBytes(finalPath, bytes));
+            return CommitStaged(staged, finalPath);
         }
         catch
         {
@@ -23,10 +23,10 @@ public static class AtomicFile
         }
     }
 
-    /// <summary><see cref="Commit"/>, narrowing <c>Replaced</c> to <c>SameBytes</c> when the old file held the staged bytes; <paramref name="same"/> is that compare, made before the commit (by default, file to file).</summary>
-    public static PriorFile CommitStaged(string stagedPath, string finalPath, bool? same = null)
+    /// <summary><see cref="Commit"/>, narrowing <c>Replaced</c> to <c>SameBytes</c> when the old file held the staged bytes, compared before the commit.</summary>
+    public static PriorFile CommitStaged(string stagedPath, string finalPath)
     {
-        bool held = same ?? HoldsFileBytes(finalPath, stagedPath);
+        bool held = HoldsFileBytes(finalPath, stagedPath);
         var prior = Commit(stagedPath, finalPath);
         return prior == PriorFile.Replaced && held ? PriorFile.SameBytes : prior;
     }
@@ -109,7 +109,7 @@ public static class AtomicFile
     }
 
     /// <summary>Whether the file at <paramref name="path"/> holds exactly the bytes of the file at <paramref name="stagedPath"/>; a file that cannot be read is not the same.</summary>
-    public static bool HoldsFileBytes(string path, string stagedPath)
+    internal static bool HoldsFileBytes(string path, string stagedPath)
     {
         try
         {
