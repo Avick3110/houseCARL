@@ -1,0 +1,1 @@
+- **A write into a plugin another call is reading or writing now lands instead of failing with "being used by another process"; a file another program holds is named, with what to do.** Check: two parallel `into=` writes into one patch both land.
