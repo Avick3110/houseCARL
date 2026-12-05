@@ -620,7 +620,8 @@ links as nodes). Then:
 - **`limit=`/`offset=`** window the node list only (`RowWindow.Apply` over the nodes, in `AssetWalkWire`). The walk
   runs whole; the header, notes, standing counts, place set and any spill read every node. The `max_chars` cut is
   counted against the window, so a window that fits spills nothing. A paged answer ends with the row lane's
-  `[accounting]` line (json `accounting`, `next_limit`/`next_offset`, `offset_note` past the end); an unpaged one has
+  `[accounting]` line (json `accounting`, `next_limit`/`next_offset`, `skip_offset` in their place when no node fitted,
+  `offset_note` past the end); an unpaged one has
   none, so a default walk is the answer it always was (DECISIONS 2026-11-06 (25)).
 - **`to_file=`** writes every node to the named file, the spill's own rows (the answer's spill reason `to_file`), and renders
   no nodes: the header, notes, standing counts, place set and the file it wrote still print. `limit=` is ignored under it.
