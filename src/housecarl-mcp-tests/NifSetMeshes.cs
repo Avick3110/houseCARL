@@ -497,8 +497,11 @@ static class NifSetMeshes
         root.ExtraDataList.AddBlockRef(bsx);
         root.NumExtraDataList = 1;
         root.Children.AddBlockRef(f.AddBlock(new BSTriShape { Name = new NiStringRef("GuardShape"), Flags_ui = 0xE, Scale = 1f }));
-        return WithRoots(Save(f, NifSaveChanges.Options), 1);
+        return WithRoots(Save(f, KeepOrderAndBlocks), 1);
     }
+
+    /// <summary>A save that keeps the built order and every block, spelled here so a fixture does not follow nif_set's options.</summary>
+    static NifFileSaveOptions KeepOrderAndBlocks => new() { SortBlocks = false, RemoveUnreferencedBlocks = false };
 
     /// <summary>Shaped like dlc2vvardenfellplume.nif: block 0 a NiNode holding GuardShape, the scene root a BSFadeNode at
     /// block 1 whose child it is, which nothing references; root list [1].</summary>
@@ -511,7 +514,7 @@ static class NifSetMeshes
         f.AddBlock(root);
         root.Children.AddBlockRef(0);
         child.Children.AddBlockRef(f.AddBlock(new BSTriShape { Name = new NiStringRef("GuardShape"), Flags_ui = 0xE, Scale = 1f }));
-        return WithRoots(Save(f, NifSaveChanges.Options), 1);
+        return WithRoots(Save(f, KeepOrderAndBlocks), 1);
     }
 
     public static NifShape? ShapeOf(byte[]? bytes, string name)
