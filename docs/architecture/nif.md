@@ -46,7 +46,11 @@ A `paths=` entry that is a full path (`Path.IsPathFullyQualified`) is a file on 
 `decompile_script` reads one. Its row has no winner and no providers, and says "read from: the file on disk". One inside
 the mods tree is read the same way, and its row names the Data path and mod folder (`paths=[…] source_provider=…`) that
 read the same copy through the load order: a note in the text block, `disk_note` on a json or `to_file=` row. Before #1081 such a path was refused with that address. Every other entry is
-a Data path. Each Data path is read from its winner, or from the copy `source_provider=` names. `provider=` picks which
+a Data path. Each Data path is read from its winner, or from the copy `source_provider=` names. The "winner above was
+read" note prints only when the copy read is the winner (`NifInspectData.ReadIsWinner`, the comparison `nif_set` makes
+for its own note), not for a named loser or an off-order copy. An off-order copy's `[!]` line, on both tools, is
+`WriteSentences.SourceOffOrder`: where the bytes came from. `place` alone adds what that means for the copy it placed
+(`PlaceSourceOffOrder`). `provider=` picks which
 meshes; it does not pick whose copy is read. Beside any `paths=` entry (a Data path or a file on disk) or `formids=`,
 with no `under=`, it selects nothing. `decompile_script` (no `formids=`), with no `under=`, selects nothing beside a Data
 path, but beside only files on disk walks everything the provider ships. With `under=`, `provider=` narrows the `under=`
@@ -263,6 +267,11 @@ Out-of-convention shader values WARN and proceed rather than refuse. The 0–1 r
 carry values outside it (negative and above-1 emissive components, alpha well above 1), so refusing would refuse edits
 to meshes that exist. The warning names the NifSkope 0–255 colour picker, because that is the mistake it catches.
 
+Every `nif_set` refusal and the in-place consent prompt carry the mesh path the call named, and the active profile;
+the path is stamped once, at `NifSet`'s exit. A refusal raised before the asset build (no path, no op, `in_place=`
+beside `into=`) names the profile the service holds, deriving the roots first (no build). The `in_place=` + `into=` refusal states each lane as the tool's description does and names which to
+drop.
+
 A green verify proves the DATA VALUE landed — not that the face or the armour RENDERS right. The geometry, the pixels
 and the final render stay unseen, so a rewritten path or a renamed shape still needs the in-game check.
 
@@ -323,7 +332,11 @@ worse.
   selection and alone with no instance, the window, the census, json, `to_file=` and its re-entry, the spill past the
   ceiling (text and json), one table read per archive, the retired names, and `nif_set`'s one-entry `paths=`;
   `NifSourceLaneNpcTests` — `formids=` reads the head and counts the tint, and a malformed FormID is one row;
-  `RawModsPathRefusalTests.NifInspectReadsARawModsPathAsThatFileAndNamesItsLoadOrderAddress`.
+  `RawModsPathRefusalTests.NifInspectReadsARawModsPathAsThatFileAndNamesItsLoadOrderAddress`;
+  `NifInspectWinnerNoteTests` — the winner note only on the winner; `NifOffOrderLineTests` — the NIF tools' off-order
+  line has no place clause (unticked folder, unbound archive), and place's line is unchanged, text and json.
+- *Refusals*, the header and the lanes: `NifSetLaneRefusalTests` — `in_place=` beside `into=` states both lanes and
+  writes nothing; each refusal and the consent prompt name the mesh and the profile.
 - *Contracts*, the parse-failure paragraph: `NifInspectDecodeTests` — empty bytes and non-NIF garbage each return a
   named error, never a throw or a half-model (`EmptyBytesReturnANamedError`, `NonNifGarbageReturnsANamedErrorNotAThrow`);
   `NifInspectMalformedTests` — through the built server under a 2 GB heap cap and a 30 s call timeout, meshes that ran
