@@ -64,6 +64,17 @@ public sealed class NifSetSaveChangesTests
         Assert.StartsWith($"block {blend} NiBlendFloatInterpolator (of 'Flame'): ", Assert.Single(o.Report!.SaveChanges));
     }
 
+    // The model reads the array size as 2 on both sides, so only the block's bytes say it changed.
+    [Fact]
+    public void ABlockWhoseBytesDifferInNoValueTheModelShowsGetsItsSizeLine()
+    {
+        var mesh = BlendInterpolator();
+        var o = NifService.Set(mesh, new[] { new NifSetOp(NifSetOpKind.SetFlags, "Flame", Flags: 0x100E) });
+        int blend = BlockIndex(mesh, b => b is NiBlendFloatInterpolator);
+        Assert.Equal($"block {blend} NiBlendFloatInterpolator (of 'Flame'): bytes differ in a value the library's model does not show (10 -> 10 bytes)",
+                     Assert.Single(o.Report!.SaveChanges));
+    }
+
     [Fact]
     public void ARootListOtherThanBlockZeroIsRefused()
     {
