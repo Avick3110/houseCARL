@@ -25,6 +25,15 @@ public sealed class ToFileReplaceTests : ArtifactTestBase, IClassFixture<Artifac
         return p;
     }
 
+    /// <summary>Deny this user ReadData on <paramref name="path"/>, so the file stays but cannot be read.</summary>
+    internal static void DenyRead(string path)
+    {
+        var fi = new FileInfo(path);
+        var sec = fi.GetAccessControl();
+        sec.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().Name, FileSystemRights.ReadData, AccessControlType.Deny));
+        fi.SetAccessControl(sec);
+    }
+
     static JsonElement Spilled(string json) => Je(json).GetProperty("spilled");
 
     [Fact]
@@ -90,10 +99,7 @@ public sealed class ToFileReplaceTests : ArtifactTestBase, IClassFixture<Artifac
     public void AnOldFileThatCannotBeReadIsSaidReplaced()
     {
         var art = Own("unreadable.jsonl");
-        var fi = new FileInfo(art);
-        var sec = fi.GetAccessControl();
-        sec.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().Name, FileSystemRights.ReadData, AccessControlType.Deny));
-        fi.SetAccessControl(sec);
+        DenyRead(art);
         Assert.ThrowsAny<UnauthorizedAccessException>(() => File.ReadAllBytes(art));
 
         Assert.Contains(ReplacedLine, RecordsTools.Records(Svc, types: new[] { "SPEL" }, to_file: art));

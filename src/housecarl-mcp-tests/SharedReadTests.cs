@@ -194,6 +194,7 @@ public sealed class SharedReadTests : IDisposable
         "PluginTextEncoding.IsLocalized",         // the localized-flag peek
         "SksePluginReader.Read",                  // an SKSE DLL
         "AtomicFile.HoldsBytes",                  // a write's same-bytes probe, which must not mark its call
+        "AtomicFile.HoldsFileBytes",              // the same probe against a staged file (to_file=)
     };
 
     // CONSTRUCTION: the door is the only caller of Mutagen's path factories for a plugin or an archive, and of

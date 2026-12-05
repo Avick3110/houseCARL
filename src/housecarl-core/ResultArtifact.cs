@@ -402,10 +402,9 @@ public sealed class ArtifactTarget : IDisposable
         try
         {
             using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) writeInto(fs);
-            bool same = AtomicFile.HoldsFileBytes(Path, tmp);
-            var prior = AtomicFile.Commit(tmp, Path);
+            var prior = AtomicFile.CommitStaged(tmp, Path);
             _wrote = true;
-            return prior == PriorFile.Replaced && same ? PriorFile.SameBytes : prior;
+            return prior;
         }
         catch (Exception)
         {

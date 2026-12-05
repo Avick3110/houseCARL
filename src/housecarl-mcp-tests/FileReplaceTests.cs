@@ -99,10 +99,7 @@ public sealed class AtomicFilePriorTests : IDisposable
         Assert.False(AtomicFile.HoldsFileBytes(At("old"), At("short")));
         Assert.False(AtomicFile.HoldsFileBytes(At("missing"), At("same")));
 
-        var fi = new FileInfo(At("old"));
-        var sec = fi.GetAccessControl();
-        sec.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().Name, FileSystemRights.ReadData, AccessControlType.Deny));
-        fi.SetAccessControl(sec);
+        ToFileReplaceTests.DenyRead(At("old"));
         Assert.False(AtomicFile.HoldsFileBytes(At("old"), At("same")));
     }
 

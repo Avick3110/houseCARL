@@ -14,15 +14,21 @@ public static class AtomicFile
         try
         {
             File.WriteAllBytes(staged, bytes);
-            bool same = HoldsBytes(finalPath, bytes);
-            var prior = Commit(staged, finalPath);
-            return prior == PriorFile.Replaced && same ? PriorFile.SameBytes : prior;
+            return CommitStaged(staged, finalPath, HoldsBytes(finalPath, bytes));
         }
         catch
         {
             try { if (File.Exists(staged)) File.Delete(staged); } catch { /* best-effort: never mask the real failure */ }
             throw;
         }
+    }
+
+    /// <summary><see cref="Commit"/>, narrowing <c>Replaced</c> to <c>SameBytes</c> when the old file held the staged bytes; <paramref name="same"/> is that compare, made before the commit (by default, file to file).</summary>
+    public static PriorFile CommitStaged(string stagedPath, string finalPath, bool? same = null)
+    {
+        bool held = same ?? HoldsFileBytes(finalPath, stagedPath);
+        var prior = Commit(stagedPath, finalPath);
+        return prior == PriorFile.Replaced && held ? PriorFile.SameBytes : prior;
     }
 
     /// <summary>Commit a fully-written <paramref name="stagedPath"/> onto <paramref name="finalPath"/>, which must be on the same volume, and say whether a file was there; throws rather than degrading.</summary>
@@ -96,37 +102,37 @@ public static class AtomicFile
         {
             // Outside the door: a probe failing inside another call's commit is not a change under this call.
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1, FileOptions.SequentialScan);
-            if (fs.Length != bytes.Length) return false;
-            var buf = new byte[Math.Min(bytes.Length, 1 << 17)];
-            for (int at = 0; at < bytes.Length;)
-            {
-                int n = fs.Read(buf, 0, Math.Min(buf.Length, bytes.Length - at));
-                if (n <= 0 || !buf.AsSpan(0, n).SequenceEqual(bytes.AsSpan(at, n))) return false;
-                at += n;
-            }
-            return true;
+            using var expected = new MemoryStream(bytes, writable: false);
+            return SameContent(fs, expected);
         }
         catch { return false; }
     }
 
-    /// <summary>Whether the file at <paramref name="path"/> holds exactly the bytes of the file at <paramref name="stagedPath"/>, compared in chunks that stop at the first difference; a file that cannot be read is not the same.</summary>
+    /// <summary>Whether the file at <paramref name="path"/> holds exactly the bytes of the file at <paramref name="stagedPath"/>; a file that cannot be read is not the same.</summary>
     public static bool HoldsFileBytes(string path, string stagedPath)
     {
         try
         {
+            // Outside the door, as HoldsBytes.
             using var old = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1, FileOptions.SequentialScan);
             using var staged = new FileStream(stagedPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1, FileOptions.SequentialScan);
-            if (old.Length != staged.Length) return false;
-            var a = new byte[1 << 17];
-            var b = new byte[a.Length];
-            while (true)
-            {
-                int n = staged.ReadAtLeast(b, b.Length, throwOnEndOfStream: false);
-                if (n == 0) return true;
-                if (old.ReadAtLeast(a.AsSpan(0, n), n, throwOnEndOfStream: false) != n || !a.AsSpan(0, n).SequenceEqual(b.AsSpan(0, n))) return false;
-            }
+            return SameContent(old, staged);
         }
         catch { return false; }
+    }
+
+    /// <summary>Whether two streams hold the same bytes, read in chunks that stop at the first difference.</summary>
+    static bool SameContent(Stream actual, Stream expected)
+    {
+        if (actual.Length != expected.Length) return false;
+        var a = new byte[Math.Min(expected.Length, 1 << 17)];
+        var b = new byte[a.Length];
+        while (true)
+        {
+            int n = expected.ReadAtLeast(b, b.Length, throwOnEndOfStream: false);
+            if (n == 0) return true;
+            if (actual.ReadAtLeast(a.AsSpan(0, n), n, throwOnEndOfStream: false) != n || !a.AsSpan(0, n).SequenceEqual(b.AsSpan(0, n))) return false;
+        }
     }
 }
 
