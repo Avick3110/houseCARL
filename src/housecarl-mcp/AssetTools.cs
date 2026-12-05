@@ -362,7 +362,7 @@ public static class AssetTools
                 e.Add(new("project", string.Join(", ", new[] { "texture", texture.Vram ? "vram" : null, texture.Pixels ? "pixels" : null,
                                                                 texture.Images is null ? null : "images" }.OfType<string>())));
                 e.Add(new("copies", texture.Token));
-                if (texture.Pixels) e.Add(new("mips", texture.Mips.Echo));
+                e.AddRange(TextureFields.MipsEcho(texture));
                 if (texture.Images is not null) e.AddRange(TextureJson.ImageEcho(texture));
             }
             // WHICH rows the file holds, in the records lane's spelling — a re-read months later has no conversation to recover it from. Never on the to_file= arm, which is never a window.

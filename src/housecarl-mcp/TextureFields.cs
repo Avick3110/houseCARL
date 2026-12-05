@@ -77,10 +77,13 @@ internal static partial class TextureFields
     internal static string UnitsNote(TextureAsk ask) =>
         "Units: " + string.Join(", ", For(ask).Where(f => f.Unit is not null).Select(f => $"{f.Key} in {f.Unit}")) + ".";
 
-    /// <summary>Under pixels, what the inline head adds: the mip levels asked, as the to_file= query echoes them, and
-    /// <see cref="MipsNote"/>.</summary>
+    /// <summary>Under pixels, the mip levels asked, as the inline head and the to_file= query echo them.</summary>
+    internal static IEnumerable<KeyValuePair<string, string>> MipsEcho(TextureAsk ask) =>
+        ask.Pixels ? [new("mips", ask.Mips.Echo)] : [];
+
+    /// <summary>Under pixels, what the inline head adds: <see cref="MipsEcho"/> and <see cref="MipsNote"/>.</summary>
     internal static IEnumerable<KeyValuePair<string, string>> PixelHead(TextureAsk ask) =>
-        ask.Pixels ? [new("mips", ask.Mips.Echo), new("pixel_note", MipsNote(ask))] : [];
+        ask.Pixels ? [.. MipsEcho(ask), new("pixel_note", MipsNote(ask))] : [];
 
     /// <summary>Which mips the pixel entries cover, and how to ask for the rest.</summary>
     internal static string MipsNote(TextureAsk ask) => ask.Mips.Levels switch

@@ -9,11 +9,13 @@ namespace HousecarlMcpTests;
 [Trait("tier", "unit")]
 public sealed class TexturePixelTests
 {
-    static IReadOnlyList<PixelStats> Measure(byte[] head, params byte[] data)
+    static IReadOnlyList<PixelStats> Measure(byte[] head, params byte[] data) => Facts(head, data).Images;
+
+    static PixelFacts Facts(byte[] head, params byte[] data)
     {
         var file = head.Concat(data).ToArray();
         var (facts, why) = TexturePixels.Measure(file, TextureHeader.Read(file));
-        return facts?.Images ?? throw new InvalidOperationException(why);
+        return facts ?? throw new InvalidOperationException(why);
     }
 
     static void Channels(PixelStats s, float[] min, float[] max, double[] mean)
@@ -28,11 +30,12 @@ public sealed class TexturePixelTests
     [Theory, MemberData(nameof(TextureDecodeTests.ByteFormats), MemberType = typeof(TextureDecodeTests))]
     public void AnUncompressedTexelsStatsAreItsDecodedChannels(string format, byte[] head, byte[] texel, byte[] rgba)
     {
-        var s = Assert.Single(Measure(head, texel));
+        var facts = Facts(head, texel);
+        var s = Assert.Single(facts.Images);
         Assert.Equal(format, TextureHeader.Read(head, head.Length + texel.Length).Format);
         var v = rgba.Select(b => (float)b).ToArray();
         Channels(s, v, v, v.Select(x => (double)x).ToArray());
-        Assert.False(s.Float);
+        Assert.False(facts.Float);
         Assert.Equal((0d, rgba[3] == 255 ? 1d : 0d), (s.AlphaZeroShare, s.AlphaFullShare));
     }
 
@@ -66,8 +69,9 @@ public sealed class TexturePixelTests
     public void AFloatFormatsStatsAreInTheDecodedFloat()
     {
         var data = Halves(0.5f, 1f, 2f, -1f, 1.5f, 0f, 0f, 1f);
-        var s = Assert.Single(Measure(TextureHeaderTests.Dds(2, 1, dxgi: 10), data));
-        Assert.True(s.Float);
+        var facts = Facts(TextureHeaderTests.Dds(2, 1, dxgi: 10), data);
+        var s = Assert.Single(facts.Images);
+        Assert.True(facts.Float);
         Channels(s, [0.5f, 0f, 0f, -1f], [1.5f, 1f, 2f, 1f], [1, 0.5, 1, 0]);
         Assert.Equal((0d, 0.5), (s.AlphaZeroShare, s.AlphaFullShare));
     }

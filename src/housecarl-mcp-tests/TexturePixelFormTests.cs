@@ -240,12 +240,16 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
                      "'mips' is its chain's length, and project.mips asks for the smaller ones: a list of levels such as [0, 1], or \"all\".",
                      TextureFields.MipsNote(new TextureAsk(TextureCopies.Winner, null, false, true)));
 
-    /// <summary>Without pixels the head has no mip keys.</summary>
+    /// <summary>Without pixels neither the head nor the to_file= query echo has mip keys.</summary>
     [Fact]
     public void WithoutPixelsTheHeadHasNoMipKeys()
     {
         var head = Doc(AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain }, project: Texture));
         Assert.False(head.TryGetProperty("mips", out _) || head.TryGetProperty("pixel_note", out _));
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, Guid.NewGuid().ToString("N") + ".jsonl");
+        AssetTools.AssetStatus(w.Svc, new[] { TexturePixelWorld.Chain }, to_file: file, project: Texture);
+        Assert.False(JsonDocument.Parse(File.ReadLines(file).First()).RootElement.GetProperty("query").TryGetProperty("mips", out _));
     }
 
     // ---- the bound ------------------------------------------------------------------------------------------
