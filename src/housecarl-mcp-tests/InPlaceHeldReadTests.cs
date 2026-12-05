@@ -45,9 +45,7 @@ public sealed class InPlaceHeldReadTests : IDisposable
             o = _w.Svc.RemoveRecords(new[] { _w.Fid }, null, target: DryRunGuardWorld.UserFile, inPlace: true, acknowledge: true);
 
         Assert.False(o.Success);
-        Assert.Equal($"'{_w.UserPath}' is open in another program (xEdit, the game or a virus scan, for example), so "
-                   + "houseCARL could not replace it; the existing file is untouched. Close the program holding it and rerun the call.",
-                     o.Error);
+        Assert.Equal(AtomicCommitGuardTests.Held(_w.UserPath), o.Error);
         Assert.Equal(before, File.ReadAllBytes(_w.UserPath));
     }
 }

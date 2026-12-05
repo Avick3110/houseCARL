@@ -120,4 +120,61 @@ public sealed class AtomicCommitGuardTests : IDisposable
 
         Assert.Equal(prior, File.ReadAllBytes(final));
     }
+
+    /// <summary>The held-file sentence for <paramref name="path"/>, word for word: true whoever holds the target or its
+    /// staged copy, and whether or not a file was there.</summary>
+    public static string Held(string path)
+        => $"houseCARL could not write '{path}': it or the copy staged beside it is open, in another program (xEdit, the "
+         + "game or a virus scan, for example) or in another houseCARL call reading it, so the file is as it was; close any "
+         + "program holding it and rerun the call.";
+
+    // HELD, target: a read handle on the existing target refuses the swap with the sentence; the target is as it was.
+    [Fact]
+    public void AHeldTargetAnswersTheSentenceAndKeepsItsBytes()
+    {
+        var staged = At("h1.tmp");
+        var final = At("h1.dat");
+        File.WriteAllBytes(final, new byte[] { 5, 5 });
+        File.WriteAllBytes(staged, new byte[] { 8 });
+
+        TargetHeldOpenException ex;
+        using (new FileStream(final, FileMode.Open, FileAccess.Read, FileShare.Read))
+            ex = Assert.Throws<TargetHeldOpenException>(() => AtomicFile.Commit(staged, final));
+
+        Assert.Equal(Held(final), ex.Message);
+        Assert.Equal(new byte[] { 5, 5 }, File.ReadAllBytes(final));
+    }
+
+    // HELD, staged copy over an existing target (File.Replace): the sentence names the target, which is as it was.
+    [Fact]
+    public void AHeldStagedCopyOverAnExistingTargetAnswersTheSentenceAndKeepsTheTarget()
+    {
+        var staged = At("h2.tmp");
+        var final = At("h2.dat");
+        File.WriteAllBytes(final, new byte[] { 5, 5 });
+        File.WriteAllBytes(staged, new byte[] { 8 });
+
+        TargetHeldOpenException ex;
+        using (new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.Read))   // a scanner on the fresh copy
+            ex = Assert.Throws<TargetHeldOpenException>(() => AtomicFile.Commit(staged, final));
+
+        Assert.Equal(Held(final), ex.Message);
+        Assert.Equal(new byte[] { 5, 5 }, File.ReadAllBytes(final));
+    }
+
+    // HELD, staged copy onto a fresh target (File.Move): the sentence claims no prior file, and none appears.
+    [Fact]
+    public void AHeldStagedCopyOntoAFreshTargetAnswersTheSentenceAndLeavesNoFile()
+    {
+        var staged = At("h3.tmp");
+        var final = At("h3.dat");
+        File.WriteAllBytes(staged, new byte[] { 8 });
+
+        TargetHeldOpenException ex;
+        using (new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.Read))
+            ex = Assert.Throws<TargetHeldOpenException>(() => AtomicFile.Commit(staged, final));
+
+        Assert.Equal(Held(final), ex.Message);
+        Assert.False(File.Exists(final));
+    }
 }
