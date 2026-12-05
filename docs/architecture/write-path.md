@@ -199,7 +199,14 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   sentence, its stamp checked before the open. An open that lands inside another call's commit of the same file fails
   (`File.Replace` holds the target, or has its name briefly absent); `Commit` marks its target by full path for the
   length of the swap, and the door turns an open that fails while that mark moved into the mid-call refusal, recorded
-  on the call's mark unless the call wrote the file (#1539, `load-order-resolver.md`, ruling F). The raw reads
+  on the call's mark unless the call wrote the file (#1539, `load-order-resolver.md`, ruling F). Any other open that
+  fails with a sharing or lock violation (`AtomicFile.HeldOpen`, HResult 32 or 33) is another program holding the
+  file for writing or without a Read share (Synthesis or Mutagen writing in place, MO2 installing over it, xEdit
+  saving, a second houseCARL process's `File.Replace`): the door throws `FileHeldOpenException`, an `IOException`
+  that keeps the violation's HResult, carries the path and says another program has it open and to rerun when it is
+  done (#1541). `Guard` renders it as a named refusal; scan lanes keep their own row, with that sentence as the inner
+  text; an index-build exclusion gives it as its reason. Any other failure (a missing file, access denied) passes
+  through as before. The read share stays Read and Delete: a read never runs against a file being written. The raw reads
   (`SharedRead.File`, `SharedRead.AllBytes`) share Delete too, and the ungated loose reads take them: a loose mesh
   (`nif_inspect`), an asset's resolved copy (`AssetResolver.ReadSource`, the asset view's general read, which the
   texture, asset-walk, decompile, NIF and SKSE-config lanes use; not `place`'s) and the dialogue check's `.seq`. The
@@ -534,9 +541,14 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   refuses the call with the mid-call sentence: a records read of the patch held as `File.Replace` holds it, and one
   whose open finds it absent; a type scan, with no row blaming another program; an off-order pole read; a
   `nif_inspect` of a loose mesh; the dialogue check's `.seq`; an archive read inside a `bsa_repack`; an open that
-  fails after a commit ended since its mark. Unchanged: a call that wrote the file is not marked, and a foreign holder
-  with no commit overlapping keeps its answer. A load row, reads beside `into=` writes, never answers raw
+  fails after a commit ended since its mark. Unchanged: a call that wrote the file is not marked. A foreign holder
+  with no commit overlapping gets the held refusal, not the mid-call one. A load row, reads beside `into=` writes, never answers raw
   (`HC_RDS_N` sets its rounds).
+  `OutsideHolderTests` — another program's handle on a plugin through the call (share None, or Write sharing Read):
+  a records read and `forward source=` refuse with the held sentence, marked refused; a type scan answers with the
+  coverage-gap row carrying it; a hold at the index build gives it as the exclusion reason; the Guard renders it as a
+  refusal; the door keeps the HResult. Unchanged: a read-only holder sharing Read, `load_order_status`'s unread
+  header line, a missing file.
   `InPlaceHeldReadTests` — an in-place write under a held read lands.
   `WriteMutexTests.ACommitRefusedByAnotherProgramNamesTheFileAndSaysToCloseIt` and
   `InPlaceHeldReadTests.AnInPlaceRemovalOfATargetAnotherProgramHoldsNamesTheFile` — the sentence, file untouched;

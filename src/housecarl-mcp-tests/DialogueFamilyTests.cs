@@ -178,10 +178,11 @@ public sealed class DialogueFamilyTests
                                      project: new RecordsTools.RecordsProject { form = "info_order" });
 
         // Read from the exception on: the refusal has to name the locked plugin, and only the locked one.
-        int i = r.IndexOf("IOException", StringComparison.Ordinal);
-        Assert.True(i >= 0, $"no IOException in the response: {r}");
+        const string Held = "houseCARL could not read";
+        int i = r.IndexOf(Held, StringComparison.Ordinal);
+        Assert.True(i >= 0, $"no held refusal in the response: {r}");
         var refusal = r[i..];
-        Assert.StartsWith("error: housecarl_records failed", r);
+        Assert.StartsWith("error: " + Held, r);
         Assert.Contains(DialogueWorld.MasterName, refusal);
         Assert.DoesNotContain(DialogueWorld.LastName, refusal);
         Assert.DoesNotContain(DialogueWorld.MidName, refusal);
@@ -206,7 +207,7 @@ public sealed class DialogueFamilyTests
         // locked one.
         var refusal = AfterSeed(text, Fid(w.Topic));
         Assert.Contains("the check did not finish", refusal);
-        Assert.Contains("IOException", refusal);
+        Assert.Contains("another program has it open", refusal);
         Assert.Contains(DialogueWorld.LastName, refusal);
         Assert.DoesNotContain(DialogueWorld.MidName, refusal);
     }
@@ -235,7 +236,7 @@ public sealed class DialogueFamilyTests
         // The seed is "<id>:Skyrim.esm", so the refusal is read past its echo.
         var refusal = AfterSeed(text, seed);
         Assert.Contains("the check did not finish", refusal);
-        Assert.Contains("IOException", refusal);
+        Assert.Contains("another program has it open", refusal);
         Assert.Contains(DialogueWorld.VanillaName, refusal);
         Assert.DoesNotContain(DialogueWorld.LastName, refusal);
         Assert.DoesNotContain(DialogueWorld.MasterName, refusal);

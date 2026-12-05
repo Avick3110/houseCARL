@@ -48,7 +48,7 @@ public sealed class FaceGenPoleMixedFaultTests : IDisposable
                      warm.Findings.Where(f => f.Class == "stale_bake").Select(f => f.EditorId).ToArray());
         using var hold = new FileStream(_masterPath, FileMode.Open, FileAccess.Read, FileShare.None);
         var r = _svc.CheckFaceGen(Plugins, 1000);
-        Assert.StartsWith("the facegen sweep could not finish — IOException: ", r.Error);
+        Assert.StartsWith("the facegen sweep could not finish — FileHeldOpenException: ", r.Error);
         Assert.Null(r.ScanError);
     }
 }

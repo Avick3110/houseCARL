@@ -50,8 +50,8 @@ public sealed class FaceGenPoleFaultTests : IDisposable
     {
         var r = WithPoleLocked("HcPfOff.esp");
         Assert.Null(r.Error);
-        Assert.StartsWith("HcPfOff.esp: IOException: ", r.ScanError);
-        Assert.DoesNotContain("could not read", r.ScanError);
+        Assert.StartsWith("HcPfOff.esp: FileHeldOpenException: ", r.ScanError);
+        Assert.DoesNotContain("it opened when the load order was indexed", r.ScanError);
         Assert.DoesNotContain(r.Findings, f => f.Class == "stale_bake");
     }
 
@@ -59,7 +59,7 @@ public sealed class FaceGenPoleFaultTests : IDisposable
     public void AnInOrderNpcsPoleFaultFailsTheSweepWithTheRawFault()
     {
         var r = WithPoleLocked("HcPfOver.esp");
-        Assert.StartsWith("the facegen sweep could not finish — IOException: ", r.Error);
+        Assert.StartsWith("the facegen sweep could not finish — FileHeldOpenException: ", r.Error);
         Assert.DoesNotContain("PluginUnreadableException", r.Error);
     }
 }

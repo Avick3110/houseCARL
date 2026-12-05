@@ -21,13 +21,15 @@ public static class SharedRead
         => Opening(path, () => new FileStream(path, FileMode.Open, FileAccess.Read, Share, bufferSize, options));
 
     /// <summary>Open <paramref name="path"/>; an open that fails while another call in this process commits that path
-    /// met the commit's swap, so it is that call's change on disk, the mid-call refusal (#1539).</summary>
+    /// met the commit's swap, so it is that call's change on disk, the mid-call refusal (#1539); any other sharing or
+    /// lock violation is another program holding the file, named as that (#1541).</summary>
     static T Opening<T>(string path, Func<T> open)
     {
         var mark = AtomicFile.SwapMark(path);
         BeforeOpen.Value?.Invoke(path);
         try { return open(); }
         catch (IOException) when (AtomicFile.SwappedSince(path, mark)) { throw MidCallChange.SwappedUnder(path); }
+        catch (IOException ex) when (AtomicFile.HeldOpen(ex)) { throw new FileHeldOpenException(path, ex); }
     }
 
     /// <summary>Test seam: runs with the path in each open, after its swap mark is taken and before the open.</summary>
@@ -115,5 +117,22 @@ public static class SharedRead
                 Mode = o.Mode, Access = o.Access, Share = o.Share | FileShare.Delete, Options = o.Options, BufferSize = o.BufferSize,
             };
         }
+    }
+}
+
+/// <summary>A read refused because another program holds the file open for writing or without sharing it; keeps the
+/// violation's HResult, so it still reads as held to <see cref="AtomicFile.HeldOpen"/>.</summary>
+public sealed class FileHeldOpenException : IOException
+{
+    /// <summary>The file that could not be read.</summary>
+    public string FilePath { get; }
+
+    public FileHeldOpenException(string path, IOException inner)
+        : base($"houseCARL could not read '{path}': another program has it open, one writing it (Synthesis or another " +
+               "patcher, MO2 installing over it, xEdit saving it, another houseCARL session committing it) or a scan, " +
+               "so houseCARL changed nothing in it; rerun the call when that program is done.", inner)
+    {
+        FilePath = path;
+        HResult = inner.HResult;
     }
 }
