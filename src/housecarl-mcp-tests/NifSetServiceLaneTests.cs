@@ -98,12 +98,12 @@ public sealed class NifSetServiceLaneTests
         Assert.True(r.InPlace);
     }
 
-    // probe: "in_place + into= → named refusal (mutually exclusive)"
+    // probe: "in_place + into= → named refusal (different lanes)"
     [Fact]
     public void InPlaceWithIntoRefuses()
     {
         using var w = new NifSetInstance(Mesh);
-        Assert.Contains("mutually exclusive", w.Svc.NifSet(MeshRel, Flags(), null, null, "SomeFolder", inPlace: true, acknowledge: false).Error);
+        Assert.Contains("in_place and into are different lanes", w.Svc.NifSet(MeshRel, Flags(), null, null, "SomeFolder", inPlace: true, acknowledge: false).Error);
     }
 
     // probe: "an absent mesh path → ABSENT refusal"

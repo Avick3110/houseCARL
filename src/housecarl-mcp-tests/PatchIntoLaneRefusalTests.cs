@@ -133,7 +133,7 @@ public sealed class PatchIntoLaneRefusalTests
                                 flags: "0x800000E", source_provider: S.SoleMod, patch: "HcLaneA", into: "HcLaneB",
                                 in_place: true);
 
-        Assert.Contains("in_place and into are mutually exclusive", r);
+        Assert.Contains("in_place and into are different lanes", r);
         Assert.DoesNotContain("the two lanes are exclusive", r);
         Assert.Equal(before, Folders(mods));
     }
