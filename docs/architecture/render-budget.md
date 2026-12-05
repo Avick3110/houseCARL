@@ -105,8 +105,10 @@ sections, per-record sections, dialogue topic blocks, facegen finding rows and h
   `max_chars` that renders it: the uncut head, the paths before it and its own cost, plus the tail reserve settled at
   that cap, plus room for a spill file's collision suffix. When no path fitted, `skip_offset` (the offset past that
   path, the text lane's skip) replaces `next_limit`/`next_offset`, which would repeat the call's own offset; that rule
-  is `TransportAccounting.NoneFitted`, read by the text `Compose` and the json `WritePageAdviceJson` alike, so every
-  json lane that pages rows (asset_status, the paged walk, nif_inspect) says it the same way (#1533). The tail
+  is `TransportAccounting.NoneFitted`, read by the text `Compose` and the json `WritePageAdviceJson` alike, so the json
+  lanes that name it (asset_status, the paged walk, nif_inspect) say it the same way (#1533). decompile_script's json
+  writes its advice through the same helper but counts the whole window as rendered (its next page starts after the
+  window), so it never names a skip; the SKSE json lanes write the accounting and no paging advice. The tail
   reserve prices that note's widest spelling and both advice spellings (#1530: one texture path under pixels and `*all` is ~86k chars, and the old loop admitted it whole whenever the
   document was under budget, forcing the first).
 - **An allocated subject's units are measured before the render**, in both transports, by the demand pass
