@@ -67,9 +67,19 @@ An auto-spill claims its path by CREATING the file with `FileMode.CreateNew`, no
 artifact is written through that same exclusive handle.
 
 A caller-named target carries the opposite hazard — it is the CALLER's file and may already hold an artifact they
-want — so it is written through a same-directory temp moved into place. A crash mid-write cannot pass a half
-artifact off as a whole one: the manifest is line 1 and carries `row_count`, so a short file fails its own manifest.
-An artifact is immutable once written; a re-run writes a new file, or overwrites a caller-named target wholesale.
+want — so it is written through a same-directory temp committed by `AtomicFile.Commit` (below). A crash mid-write
+cannot pass a half artifact off as a whole one: the manifest is line 1 and carries `row_count`, so a short file fails
+its own manifest. An artifact is immutable once written; a re-run writes a new file, or replaces a caller-named target
+wholesale and says so (#1494).
+
+What the commit found rides the returned manifest as `Prior`, set at save and never written to line 1, so every
+`to_file=` lane says it through the one spill render: under the `to_file=` line, `replaced:` and
+`WriteSentences.Twins.FileReplacedToFile` (another file, no backup, a list the call read from it included) or
+`FileSameBytes`; in json, `spilled.replaced`, `replaced_same_bytes` and `replaced_note`, the write_seq and place
+spellings, written only when a file was there, so a fresh path answers as before. The same bytes are found by comparing
+the staged temp with the old file before the commit (`AtomicFile.HoldsFileBytes`), which keeps the `.tmp-<id>` name the
+results-folder prune knows and the artifact in memory once. A file held open is refused with the held-file sentence
+alone, the file kept. A path named in another case replaces the file under the spelling given.
 
 ### Re-entering an artifact
 
@@ -133,7 +143,7 @@ file into a temp on the SAME volume as the final path, then hands it here: an ex
 The swap says what it found (`PriorFile`): `Commit` returns `None` or `Replaced` from which of the two ran, and
 `WriteAllBytes` narrows `Replaced` to `SameBytes` when the old file held exactly the new bytes. An old file that cannot
 be read is `Replaced`, never `None`. A caller that tells the modder about a replaced file takes it from here, not from
-its own `File.Exists` (place, compile_script, write_seq). write_seq's same-bytes note alone comes from its own
+its own `File.Exists` (place, compile_script, write_seq, a `to_file=` artifact). write_seq's same-bytes note alone comes from its own
 first read, the one whose timestamp refresh failed and sent the identical file down the write.
 
 Two contracts hold it. Same-volume staging is the caller's, and the `FileNotFoundException`-ONLY catch is what
