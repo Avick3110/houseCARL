@@ -233,8 +233,8 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   at the commit can also be a handle on the staged copy (a virus scan opening the fresh file), and the swap cannot
   tell whose handle it met: `AtomicFile.Commit` throws `TargetHeldOpenException`, whose message names the target, says
   it or its staged copy is open in another program or another houseCARL call, that the file is as it was, and to
-  rerun. The record writes, the in-place removal, `create_plugin`, `nif_set` in place and the config save answer
-  with that sentence alone; `nif_set` into a folder, `place` and `write_seq` give it without their own lead, followed
+  rerun. The record writes, the in-place removal, `create_plugin`, `nif_set` in place, the config save and a
+  `to_file=` artifact answer with that sentence alone; `nif_set` into a folder, `place` and `write_seq` give it without their own lead, followed
   by any folder-residue clause; `bsa_repack` puts it after the packer's output in the raw text; `compile_script` keeps
   its own lead before it.
 - A localized plugin carries only integer indices into sibling `.STRINGS` tables, and a write commits the PLUGIN
