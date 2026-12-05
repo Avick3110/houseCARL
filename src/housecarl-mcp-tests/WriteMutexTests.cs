@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
@@ -83,6 +85,31 @@ public sealed class WriteMutexTests : IDisposable
             Assert.Equal((ushort)(60 + i), w.Damage);
             Assert.Equal(7f + i, w.Weight);
         }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern SafeFileHandle CreateFileW(string name, uint access, FileShare share, IntPtr security, FileMode mode, uint flags, IntPtr template);
+
+    /// <summary>A handle on <paramref name="path"/> with the Delete access a swap opens its target with, sharing read and delete.</summary>
+    static SafeFileHandle HeldForSwap(string path)
+    {
+        const uint Delete = 0x00010000;
+        var h = CreateFileW(path, Delete, FileShare.Read | FileShare.Delete, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero);
+        if (h.IsInvalid) throw new IOException($"could not open '{path}' for delete: Win32 error {Marshal.GetLastWin32Error()}");
+        return h;
+    }
+
+    // OFFER ROW: the light offer's read of the patch opens while a swap holds the patch for delete, so its read can
+    // never refuse a commit it overlaps, and the offer is still given (the deterministic form of the race above).
+    [Fact]
+    public void TheOfferReadsThePatchWhileASwapHoldsItForDelete()
+    {
+        var seed = _svc.ApplyEdits(new[] { Op("BasicStats.Damage", "50") }, "HcWmxOffer", null);
+        Assert.True(seed.Success, seed.Error);
+        string? offer;
+        using (HeldForSwap(seed.OutputPath))
+            offer = LightFlag.OfferFor(seed.OutputPath);
+        Assert.Contains("fits the light (ESL) window", offer);
     }
 
     // HELD READ: a read of the patch opened through the door and held across an into= write lets the write land, and
