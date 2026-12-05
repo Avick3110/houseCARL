@@ -237,8 +237,10 @@ public static class NifTools
          "the facegen head-mesh repairs are its main use. To make a different existing copy win instead of editing " +
          "one, use " + ToolNames.Place + ".\n\n" +
          "It edits source_provider='s copy, else into='s own (looked up in MO2's order, then on disk), else " +
-         "the VFS winner, then checks that only the op's blocks/header changed (sharers: see op=), that a reload reads the new " +
-         "value, and that the census and SE stream are intact. A failed check writes nothing and says why. A " +
+         "the VFS winner, then checks that the edit changed only the op's blocks/header (sharers: see op=), that a reload reads the new " +
+         "value, and that the census and SE stream are intact. The save itself can also change other blocks (a skinned " +
+         "shape's partition layout, empty child slots); the answer names each one, and a mesh whose root list the save " +
+         "would change is refused. A failed check writes nothing and says why. A " +
          "passed check proves the value landed, not that the face or armour renders right: geometry, .dds pixels " +
          "and the render stay unseen, so report the render as unverified until it is checked in game.\n\n" +
          "By default the verified mesh is written at the same path into a new houseCARL MO2 mod folder, originals " +
@@ -833,7 +835,7 @@ static class NifSetWire
             sb.Append("  note: more than one source provides this mesh — the winner above was edited (loose beats BSA). Pass source_provider= to edit another copy.\n");
 
         var report = d.Report!;   // Written carries a report
-        sb.Append("\n  applied + VERIFIED (two gates: only the op's block(s)").Append(report.HeaderChanged ? " and the header" : "").Append(" changed")
+        sb.Append("\n  applied + VERIFIED (two gates: only the op's block(s)").Append(report.HeaderChanged ? " and the header" : "").Append(" changed by the edit")
           .Append(report.Ops.Any(o => o.Shared.Count > 0) ? ", and other shapes link that block, so they changed with it" : "")
           .Append("; reload re-reads the value; census intact):\n");
         foreach (var o in report.Ops)
@@ -846,8 +848,12 @@ static class NifSetWire
         sb.Append("  verification: ")
           .Append(report.HeaderChanged ? "string table rebuilt, new string read back" : "no header change")
           .Append(report.ChangedBlocks.Count > 0 ? $" + block(s) [{string.Join(", ", report.ChangedBlocks)}]" : " + 0 blocks")
-          .Append("; net size vs source ").Append(report.SizeDelta >= 0 ? "+" : "").Append(report.SizeDelta)
-          .Append(" byte(s) (includes nifly's canonical re-serialization, not just the edit)\n");
+          .Append("; net size vs source ").Append(report.SizeDelta >= 0 ? "+" : "").Append(report.SizeDelta).Append(" byte(s)\n");
+        if (report.SaveChanges.Count > 0)
+        {
+            sb.Append("  the save also changed (NiflySharp's save does this with or without the edit; written as listed):\n");
+            foreach (var c in report.SaveChanges) sb.Append("    ").Append(c).Append('\n');
+        }
 
         // lane outcome
         if (d.InPlace)

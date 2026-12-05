@@ -488,12 +488,12 @@ public static class NifService
         try
         {
             using var outMs = new MemoryStream();
-            if (nif.Save(outMs) != 0) return NifSetOutcome.Fail("NiflySharp failed to save the edited mesh. Nothing was written.");
+            if (nif.Save(outMs, NifSaveChanges.Options) != 0) return NifSetOutcome.Fail("NiflySharp failed to save the edited mesh. Nothing was written.");
             edited = outMs.ToArray();
         }
         catch (Exception ex) { return NifSetOutcome.Fail($"saving the edited mesh threw — {ex.GetType().Name}: {ex.Message}. Nothing was written."); }
 
-        // Ids are resolved only AFTER the save, which re-sorts the block list; see docs/architecture/nif.md.
+        // Ids are resolved after the save, which can drop an unreferenced block; see docs/architecture/nif.md.
         var expectedBlocks = new HashSet<int>();
         foreach (var b in touched)
         {
@@ -502,8 +502,12 @@ public static class NifService
             expectedBlocks.Add(id);
         }
 
-        // ---- GATE 1: block-content diff (offset-immune) ----
-        var g1 = VerifyBlockContent(bytes, edited, expectedBlocks, expectHeader);
+        // ---- what the save changes with no edit: named on the answer, or a refusal for a changed root list ----
+        var (baseline, saveChanges, rtErr) = NifSaveChanges.Measure(bytes);
+        if (baseline is null) return NifSetOutcome.Fail(rtErr!);
+
+        // ---- GATE 1: block-content diff (offset-immune), against the same unedited save ----
+        var g1 = CompareBlockContent(baseline, edited, expectedBlocks, expectHeader);
         if (g1 is not null) return NifSetOutcome.Fail(g1);
 
         // ---- GATE 2: semantic read-back ----
@@ -520,7 +524,7 @@ public static class NifService
 
         var report = new NifSetReport(applied,
             expectedBlocks.OrderBy(i => i).ToList(), expectHeader,
-            edited.Length - bytes.Length, allWarnings);
+            edited.Length - bytes.Length, allWarnings) { SaveChanges = saveChanges };
         return new NifSetOutcome(edited, report, null);
     }
 
@@ -763,18 +767,14 @@ public static class NifService
     /// it a collateral change directly.</summary>
     internal static string? VerifyBlockContent(byte[] original, byte[] edited, HashSet<int> expectedBlocks, bool expectHeader)
     {
-        byte[] normBaseline;
-        try
-        {
-            var b = new NifFile();
-            using var ms = new MemoryStream(original, writable: false);
-            if (b.Load(ms) != 0) return "verification could not re-parse the original mesh to normalize it — refusing to write.";
-            using var outMs = new MemoryStream();
-            if (b.Save(outMs) != 0) return "verification could not normalize the original mesh — refusing to write.";
-            normBaseline = outMs.ToArray();
-        }
-        catch (Exception ex) { return $"verification threw while normalizing the original mesh ({ex.GetType().Name}) — refusing to write."; }
+        var (normBaseline, err) = NifSaveChanges.SaveUnedited(original);
+        return normBaseline is null ? err : CompareBlockContent(normBaseline, edited, expectedBlocks, expectHeader);
+    }
 
+    /// <summary>Gate 1 against an unedited save already made: <paramref name="normBaseline"/> is the original saved
+    /// with <see cref="NifSaveChanges.Options"/>, so what the save itself changes is on both sides.</summary>
+    static string? CompareBlockContent(byte[] normBaseline, byte[] edited, HashSet<int> expectedBlocks, bool expectHeader)
+    {
         var a = BlindSlice(normBaseline);
         var c = BlindSlice(edited);
         if (a is null || c is null) return "verification could not reload, re-save or slice a mesh into blocks to compare — refusing to write (nothing changed on disk).";
@@ -814,7 +814,7 @@ public static class NifService
             values = nif.Blocks.Select(b => BlockStringRefs(b).Select(r => r.String ?? "").ToArray()).ToArray();
             foreach (var r in HeaderStringRefs(nif)) if (!string.IsNullOrEmpty(r.String)) r.String = BlindSentinel;
             using var outMs = new MemoryStream();
-            if (nif.Save(outMs) != 0) return null;
+            if (nif.Save(outMs, NifSaveChanges.Options) != 0) return null;
             blind = outMs.ToArray();
         }
         catch { return null; }
@@ -1164,7 +1164,11 @@ public sealed record NifSetReport(
     IReadOnlyList<int> ChangedBlocks,
     bool HeaderChanged,
     long SizeDelta,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    /// <summary>What NiflySharp's save changes in this mesh with no edit made, one line per changed block; written as listed.</summary>
+    public IReadOnlyList<string> SaveChanges { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>One applied op's audit line: the op kind, the target it addressed, the before/after value as read, and the
 /// edited block(s) other shapes link too, which now read <see cref="After"/> as well.</summary>

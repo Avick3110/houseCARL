@@ -234,7 +234,7 @@ public sealed class NifSetSharedBlockTests
         var text = NifSetWire.Render(w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 200) },
                                                   null, "Shared", null, inPlace: false, acknowledge: false));
         Assert.Contains("also changed: 'Hairline', (unnamed), 'Dup' (2 shapes), 'Sparks' (they share this NiAlphaProperty, so each now reads 0x12ED/thr200)", text);
-        Assert.Contains("only the op's block(s) changed, and other shapes link that block, so they changed with it", text);
+        Assert.Contains("only the op's block(s) changed by the edit, and other shapes link that block, so they changed with it", text);
     }
 
     [Fact]
@@ -243,7 +243,7 @@ public sealed class NifSetSharedBlockTests
         using var w = new NifSetInstance(Mesh);
         var text = NifSetWire.Render(w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Solo", AlphaThreshold: 9) },
                                                   null, "Solo", null, inPlace: false, acknowledge: false));
-        Assert.Contains("applied + VERIFIED (two gates: only the op's block(s) changed; reload re-reads the value; census intact):", text);
+        Assert.Contains("applied + VERIFIED (two gates: only the op's block(s) changed by the edit; reload re-reads the value; census intact):", text);
         Assert.DoesNotContain("also changed", text);
     }
 
@@ -253,7 +253,7 @@ public sealed class NifSetSharedBlockTests
         var m = typeof(NifTools).GetMethod(nameof(NifTools.NifSet))!;
         var tool = m.GetCustomAttribute<DescriptionAttribute>()!.Description;
         Assert.DoesNotContain("only the block and value the op targets changed", tool);
-        Assert.Contains("only the op's blocks/header changed (sharers: see op=)", tool);
+        Assert.Contains("the edit changed only the op's blocks/header (sharers: see op=)", tool);
         var op = m.GetParameters().Single(p => p.Name == "op").GetCustomAttribute<DescriptionAttribute>()!.Description;
         Assert.Contains("each of them changes too", op);
 
@@ -261,6 +261,6 @@ public sealed class NifSetSharedBlockTests
         var prompt = w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 200) },
                                   null, null, null, inPlace: true, acknowledge: false).AckPrompt!;
         Assert.DoesNotContain("only the value you edited changed", prompt);
-        Assert.Contains("only the block(s) the edit targets changed, plus the header for a path-string swap or a rename; every shape that shares an edited block changes with it", prompt);
+        Assert.Contains("the edit changed only the block(s) it targets, plus the header for a path-string swap or a rename; every shape that shares an edited block changes with it", prompt);
     }
 }
