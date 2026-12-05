@@ -9,8 +9,8 @@ using static HousecarlMcpTests.NifSetMeshes;
 namespace HousecarlMcpTests;
 
 /// <summary>#1434: NiflySharp's save changes some meshes beyond the edit (a skinned shape's partition rewritten to the
-/// shape's vertex layout, empty child slots dropped, the footer written as one root, block 0). nif_set writes such a
-/// change and names it, and refuses a save that would change the root list; the edit's own check is unchanged.</summary>
+/// shape's vertex layout, empty child slots dropped). nif_set writes such a change and names it, and refuses a save that
+/// would change the footer's root list (#1553: the library now writes it back as read); the edit's own check is unchanged.</summary>
 [Trait("tier", "unit")]
 public sealed class NifSetSaveChangesTests
 {
@@ -92,27 +92,87 @@ public sealed class NifSetSaveChangesTests
                      Assert.Single(o.Report!.SaveChanges));
     }
 
-    [Fact]
-    public void ARootListOtherThanBlockZeroIsRefused()
+    // ---- the footer's root list (#1553): the library reads it and writes it back, and the save keeps every block ----
+
+    const string Refused = ". Refusing, nothing written. Edit this mesh in a NIF editor that keeps its root list.";
+    const string Library = "NiflySharp, the library houseCARL saves meshes with,";
+
+    static int GuardChild => BlockIndex(Guard(), b => b is NiNode n && n.Name?.String == "GuardChildA");
+
+    /// <summary>Written, with the file's own root list and every block it held.</summary>
+    static void WrittenAsRead(NifSetOutcome o, byte[] mesh)
     {
-        int child = BlockIndex(Guard(), b => b is NiNode n && n.Name?.String == "GuardChildA");
-        var o = FlagGuard(WithRoots(Guard(), child));
-        Assert.Null(o.WrittenBytes);
-        Assert.Equal($"this mesh's footer lists its scene root(s) as block {child} NiNode 'GuardChildA'; NiflySharp, the library houseCARL "
-                   + "saves meshes with, does not read that list and writes every mesh with one root, block 0 NiNode 'GuardRoot', so any "
-                   + $"save would drop block {child} NiNode 'GuardChildA' from it and add block 0 NiNode 'GuardRoot'. Refusing, nothing "
-                   + "written. Edit this mesh in a NIF editor that keeps its root list.", o.Error);
+        Assert.Null(o.Error);
+        Assert.Equal(RootsOf(mesh), RootsOf(o.WrittenBytes!));
+        Assert.Equal(Load(mesh).Blocks.Count, Load(o.WrittenBytes!).Blocks.Count);
+    }
+
+    // Shaped like cart01.nif ([1]) and a three-root list: the unedited save is the file, byte for byte.
+    [Fact]
+    public void AnUneditedSaveWritesTheRootListBackByteForByte()
+    {
+        foreach (var mesh in new[] { ExtraDataFirst(), WithRoots(Guard(), 0, GuardChild, 0) })
+            Assert.Equal(mesh, NifSaveChanges.SaveUnedited(mesh).Saved);
     }
 
     [Fact]
-    public void SeveralRootsAreRefusedAndNamed()
+    public void ARootListOtherThanBlockZeroIsWrittenBack()
     {
-        int child = BlockIndex(Guard(), b => b is NiNode n && n.Name?.String == "GuardChildA");
-        var o = FlagGuard(WithRoots(Guard(), 0, child));
-        Assert.Null(o.WrittenBytes);
-        Assert.StartsWith($"this mesh's footer lists its scene root(s) as blocks 0 NiNode 'GuardRoot', {child} NiNode 'GuardChildA'; ", o.Error);
-        Assert.EndsWith($"so any save would drop block {child} NiNode 'GuardChildA' from it. Refusing, nothing written. Edit this mesh in a "
-                      + "NIF editor that keeps its root list.", o.Error);
+        var mesh = ExtraDataFirst();
+        var o = FlagGuard(mesh);
+        WrittenAsRead(o, mesh);
+        Assert.Equal(new[] { 1 }, RootsOf(o.WrittenBytes!));
+        Assert.Empty(o.Report!.SaveChanges);
+    }
+
+    [Fact]
+    public void SeveralRootsAreWrittenBack()
+    {
+        var mesh = WithRoots(Guard(), 0, GuardChild);
+        var o = FlagGuard(mesh);
+        WrittenAsRead(o, mesh);
+        Assert.Equal(new[] { 0, GuardChild }, RootsOf(o.WrittenBytes!));
+    }
+
+    // The edit's own check slices the save by where its blocks end, not by a root count it guesses.
+    [Fact]
+    public void ARootListOfAnyLengthIsWrittenBack()
+    {
+        var mesh = WithRoots(Guard(), Enumerable.Repeat(0, 65).ToArray());
+        WrittenAsRead(FlagGuard(mesh), mesh);
+    }
+
+    // Shaped like sos_skeleton.nif: its extra roots are blocks nothing references, which the library's default save deletes.
+    [Fact]
+    public void ARootNothingReferencesIsWrittenWithItsBlock()
+    {
+        int orphan = BlockIndex(Unreferenced(), b => b is NiNode n && n.Name?.String == "Orphan");
+        var mesh = WithRoots(Unreferenced(), 0, orphan);
+        var o = FlagGuard(mesh);
+        WrittenAsRead(o, mesh);
+        Assert.Equal(new[] { 0, orphan }, RootsOf(o.WrittenBytes!));
+    }
+
+    // Shaped like dlc2vvardenfellplume.nif: the library's default save deletes the scene root and makes its child the root.
+    [Fact]
+    public void ASceneRootAfterItsChildNodeIsKept()
+    {
+        var mesh = RootAfterItsChild();
+        var o = FlagGuard(mesh);
+        WrittenAsRead(o, mesh);
+        Assert.Equal(new[] { 1 }, RootsOf(o.WrittenBytes!));
+        Assert.Equal("Plume", Assert.IsType<BSFadeNode>(Load(o.WrittenBytes!).Blocks[1]).Name?.String);
+    }
+
+    // Aaron, Q1 (2026-12-05): keep. A block nothing references and no root names is written as the file holds it.
+    [Fact]
+    public void ABlockNothingReferencesIsWritten()
+    {
+        var mesh = Unreferenced();
+        var o = FlagGuard(mesh);
+        WrittenAsRead(o, mesh);
+        Assert.Contains(Load(o.WrittenBytes!).Blocks, b => b is NiNode n && n.Name?.String == "Orphan");
+        Assert.Empty(o.Report!.SaveChanges);
     }
 
     [Fact]
@@ -121,20 +181,55 @@ public sealed class NifSetSaveChangesTests
         var o = FlagGuard(WithRoots(Guard(), -1));
         Assert.Null(o.WrittenBytes);
         Assert.Equal($"this mesh's footer root list is [-1], which names a block the mesh does not have (it has {Load(Guard()).Blocks.Count}); "
-                   + "NiflySharp, the library houseCARL saves meshes with, does not read that list and writes every mesh with one root, "
-                   + "block 0 NiNode 'GuardRoot', so any save would change it. Refusing, nothing written. Edit this mesh in a NIF editor "
-                   + "that keeps its root list.", o.Error);
+                   + "houseCARL cannot check a save against a root it cannot find" + Refused, o.Error);
     }
 
-    // Shaped like sos_skeleton.nif: its extra roots are blocks nothing references, which the save also drops; the
-    // answer names the roots, not only the census.
     [Fact]
-    public void ARootTheSaveDropsIsRefusedAsARootChange()
+    public void AnEmptyRootListIsRefusedAsARootChange()
     {
-        int orphan = BlockIndex(Unreferenced(), b => b is NiNode n && n.Name?.String == "Orphan");
-        var o = FlagGuard(WithRoots(Unreferenced(), 0, orphan));
+        var o = FlagGuard(WithRoots(Guard()));
         Assert.Null(o.WrittenBytes);
-        Assert.StartsWith($"this mesh's footer lists its scene root(s) as blocks 0 NiNode 'LooseRoot', {orphan} NiNode 'Orphan'; ", o.Error);
+        Assert.Equal($"this mesh's footer lists no scene root; {Library} writes that list as block 0 NiNode 'GuardRoot', so any save would "
+                   + "add block 0 NiNode 'GuardRoot'" + Refused, o.Error);
+    }
+
+    [Theory]
+    [InlineData(-1, "this mesh's footer gives -1 roots")]
+    [InlineData(1048577, "this mesh's footer gives 1048577 roots")]
+    [InlineData(3, "this mesh's footer gives 3 root(s) but the file ends before them")]
+    public void ARootListTheLibraryCannotReadIsRefusedNamingIt(int count, string what)
+    {
+        var o = FlagGuard(WithFooter(Guard(), [.. BitConverter.GetBytes(count), .. BitConverter.GetBytes(0)]));
+        Assert.Null(o.WrittenBytes);
+        Assert.Equal($"{what}; {Library} could not read that list and writes block 0 NiNode 'GuardRoot' in its place, so any save would "
+                   + "change it" + Refused, o.Error);
+    }
+
+    [Fact]
+    public void AMeshEndingAtItsBlocksIsRefused()
+    {
+        var o = FlagGuard(WithFooter(Guard(), []));
+        Assert.Null(o.WrittenBytes);
+        Assert.StartsWith("this mesh ends before its footer's root list; ", o.Error);
+    }
+
+    // The library reads the root list where its read of the blocks stopped; a last block it reads short leaves that
+    // short of where the header's block sizes end the blocks.
+    [Fact]
+    public void ABlockTheLibraryReadsShortIsRefusedAtTheRootList()
+    {
+        var guard = Guard();
+        var nif = Load(guard);
+        int last = nif.Blocks.Count - 1;
+        var sizes = Enumerable.Range(0, nif.Blocks.Count).SelectMany(i => BitConverter.GetBytes(nif.Header.GetBlockSize(i))).ToArray();
+        int table = guard.AsSpan().IndexOf(sizes);
+        Assert.True(table > 0);
+        var mesh = guard[..^8].Concat(new byte[4]).Concat(guard[^8..]).ToArray();
+        BitConverter.GetBytes(nif.Header.GetBlockSize(last) + 4).CopyTo(mesh, table + 4 * last);
+        var o = FlagGuard(mesh);
+        Assert.Null(o.WrittenBytes);
+        Assert.Equal($"this mesh's footer root list, where its blocks end, is [0], which NiflySharp read as []; {Library} could not read that "
+                   + "list and writes block 0 NiNode 'GuardRoot' in its place, so any save would change it" + Refused, o.Error);
     }
 
     [Fact]
@@ -145,23 +240,16 @@ public sealed class NifSetSaveChangesTests
         Assert.Equal("the 1 byte(s) the file holds outside its blocks and root list are not written", Assert.Single(o.Report!.SaveChanges));
     }
 
+    // The library reads the root list where the blocks end, so bytes there are read as the list: four zero bytes are an
+    // empty one, and the real list after them is named as the bytes it is.
     [Fact]
     public void BytesBetweenTheBlocksAndTheRootListAreNamed()
     {
         var guard = Guard();
-        var mesh = guard[..^8].Concat(new byte[4]).Concat(guard[^8..]).ToArray();
-        var o = FlagGuard(mesh);
-        Assert.Null(o.Error);
-        Assert.Equal("the 4 byte(s) the file holds outside its blocks and root list are not written", Assert.Single(o.Report!.SaveChanges));
-    }
-
-    // A block nothing references is dropped by the save; gate 2's census refuses that, as before #1434.
-    [Fact]
-    public void ABlockTheSaveDropsIsStillRefusedByTheCensus()
-    {
-        var o = FlagGuard(Unreferenced());
+        var o = FlagGuard(guard[..^8].Concat(new byte[4]).Concat(guard[^8..]).ToArray());
         Assert.Null(o.WrittenBytes);
-        Assert.StartsWith("the written mesh's block census changed vs the original", o.Error);
+        Assert.Equal($"this mesh's footer lists no scene root, then holds 8 more byte(s); {Library} writes that list as block 0 NiNode "
+                   + "'GuardRoot', so any save would add block 0 NiNode 'GuardRoot'" + Refused, o.Error);
     }
 
     [Fact]

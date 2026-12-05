@@ -8,20 +8,26 @@ namespace HousecarlCore;
 
 /// <summary>What NiflySharp's save changes in a mesh with no edit made: the unedited original saved and reloaded, each
 /// block's bytes compared with the file's own, and the footer's root list with the file's. nif_set writes these changes
-/// and names each one; a changed root list is refused (docs/architecture/nif.md).</summary>
+/// and names each one; a root list the save would not write back as read is refused (docs/architecture/nif.md).</summary>
 static class NifSaveChanges
 {
-    /// <summary>The save every nif_set path uses: the library's own option that keeps the file's block and child order.</summary>
-    internal static NifFileSaveOptions Options => new() { SortBlocks = false };
+    /// <summary>The save every nif_set path uses: the library's own options that keep the file's block and child order
+    /// and every block it holds, a root or a block nothing references included.</summary>
+    internal static NifFileSaveOptions Options => new() { SortBlocks = false, RemoveUnreferencedBlocks = false };
 
     /// <summary>The original saved unedited with <see cref="Options"/>, or gate 1's normalization refusal.</summary>
-    internal static (byte[]? Saved, string? Error) SaveUnedited(byte[] original)
+    internal static (byte[]? Saved, string? Error) SaveUnedited(byte[] original) => SaveUnedited(original, out _, out _);
+
+    /// <summary>As above, with the root list the library read, taken before its save can fill an empty one, and the block count.</summary>
+    static (byte[]? Saved, string? Error) SaveUnedited(byte[] original, out int[] roots, out int blocks)
     {
+        (roots, blocks) = ([], 0);
         try
         {
             var b = new NifFile();
             using var ms = new MemoryStream(original, writable: false);
             if (b.Load(ms) != 0) return (null, "verification could not re-parse the original mesh to normalize it — refusing to write.");
+            (roots, blocks) = ([.. b.Header.RootBlockIds], b.Blocks.Count);
             using var outMs = new MemoryStream();
             if (b.Save(outMs, Options) != 0) return (null, "verification could not normalize the original mesh — refusing to write.");
             return (outMs.ToArray(), null);
@@ -34,8 +40,13 @@ static class NifSaveChanges
     /// <summary>The unedited save of <paramref name="original"/> and one line per change it makes, or a refusal.</summary>
     internal static (byte[]? Saved, IReadOnlyList<string> Changes, string? Error) Measure(byte[] original)
     {
-        var (saved, err) = SaveUnedited(original);
+        var (saved, err) = SaveUnedited(original, out var wasRoots, out int blockCount);
         if (saved is null) return (null, [], err);
+
+        // A root naming no block is written back as read, but nothing can say what it roots.
+        if (wasRoots.Any(r => r < 0 || r >= blockCount))
+            return (null, [], RootRefusal($"this mesh's footer root list is [{string.Join(", ", wasRoots)}], which names a block the mesh does not have (it has {blockCount})",
+                                          "houseCARL cannot check a save against a root it cannot find"));
 
         // The save wrote the file back byte for byte: nothing to name.
         if (saved.AsSpan().SequenceEqual(original)) return (saved, [], null);
@@ -44,17 +55,13 @@ static class NifSaveChanges
         var (now, nowEnd) = LoadAt(saved);
         if (was is null || now is null) return (null, [], CannotCompare);
 
-        var wasFooter = Footer(original, wasEnd, was.Blocks.Count);
-        var nowFooter = Footer(saved, nowEnd, now.Blocks.Count);
-        if (nowFooter is null) return (null, [], CannotCompare);
-        var nowRoots = nowFooter.Value.Roots;
-        if (wasFooter is null) return (null, [], RootRefusal(UnreadRoots(original, wasEnd, was.Blocks.Count), now, nowRoots, "change it"));
-        var wasRoots = wasFooter.Value.Roots;
+        int[] nowRoots = [.. now.Header.RootBlockIds];
+        if (RootsUnread(original, wasEnd, wasRoots) is { } unread)
+            return (null, [], RootRefusal(unread, $"{Library} could not read that list and writes {RootsText(now, nowRoots)} in its place, so any save would change it"));
         if (!wasRoots.SequenceEqual(nowRoots))
-            return (null, [], RootRefusal($"this mesh's footer lists its scene root(s) as {RootsText(was, wasRoots)}", now, nowRoots,
-                                          RootsChange(was, wasRoots, now, nowRoots)));
-        // The save dropped a block: gate 2's census refuses the write, as it always has.
-        if (was.Blocks.Count != now.Blocks.Count) return (saved, [], null);
+            return (null, [], RootRefusal((wasRoots.Length == 0 ? "this mesh's footer lists no scene root" : $"this mesh's footer lists its scene root(s) as {RootsText(was, wasRoots)}")
+                                          + (Unread(original, wasEnd, wasRoots) is > 0 and var more ? $", then holds {more} more byte(s)" : ""),
+                                          $"{Library} writes that list as {RootsText(now, nowRoots)}, so any save would {RootsChange(was, wasRoots, now, nowRoots)}"));
         var (wasAt, nowAt) = (BlockStarts(was, wasEnd), BlockStarts(now, nowEnd));
         if (wasAt is null || nowAt is null) return (null, [], CannotCompare);
 
@@ -72,52 +79,54 @@ static class NifSaveChanges
             }
         }
         catch { return (null, [], CannotCompare); }
-        if (wasFooter.Value.Unread != nowFooter.Value.Unread)
-            changes.Add($"the {wasFooter.Value.Unread} byte(s) the file holds outside its blocks and root list are not written");
+        long wasUnread = Unread(original, wasEnd, wasRoots), nowUnread = Unread(saved, nowEnd, nowRoots);
+        if (wasUnread != nowUnread)
+            changes.Add($"the {wasUnread} byte(s) the file holds outside its blocks and root list are not written");
         return (saved, changes, null);
     }
 
-    /// <summary>A loaded mesh and where the library's read of it stopped: the end of its last block.</summary>
-    static (NifFile? Nif, long End) LoadAt(byte[] buf)
+    /// <summary>A loaded mesh and where its blocks end: the end of the header, as the library reads it, plus every
+    /// block's stored size. The library reads the footer's root list from where its read of the blocks stopped.</summary>
+    internal static (NifFile? Nif, long BlocksEnd) LoadAt(byte[] buf)
     {
         try
         {
             var n = new NifFile();
-            using var ms = new MemoryStream(buf, writable: false);
-            return n.Load(ms) == 0 ? (n, ms.Position) : (null, 0);
+            using (var ms = new MemoryStream(buf, writable: false))
+                if (n.Load(ms) != 0) return (null, 0);
+            using var hs = new MemoryStream(buf, writable: false);
+            new NiHeader().Read(new NiStreamReader(hs, n));
+            long end = hs.Position;
+            for (int i = 0; i < n.Header.BlockCount; i++)
+            {
+                int size = n.Header.GetBlockSize(i);
+                if (size < 0) return (null, 0);
+                end += size;
+            }
+            return end <= buf.LongLength ? (n, end) : (null, 0);
         }
         catch { return (null, 0); }
     }
 
-    /// <summary>The footer's root refs, and how many bytes past the blocks the library does not read besides them. The
-    /// root list is the one that ends the file, as SliceBlocks recovers it, else the one where the blocks end.</summary>
-    static (int[] Roots, long Unread)? Footer(byte[] buf, long blocksEnd, int blockCount)
-    {
-        for (int n = 1; n <= 64; n++)
-        {
-            long at = buf.LongLength - 4 - 4L * n;
-            if (at >= blocksEnd && RootsAt(buf, at, blockCount) is { } roots && roots.Length == n) return (roots, at - blocksEnd);
-        }
-        return RootsAt(buf, blocksEnd, blockCount) is { } atEnd ? (atEnd, buf.LongLength - blocksEnd - (4 + 4L * atEnd.Length)) : null;
-    }
+    /// <summary>The bytes past the blocks other than the root list.</summary>
+    static long Unread(byte[] buf, long blocksEnd, int[] roots) => buf.LongLength - blocksEnd - (4 + 4L * roots.Length);
 
-    static int[]? RootsAt(byte[] buf, long at, int blockCount)
-    {
-        if (at < 0 || at + 4 > buf.LongLength) return null;
-        uint n = BitConverter.ToUInt32(buf, (int)at);
-        if (n > 64 || at + 4 + 4L * n > buf.LongLength) return null;
-        var roots = new int[n];
-        for (int r = 0; r < n; r++)
-        {
-            roots[r] = BitConverter.ToInt32(buf, (int)(at + 4 + 4L * r));
-            if (roots[r] < 0 || roots[r] >= blockCount) return null;
-        }
-        return roots;
-    }
+    const string Library = "NiflySharp, the library houseCARL saves meshes with,";
 
-    static string RootRefusal(string what, NifFile now, int[] nowRoots, string change)
-        => $"{what}; NiflySharp, the library houseCARL saves meshes with, does not read that list and writes every mesh with one root, "
-         + $"{RootsText(now, nowRoots)}, so any save would {change}. Refusing, nothing written. Edit this mesh in a NIF editor that keeps its root list.";
+    static string RootRefusal(string what, string why)
+        => $"{what}; {why}. Refusing, nothing written. Edit this mesh in a NIF editor that keeps its root list.";
+
+    /// <summary>What the root list where the blocks end holds, when the library's list is not that list; null when it is.</summary>
+    static string? RootsUnread(byte[] buf, long at, int[] roots)
+    {
+        if (at + 4 > buf.LongLength) return "this mesh ends before its footer's root list";
+        int n = BitConverter.ToInt32(buf, (int)at);
+        if (n < 0 || n > NifConstants.BlockIndexLimit) return $"this mesh's footer gives {n} roots";
+        if (at + 4 + 4L * n > buf.LongLength) return $"this mesh's footer gives {n} root(s) but the file ends before them";
+        var file = Enumerable.Range(0, n).Select(r => BitConverter.ToInt32(buf, (int)(at + 4 + 4L * r))).ToArray();
+        return file.SequenceEqual(roots) ? null
+             : $"this mesh's footer root list, where its blocks end, is [{string.Join(", ", file)}], which NiflySharp read as [{string.Join(", ", roots)}]";
+    }
 
     /// <summary>The roots a save drops from the file's list and the ones it adds.</summary>
     static string RootsChange(NifFile was, int[] wasRoots, NifFile now, int[] nowRoots)
@@ -127,17 +136,6 @@ static class NifSaveChanges
         if (dropped.Length > 0) parts.Add($"drop {RootsText(was, dropped)} from it");
         if (added.Length > 0) parts.Add($"add {RootsText(now, added)}");
         return parts.Count > 0 ? string.Join(" and ", parts) : "change it";
-    }
-
-    /// <summary>What a root list <see cref="Footer"/> cannot read holds, as read where the blocks end.</summary>
-    static string UnreadRoots(byte[] buf, long at, int blockCount)
-    {
-        if (at + 4 > buf.LongLength) return "this mesh ends before its footer's root list";
-        uint n = BitConverter.ToUInt32(buf, (int)at);
-        if (n > 64) return $"this mesh's footer gives {n} roots, more than the 64 houseCARL reads";
-        if (at + 4 + 4L * n > buf.LongLength) return $"this mesh's footer gives {n} root(s) but the file ends before them";
-        var roots = Enumerable.Range(0, (int)n).Select(r => BitConverter.ToInt32(buf, (int)(at + 4 + 4L * r)));
-        return $"this mesh's footer root list is [{string.Join(", ", roots)}], which names a block the mesh does not have (it has {blockCount})";
     }
 
     static string RootsText(NifFile nif, int[] roots)
