@@ -29,10 +29,10 @@ public static class TexturePixels
         {
             each?.Invoke(img);
             isFloat = img.Rgba8 is null;
-            if (mip?.Invoke(img.Mip) == false) continue;
-            if (img.Rgba8 is { } b) stats.Add(Bytes(img, b));
-            else if (Floats(img, img.RgbaFloat!) is { } f) stats.Add(f);
-            else return (null, NotFinite);
+            bool counted = mip?.Invoke(img.Mip) != false;
+            if (img.Rgba8 is { } b) { if (counted) stats.Add(Bytes(img, b)); }
+            else if (Floats(img, img.RgbaFloat!) is not { } f) return (null, NotFinite);
+            else if (counted) stats.Add(f);
         }
         return (new PixelFacts(isFloat, stats), null);
     }
