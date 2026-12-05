@@ -221,6 +221,22 @@ public sealed class PlaceReplaceTests
         Assert.Contains(WriteSentences.Twins.FileReplacedEarlierRow, text[second..]);
     }
 
+    // HELD: a read handle on the file in the folder refuses the place with the held-file sentence, without the lane's lead.
+    [Fact]
+    public void AHeldFileInTheFolderAnswersTheHeldSentenceWithoutTheLead()
+    {
+        var (p, svc, src) = World(Old);
+        using var _ = p;
+        var dest = Path.Combine(p.Mods, "houseCARL - Pl", Rel);
+        string text;
+        using (new FileStream(dest, FileMode.Open, FileAccess.Read, FileShare.Read))
+            text = PlaceText(svc, src);
+
+        Assert.Contains(AtomicCommitGuardTests.Held(dest), text);
+        Assert.DoesNotContain("into the patch folder:", text);
+        Assert.Equal(Old, File.ReadAllBytes(dest));
+    }
+
     [Fact]
     public void TheToolTextNoLongerSaysOriginalsAreNeverTouched()
     {

@@ -1882,6 +1882,7 @@ public static class WritePatchBuilder
 
         // Serialize through the single WritePatch chokepoint with an EMPTY known-master set → zero masters.
         try { WriteEngine.WritePatch(mod, Array.Empty<ISkyrimModGetter>(), outPath, isFaction: null); }
+        catch (TargetHeldOpenException ex) { return CreatePluginOutcome.Fail(ex.Message); }   // a whole sentence of its own
         catch (Exception ex)
             { return CreatePluginOutcome.Fail($"writing the plugin failed (serialize or commit; nothing left on disk): {WriteEngine.Describe(ex)}"); }
 

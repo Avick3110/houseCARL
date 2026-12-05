@@ -49,4 +49,35 @@ public sealed class CreatePluginBuilderTests : IDisposable
         Assert.Equal(0, back.Records);
         Assert.Empty(back.Masters);
     }
+
+    // HELD: a commit refused by a handle on the target answers the held-file sentence alone, with no lead of its own.
+    [Fact]
+    public void AHeldCommitAnswersTheHeldSentenceAlone()
+    {
+        var p = Path.Combine(_root, "HcCpHeld.esp");
+        File.WriteAllBytes(p, new byte[] { 1 });
+
+        WritePatchBuilder.CreatePluginOutcome o;
+        using (new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.Read))
+            o = WritePatchBuilder.CreatePlugin(p, esl: false, author: null, description: null);
+
+        Assert.False(o.Success);
+        Assert.Equal(AtomicCommitGuardTests.Held(p), o.Error);
+    }
+
+    // NOT HELD (unchanged behaviour): a commit refused for another reason keeps the lane's own lead.
+    [Fact]
+    public void ACommitRefusedForAnotherReasonKeepsTheLead()
+    {
+        var p = Path.Combine(_root, "HcCpReadOnly.esp");
+        File.WriteAllBytes(p, new byte[] { 1 });
+        File.SetAttributes(p, FileAttributes.ReadOnly);
+        try
+        {
+            var o = WritePatchBuilder.CreatePlugin(p, esl: false, author: null, description: null);
+            Assert.False(o.Success);
+            Assert.StartsWith("writing the plugin failed (serialize or commit; nothing left on disk): ", o.Error);
+        }
+        finally { File.SetAttributes(p, FileAttributes.Normal); }
+    }
 }
