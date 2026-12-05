@@ -136,7 +136,8 @@ holds (`SpillInfo.Covered`), not with `row_count`; every other lane compares `ro
 
 ### The atomic-write contract
 
-`AtomicFile.Commit` is the one primitive every houseCARL FINAL swap funnels through. The caller stages a complete
+`AtomicFile.Commit` is the one swap houseCARL's plugin, asset, archive, config and `to_file=` writes end in; a
+`meta.ini` stamp and the auto-spill's `CreateNew` reservation are written outside it. The caller stages a complete
 file into a temp on the SAME volume as the final path, then hands it here: an existing target is swapped with
 `File.Replace`, which keeps the destination's NTFS identity and creation time; an absent one is served by
 `File.Move`, because `File.Replace` cannot create.
