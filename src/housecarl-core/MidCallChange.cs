@@ -121,6 +121,15 @@ public static class MidCallChange
         throw new LoadOrderChangedMidCallException(Changed(m, name));
     }
 
+    /// <summary>The refusal for a read open of <paramref name="path"/> that failed inside another call's commit of it,
+    /// marked on the call unless the call wrote that file itself.</summary>
+    internal static LoadOrderChangedMidCallException SwappedUnder(string path)
+    {
+        var m = Current.Value;
+        var name = Path.GetFileName(path);
+        return new LoadOrderChangedMidCallException(m is not null && !WroteIt(m, path) ? Changed(m, name) : name);
+    }
+
     /// <summary>Check or pin <paramref name="path"/> as <see cref="PinOffOrder"/> does, then open it.</summary>
     public static T Open<T>(string path, Func<T> open) { PinOffOrder(path); return open(); }
 

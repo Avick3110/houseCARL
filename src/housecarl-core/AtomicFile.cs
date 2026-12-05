@@ -28,6 +28,8 @@ public static class AtomicFile
     /// <summary>Commit a fully-written <paramref name="stagedPath"/> onto <paramref name="finalPath"/>, which must be on the same volume, and say whether a file was there; throws rather than degrading.</summary>
     public static PriorFile Commit(string stagedPath, string finalPath)
     {
+        var swap = Swaps.GetOrAdd(SwapKey(finalPath), _ => new SwapState());
+        swap.Enter();
         try
         {
             BeforeSwap.Value?.Invoke(finalPath);
@@ -35,10 +37,34 @@ public static class AtomicFile
         }
         // A sharing violation on the target or the staged copy, whose holder the swap cannot name.
         catch (IOException ex) when (HeldOpen(ex)) { throw new TargetHeldOpenException(finalPath, ex); }
+        finally { swap.Leave(); }
     }
 
-    /// <summary>Test seam: runs with the target path inside each commit, before the swap.</summary>
+    /// <summary>Test seam: runs with the target path inside each commit, after its swap mark is set and before the swap.</summary>
     internal static readonly AsyncLocal<Action<string>?> BeforeSwap = new();
+
+    /// <summary>Per target path, the commits of it this process has under way; a read open that fails with this moved met one (#1539).</summary>
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SwapState> Swaps = new(StringComparer.OrdinalIgnoreCase);
+
+    static string SwapKey(string path) { try { return Path.GetFullPath(path); } catch { return path; } }
+
+    /// <summary>How many commits of one path are under way, and a count bumped as each starts and ends.</summary>
+    sealed class SwapState
+    {
+        int _active;
+        long _moves;
+        public void Enter() { Interlocked.Increment(ref _active); Interlocked.Increment(ref _moves); }
+        public void Leave() { Interlocked.Decrement(ref _active); Interlocked.Increment(ref _moves); }
+        public long Moves => Interlocked.Read(ref _moves);
+        public bool Active => Volatile.Read(ref _active) > 0;
+    }
+
+    /// <summary>The swap mark of <paramref name="path"/>, taken before a read opens it; 0 for a path never committed in this process.</summary>
+    internal static long SwapMark(string path) => Swaps.TryGetValue(SwapKey(path), out var s) ? s.Moves : 0;
+
+    /// <summary>Whether a commit of <paramref name="path"/> is under way, or one started or ended, since <paramref name="mark"/> was taken.</summary>
+    internal static bool SwappedSince(string path, long mark)
+        => Swaps.TryGetValue(SwapKey(path), out var s) && (s.Active || s.Moves != mark);
 
     /// <summary>Whether <paramref name="ex"/> is the Win32 sharing or lock violation another handle on the file causes.</summary>
     internal static bool HeldOpen(IOException ex)

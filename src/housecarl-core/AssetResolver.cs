@@ -532,7 +532,7 @@ public sealed class AssetResolver : IDisposable
             {
                 var p = s.LooseFilePath;
                 if (p is null || !File.Exists(p)) return (null, $"the resolved loose source '{p}' is no longer on disk");
-                try { return (File.ReadAllBytes(p), null); }
+                try { return (SharedRead.AllBytes(p), null); }
                 catch (Exception ex) { return (null, $"could not read resolved source '{p}': {ex.Message}"); }
             }
             try

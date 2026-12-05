@@ -135,7 +135,7 @@ public sealed class WriteMutexTests : IDisposable
     }
 
     // READ ROW: with the patch enabled, a records read of its record started together with an into= write into it
-    // never refuses the write. The read itself may refuse (it spans the commit, or opens during the swap).
+    // never refuses the write. The read itself may refuse with the mid-call sentence, and only with it.
     [Fact]
     public void ReadsOfAnEnabledPatchBesideItsExtendsNeverRefuseTheWrite()
     {
@@ -155,8 +155,6 @@ public sealed class WriteMutexTests : IDisposable
                 {
                     try { _svc.ResolveBatch(new[] { _fid }, null, true); }
                     catch (LoadOrderChangedMidCallException) { }
-                    // Opened during the other call's swap, which holds the name or has it briefly absent (#1539).
-                    catch (IOException ex) when (AtomicFile.HeldOpen(ex) || ex is FileNotFoundException) { }
                 }
             });
             var w = tW.GetAwaiter().GetResult();

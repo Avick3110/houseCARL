@@ -628,7 +628,7 @@ public static class DialogueValidate
                 return new SeqLintFinding(true, defining, winnerPlugin, onDisk, true, null, null,
                     "the winning .seq is inside a BSA, so its contents and modification time can't be checked here.");
 
-            var seqBytes = File.ReadAllBytes(seqSource.LooseFilePath);
+            var seqBytes = SharedRead.AllBytes(seqSource.LooseFilePath);
             bool contains = SeqFile.SeqContains(seqBytes, onDisk);
             bool newer = File.GetLastWriteTimeUtc(seqSource.LooseFilePath) >= File.GetLastWriteTimeUtc(pluginPath);
             return new SeqLintFinding(true, defining, winnerPlugin, onDisk, true, contains, newer, null);
