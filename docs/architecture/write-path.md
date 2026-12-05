@@ -208,9 +208,14 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   plugin through the door also fails inside a commit, or the plugin is re-statted before it answers (one it answered
   from; one it only opened, at a commit or across two builds); a lane that only opened the plugin after the swap
   ended reads the new file and answers. The loose
-  reads left outside the door open with `FileShare.Read` and run inside the write gate
-  (`place`'s sources, the in-place `.seq` note) or read a file no gated lane commits; every `.pex` read through
-  Mutagen's `PexFile.CreateFromFile` is one, and a concurrent `compile_script` commit of it can meet it. A sharing violation
+  reads left outside the door take no swap mark. `place`'s own sources and the in-place `.seq` note open with
+  `FileShare.Read` inside the write gate. Every `.pex` read through Mutagen's `PexFile.CreateFromFile` opens with
+  `FileShare.Read` and runs ungated, so a concurrent `compile_script` or `place` commit of that script can meet it
+  (`place` commits a file of any extension). The loose texture header and hash reads (`TextureForm.cs`'s copy reader)
+  and the SKSE DLL read (`SksePluginReader.Read`) open their own handles sharing Read, Write and Delete and run
+  ungated, so a `place` commit of that `.dds` or `.dll` lands under them, and one that opens inside it answers its own
+  unreadable row. A write's same-bytes probe (`AtomicFile.HoldsBytes`) opens its own handle sharing Delete, so a
+  probe failing inside another call's commit is not a change under its call. A sharing violation
   at the commit can also be a handle on the staged copy (a virus scan opening the fresh file), and the swap cannot
   tell whose handle it met: `AtomicFile.Commit` throws `TargetHeldOpenException`, whose message names the target, says
   it or its staged copy is open in another program or another houseCARL call, that the file is as it was, and to
