@@ -184,6 +184,17 @@ public sealed class NifSetSaveChangesTests
                    + "houseCARL cannot check a save against a root it cannot find" + Refused, o.Error);
     }
 
+    // Pins unchanged behaviour: the last id past the blocks is refused too.
+    [Fact]
+    public void ARootOneBeyondTheLastBlockIsRefused()
+    {
+        int count = Load(Guard()).Blocks.Count;
+        var o = FlagGuard(WithRoots(Guard(), count));
+        Assert.Null(o.WrittenBytes);
+        Assert.Equal($"this mesh's footer root list is [{count}], which names a block the mesh does not have (it has {count}); "
+                   + "houseCARL cannot check a save against a root it cannot find" + Refused, o.Error);
+    }
+
     [Fact]
     public void AnEmptyRootListIsRefusedAsARootChange()
     {
