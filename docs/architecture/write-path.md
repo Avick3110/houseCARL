@@ -203,7 +203,7 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   fails with a sharing or lock violation (`AtomicFile.HeldOpen`, HResult 32 or 33) is another program holding the
   file for writing or without a Read share (Synthesis or Mutagen writing in place, MO2 installing over it, xEdit
   saving, a second houseCARL process's `File.Replace`): the door throws `FileHeldOpenException`, an `IOException`
-  that keeps the violation's HResult, carries the path and says another program has it open and to rerun when it is
+  that keeps the violation's HResult, names the path and says another program has it open and to rerun when it is
   done (#1541). `Guard` renders it as a named refusal; scan lanes keep their own row, with that sentence as the inner
   text; an index-build exclusion gives it as its reason. Any other failure (a missing file, access denied) passes
   through as before. The read share stays Read and Delete: a read never runs against a file being written. The raw reads
