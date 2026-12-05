@@ -82,6 +82,9 @@ public static class MidCallChange
 
     static bool WroteIt(Mark m, string path) { lock (m) return m.Written.Count > 0 && m.Written.Contains(Key(path)); }
 
+    /// <summary>The current call committed <paramref name="path"/>.</summary>
+    internal static bool Wrote(string path) => Current.Value is { } m && WroteIt(m, path);
+
     /// <summary>The call relies on one index build; null outside a call.</summary>
     internal static Build? Relied(string[] names, string[] paths, FileStamp[] stamps, IReadOnlyDictionary<string, int> byName)
     {
