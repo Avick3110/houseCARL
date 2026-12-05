@@ -241,9 +241,9 @@ public sealed class NifSetSaveChangesTests
     }
 
     // The library reads the root list where the blocks end, so bytes there are read as the list: four zero bytes are an
-    // empty one, and the real list after them is named as the bytes it is.
+    // empty one, refused, and the real list after them is named as the bytes it is.
     [Fact]
-    public void BytesBetweenTheBlocksAndTheRootListAreNamed()
+    public void BytesBeforeTheRootListReadAsAnEmptyListAreRefused()
     {
         var guard = Guard();
         var o = FlagGuard(guard[..^8].Concat(new byte[4]).Concat(guard[^8..]).ToArray());
