@@ -80,7 +80,7 @@ public sealed class NifSetLaneRefusalTests
         Assert.StartsWith($"nif set — {NifSourceLaneWorld.FaceRel}  (profile 'Default')", r);
     }
 
-    // #1544: the in-place consent prompt's header names the mesh too.
+    // #1544: the in-place consent prompt's header names the mesh and the profile too.
     [Fact]
     public void TheConsentPromptNamesTheMesh()
     {
@@ -91,5 +91,6 @@ public sealed class NifSetLaneRefusalTests
 
         Assert.Equal(NifSetState.Consent, r.State);
         Assert.Equal(NifSourceLaneWorld.FaceRel, r.RelPath);
+        Assert.Equal("Default", r.ProfileName);
     }
 }
