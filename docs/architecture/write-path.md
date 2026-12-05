@@ -204,8 +204,10 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   (`nif_inspect`), an asset's resolved copy (`AssetResolver.ReadSource`, the asset view's general read, which the
   texture, asset-walk, decompile, NIF and SKSE-config lanes use; not `place`'s) and the dialogue check's `.seq`. The
   localized-flag peek (`PluginTextEncoding.IsLocalized`) opens its own handle sharing Delete; one failing inside a
-  swap counts the plugin as localized, and the call still refuses, at the plugin's own open through the door or at the
-  stamp check before it answers. The loose
+  swap counts the plugin as localized, cached for that file version. The call refuses only if its own open of the
+  plugin through the door also fails inside a commit, or the plugin is re-statted before it answers (one it answered
+  from; one it only opened, at a commit or across two builds); a lane that only opened the plugin after the swap
+  ended reads the new file and answers. The loose
   reads left outside the door open with `FileShare.Read` and run inside the write gate
   (`place`'s sources, the in-place `.seq` note) or read a file no gated lane commits; every `.pex` read through
   Mutagen's `PexFile.CreateFromFile` is one, and a concurrent `compile_script` commit of it can meet it. A sharing violation
