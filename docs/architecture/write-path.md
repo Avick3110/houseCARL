@@ -227,8 +227,9 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   (`place` commits a file of any extension). The loose texture header and hash reads (`TextureForm.cs`'s copy reader)
   and the SKSE DLL read (`SksePluginReader.Read`) open their own handles sharing Read, Write and Delete and run
   ungated, so a `place` commit of that `.dds` or `.dll` lands under them, and one that opens inside it answers its own
-  unreadable row. A write's same-bytes probe (`AtomicFile.HoldsBytes`) opens its own handle sharing Delete, so a
-  probe failing inside another call's commit is not a change under its call. A sharing violation
+  unreadable row. A write's same-bytes probes (`AtomicFile.HoldsBytes`, and `AtomicFile.HoldsFileBytes`, which
+  opens the old file and the staged temp) open their own handles sharing Delete, so a probe failing inside another
+  call's commit is not a change under its call. A sharing violation
   at the commit can also be a handle on the staged copy (a virus scan opening the fresh file), and the swap cannot
   tell whose handle it met: `AtomicFile.Commit` throws `TargetHeldOpenException`, whose message names the target, says
   it or its staged copy is open in another program or another houseCARL call, that the file is as it was, and to
