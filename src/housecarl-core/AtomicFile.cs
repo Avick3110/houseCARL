@@ -14,7 +14,9 @@ public static class AtomicFile
         try
         {
             File.WriteAllBytes(staged, bytes);
-            return CommitStaged(staged, finalPath);
+            bool same = HoldsBytes(finalPath, bytes);
+            var prior = Commit(staged, finalPath);
+            return prior == PriorFile.Replaced && same ? PriorFile.SameBytes : prior;
         }
         catch
         {

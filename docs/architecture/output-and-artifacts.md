@@ -77,8 +77,8 @@ What the commit found rides the returned manifest as `Prior`, set at save and ne
 `WriteSentences.Twins.FileReplacedToFile` (a file not shown to hold these bytes, no backup, a list the call read from
 it included) or `FileSameBytes`; in json, `spilled.replaced`, `replaced_same_bytes` and `replaced_note`, the write_seq
 and place spellings, written only when a file was there, so a fresh path answers as before. The same bytes are found by
-comparing the staged temp with the old file before the commit (`AtomicFile.CommitStaged`, which `WriteAllBytes` also
-narrows through), which keeps the `.tmp-<id>` name the results-folder prune knows and the artifact in memory once. A
+comparing the staged temp with the old file before the commit (`AtomicFile.CommitStaged`; `WriteAllBytes` compares
+the bytes it holds), which keeps the `.tmp-<id>` name the results-folder prune knows and the artifact in memory once. A
 file held open is refused with the held-file sentence alone, the file kept. A path named in another case replaces the
 file under the spelling given.
 
