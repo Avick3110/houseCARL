@@ -95,6 +95,17 @@ public sealed class NifSetSaveChangesTests
         Assert.StartsWith($"this mesh's footer names its scene root(s) as blocks 0 NiNode 'GuardRoot', {child} NiNode 'GuardChildA'; ", o.Error);
     }
 
+    [Fact]
+    public void ARootListNamingNoBlockIsRefusedWithThatList()
+    {
+        var o = FlagGuard(WithRoots(Guard(), -1));
+        Assert.Null(o.WrittenBytes);
+        Assert.Equal($"this mesh's footer root list is [-1], which names a block the mesh does not have (it has {Load(Guard()).Blocks.Count}); "
+                   + "NiflySharp, the library houseCARL saves meshes with, does not read that list and writes every mesh with one root, "
+                   + "block 0 NiNode 'GuardRoot', so any save would change it. Refusing, nothing written. Edit this mesh in a NIF editor "
+                   + "that keeps its root list.", o.Error);
+    }
+
     // Shaped like sos_skeleton.nif: its extra roots are blocks nothing references, which the save also drops; the
     // answer names the roots, not only the census.
     [Fact]

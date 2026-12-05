@@ -46,7 +46,11 @@ static class NifSaveChanges
 
         var wasFooter = Footer(original, wasEnd, was.Blocks.Count);
         var nowFooter = Footer(saved, nowEnd, now.Blocks.Count);
-        if (wasFooter is null || nowFooter is null) return (null, [], CannotCompare);
+        if (nowFooter is null) return (null, [], CannotCompare);
+        if (wasFooter is null)
+            return (null, [], $"{UnreadRoots(original, wasEnd, was.Blocks.Count)}; NiflySharp, the library houseCARL saves meshes with, does not read "
+                            + $"that list and writes every mesh with one root, {RootsText(now, nowFooter.Value.Roots)}, so any save would change it. "
+                            + "Refusing, nothing written. Edit this mesh in a NIF editor that keeps its root list.");
         if (!wasFooter.Value.Roots.SequenceEqual(nowFooter.Value.Roots))
             return (null, [], $"this mesh's footer names its scene root(s) as {RootsText(was, wasFooter.Value.Roots)}; NiflySharp, the library "
                             + $"houseCARL saves meshes with, does not read the footer and writes every mesh with one root, {RootsText(now, nowFooter.Value.Roots)}, "
@@ -111,6 +115,17 @@ static class NifSaveChanges
             if (roots[r] < 0 || roots[r] >= blockCount) return null;
         }
         return roots;
+    }
+
+    /// <summary>What a root list <see cref="Footer"/> cannot read holds, as read where the blocks end.</summary>
+    static string UnreadRoots(byte[] buf, long at, int blockCount)
+    {
+        if (at + 4 > buf.LongLength) return "this mesh ends before its footer's root list";
+        uint n = BitConverter.ToUInt32(buf, (int)at);
+        if (n > 64) return $"this mesh's footer gives {n} roots, more than the 64 houseCARL reads";
+        if (at + 4 + 4L * n > buf.LongLength) return $"this mesh's footer gives {n} root(s) but the file ends before them";
+        var roots = Enumerable.Range(0, (int)n).Select(r => BitConverter.ToInt32(buf, (int)(at + 4 + 4L * r)));
+        return $"this mesh's footer root list is [{string.Join(", ", roots)}], which names a block the mesh does not have (it has {blockCount})";
     }
 
     static string RootsText(NifFile nif, int[] roots)

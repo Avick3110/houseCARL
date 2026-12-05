@@ -260,6 +260,8 @@ The footer is the exception. The library does not read it, so a mesh whose root 
 saved with a different scene root (a cart whose root is a `BSFadeNode` at block 1 would get its `BSXFlags` block):
 that mesh is refused, naming the roots and the library (Aaron, Q2: refuse). The file's root list is the one that ends
 the file, recovered as `SliceBlocks` does; where none does, it is read where the library's read of the blocks stopped.
+A root list read there that names a block the mesh does not have, gives more than 64 roots or runs past the file is
+refused the same way, quoting what it holds.
 A save that drops a block is left to gate 2's census, which refuses it as before. A value the library reads lossily
 is lossy on both sides of the compare and stays unseen: the library's limit, as Mutagen's is for plugins.
 
