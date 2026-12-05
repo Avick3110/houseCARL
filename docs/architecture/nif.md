@@ -256,7 +256,9 @@ refs reach it (the library's `GetParentBlock` walk), and each stored value that 
 the library's model (public fields and publicly settable properties; a list as its counts and how many items
 differ; a one-bit-per-name enum as the flags added and dropped). Where no value the model shows differs, the line
 gives the block's size before and after. Bytes the file holds past its blocks other than the root list are one line.
-The answer prints the list under "the save also changed", and the write goes ahead: Aaron's ruling, write and name.
+The header is not measured: the save rebuilds it every time (its string table with unused strings dropped, its
+block-size table), and no line names that. When the list is not empty the answer prints it under "the save also
+changed", and the write goes ahead: Aaron's ruling, write and name. An empty list prints no such line.
 
 The footer is the exception. The library does not read it, so a mesh whose root list is not exactly block 0 would be
 saved with a different root list (a cart whose root is a `BSFadeNode` at block 1 would get its `BSXFlags` block; a
