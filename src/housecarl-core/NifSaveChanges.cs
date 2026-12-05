@@ -29,13 +29,16 @@ static class NifSaveChanges
         catch (Exception ex) { return (null, $"verification threw while normalizing the original mesh ({ex.GetType().Name}) — refusing to write."); }
     }
 
-    const string CannotCompare = "verification could not reload, re-save or slice a mesh into blocks to compare — refusing to write (nothing changed on disk).";
+    internal const string CannotCompare = "verification could not reload, re-save or slice a mesh into blocks to compare — refusing to write (nothing changed on disk).";
 
     /// <summary>The unedited save of <paramref name="original"/> and one line per change it makes, or a refusal.</summary>
     internal static (byte[]? Saved, IReadOnlyList<string> Changes, string? Error) Measure(byte[] original)
     {
         var (saved, err) = SaveUnedited(original);
         if (saved is null) return (null, [], err);
+
+        // The save wrote the file back byte for byte: nothing to name.
+        if (saved.AsSpan().SequenceEqual(original)) return (saved, [], null);
 
         var (was, wasEnd) = LoadAt(original);
         var (now, nowEnd) = LoadAt(saved);
@@ -87,8 +90,10 @@ static class NifSaveChanges
     static (int[] Roots, long Unread)? Footer(byte[] buf, long blocksEnd, int blockCount)
     {
         for (int n = 1; n <= 64; n++)
-            if (RootsAt(buf, buf.LongLength - 4 - 4L * n, blockCount) is { } roots && roots.Length == n && buf.LongLength - 4 - 4L * n >= blocksEnd)
-                return (roots, buf.LongLength - blocksEnd - (4 + 4L * n));
+        {
+            long at = buf.LongLength - 4 - 4L * n;
+            if (at >= blocksEnd && RootsAt(buf, at, blockCount) is { } roots && roots.Length == n) return (roots, at - blocksEnd);
+        }
         return RootsAt(buf, blocksEnd, blockCount) is { } atEnd ? (atEnd, buf.LongLength - blocksEnd - (4 + 4L * atEnd.Length)) : null;
     }
 
@@ -123,7 +128,7 @@ static class NifSaveChanges
     }
 
     static string[] StringValues(INiObject block)
-        => block.StringRefs?.Where(r => r is not null).Select(r => r.String ?? "").ToArray() ?? [];
+        => NifService.BlockStringRefs(block).Select(r => r.String ?? "").ToArray();
 
     /// <summary>One block written by the library's own per-block writer, each string ref's table index set to 0 so a
     /// renumbered table reads as no change; the indices are put back after.</summary>

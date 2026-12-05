@@ -726,7 +726,7 @@ public static class NifService
     static IEnumerable<NiStringRef> HeaderStringRefs(NifFile nif) => nif.Blocks.SelectMany(BlockStringRefs);
 
     /// <summary>The non-null string refs one block exposes, in its own order.</summary>
-    static IEnumerable<NiStringRef> BlockStringRefs(NiflySharp.INiObject? block)
+    internal static IEnumerable<NiStringRef> BlockStringRefs(NiflySharp.INiObject? block)
         => block?.StringRefs?.Where(r => r is not null) ?? Enumerable.Empty<NiStringRef>();
 
     /// <summary>Renames refuse onto any shape's or node's name: a duplicate is ambiguous to every op that resolves by name.</summary>
@@ -777,7 +777,7 @@ public static class NifService
     {
         var a = BlindSlice(normBaseline);
         var c = BlindSlice(edited);
-        if (a is null || c is null) return "verification could not reload, re-save or slice a mesh into blocks to compare — refusing to write (nothing changed on disk).";
+        if (a is null || c is null) return NifSaveChanges.CannotCompare;
         if (a.Value.blocks.Length != c.Value.blocks.Length)
             return $"the edit changed the block COUNT ({a.Value.blocks.Length} → {c.Value.blocks.Length}) — a structural change no whitelist op should make. Refusing, nothing written.";
 

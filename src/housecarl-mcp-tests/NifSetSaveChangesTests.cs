@@ -17,6 +17,9 @@ public sealed class NifSetSaveChangesTests
     static NifSetOutcome FlagMouth(byte[] mesh)
         => NifService.Set(mesh, new[] { new NifSetOp(NifSetOpKind.SetFlags, "Mouth", Flags: 0x100E) });
 
+    static NifSetOutcome FlagGuard(byte[] mesh)
+        => NifService.Set(mesh, new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x100E) });
+
     [Fact]
     public void EyeDataTheSaveDropsIsWrittenAndNamed()
     {
@@ -53,7 +56,7 @@ public sealed class NifSetSaveChangesTests
     public void ARootListOtherThanBlockZeroIsRefused()
     {
         int child = BlockIndex(Guard(), b => b is NiNode n && n.Name?.String == "GuardChildA");
-        var o = NifService.Set(WithRoots(Guard(), child), new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x100E) });
+        var o = FlagGuard(WithRoots(Guard(), child));
         Assert.Null(o.WrittenBytes);
         Assert.Equal($"this mesh's footer names its scene root(s) as block {child} NiNode 'GuardChildA'; NiflySharp, the library houseCARL "
                    + "saves meshes with, does not read the footer and writes every mesh with one root, block 0 NiNode 'GuardRoot', so any "
@@ -64,7 +67,7 @@ public sealed class NifSetSaveChangesTests
     public void SeveralRootsAreRefusedAndNamed()
     {
         int child = BlockIndex(Guard(), b => b is NiNode n && n.Name?.String == "GuardChildA");
-        var o = NifService.Set(WithRoots(Guard(), 0, child), new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x100E) });
+        var o = FlagGuard(WithRoots(Guard(), 0, child));
         Assert.Null(o.WrittenBytes);
         Assert.StartsWith($"this mesh's footer names its scene root(s) as blocks 0 NiNode 'GuardRoot', {child} NiNode 'GuardChildA'; ", o.Error);
     }
@@ -72,7 +75,7 @@ public sealed class NifSetSaveChangesTests
     [Fact]
     public void BytesAfterTheFooterAreNamed()
     {
-        var o = NifService.Set(Guard().Append((byte)0).ToArray(), new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x100E) });
+        var o = FlagGuard(Guard().Append((byte)0).ToArray());
         Assert.Null(o.Error);
         Assert.Equal("the 1 byte(s) the file holds outside its blocks and root list are not written", Assert.Single(o.Report!.SaveChanges));
     }
@@ -82,7 +85,7 @@ public sealed class NifSetSaveChangesTests
     {
         var guard = Guard();
         var mesh = guard[..^8].Concat(new byte[4]).Concat(guard[^8..]).ToArray();
-        var o = NifService.Set(mesh, new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x100E) });
+        var o = FlagGuard(mesh);
         Assert.Null(o.Error);
         Assert.Equal("the 4 byte(s) the file holds outside its blocks and root list are not written", Assert.Single(o.Report!.SaveChanges));
     }
@@ -91,7 +94,7 @@ public sealed class NifSetSaveChangesTests
     [Fact]
     public void ABlockTheSaveDropsIsStillRefusedByTheCensus()
     {
-        var o = NifService.Set(Unreferenced(), new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x100E) });
+        var o = FlagGuard(Unreferenced());
         Assert.Null(o.WrittenBytes);
         Assert.StartsWith("the written mesh's block census changed vs the original", o.Error);
     }
@@ -99,7 +102,7 @@ public sealed class NifSetSaveChangesTests
     [Fact]
     public void AMeshTheSaveLeavesAloneNamesNothing()
     {
-        var o = NifService.Set(Guard(), new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x100E) });
+        var o = FlagGuard(Guard());
         Assert.Null(o.Error);
         Assert.Empty(o.Report!.SaveChanges);
     }
