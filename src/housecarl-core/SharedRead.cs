@@ -1,0 +1,100 @@
+using System.IO.Abstractions;
+using Microsoft.Win32.SafeHandles;
+using Mutagen.Bethesda;
+using Mutagen.Bethesda.Archives;
+using Mutagen.Bethesda.Plugins.Binary.Parameters;
+using Mutagen.Bethesda.Skyrim;
+
+namespace HousecarlCore;
+
+/// <summary>The one door houseCARL opens a plugin or archive through for reading: every read handle shares Delete, so
+/// no read in this process can block another call's commit (File.Replace) of the same file; contract in
+/// docs/architecture/write-path.md.</summary>
+public static class SharedRead
+{
+    /// <summary>The share every read handle takes: other readers, and a swap or delete of the file under it, which the
+    /// handle survives, still reading the bytes it opened.</summary>
+    public const FileShare Share = FileShare.Read | FileShare.Delete;
+
+    /// <summary>A read stream on <paramref name="path"/> that shares Delete.</summary>
+    public static FileStream File(string path, int bufferSize = 4096, FileOptions options = FileOptions.None)
+        => new(path, FileMode.Open, FileAccess.Read, Share, bufferSize, options);
+
+    /// <summary>The whole file at <paramref name="path"/>, read on a handle that shares Delete.</summary>
+    public static byte[] AllBytes(string path)
+    {
+        using var fs = File(path, bufferSize: 1);
+        var bytes = new byte[fs.Length];
+        fs.ReadExactly(bytes);
+        return bytes;
+    }
+
+    /// <summary>The real file system, except that every read open shares Delete; Mutagen opens a plugin's header, body,
+    /// record-type cache and strings, and an archive's every read, through the one it is handed.</summary>
+    public static readonly IFileSystem Files = new ShareDeleteFileSystem();
+
+    /// <summary>A lazy overlay of the plugin at <paramref name="path"/>, Mutagen's own path overlay with its reads opened through <see cref="Files"/>.</summary>
+    public static ISkyrimModDisposableGetter Overlay(string path, BinaryReadParameters param)
+        => SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE, param with { FileSystem = Files });
+
+    /// <summary>The whole plugin at <paramref name="path"/> read into memory, Mutagen's own path read with its reads opened through <see cref="Files"/>.</summary>
+    public static SkyrimMod Mod(string path, BinaryReadParameters param)
+        => SkyrimMod.CreateFromBinary(path, SkyrimRelease.SkyrimSE, param with { FileSystem = Files });
+
+    /// <summary>An archive reader whose every open shares Delete.</summary>
+    public static IArchiveReader Archive(string path)
+        => Mutagen.Bethesda.Archives.Archive.CreateReader(GameRelease.SkyrimSE, path, Files);
+
+    static FileShare ForRead(FileAccess access, FileShare share) => access == FileAccess.Read ? share | FileShare.Delete : share;
+
+    /// <summary>The real file system with the read opens of <see cref="IFile"/> and <see cref="IFileStreamFactory"/> sharing Delete.</summary>
+    sealed class ShareDeleteFileSystem : FileSystem
+    {
+        public ShareDeleteFileSystem()
+        {
+            File = new ShareDeleteFile(this);
+            FileStream = new ShareDeleteStreams(this, base.FileStream);
+        }
+
+        public override IFile File { get; }
+        public override IFileStreamFactory FileStream { get; }
+
+        sealed class ShareDeleteFile(IFileSystem fs) : FileWrapper(fs)
+        {
+            public override FileSystemStream Open(string path, FileMode mode, FileAccess access, FileShare share)
+                => base.Open(path, mode, access, ForRead(access, share));
+
+            public override FileSystemStream Open(string path, FileMode mode, FileAccess access)
+                => access == FileAccess.Read ? Open(path, mode, access, FileShare.Read) : base.Open(path, mode, access);
+
+            public override FileSystemStream OpenRead(string path) => Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
+
+        sealed class ShareDeleteStreams(IFileSystem fs, IFileStreamFactory real) : IFileStreamFactory
+        {
+            public IFileSystem FileSystem => fs;
+            public FileSystemStream New(string path, FileMode mode) => real.New(path, mode);
+            public FileSystemStream New(string path, FileMode mode, FileAccess access)
+                => access == FileAccess.Read ? real.New(path, mode, access, Share) : real.New(path, mode, access);
+            public FileSystemStream New(string path, FileMode mode, FileAccess access, FileShare share)
+                => real.New(path, mode, access, ForRead(access, share));
+            public FileSystemStream New(string path, FileMode mode, FileAccess access, FileShare share, int bufferSize)
+                => real.New(path, mode, access, ForRead(access, share), bufferSize);
+            public FileSystemStream New(string path, FileMode mode, FileAccess access, FileShare share, int bufferSize, bool useAsync)
+                => real.New(path, mode, access, ForRead(access, share), bufferSize, useAsync);
+            public FileSystemStream New(string path, FileMode mode, FileAccess access, FileShare share, int bufferSize, FileOptions options)
+                => real.New(path, mode, access, ForRead(access, share), bufferSize, options);
+            public FileSystemStream New(string path, FileStreamOptions options)
+                => real.New(path, options.Access == FileAccess.Read ? CopyWithShare(options) : options);
+            public FileSystemStream New(SafeFileHandle handle, FileAccess access) => real.New(handle, access);
+            public FileSystemStream New(SafeFileHandle handle, FileAccess access, int bufferSize) => real.New(handle, access, bufferSize);
+            public FileSystemStream New(SafeFileHandle handle, FileAccess access, int bufferSize, bool isAsync) => real.New(handle, access, bufferSize, isAsync);
+            public FileSystemStream Wrap(System.IO.FileStream fileStream) => real.Wrap(fileStream);
+
+            static FileStreamOptions CopyWithShare(FileStreamOptions o) => new()
+            {
+                Mode = o.Mode, Access = o.Access, Share = o.Share | FileShare.Delete, Options = o.Options, BufferSize = o.BufferSize,
+            };
+        }
+    }
+}

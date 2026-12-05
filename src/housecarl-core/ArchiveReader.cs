@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using Mutagen.Bethesda;
 using Mutagen.Bethesda.Archives;
 
 namespace HousecarlCore;
@@ -69,7 +68,7 @@ internal sealed class ArchiveReader(Action? opened = null)
         => _archives.GetOrAdd(Path.GetFullPath(archivePath), p => new Lazy<Held>(() =>
         {
             opened?.Invoke();
-            var reader = Archive.CreateReader(GameRelease.SkyrimSE, p);
+            var reader = SharedRead.Archive(p);
             // Loads every folder record and the first non-empty folder's file records, with or without folder names;
             // the other folders' file records and every name load at Find.
             using (var files = reader.Files.GetEnumerator()) files.MoveNext();

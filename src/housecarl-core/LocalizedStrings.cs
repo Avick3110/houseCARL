@@ -1,4 +1,3 @@
-using Mutagen.Bethesda;
 using Mutagen.Bethesda.Archives;
 using Mutagen.Bethesda.Strings;
 
@@ -357,7 +356,7 @@ public static class LocalizedStrings
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            if (Archive.CreateReader(GameRelease.SkyrimSE, archivePath).TryGetFolder("strings", out var folder))
+            if (SharedRead.Archive(archivePath).TryGetFolder("strings", out var folder))
                 foreach (var f in folder.Files)
                     if (Kinds.Contains(System.IO.Path.GetExtension(f.Path).TrimStart('.'), StringComparer.OrdinalIgnoreCase))
                         files.Add(System.IO.Path.GetFileName(f.Path));
@@ -390,7 +389,7 @@ public static class LocalizedStrings
             bool unreadable = false;
             try
             {
-                var reader = Archive.CreateReader(GameRelease.SkyrimSE, a);
+                var reader = SharedRead.Archive(a);
                 foreach (var entry in reader.Files)
                 {
                     var p = entry.Path.ToString();

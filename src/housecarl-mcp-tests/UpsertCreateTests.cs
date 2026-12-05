@@ -150,7 +150,8 @@ public sealed class UpsertCreateTests : IDisposable
         using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             o = Create(path, true, Bare("Keyword", "HcUpsGdKwLocked"));
         Assert.False(o.Success);
-        Assert.Contains("writing the patch after create failed", o.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith($"'{path}' is open in another program", o.Error);
+        Assert.EndsWith("Close the program holding it and rerun the call.", o.Error);
         Assert.Equal(before, File.ReadAllBytes(path));
         Assert.Empty(Directory.EnumerateDirectories(_rig.Root, ".housecarl-tmp", SearchOption.AllDirectories));
     }

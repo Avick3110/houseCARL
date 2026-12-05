@@ -40,7 +40,7 @@ public static class CellShellCheck
         ISkyrimModGetter? patch = null;
         try
         {
-            patch = SkyrimMod.CreateFromBinaryOverlay(patchPath, SkyrimRelease.SkyrimSE, PluginTextEncoding.ReadFor(patchPath));
+            patch = SharedRead.Overlay(patchPath, PluginTextEncoding.ReadFor(patchPath));
             var shells = new List<CellShell>();
             // EnumerateMajorRecords<ICellGetter> finds cells in BOTH the interior Cells group AND worldspace blocks.
             foreach (var cell in patch.EnumerateMajorRecords<ICellGetter>())
