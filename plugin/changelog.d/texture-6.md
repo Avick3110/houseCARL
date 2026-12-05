@@ -1,1 +1,0 @@
-- **`asset_status` takes `project={form:"texture"}`: each selected .dds copy's header facts as JSON, `vram_bytes` with `vram:true`, and under `source_provider="*all"` every provider's copy with `identical_to` naming byte-identical ones.** Check: `project={form:"texture"}`, `under=["textures/x"]`, `source_provider="*all"`.

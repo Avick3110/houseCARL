@@ -1,1 +1,0 @@
-- **`asset_status` texture `pixels:true` now gives only mip 0 of every slice of every copy, 2D, cube or array; the new `project.mips` asks for more, `[0, 1]` or `"all"`.** Check: a cube texture with `pixels:true` gives 6 entries, each `mip` 0.
