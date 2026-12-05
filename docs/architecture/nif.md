@@ -267,10 +267,14 @@ Out-of-convention shader values WARN and proceed rather than refuse. The 0–1 r
 carry values outside it (negative and above-1 emissive components, alpha well above 1), so refusing would refuse edits
 to meshes that exist. The warning names the NifSkope 0–255 colour picker, because that is the mistake it catches.
 
-Every `nif_set` refusal and the in-place consent prompt carry the mesh path the call named, and the active profile;
-the path is stamped once, at `NifSet`'s exit. A refusal raised before the asset build (no path, no op, `in_place=`
-beside `into=`) names the profile the service holds, deriving the roots first (no build). The `in_place=` + `into=` refusal states each lane as the tool's description does and names which to
-drop.
+Every answer the service's `NifSet` returns, each refusal and the in-place consent prompt, carries the mesh path the
+call named and the active profile; the path is stamped once, at `NifSet`'s exit. The argument refusals the tool raises
+before it calls the service (an unconfigured instance, `patch=` beside `into=`, the retired `mesh_path=`, no path or more than one, a
+missing op or target, an op whose arguments do not build) carry neither: they are plain error lines with no header. A refusal the service raises before the asset
+build (no path, no op, `in_place=` beside `into=`) names the profile the service holds, deriving the roots first (no
+build). The `in_place=` + `into=` refusal states each lane as the tool's description does and names which to drop;
+with `patch=` also given, it names `patch=` beside `in_place` as what to drop to write into the folder, since `patch=`
+cannot sit beside `into=`.
 
 A green verify proves the DATA VALUE landed — not that the face or the armour RENDERS right. The geometry, the pixels
 and the final render stay unseen, so a rewritten path or a renamed shape still needs the in-game check.
