@@ -18,7 +18,17 @@ public static class SharedRead
 
     /// <summary>A read stream on <paramref name="path"/> that shares Delete.</summary>
     public static FileStream File(string path, int bufferSize = 4096, FileOptions options = FileOptions.None)
-        => new(path, FileMode.Open, FileAccess.Read, Share, bufferSize, options);
+        => Opening(path, () => new FileStream(path, FileMode.Open, FileAccess.Read, Share, bufferSize, options));
+
+    /// <summary>Open <paramref name="path"/>.</summary>
+    static T Opening<T>(string path, Func<T> open)
+    {
+        BeforeOpen.Value?.Invoke(path);
+        return open();
+    }
+
+    /// <summary>Test seam: runs with the path in each open, before the open.</summary>
+    internal static readonly AsyncLocal<Action<string>?> BeforeOpen = new();
 
     /// <summary>The whole file at <paramref name="path"/>, read on a handle that shares Delete.</summary>
     public static byte[] AllBytes(string path)
@@ -67,12 +77,13 @@ public static class SharedRead
         sealed class ShareDeleteFile(IFileSystem fs) : FileWrapper(fs)
         {
             public override FileSystemStream Open(string path, FileMode mode, FileAccess access, FileShare share)
-                => base.Open(path, mode, access, ForRead(access, share));
+                => Opening(path, () => base.Open(path, mode, access, ForRead(access, share)));
 
             public override FileSystemStream Open(string path, FileMode mode, FileAccess access)
-                => access == FileAccess.Read ? base.Open(path, mode, access, Share) : base.Open(path, mode, access);
+                => access == FileAccess.Read ? Opening(path, () => base.Open(path, mode, access, Share)) : base.Open(path, mode, access);
 
-            public override FileSystemStream OpenRead(string path) => base.Open(path, FileMode.Open, FileAccess.Read, Share);
+            public override FileSystemStream OpenRead(string path)
+                => Opening(path, () => base.Open(path, FileMode.Open, FileAccess.Read, Share));
         }
 
         sealed class ShareDeleteStreams(IFileSystem fs, IFileStreamFactory real) : IFileStreamFactory
@@ -80,17 +91,17 @@ public static class SharedRead
             public IFileSystem FileSystem => fs;
             public FileSystemStream New(string path, FileMode mode) => real.New(path, mode);
             public FileSystemStream New(string path, FileMode mode, FileAccess access)
-                => access == FileAccess.Read ? real.New(path, mode, access, Share) : real.New(path, mode, access);
+                => access == FileAccess.Read ? Opening(path, () => real.New(path, mode, access, Share)) : real.New(path, mode, access);
             public FileSystemStream New(string path, FileMode mode, FileAccess access, FileShare share)
-                => real.New(path, mode, access, ForRead(access, share));
+                => Opening(path, () => real.New(path, mode, access, ForRead(access, share)));
             public FileSystemStream New(string path, FileMode mode, FileAccess access, FileShare share, int bufferSize)
-                => real.New(path, mode, access, ForRead(access, share), bufferSize);
+                => Opening(path, () => real.New(path, mode, access, ForRead(access, share), bufferSize));
             public FileSystemStream New(string path, FileMode mode, FileAccess access, FileShare share, int bufferSize, bool useAsync)
-                => real.New(path, mode, access, ForRead(access, share), bufferSize, useAsync);
+                => Opening(path, () => real.New(path, mode, access, ForRead(access, share), bufferSize, useAsync));
             public FileSystemStream New(string path, FileMode mode, FileAccess access, FileShare share, int bufferSize, FileOptions options)
-                => real.New(path, mode, access, ForRead(access, share), bufferSize, options);
+                => Opening(path, () => real.New(path, mode, access, ForRead(access, share), bufferSize, options));
             public FileSystemStream New(string path, FileStreamOptions options)
-                => real.New(path, options.Access == FileAccess.Read ? CopyWithShare(options) : options);
+                => Opening(path, () => real.New(path, options.Access == FileAccess.Read ? CopyWithShare(options) : options));
             public FileSystemStream New(SafeFileHandle handle, FileAccess access) => real.New(handle, access);
             public FileSystemStream New(SafeFileHandle handle, FileAccess access, int bufferSize) => real.New(handle, access, bufferSize);
             public FileSystemStream New(SafeFileHandle handle, FileAccess access, int bufferSize, bool isAsync) => real.New(handle, access, bufferSize, isAsync);
