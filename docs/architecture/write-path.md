@@ -201,7 +201,8 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   length of the swap, and the door turns an open that fails while that mark moved into the mid-call refusal, recorded
   on the call's mark unless the call wrote the file (#1539, `load-order-resolver.md`, ruling F). The raw reads
   (`SharedRead.File`, `SharedRead.AllBytes`) share Delete too, and the ungated loose reads take them: a loose mesh
-  (`nif_inspect`), a resolved placement source (`AssetResolver.ReadSource`) and the dialogue check's `.seq`. The
+  (`nif_inspect`), an asset's resolved copy (`AssetResolver.ReadSource`, the asset view's general read, which the
+  texture, asset-walk, decompile, NIF and SKSE-config lanes use; not `place`'s) and the dialogue check's `.seq`. The
   localized-flag peek (`PluginTextEncoding.IsLocalized`) opens its own handle sharing Delete; one failing inside a
   swap counts the plugin as localized, and the call still refuses, at the plugin's own open through the door or at the
   stamp check before it answers. The loose
