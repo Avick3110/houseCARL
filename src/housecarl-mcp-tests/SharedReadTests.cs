@@ -154,8 +154,26 @@ public sealed class SharedReadTests : IDisposable
         finally { File.SetAttributes(target, FileAttributes.Normal); }
     }
 
+    /// <summary>The product methods that read a whole LOOSE file (never a plugin or archive) with File.ReadAllBytes, by
+    /// top-level type and method; a loose file is outside the door (write-path.md).</summary>
+    static readonly HashSet<string> LooseWholeReads = new(StringComparer.Ordinal)
+    {
+        "AssetResolver.ReadSource",               // a placed file's source
+        "BsaArchive.SameOnDisk",                  // a loose file compared with an archive body
+        "DialogueValidate.CheckSeq",              // a .seq
+        "Mo2LoadOrder.ReadPluginsLines",          // plugins.txt
+        "PapyrusCompile.Run",                     // the compiler's private build .pex
+        "SksePeek.Scan",                          // an SKSE DLL
+        "AssetLayers.ReadExplicitSource",         // a placed file's named source
+        "AssetLayers.ReadResolvedSource",         // a placed file's resolved source
+        "AssetLayers.InspectFile",                // a loose mesh (MeshSelection.cs)
+        "RecordWrites.SeqStaleInPlaceNote",       // a .seq
+    };
+
     // CONSTRUCTION: the door is the only caller of Mutagen's path factories for a plugin or an archive, and of
-    // File.OpenRead, in the product assemblies; a read opened any other way would not share Delete.
+    // File.OpenRead, in the product assemblies; a read opened any other way would not share Delete. Nor does any
+    // product code open a read FileStream without Delete in its share, or read a whole file with File.ReadAllBytes,
+    // outside the loose-file reads named above.
     [Fact]
     public void NoProductCodeOpensAPluginOrArchiveOutsideTheDoor()
     {
@@ -166,6 +184,7 @@ public sealed class SharedReadTests : IDisposable
             .Cast<MethodBase>()
             .ToList();
         Assert.True(banned.Count >= 4, "the banned factories were not found; did Mutagen rename them?");
+        var readAll = typeof(File).GetMethod(nameof(File.ReadAllBytes), new[] { typeof(string) })!;
 
         var hits = new List<string>();
         foreach (var asm in new[] { typeof(SharedRead).Assembly, ToolSurface.Assembly })
@@ -174,11 +193,85 @@ public sealed class SharedReadTests : IDisposable
                 if (Within(type, typeof(SharedRead))) continue;
                 const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
                 foreach (var m in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
-                    foreach (var callee in Callees(m))
-                        if (banned.Any(b => b.Module == callee.Module && b.MetadataToken == callee.MetadataToken))
-                            hits.Add($"{type.FullName}.{m.Name} calls {callee.DeclaringType?.Name}.{callee.Name}");
+                {
+                    var body = Instructions(m).ToList();
+                    for (int k = 0; k < body.Count; k++)
+                    {
+                        if (body[k].Callee is not { } callee) continue;
+                        var at = $"{type.FullName}.{m.Name} calls {callee.DeclaringType?.Name}.{callee.Name}";
+                        if (banned.Any(b => b.Module == callee.Module && b.MetadataToken == callee.MetadataToken)) hits.Add(at);
+                        else if (Same(callee, readAll) && !LooseWholeReads.Contains(Owner(type, m))) hits.Add(at + $" (as {Owner(type, m)})");
+                        else if (callee is ConstructorInfo { DeclaringType: var d } c && d == typeof(FileStream) && ReadWithoutDelete(c, body, k))
+                            hits.Add(at + " for reading without FileShare.Delete");
+                    }
+                }
             }
-        Assert.Empty(hits);
+        Assert.True(hits.Count == 0, string.Join("\n", hits));
+    }
+
+    static bool Same(MethodBase a, MethodBase b) => a.Module == b.Module && a.MetadataToken == b.MetadataToken;
+
+    /// <summary>The top-level type and source method a body belongs to, a lambda or local function named for its host.</summary>
+    static string Owner(Type type, MethodBase m)
+    {
+        var top = type;
+        while (top.DeclaringType is not null) top = top.DeclaringType;
+        var name = m.Name;
+        if (name.StartsWith('<') && name.IndexOf('>') is > 1 and var end) name = name[1..end];
+        else if (type != top && type.Name.StartsWith('<') && type.Name.IndexOf('>') is > 1 and var tEnd) name = type.Name[1..tEnd];
+        return $"{top.Name}.{name}";
+    }
+
+    /// <summary>Whether a FileStream constructor taking a share opens for reading without Delete in that share; an
+    /// access or share not passed as a constant counts as such a read.</summary>
+    static bool ReadWithoutDelete(ConstructorInfo ctor, List<(int? I4, MethodBase? Callee)> body, int at)
+    {
+        var ps = ctor.GetParameters();
+        int access = Array.FindIndex(ps, p => p.ParameterType == typeof(FileAccess)), share = Array.FindIndex(ps, p => p.ParameterType == typeof(FileShare));
+        if (access < 0 || share < 0) return false;
+        int? Arg(int index) => at - (ps.Length - index) is var j and >= 0 ? body[j].I4 : null;
+        if (Arg(access) is { } a && (FileAccess)a != FileAccess.Read) return false;
+        return Arg(share) is not { } s || ((FileShare)s & FileShare.Delete) == 0;
+    }
+
+    /// <summary>Every instruction of a body, with the constant an ldc.i4 form pushes and the method a call or newobj names.</summary>
+    static IEnumerable<(int? I4, MethodBase? Callee)> Instructions(MethodBase m)
+    {
+        byte[]? il;
+        try { il = m.GetMethodBody()?.GetILAsByteArray(); }
+        catch { yield break; }
+        if (il is null) yield break;
+        var typeArgs = m.DeclaringType is { IsGenericType: true } dt ? dt.GetGenericArguments() : null;
+        var methodArgs = m.IsGenericMethod ? m.GetGenericArguments() : null;
+        for (int i = 0; i < il.Length;)
+        {
+            short value = il[i] == 0xFE ? (short)(0xFE00 | il[i + 1]) : il[i];
+            i += il[i] == 0xFE ? 2 : 1;
+            var op = OpCodesByValue[value];
+            MethodBase? callee = null;
+            int? i4 = value switch
+            {
+                >= 0x15 and <= 0x1E => value - 0x16,             // ldc.i4.m1 … ldc.i4.8
+                0x1F => (sbyte)il[i],                             // ldc.i4.s
+                0x20 => BitConverter.ToInt32(il, i),              // ldc.i4
+                _ => null,
+            };
+            if (op.OperandType == OperandType.InlineMethod)
+            {
+                try { callee = m.Module.ResolveMethod(BitConverter.ToInt32(il, i), typeArgs, methodArgs); }
+                catch { /* a member of an assembly not loaded here: not one of the banned ones */ }
+            }
+            yield return (i4, callee);
+            i += op.OperandType switch
+            {
+                OperandType.InlineNone => 0,
+                OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+                OperandType.InlineVar => 2,
+                OperandType.InlineI8 or OperandType.InlineR => 8,
+                OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, i),
+                _ => 4,
+            };
+        }
     }
 
     static bool Within(Type? t, Type outer)
@@ -196,36 +289,4 @@ public sealed class SharedReadTests : IDisposable
     static readonly Dictionary<short, OpCode> OpCodesByValue = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Select(f => (OpCode)f.GetValue(null)!).ToDictionary(o => o.Value);
 
-    /// <summary>Every method a body calls or constructs, read off its IL.</summary>
-    static IEnumerable<MethodBase> Callees(MethodBase m)
-    {
-        byte[]? il;
-        try { il = m.GetMethodBody()?.GetILAsByteArray(); }
-        catch { yield break; }
-        if (il is null) yield break;
-        var typeArgs = m.DeclaringType is { IsGenericType: true } dt ? dt.GetGenericArguments() : null;
-        var methodArgs = m.IsGenericMethod ? m.GetGenericArguments() : null;
-        for (int i = 0; i < il.Length;)
-        {
-            short value = il[i] == 0xFE ? (short)(0xFE00 | il[i + 1]) : il[i];
-            i += il[i] == 0xFE ? 2 : 1;
-            var op = OpCodesByValue[value];
-            if (op.OperandType == OperandType.InlineMethod)
-            {
-                MethodBase? callee = null;
-                try { callee = m.Module.ResolveMethod(BitConverter.ToInt32(il, i), typeArgs, methodArgs); }
-                catch { /* a member of an assembly not loaded here: not one of the banned ones */ }
-                if (callee is not null) yield return callee;
-            }
-            i += op.OperandType switch
-            {
-                OperandType.InlineNone => 0,
-                OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                OperandType.InlineVar => 2,
-                OperandType.InlineI8 or OperandType.InlineR => 8,
-                OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, i),
-                _ => 4,
-            };
-        }
-    }
 }
