@@ -202,11 +202,16 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   on the call's mark unless the call wrote the file (#1539, `load-order-resolver.md`, ruling F). Any other open that
   fails with a sharing or lock violation (`AtomicFile.HeldOpen`, HResult 32 or 33) is another program holding the
   file for writing or without a Read share (Synthesis or Mutagen writing in place, MO2 installing over it, xEdit
-  saving, a second houseCARL process's `File.Replace`): the door throws `FileHeldOpenException`, an `IOException`
-  that keeps the violation's HResult, names the path and says another program has it open and to rerun when it is
-  done (#1541). `Guard` renders it as a named refusal; scan lanes keep their own row, with that sentence as the inner
-  text; an index-build exclusion gives it as its reason. Any other failure (a missing file, access denied) passes
-  through as before. The read share stays Read and Delete: a read never runs against a file being written. The raw reads
+  saving, a second houseCARL process's `File.Replace` while it holds the target): the door throws
+  `FileHeldOpenException`, an `IOException` that keeps the violation's HResult, names the path and says another
+  program has it open and to rerun when it is done (#1541). `Guard` renders it as a named refusal; scan lanes keep
+  their own row, with that sentence as the inner text. An index-build exclusion names the file as held while the
+  index was built and excluded until a plugin file or the order changes (`LoadOrderResolver.Concise`), since a rerun
+  alone does not rebuild the index. A violation on a file the call itself committed (a write's read-back, checked
+  against the call's mark as the mid-call refusal is) passes through as the raw `IOException`, so the lane's
+  "written but could not be re-opened" answer does not also say nothing changed. Any other failure (a missing file,
+  access denied) passes through as before; so a second process's `File.Replace`, in the phase where the target's
+  name is briefly absent, still answers the internal-failure sentence. The read share stays Read and Delete: a read never runs against a file being written. The raw reads
   (`SharedRead.File`, `SharedRead.AllBytes`) share Delete too, and the ungated loose reads take them: a loose mesh
   (`nif_inspect`), an asset's resolved copy (`AssetResolver.ReadSource`, the asset view's general read, which the
   texture, asset-walk, decompile, NIF and SKSE-config lanes use; not `place`'s) and the dialogue check's `.seq`. The
@@ -546,9 +551,12 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   (`HC_RDS_N` sets its rounds).
   `OutsideHolderTests` — another program's handle on a plugin through the call (share None, or Write sharing Read):
   a records read and `forward source=` refuse with the held sentence, marked refused; a type scan answers with the
-  coverage-gap row carrying it; a hold at the index build gives it as the exclusion reason; the Guard renders it as a
-  refusal; the door keeps the HResult. Unchanged: a read-only holder sharing Read, `load_order_status`'s unread
-  header line, a missing file.
+  coverage-gap row carrying it; a hold at the index build excludes the plugin, the reason naming it held until the
+  order changes, and a scan skips it; an apply whose read-back of its own patch is held says written, not "changed
+  nothing"; the Guard renders it as a refusal; the door keeps the HResult. Unchanged: a read-only holder sharing
+  Read, `load_order_status`'s unread header line, a missing file, at the door and at the Guard.
+  `ExcludedPluginTouchTests.AHeaderWalkMeetingAHeldPluginNamesItHeld` — the header walk's held open, the same reason
+  with no type name.
   `InPlaceHeldReadTests` — an in-place write under a held read lands.
   `WriteMutexTests.ACommitRefusedByAnotherProgramNamesTheFileAndSaysToCloseIt` and
   `InPlaceHeldReadTests.AnInPlaceRemovalOfATargetAnotherProgramHoldsNamesTheFile` — the sentence, file untouched;
