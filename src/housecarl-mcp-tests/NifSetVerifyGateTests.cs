@@ -40,6 +40,15 @@ public sealed class NifSetVerifyGateTests
             NifService.VerifyBlockContent(_guard, edited, new HashSet<int> { shapeIdx }, expectHeader: true));
     }
 
+    // Pins unchanged behaviour: gate 1's footer compare, on a write whose only change is the root list.
+    [Fact]
+    public void BlockContentGateRefusesAChangedRootList()
+    {
+        int child = BlockIndex(_guard, b => b is NiflySharp.Blocks.NiNode n && n.Name?.String == "GuardChildA");
+        Assert.Contains("changed the file footer",
+            NifService.VerifyBlockContent(_guard, WithRoots(_guard, 0, child), new HashSet<int>(), expectHeader: false));
+    }
+
     // probe: "gate 2 REFUSES a no-op write (read-back != requested)"
     [Fact]
     public void ReadBackGateRefusesANoOpWrite()
