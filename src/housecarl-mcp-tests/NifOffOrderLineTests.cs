@@ -7,27 +7,26 @@ using W = HousecarlMcpTests.NifSourceLaneWorld;
 
 namespace HousecarlMcpTests;
 
-/// <summary>A ticked mod whose root archive no active plugin binds, holding the only copy of <see cref="Rel"/>.</summary>
-public sealed class NifUnboundArchiveWorld : IDisposable
+/// <summary>A ticked mod whose root archive holds the only copy of a path; <c>bound</c> says whether its active plugin
+/// binds that archive (so the path resolves to it) or a plugin of another mod is the only one active.</summary>
+public abstract class NifArchiveWorld : IDisposable
 {
-    public const string Mod = "Unbound Archive";
-    public const string Rel = @"meshes\hcprobe\unbound.nif";
-
     public string Root { get; }
     public LoadOrderService Svc { get; }
 
-    public NifUnboundArchiveWorld()
+    protected NifArchiveWorld(string mod, string rel, string stem, bool bound)
     {
-        Root = Path.Combine(Path.GetTempPath(), "hc-nif-unbound-" + Guid.NewGuid().ToString("N"));
+        Root = Path.Combine(Path.GetTempPath(), "hc-nif-" + stem.ToLowerInvariant() + "-" + Guid.NewGuid().ToString("N"));
         var inst = Path.Combine(Root, "inst");
         var (mods, prof) = NifSourceLaneInstance.Make(inst);
-        var baseMod = Path.Combine(mods, "Base");
-        Directory.CreateDirectory(baseMod);
-        File.WriteAllText(Path.Combine(baseMod, "Base.esp"), "x");
-        var unbound = Path.Combine(mods, Mod);
-        Directory.CreateDirectory(unbound);
-        File.WriteAllBytes(Path.Combine(unbound, "Unbound.bsa"), NifSourceLaneInstance.Archive(Rel, NifInspectFixtures.BuildSyntheticSe()));
-        NifSourceLaneInstance.Profile(prof, new[] { "Base.esp" }, new[] { "*Base.esp" }, new[] { "+Base", "+" + Mod });
+        var pluginMod = bound ? mod : "Base";
+        var plugin = (bound ? stem : "Base") + ".esp";
+        Directory.CreateDirectory(Path.Combine(mods, pluginMod));
+        File.WriteAllText(Path.Combine(mods, pluginMod, plugin), "x");
+        Directory.CreateDirectory(Path.Combine(mods, mod));
+        File.WriteAllBytes(Path.Combine(mods, mod, stem + ".bsa"), NifSourceLaneInstance.Archive(rel, NifInspectFixtures.BuildSyntheticSe()));
+        NifSourceLaneInstance.Profile(prof, new[] { plugin }, new[] { "*" + plugin },
+                                      bound ? new[] { "+" + mod } : new[] { "+Base", "+" + mod });
         Svc = LoadOrderService.WithInstance(inst, 0, new UserConfigStore(Path.Combine(Root, "u.json")));
     }
 
@@ -36,6 +35,21 @@ public sealed class NifUnboundArchiveWorld : IDisposable
         Svc.Dispose();
         try { Directory.Delete(Root, true); } catch { /* temp cleanup best-effort */ }
     }
+}
+
+/// <summary>A ticked mod whose root archive no active plugin binds, holding the only copy of <see cref="Rel"/>.</summary>
+public sealed class NifUnboundArchiveWorld() : NifArchiveWorld(Mod, Rel, "Unbound", bound: false)
+{
+    public const string Mod = "Unbound Archive";
+    public const string Rel = @"meshes\hcprobe\unbound.nif";
+}
+
+/// <summary>A ticked mod whose only copy of <see cref="Rel"/> is inside the archive its active plugin binds, so the path
+/// resolves to that archive.</summary>
+public sealed class NifBoundArchiveWorld() : NifArchiveWorld(Mod, Rel, "Bound", bound: true)
+{
+    public const string Mod = "Bound Archive";
+    public const string Rel = @"meshes\hcprobe\bound.nif";
 }
 
 /// <summary>#1499: the NIF tools' off-order line says where the bytes came from, without place's clause about "the copy

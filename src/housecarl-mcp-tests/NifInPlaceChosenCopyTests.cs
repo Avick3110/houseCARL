@@ -8,44 +8,16 @@ using W = HousecarlMcpTests.NifSourceLaneWorld;
 
 namespace HousecarlMcpTests;
 
-/// <summary>A ticked mod whose only copy of <see cref="Rel"/> is inside the archive its active plugin binds, so the path
-/// resolves to that archive.</summary>
-public sealed class NifBoundArchiveWorld : IDisposable
-{
-    public const string Mod = "Bound Archive";
-    public const string Rel = @"meshes\hcprobe\bound.nif";
-
-    public string Root { get; }
-    public LoadOrderService Svc { get; }
-
-    public NifBoundArchiveWorld()
-    {
-        Root = Path.Combine(Path.GetTempPath(), "hc-nif-bound-" + Guid.NewGuid().ToString("N"));
-        var inst = Path.Combine(Root, "inst");
-        var (mods, prof) = NifSourceLaneInstance.Make(inst);
-        var dir = Path.Combine(mods, Mod);
-        Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, "Bound.esp"), "x");
-        File.WriteAllBytes(Path.Combine(dir, "Bound.bsa"), NifSourceLaneInstance.Archive(Rel, NifInspectFixtures.BuildSyntheticSe()));
-        NifSourceLaneInstance.Profile(prof, new[] { "Bound.esp" }, new[] { "*Bound.esp" }, new[] { "+" + Mod });
-        Svc = LoadOrderService.WithInstance(inst, 0, new UserConfigStore(Path.Combine(Root, "u.json")));
-    }
-
-    public void Dispose()
-    {
-        Svc.Dispose();
-        try { Directory.Delete(Root, true); } catch { /* temp cleanup best-effort */ }
-    }
-}
-
 /// <summary>#1549: nif_set's in_place refusals state the chosen copy's own facts (outside the active order; inside an
 /// archive), never that it is the copy the game loads or the one the path resolves to.</summary>
 [Trait("tier", "integration")]
-public sealed class NifInPlaceChosenCopyTests : IClassFixture<NifSourceLaneWorld>, IClassFixture<NifBoundArchiveWorld>
+public sealed class NifInPlaceChosenCopyTests : IClassFixture<NifSourceLaneWorld>, IClassFixture<NifUnboundArchiveWorld>, IClassFixture<NifBoundArchiveWorld>
 {
     readonly NifSourceLaneWorld _w;
+    readonly NifUnboundArchiveWorld _unbound;
     readonly NifBoundArchiveWorld _bound;
-    public NifInPlaceChosenCopyTests(NifSourceLaneWorld w, NifBoundArchiveWorld bound) => (_w, _bound) = (w, bound);
+    public NifInPlaceChosenCopyTests(NifSourceLaneWorld w, NifUnboundArchiveWorld unbound, NifBoundArchiveWorld bound)
+        => (_w, _unbound, _bound) = (w, unbound, bound);
 
     static NifSetOp[] Flags() => new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x800000E) };
 
@@ -70,9 +42,7 @@ public sealed class NifInPlaceChosenCopyTests : IClassFixture<NifSourceLaneWorld
     [Fact]
     public void InPlaceOnATickedModsUnboundArchiveGivesTheEngineDoesNotLoadReason()
     {
-        using var own = new U();
-
-        var r = own.Svc.NifSet(U.Rel, Flags(), U.Mod, null, null, inPlace: true, acknowledge: true);
+        var r = _unbound.Svc.NifSet(U.Rel, Flags(), U.Mod, null, null, inPlace: true, acknowledge: true);
 
         Assert.Contains("and the copy named is outside it: read from '", r.Error);
         Assert.Contains("out of a root archive the engine does NOT load (no active plugin binds it)", r.Error);
