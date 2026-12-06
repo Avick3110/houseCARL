@@ -815,6 +815,9 @@ static class NifSetWire
         }
 
         // The verified report: the in-place consent prompt and the write render it alike, so the prompt names what the write will.
+        // The prompt has written nothing, so its report is worded as what the acknowledged call would write.
+        bool ask = d.State == NifSetState.Consent;
+        if (ask) sb.Append("  ").Append(NothingWrittenYet).Append('\n');
         if (d.Edited is not null)
             sb.Append("  edited copy: ").Append(d.Edited.Text)
               .Append(d.FolderCopy == NifFolderCopy.Edited ? " — the into= folder's own copy, so this edit builds on it" : "").Append('\n');
@@ -826,15 +829,16 @@ static class NifSetWire
             sb.Append("  note: more than one source provides this mesh — the winner above was edited (loose beats BSA). Pass source_provider= to edit another copy.\n");
 
         var report = d.Report!;   // Consent and Written carry a report
-        sb.Append("\n  applied + VERIFIED (two gates: only the op's block(s)").Append(report.HeaderChanged ? " and the header" : "").Append(" changed by the edit")
-          .Append(report.Ops.Any(o => o.Shared.Count > 0) ? ", and other shapes link that block, so they changed with it" : "")
+        sb.Append(ask ? "\n  built + VERIFIED in memory" : "\n  applied + VERIFIED")
+          .Append(" (two gates: only the op's block(s)").Append(report.HeaderChanged ? " and the header" : "").Append(ask ? " change with the edit" : " changed by the edit")
+          .Append(report.Ops.Any(o => o.Shared.Count > 0) ? (ask ? ", and other shapes link that block, so they change with it" : ", and other shapes link that block, so they changed with it") : "")
           .Append("; reload re-reads the value; census intact):\n");
         foreach (var o in report.Ops)
         {
             sb.Append("    ").Append(o.Op).Append(" on '").Append(o.Target).Append("': ").Append(o.Before).Append("  ->  ").Append(o.After).Append('\n');
             foreach (var b in o.Shared)
-                sb.Append("      also changed: ").Append(b.ShapesText()).Append(" (they share this ").Append(b.BlockType)
-                  .Append(", so each now reads ").Append(o.After).Append(")\n");
+                sb.Append(ask ? "      also changes: " : "      also changed: ").Append(b.ShapesText()).Append(" (they share this ").Append(b.BlockType)
+                  .Append(ask ? ", so each will read " : ", so each now reads ").Append(o.After).Append(")\n");
         }
         sb.Append("  verification: ")
           .Append(report.HeaderChanged ? "string table rebuilt, new string read back" : "no header change")
@@ -843,7 +847,9 @@ static class NifSetWire
           .Append(" byte(s) (the whole file: the edit, the save's own changes and its rebuilt header)\n");
         if (report.SaveChanges.Count > 0)
         {
-            sb.Append("  ").Append(SaveChangesHeading).Append(" (NiflySharp's save does this with or without the edit; written as listed):\n");
+            sb.Append(ask
+                ? "  " + SaveChangesHeading + " (NiflySharp's save does this with or without the edit; the acknowledged call writes it as listed):\n"
+                : "  the save also changed (NiflySharp's save does this with or without the edit; written as listed):\n");
             foreach (var c in report.SaveChanges) sb.Append("    ").Append(c).Append('\n');
         }
 
@@ -905,8 +911,11 @@ static class NifSetWire
         return sb.ToString().TrimEnd('\n');
     }
 
-    /// <summary>The heading of the report's save-changes block, which the in-place consent prompt points at.</summary>
-    internal const string SaveChangesHeading = "the save also changed";
+    /// <summary>The consent prompt's heading of the report's save-changes block, which its handshake points at.</summary>
+    internal const string SaveChangesHeading = "the save also changes";
+
+    /// <summary>The consent prompt's first report line.</summary>
+    internal const string NothingWrittenYet = "NOTHING WRITTEN YET: below is what the acknowledged call would write, built and verified in memory; the confirmation follows it.";
 
     /// <summary>The next step for an existing folder against a loose winner in another mod, from what enabling and sorting are still owed.</summary>
     static string LooseWinnerStep(StepNeed enableNeed, StepNeed sortNeed, string enable, string folderName, string winner)

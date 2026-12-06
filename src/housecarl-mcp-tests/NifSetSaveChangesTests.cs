@@ -318,7 +318,7 @@ public sealed class NifSetSaveChangesTests
         using var w = new NifSetInstance(Guard());
         var prompt = w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x100E) },
                                   null, null, null, inPlace: true, acknowledge: false).AckPrompt!;
-        Assert.Contains("The save itself can change other blocks too (a skinned shape's partition layout, empty child slots): each one this save makes is listed above under 'the save also changed'", prompt);
+        Assert.Contains("The save itself can change other blocks too (a skinned shape's partition layout, empty child slots): each one this save makes is listed above under 'the save also changes'", prompt);
         Assert.DoesNotContain("the answer names each one", prompt);
         Assert.DoesNotContain("only the value you edited changed", prompt);
     }
