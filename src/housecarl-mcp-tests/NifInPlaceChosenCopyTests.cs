@@ -94,6 +94,18 @@ public sealed class NifInPlaceChosenCopyTests : IClassFixture<NifSourceLaneWorld
         Assert.False(r.InPlace);
     }
 
+    // Unchanged: naming the winner, by the winner token or by the archive's own name, still picks the winner.
+    [Theory]
+    [InlineData(AssetSourceChoice.WinnerToken)]
+    [InlineData("Bound.bsa")]
+    public void InPlaceOnAnArchiveWonPathNamedExplicitlySaysThePathResolvesToTheArchive(string sourceProvider)
+    {
+        var r = _bound.Svc.NifSet(NifBoundArchiveWorld.Rel, Flags(), sourceProvider, null, null, inPlace: true, acknowledge: false);
+
+        Assert.Contains("in-place needs a LOOSE copy to overwrite, but '" + NifBoundArchiveWorld.Rel + "' resolves to Bound.bsa (BSA).", r.Error);
+        Assert.False(r.InPlace);
+    }
+
     [Fact]
     public void SourceProviderTextSaysInPlaceRefusesOnlyACopyTheActiveOrderDoesNotHold()
     {
