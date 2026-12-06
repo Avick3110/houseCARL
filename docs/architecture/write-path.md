@@ -186,6 +186,16 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   extend and light-flag lanes release their session's overlay on the target before the swap
   (`OverlaySession.ReleaseOverlay`): the overlay shares Delete, so it would not block the swap, but held past it, it
   would go on reading the old bytes, and a later read in the same call reopens the written file instead.
+- Before the swap, `CommitStagedPatch` opens the staged file with `SharedRead.Mod`, the full parse every later write
+  opens its target with; the Phase-5 read-backs go through the lazy overlay, which reads files the full parse refuses
+  (Mutagen 0.54.4 writes a Global whose `Data` is null without FLTV, the overlay reads it as `Data` null, the full
+  parse throws). If the parse throws, nothing is committed, the stage is deleted and the target is as it was:
+  `UnreadableStageException`, a whole sentence that `SerializeFailure` and `create_plugin` pass through. Mutagen's
+  `RecordException` from this parse names only the plugin, so the sentence names the file and Mutagen's message
+  ("Could not locate subrecord of type: FLTV"), not the record; a chain holding an `IOException` (a held stage, which
+  Mutagen also wraps in a `RecordException`) says to rerun instead. Cost: one more full parse per write, the stage
+  only; on the dev instance a warm parse of Dragonborn.esm (65 MB) is 1.7 s and +0.5 GB, of Skyrim.esm 8.2 s and
+  +2.2 GB (#1456).
 - No plugin or archive read in this process can block that commit, whichever call holds it: every such read opens
   through one door, `SharedRead`, whose handles share Delete (#1535). The server runs tool calls concurrently and the write
   gate serializes writes only, so a read call's overlay on an enabled patch, or the light offer's read after the
@@ -425,7 +435,9 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
 - A dry run stops AT the point of no return: the same resolve, pre-flight and in-memory apply the real write uses have
   already run, and the one Phase-4 hazard the halt skips — a reference to a plugin outside the serialize's resolution
   context — is re-checked by the same membership test, so a dry run never says "would apply" about a write that would
-  fail. It is the real path halted, never a parallel validate-lite.
+  fail at that test. It is the real path halted, never a parallel validate-lite. Known limit: it does not serialize,
+  so it cannot see the full-parse check at the commit below; a dry run of `Remove Data` on a Global predicts success
+  and the real write is refused (#1456).
 - A nested create hosts its child in the parent's DEFINING plugin's version, not the load-order winner's: the child
   lives in the parent's child group and survives the parent record losing, so the winner's fields would cost a master
   the child never needed and freeze another mod's content. The winner stays a fallback for an injected or excluded
@@ -531,6 +543,9 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   member is rendered by both lanes, and every outer `[MustState]` sentence reaches a render.
 - `FormIdFloorWorkflowTests` — the 0x800 floor before an allocation and the in-memory counter persisted verbatim by the
   serialize.
+- `UnreadableStageTests` — a Global with no value, created (new patch, `into=`, in place) or by `Remove Data`, is
+  refused with no file made or the target's bytes unchanged; a held stage at the check says to rerun; a valued Global
+  takes the next write; a dry run of `Remove Data` still predicts success (#1456).
 - `AtomicCommitGuardTests` — the staged commit lands a fresh file, replaces an existing one
   byte-exact, and throws with the prior target intact when the source is missing or the target is held; the held
   sentence, word for word, for a held target, a held staged copy over an existing target, and a held staged copy
