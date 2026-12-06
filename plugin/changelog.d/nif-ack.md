@@ -1,0 +1,1 @@
+- **`nif_set`'s in-place confirmation now shows, before anything is written, each edit's before and after, the shapes sharing an edited block, and every other block the save will change.** Check: an in-place `nif_set` on a skinned head lists "the save also changed" above the confirmation.
