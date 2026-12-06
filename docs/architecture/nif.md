@@ -339,9 +339,18 @@ build). The `in_place=` + `into=` refusal states each lane as the tool's descrip
 with `patch=` also given, it names `patch=` beside `in_place` as what to drop to write into the folder, since `patch=`
 cannot sit beside `into=`.
 
+The in-place consent prompt is asked after `Set` has built and verified the edit, so it carries that report:
+`NifSetResult.NeedsAck` holds it, and `NifSetWire.Render` writes it with the same method as the written answer (the
+edited copy and providers, each op's before and after with the shapes sharing its block, the verification, what the save
+also changes), then the notes, then the handshake, and stops before the lane outcome. The prompt names what the write
+would land, by construction. When it is asked is unchanged: the first landed in-place write per resolved path. Known
+limits: the acknowledged call reads the mesh again and writes what it measures then, so a file changed between the two
+calls is written as the second read finds it, named in the answer; and a fresh file at a path acknowledged earlier (a mod
+reinstall) is not asked about again, its save changes named only after the overwrite.
+
 A green verify proves the DATA VALUE landed and that the edit changed nothing else — not that the face or the armour
 RENDERS right, and not that only the edited value changed in the file: what the save changes on its own is written and
-listed in the answer, above. The geometry, the pixels and the final render stay unseen, so a rewritten path or a
+listed in the answer (and, in place, in the consent prompt before it), above. The geometry, the pixels and the final render stay unseen, so a rewritten path or a
 renamed shape still needs the in-game check.
 
 ### The vendored NiflySharp fork
@@ -430,6 +439,10 @@ worse.
   line has no place clause (unticked folder, unbound archive), and place's line is unchanged, text and json.
 - *Refusals*, the header and the lanes: `NifSetLaneRefusalTests` — `in_place=` beside `into=` states both lanes and
   writes nothing; each refusal and the consent prompt name the mesh and the profile.
+- *The consent prompt carries the report*: `NifSetConsentReportTests` — before any write, the prompt lists what the save
+  also changes (the file byte-identical after), each op's before and after, the shapes sharing an edited block, a
+  shader-value warning, and no save line when the save changes nothing; its report is the written answer's line for
+  line; it ends with the handshake; the written answer is unchanged.
 - *Contracts*, the parse-failure paragraph: `NifInspectDecodeTests` — empty bytes and non-NIF garbage each return a
   named error, never a throw or a half-model (`EmptyBytesReturnANamedError`, `NonNifGarbageReturnsANamedErrorNotAThrow`);
   `NifInspectMalformedTests` — through the built server under a 2 GB heap cap and a 30 s call timeout, meshes that ran
