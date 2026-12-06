@@ -1,0 +1,1 @@
+- **A write that would leave a plugin the next write cannot open, such as a Global created without `Data` or with its `Data` removed, is now refused with nothing written, instead of reporting success.** Check: `housecarl_create` a `GlobalFloat` with no ops is refused naming FLTV.
