@@ -96,7 +96,8 @@ public sealed class OrphanChildGroupExclusionTests : IDisposable
     [Fact]
     public void AnOrphanWorldChildrenGroupExcludesThePluginWholeAndQuotesMutagen() =>
         AssertExcludedWholeWithoutBlamingARecord("HcOrphanWorld.esp", OrphanWorldChildren(),
-            "00003C:Skyrim.esm<Worldspace>: ", 0, Key(0x800, "HcOrphanWorld.esp"));
+            "00003C:Skyrim.esm<Worldspace>: Specified argument was out of the range of valid values. System.ArgumentOutOfRangeException",
+            0, Key(0x800, "HcOrphanWorld.esp"));
 
     [Fact]
     public void AnOrphanExteriorCellChildrenGroupExcludesThePluginWholeAndQuotesMutagen() =>
