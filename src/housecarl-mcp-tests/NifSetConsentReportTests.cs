@@ -88,15 +88,19 @@ public sealed class NifSetConsentReportTests
         Assert.DoesNotContain("  the save also change", text);
     }
 
-    // A loose winner over an archive copy: the prompt carries the written answer's note that the winner is the copy edited.
+    // A loose winner over an archive copy: the prompt names the winner as the copy the acknowledged call edits, not as edited;
+    // the acknowledged call keeps the written note.
     [Fact]
     public void ThePromptSaysWhichOfSeveralSourcesIsEdited()
     {
         using var own = new NifSourceLaneWorld();
-        var text = NifSetWire.Render(own.Svc.NifSet(NifSourceLaneWorld.FaceRel, new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x800000E) },
-                                                    null, null, null, inPlace: true, acknowledge: false));
-        Assert.Contains("  note: more than one source provides this mesh — the winner above was edited (loose beats BSA).", text);
-        Assert.Contains(Prompt, text);
+        string Call(bool ack) => NifSetWire.Render(own.Svc.NifSet(NifSourceLaneWorld.FaceRel, new[] { new NifSetOp(NifSetOpKind.SetFlags, "GuardShape", Flags: 0x800000E) },
+                                                                 null, null, null, inPlace: true, acknowledge: ack));
+        var text = Call(false);
+        var report = text[..text.IndexOf(Prompt, StringComparison.Ordinal)];
+        Assert.Contains("  note: more than one source provides this mesh — the winner above is the copy the acknowledged call edits (loose beats BSA). Pass source_provider= to edit another copy.\n", report);
+        Assert.DoesNotContain("was edited", report);
+        Assert.Contains("  note: more than one source provides this mesh — the winner above was edited (loose beats BSA). Pass source_provider= to edit another copy.\n", Call(true));
     }
 
     // The prompt's report is the written answer's, line for line, up to where the written answer says where it went,
