@@ -164,11 +164,12 @@ public sealed class NifSetShaderValueTests
         Assert.Contains(warnings, x => x.Contains("outside the 0-1 range") && x.Contains("255"));
     }
 
-    // The warning lists only the out-of-range numbers, so it names them as components (or the value, for a scalar), never as the value given.
+    // The warning lists only the out-of-range numbers, as component values rather than positions (or the value, for a scalar), never as the value given.
     [Theory]
-    [InlineData("specular_color", "specular_color component 2 is outside the 0-1 range", 0.5f, 2f, 0.5f)]
-    [InlineData("emissive_color", "emissive_color component 300 is outside the 0-1 range", 1f, 300f, 0f)]
-    [InlineData("specular_color", "specular_color components 255, 255, 255 are outside the 0-1 range", 255f, 255f, 255f)]
+    [InlineData("specular_color", "specular_color component value 2 is outside the 0-1 range", 0.5f, 2f, 0.5f)]
+    [InlineData("emissive_color", "emissive_color component value 3 is outside the 0-1 range", 0f, 3f, 0f)]
+    [InlineData("emissive_color", "emissive_color component value 300 is outside the 0-1 range", 1f, 300f, 0f)]
+    [InlineData("specular_color", "specular_color component values 255, 255, 255 are outside the 0-1 range", 255f, 255f, 255f)]
     [InlineData("alpha", "alpha 1.5 is outside the 0-1 range", 1.5f)]
     public void AnOutOfRangeWarningNamesOnlyTheOutOfRangeComponents(string name, string expected, params float[] nums)
     {
