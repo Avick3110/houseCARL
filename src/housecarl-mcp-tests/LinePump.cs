@@ -13,7 +13,8 @@ public sealed class LinePump : IDisposable
 
     public LinePump(TextReader reader)
     {
-        _pump = Task.Run(() =>
+        // Its own background thread, not pool work, so a busy pool cannot delay the first line past a take's budget.
+        _pump = Task.Factory.StartNew(() =>
         {
             try
             {
@@ -29,7 +30,7 @@ public sealed class LinePump : IDisposable
             {
                 try { _lines.CompleteAdding(); } catch { /* already completed or disposed */ }
             }
-        });
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     /// <summary>
