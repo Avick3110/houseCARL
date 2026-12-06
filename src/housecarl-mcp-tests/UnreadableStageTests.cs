@@ -1,0 +1,164 @@
+using System.Security.Cryptography;
+using HousecarlCore;
+using HousecarlMcp;
+using Mutagen.Bethesda;
+using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Skyrim;
+using Xunit;
+
+namespace HousecarlMcpTests;
+
+/// <summary>A write whose staged file Mutagen's full read cannot open is refused before the commit, so nothing lands:
+/// a Global with no value (no FLTV), made by a create or by removing its Data, on every lane (#1456).</summary>
+[Trait("tier", "integration")]
+public sealed class UnreadableStageTests : IDisposable
+{
+    const string Refusal = "refused: Mutagen's full read";
+    const string Held = "houseCARL could not re-open its staged copy";
+
+    readonly ScratchMo2 _mo2 = new("hc-stage-check-");
+    readonly LoadOrderService _svc;
+    readonly string _userPath;
+    readonly FormKey _global;
+
+    public UnreadableStageTests()
+    {
+        var mk = new ModKey("HcUsMaster", ModType.Master);
+        var m = new SkyrimMod(mk, SkyrimRelease.SkyrimSE);
+        var g = new GlobalFloat(m) { EditorID = "HcUsHour", Data = 8 };
+        m.Globals.Add(g);
+        _global = g.FormKey;
+        m.BeginWrite.ToPath(_mo2.InMod("MasterMod", mk)).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
+
+        var uk = new ModKey("HcUsUser", ModType.Plugin);
+        var u = new SkyrimMod(uk, SkyrimRelease.SkyrimSE);
+        u.Keywords.AddNew().EditorID = "HcUsUserKw";
+        _userPath = _mo2.InMod("UserMod", uk);
+        u.BeginWrite.ToPath(_userPath).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
+
+        _mo2.Profile(mk.FileName + "\r\n" + uk.FileName + "\r\n", "*" + mk.FileName + "\r\n*" + uk.FileName + "\r\n",
+            "+UserMod\r\n+MasterMod\r\n");
+        _svc = _mo2.Open();
+    }
+
+    public void Dispose() { _svc.Dispose(); _mo2.Delete(); }
+
+    static CreateOp Rec(string type, string edid, string? data = null) => new()
+    {
+        RecordType = type, Editorid = edid,
+        Operations = data is null ? null : new[] { new BulkOp { FieldPath = "Data", Value = data } },
+    };
+
+    WritePatchBuilder.CreateOutcome Create(string? patch, string? into, params CreateOp[] records)
+        => _svc.CreateRecordsBatch(records, patch, into);
+
+    WritePatchBuilder.CreateOutcome CreateInPlace(params CreateOp[] records)
+        => _svc.CreateRecordsBatch(records, null, null, target: "HcUsUser.esp", inPlace: true, acknowledge: true);
+
+    static string Sha(string p) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p)));
+
+    [Theory]
+    [InlineData("GlobalFloat")]
+    [InlineData("GlobalInt")]
+    [InlineData("GlobalShort")]
+    public void ABareGlobalInANewPatchIsRefusedNamingItAndLeavesNoFolder(string type)
+    {
+        var o = Create("HcUsBare" + type, null, Rec(type, "HcUsBare" + type));
+        Assert.False(o.Success);
+        Assert.StartsWith(Refusal, o.Error);
+        Assert.Contains("FLTV", o.Error);
+        Assert.Contains("Data", o.Error);
+        Assert.Contains("no 'HcUsBare" + type + ".esp' was made", o.Error);
+        Assert.Empty(Directory.EnumerateDirectories(_mo2.ModsDir, "houseCARL - HcUsBare*"));
+    }
+
+    [Fact]
+    public void ABareGlobalIntoAnExistingPatchIsRefusedAndThePatchKeepsItsBytes()
+    {
+        var first = Create("HcUsInto", null, Rec("GlobalFloat", "HcUsValued", "1"));
+        Assert.True(first.Success, first.Error);
+        var before = Sha(first.OutputPath);
+
+        var o = Create(null, "HcUsInto.esp", Rec("GlobalInt", "HcUsBareInto"));
+        Assert.False(o.Success);
+        Assert.StartsWith(Refusal, o.Error);
+        Assert.Contains("'HcUsInto.esp' is untouched", o.Error);
+        Assert.Equal(before, Sha(first.OutputPath));
+    }
+
+    [Fact]
+    public void ABareGlobalInPlaceIsRefusedAndTheTargetKeepsItsBytes()
+    {
+        var before = Sha(_userPath);
+        var o = CreateInPlace(Rec("GlobalShort", "HcUsBareInPlace"));
+        Assert.False(o.Success);
+        Assert.StartsWith(Refusal, o.Error);
+        Assert.Contains("'HcUsUser.esp' is untouched", o.Error);
+        Assert.Equal(before, Sha(_userPath));
+    }
+
+    [Fact]
+    public void RemovingAGlobalsDataIntoAPatchIsRefused()
+    {
+        var o = _svc.ApplyEdits(new[] { new BulkOp { Formid = ScratchMo2.Fid(_global), FieldPath = "Data", Verb = "Remove" } },
+            "HcUsRemove", null);
+        Assert.False(o.Success);
+        Assert.StartsWith(Refusal, o.Error);
+        Assert.Contains("FLTV", o.Error);
+        Assert.Empty(Directory.EnumerateDirectories(_mo2.ModsDir, "houseCARL - HcUsRemove*"));
+    }
+
+    // Unchanged: the dry run predicts without serializing, so it does not see the refusal (a known limit).
+    [Fact]
+    public void ADryRunOfRemovingAGlobalsDataStillPredictsSuccess()
+    {
+        var o = _svc.ApplyEdits(new[] { new BulkOp { Formid = ScratchMo2.Fid(_global), FieldPath = "Data", Verb = "Remove" } },
+            "HcUsRemoveDry", null, dryRun: true);
+        Assert.True(o.Success, o.Error);
+    }
+
+    // Unchanged: a Global given its value writes, and the next write into that file and in place opens it.
+    [Fact]
+    public void AGlobalWithItsValueTakesTheNextWriteIntoThePatchAndInPlace()
+    {
+        var first = Create("HcUsValued", null, Rec("GlobalFloat", "HcUsValuedG", "1"));
+        Assert.True(first.Success, first.Error);
+        var next = Create(null, "HcUsValued.esp", Rec("Keyword", "HcUsValuedKw"));
+        Assert.True(next.Success, next.Error);
+
+        var inPlace = CreateInPlace(Rec("GlobalInt", "HcUsValuedIp", "2"));
+        Assert.True(inPlace.Success, inPlace.Error);
+        var again = CreateInPlace(Rec("Keyword", "HcUsValuedIpKw"));
+        Assert.True(again.Success, again.Error);
+    }
+
+    /// <summary>Hold the first staged copy the full-parse check opens, so the check meets a sharing violation.</summary>
+    static T WithStageHeld<T>(Func<T> call)
+    {
+        FileStream? held = null;
+        SharedRead.BeforeOpen.Value = p =>
+        {
+            if (held is null && p.Contains(".housecarl-tmp", StringComparison.OrdinalIgnoreCase) && File.Exists(p))
+                held = new FileStream(p, FileMode.Open, FileAccess.ReadWrite, FileShare.Delete);
+        };
+        try { return call(); }
+        finally { SharedRead.BeforeOpen.Value = null; held?.Dispose(); }
+    }
+
+    [Fact]
+    public void AStagedCopyHeldAtTheCheckSaysRerunNotUnreadable()
+    {
+        var o = WithStageHeld(() => Create("HcUsHeld", null, Rec("Keyword", "HcUsHeldKw")));
+        Assert.False(o.Success);
+        Assert.StartsWith(Held, o.Error);
+        Assert.Contains("rerun the call", o.Error);
+    }
+
+    [Fact]
+    public void AStagedCopyHeldAtTheCheckOfANewPluginSaysRerun()
+    {
+        var o = WithStageHeld(() => _svc.CreatePlugin("HcUsHeldPlugin"));
+        Assert.False(o.Success);
+        Assert.StartsWith(Held, o.Error);
+    }
+}
