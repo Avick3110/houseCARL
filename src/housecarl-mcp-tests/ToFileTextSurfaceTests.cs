@@ -29,7 +29,7 @@ public sealed class ToFileTextSurfaceTests
     public void EveryWritingToFileDescriptionCarriesTheReplaceClause()
     {
         foreach (var tool in Writers())
-            Assert.True(ToFileDescription(tool)!.Contains(ToFileText.Replaces), $"{tool}: {ToFileDescription(tool)}");
+            Assert.Contains(ToFileText.Replaces, ToFileDescription(tool));
     }
 
     /// <summary>The claims, written out here rather than read off the constant they check.</summary>
@@ -49,12 +49,10 @@ public sealed class ToFileTextSurfaceTests
         Assert.DoesNotContain(ToFileText.Replaces, d);
     }
 
-    /// <summary>Pins unchanged text: the @file list sentence is read by tools with no to_file= too, so it stays clear of the clause.</summary>
+    /// <summary>Pins unchanged text: no parameter but to_file= carries the clause, the @file list sentences (read by tools with no to_file= too) included.</summary>
     [Fact]
-    public void NoListParameterTextCarriesTheClause()
+    public void NoOtherParameterTextCarriesTheClause()
     {
-        foreach (var s in new[] { ListText.FormIds, ListText.Paths, ListText.Plugins, ListText.Names })
-            Assert.DoesNotContain("REPLACED", s);
         foreach (var (tool, def) in _s.PublishedTools)
             foreach (var p in def.GetProperty("inputSchema").GetProperty("properties").EnumerateObject())
                 if (p.Name != "to_file" && p.Value.TryGetProperty("description", out var d))
