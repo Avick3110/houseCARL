@@ -1,1 +1,1 @@
-- **A plugin Mutagen cannot read through is still excluded whole, but `housecarl_load_order_status` no longer says it contains a broken record.** It quotes Mutagen's error and says to report the plugin if xEdit finds no errors. Reported by @Solid67 (#1520).
+- **A plugin Mutagen cannot read through is still excluded whole, but `housecarl_load_order_status` no longer says it contains a broken record.** On such a plugin, its reason now opens "Mutagen could not read it through". Reported by @Solid67 (#1520).
