@@ -477,9 +477,9 @@ public sealed class LoadOrderResolver : IDisposable
                 // Mutagen's message may be about a group, not a record (#1520), so the sentence quotes it and claims no fault in the file.
                 Exclude(i, $"Mutagen could not read it through, so the whole plugin is excluded from this " +
                            $"session (its records are not resolvable; {touched}) — Mutagen read " +
-                           $"{keys.Count} record(s) before it stopped: {Concise(ex)}. That alone does not show the plugin " +
-                           "is broken: if xEdit's Check for Errors finds nothing in it, report it to houseCARL with the " +
-                           "plugin; otherwise fix or remove the plugin upstream to restore access to it.",
+                           $"{keys.Count} record(s) before it stopped: {Concise(ex)}. If xEdit's Check for Errors finds nothing " +
+                           "in it, report it to houseCARL with the plugin; otherwise fix or remove the plugin upstream to " +
+                           "restore access to it.",
                         failures, excluded, excludedPlugins);
                 continue;
             }
