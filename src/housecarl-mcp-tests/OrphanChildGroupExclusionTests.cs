@@ -84,6 +84,8 @@ public sealed class OrphanChildGroupExclusionTests : IDisposable
         Assert.StartsWith("Mutagen could not read it through, so the whole plugin is excluded from this session", reason);
         Assert.Contains($"Mutagen read {readBefore} record(s) before it stopped: ", reason);
         Assert.Contains(mutagenSays, reason);
+        Assert.EndsWith(". If xEdit's Check for Errors finds nothing in it, report it to houseCARL with the plugin; " +
+                        "otherwise fix or remove the plugin upstream to restore access to it.", reason);
         Assert.Equal(CleanName, resolver.ResolveWinner(keyword)?.WinnerPlugin);
 
         // Unchanged: the record headers still mark what it touches, the orphaned reference included.
