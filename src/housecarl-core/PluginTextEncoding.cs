@@ -138,6 +138,18 @@ public static class PluginTextEncoding
         return fresh;
     }
 
+    /// <summary>Run <paramref name="read"/>, a read of a staged file filed under its target's name; if it throws, drop
+    /// that name's lane record, so a file never committed leaves no lane.</summary>
+    public static void ReadStage(string stagePath, Action read)
+    {
+        try { read(); }
+        catch
+        {
+            Lanes.TryRemove(LaneKey(stagePath, GameLanguage.Current.Language), out _);
+            throw;
+        }
+    }
+
     /// <summary>Whether the plugin's header sets the localized flag, peeked from its first 12 bytes once per file version;
     /// an unreadable header counts as localized, so nothing uncertain feeds the lane.</summary>
     static bool IsLocalized(string pluginPath, LaneSink sink)

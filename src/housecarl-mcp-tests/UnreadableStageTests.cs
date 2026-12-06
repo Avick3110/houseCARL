@@ -151,6 +151,28 @@ public sealed class UnreadableStageTests : IDisposable
         Assert.Empty(Directory.EnumerateDirectories(_mo2.ModsDir, "houseCARL - HcUsCopy*"));
     }
 
+    static CreateOp Gmst(string edid, string text) => new()
+    {
+        RecordType = "GameSettingString", Editorid = edid,
+        Operations = new[] { new BulkOp { FieldPath = "Data", Value = text } },
+    };
+
+    // A refused new patch whose stage held UTF-8 text before its bare Global leaves no lane for the next patch of that name.
+    [Fact]
+    public void ARefusedUtf8StageLeavesNoLaneAndTheNextPatchOfItsNameIsWritten1252()
+    {
+        var refused = Create("HcUsLane", null, Gmst("sHcUsLaneWide", "Café 日本"), Rec("GlobalFloat", "HcUsLaneBare"));
+        Assert.False(refused.Success);
+        Assert.StartsWith(Refusal, refused.Error);
+        Assert.Equal(PluginTextLane.AsciiOnly, PluginTextEncoding.LaneOf("HcUsLane.esp"));
+
+        var next = Create("HcUsLane", null, Gmst("sHcUsLaneNarrow", "Café"));
+        Assert.True(next.Success, next.Error);
+        var bytes = File.ReadAllBytes(next.OutputPath);
+        Assert.True(bytes.AsSpan().IndexOf("Café"u8) < 0, "the text went out UTF-8");
+        Assert.True(bytes.AsSpan().IndexOf(new byte[] { (byte)'C', (byte)'a', (byte)'f', 0xE9 }) >= 0, "the text is not in Windows-1252");
+    }
+
     // Unchanged: the dry run predicts without serializing, so it does not see the refusal (a known limit).
     [Fact]
     public void ADryRunOfRemovingAGlobalsDataStillPredictsSuccess()

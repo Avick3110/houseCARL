@@ -193,7 +193,9 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   `UnreadableStageException`, a whole sentence that `SerializeFailure`, `create_plugin` and the in-place removal pass through. Mutagen's
   `RecordException` from this parse names only the plugin, so the sentence names the file and Mutagen's message
   ("Could not locate subrecord of type: FLTV"), not the record; a chain holding an `IOException` (a held stage, which
-  Mutagen also wraps in a `RecordException`) says to rerun instead. Cost: one more full parse per write, the stage
+  Mutagen also wraps in a `RecordException`) says to rerun instead. The parse files a text lane under the target's
+  name (`PluginTextEncoding.ReadStage`); a refused one drops that name's record, so a file never committed leaves no
+  lane for the next new patch of that name to inherit (an existing target's next read files its own by stamp). Cost: one more full parse per write, the stage
   only; on the dev instance a warm parse of Dragonborn.esm (65 MB) is 1.7 s and +0.5 GB, of Skyrim.esm 8.2 s and
   +2.2 GB (#1456).
 - No plugin or archive read in this process can block that commit, whichever call holds it: every such read opens
