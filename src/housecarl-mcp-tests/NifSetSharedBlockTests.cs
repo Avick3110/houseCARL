@@ -261,6 +261,6 @@ public sealed class NifSetSharedBlockTests
         var prompt = w.Svc.NifSet(NifSetInstance.MeshRel, new[] { new NifSetOp(NifSetOpKind.SetAlpha, "Hair", AlphaThreshold: 200) },
                                   null, null, null, inPlace: true, acknowledge: false).AckPrompt!;
         Assert.DoesNotContain("only the value you edited changed", prompt);
-        Assert.Contains("the edit changed only the block(s) it targets, plus the header for a path-string swap or a rename; every shape that shares an edited block changes with it", prompt);
+        Assert.Contains("the edit changed only the block(s) it targets, plus the header for a path-string swap or a rename; every shape that shares an edited block changes with it, named above;", prompt);
     }
 }
