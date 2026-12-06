@@ -190,7 +190,7 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   opens its target with; the Phase-5 read-backs go through the lazy overlay, which reads files the full parse refuses
   (Mutagen 0.54.4 writes a Global whose `Data` is null without FLTV, the overlay reads it as `Data` null, the full
   parse throws). If the parse throws, nothing is committed, the stage is deleted and the target is as it was:
-  `UnreadableStageException`, a whole sentence that `SerializeFailure` and `create_plugin` pass through. Mutagen's
+  `UnreadableStageException`, a whole sentence that `SerializeFailure`, `create_plugin` and the in-place removal pass through. Mutagen's
   `RecordException` from this parse names only the plugin, so the sentence names the file and Mutagen's message
   ("Could not locate subrecord of type: FLTV"), not the record; a chain holding an `IOException` (a held stage, which
   Mutagen also wraps in a `RecordException`) says to rerun instead. Cost: one more full parse per write, the stage
