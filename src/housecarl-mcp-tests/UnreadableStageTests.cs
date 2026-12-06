@@ -19,7 +19,7 @@ public sealed class UnreadableStageTests : IDisposable
     readonly ScratchMo2 _mo2 = new("hc-stage-check-");
     readonly LoadOrderService _svc;
     readonly string _userPath;
-    readonly FormKey _global, _userKw;
+    readonly FormKey _global, _userKw, _userGlobal;
 
     public UnreadableStageTests()
     {
@@ -34,6 +34,9 @@ public sealed class UnreadableStageTests : IDisposable
         var u = new SkyrimMod(uk, SkyrimRelease.SkyrimSE);
         var kw = u.Keywords.AddNew(); kw.EditorID = "HcUsUserKw";
         _userKw = kw.FormKey;
+        var ug = new GlobalInt(u) { EditorID = "HcUsUserHour", Data = 3 };
+        u.Globals.Add(ug);
+        _userGlobal = ug.FormKey;
         _userPath = _mo2.InMod("UserMod", uk);
         u.BeginWrite.ToPath(_userPath).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
 
@@ -112,6 +115,18 @@ public sealed class UnreadableStageTests : IDisposable
         Assert.StartsWith(Refusal, o.Error);
         QuotesMutagensFltv(o.Error);
         Assert.Empty(Directory.EnumerateDirectories(_mo2.ModsDir, "houseCARL - HcUsRemove*"));
+    }
+
+    [Fact]
+    public void RemovingAGlobalsDataInPlaceIsRefusedAndTheTargetKeepsItsBytes()
+    {
+        var before = Sha(_userPath);
+        var o = _svc.ApplyEdits(new[] { new BulkOp { Formid = ScratchMo2.Fid(_userGlobal), FieldPath = "Data", Verb = "Remove" } },
+            null, null, target: "HcUsUser.esp", inPlace: true, acknowledge: true);
+        Assert.False(o.Success);
+        Assert.StartsWith(Refusal, o.Error);
+        Assert.Contains("'HcUsUser.esp' is untouched", o.Error);
+        Assert.Equal(before, Sha(_userPath));
     }
 
     // Unchanged: the dry run predicts without serializing, so it does not see the refusal (a known limit).
