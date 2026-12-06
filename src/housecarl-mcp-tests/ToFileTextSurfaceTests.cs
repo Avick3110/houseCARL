@@ -41,14 +41,11 @@ public sealed class ToFileTextSurfaceTests
             Assert.Contains(claim, ToFileText.Replaces);
     }
 
-    /// <summary>Pins unchanged text: decompile only refuses to_file=, so it does not gain the clause.</summary>
+    /// <summary>Pins unchanged text: decompile only refuses to_file=, so its text stays as it was, without the clause.</summary>
     [Fact]
-    public void DecompileToFileTextIsUnchanged()
-    {
-        var d = ToFileDescription(ToolNames.DecompileScript)!;
-        Assert.StartsWith("Not taken:", d);
-        Assert.DoesNotContain(ToFileText.Replaces, d);
-    }
+    public void DecompileToFileTextIsUnchanged() =>
+        Assert.Equal("Not taken: decompile writes .psc files, and its output is the folder (out_path=, patch=, into=). " +
+                     "A call passing it is refused.", ToFileDescription(ToolNames.DecompileScript));
 
     /// <summary>Every string in a published tool definition, by its JSON path: the tool's own description, each
     /// parameter's, and those of the members nested inside object parameters.</summary>
