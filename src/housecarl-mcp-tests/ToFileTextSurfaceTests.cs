@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HousecarlMcp;
 using Xunit;
 
@@ -49,13 +50,35 @@ public sealed class ToFileTextSurfaceTests
         Assert.DoesNotContain(ToFileText.Replaces, d);
     }
 
-    /// <summary>Pins unchanged text: no parameter but to_file= carries the clause, the @file list sentences (read by tools with no to_file= too) included.</summary>
+    /// <summary>Every string in a published tool definition, by its JSON path: the tool's own description, each
+    /// parameter's, and those of the members nested inside object parameters.</summary>
+    static IEnumerable<(string Path, string Text)> Strings(JsonElement e, string path)
+    {
+        switch (e.ValueKind)
+        {
+            case JsonValueKind.String:
+                yield return (path, e.GetString()!);
+                break;
+            case JsonValueKind.Object:
+                foreach (var p in e.EnumerateObject())
+                    foreach (var s in Strings(p.Value, path + "." + p.Name)) yield return s;
+                break;
+            case JsonValueKind.Array:
+                int i = 0;
+                foreach (var item in e.EnumerateArray())
+                    foreach (var s in Strings(item, $"{path}[{i++}]")) yield return s;
+                break;
+        }
+    }
+
+    /// <summary>Pins unchanged text: nothing published but a writer's to_file= text carries the clause, the tool
+    /// descriptions, nested members and the @file list sentences (read by tools with no to_file= too) included.</summary>
     [Fact]
-    public void NoOtherParameterTextCarriesTheClause()
+    public void NoOtherPublishedTextCarriesTheClause()
     {
         foreach (var (tool, def) in _s.PublishedTools)
-            foreach (var p in def.GetProperty("inputSchema").GetProperty("properties").EnumerateObject())
-                if (p.Name != "to_file" && p.Value.TryGetProperty("description", out var d))
-                    Assert.False(d.GetString()!.Contains(ToFileText.Replaces), $"{tool}.{p.Name}");
+            foreach (var (path, text) in Strings(def, tool))
+                if (path != tool + ".inputSchema.properties.to_file.description")
+                    Assert.False(text.Contains(ToFileText.Replaces), path);
     }
 }
