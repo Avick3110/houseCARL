@@ -1153,7 +1153,8 @@ internal sealed partial class AssetLayers
             // The acknowledgement is recorded only once the overwrite has landed and verified, so neither the pre-flight nor a failed write spends the caller's one-time confirmation.
             bool already = _host.InPlaceConsent.IsAcknowledged(targetPath);
             if (!already && !acknowledge)
-                return NifSetResult.NeedsAck(NifInPlaceHandshakeText(meshName, targetPath), chosenProv, providers, profileName);
+                return NifSetResult.NeedsAck(NifInPlaceHandshakeText(meshName, targetPath), chosenProv, providers, place.Ambiguous, editedIsWinner,
+                    report, MergeWarnings(report.Warnings, warnings, null), profileName);
             bool owesConsent = !already && acknowledge;
 
             if (InPlaceConsent.ParentUnwritable(targetPath, out var why)) return NifSetResult.Fail(why, providers, profileName);
@@ -1243,8 +1244,8 @@ internal sealed partial class AssetLayers
     /// <summary>The mesh-specific in-place consent prompt: it shares its lead with the plugin handshake and diverges after it, because a mesh write is a whole-file re-serialization.</summary>
     string NifInPlaceHandshakeText(string meshName, string path) =>
         InPlaceConsent.HandshakeLead(meshName, path, "mesh", "overwrites") +
-        "  • The written mesh is a WHOLE-FILE re-serialization through NiflySharp's writer, in the file's own block order (the way NifSkope / BodySlide rewrite a mesh on save), NOT a byte-surgical patch — then VERIFIED (the edit changed only the block(s) it targets, plus the header for a path-string swap or a rename; every shape that shares an edited block changes with it, named in the answer; it reloads as a valid SE mesh).\n" +
-        "  • The save itself can change other blocks too (a skinned shape's partition layout, empty child slots): the answer names each one, and it is written as named, with no backup.\n" +
+        "  • The written mesh is a WHOLE-FILE re-serialization through NiflySharp's writer, in the file's own block order (the way NifSkope / BodySlide rewrite a mesh on save), NOT a byte-surgical patch — then VERIFIED (the edit changed only the block(s) it targets, plus the header for a path-string swap or a rename; every shape that shares an edited block changes with it, named above; it reloads as a valid SE mesh).\n" +
+        "  • The save itself can change other blocks too (a skinned shape's partition layout, empty child slots): each one this save makes is listed above under 'the save also changed' (no such line: it changes none), and is written as listed, with no backup. Nothing is written yet; the acknowledged call reads the mesh again and writes what it measures then.\n" +
         "  • It still refuses if the mesh can't be parsed or isn't a Skyrim SE stream.\n" +
         "  • The default lane (a NEW mod folder, originals untouched) stays the recommended way — this is the explicit opt-in.\n" +
         "Re-call the SAME edit with acknowledge=true to proceed.";
