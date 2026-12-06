@@ -2888,8 +2888,9 @@ public sealed class UnreadableStageException : InvalidOperationException
     static string Sentence(string name, bool targetExists, Exception ex)
     {
         var kept = targetExists ? $"'{name}' is untouched" : $"no '{name}' was made";
-        var (root, io) = (ex, false);
-        for (Exception? e = ex; e is not null; e = e.InnerException) (root, io) = (e, io || e is IOException);
+        var root = ex.GetBaseException();
+        var io = false;
+        for (Exception? e = ex; e is not null; e = e.InnerException) io |= e is IOException;
         if (io)
             return $"houseCARL could not re-open its staged copy of '{name}' with Mutagen's full read to confirm the next " +
                    $"write can open it ({root.Message}), so nothing was written and {kept}; rerun the call.";
