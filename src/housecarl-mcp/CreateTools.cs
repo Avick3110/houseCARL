@@ -122,13 +122,13 @@ public static class CreateTools
 /// <c>op</c>.</summary>
 public sealed record CreateRecordSpec
 {
-    [SchemaRequired, JsonPropertyName("record_type"), Description("The kind of record to create: a catalog name ('Keyword', 'Spell', 'Weapon', 'LeveledItem', 'DialogTopic', 'PlacedObject') or a 4-char signature ('KYWD'). Flat top-level records and nested ones (see parent=) both work. For a global or game setting, name the concrete subtype: 'GlobalFloat'/'GlobalInt'/'GlobalShort' or 'GameSettingFloat'/'GameSettingInt'/'GameSettingString'.")]
+    [SchemaRequired, JsonPropertyName("record_type"), Description("The kind of record to create: a catalog name ('Keyword', 'Spell', 'Weapon', 'LeveledItem', 'DialogTopic', 'PlacedObject') or a 4-char signature ('KYWD'). Flat top-level records and nested ones (see parent=) both work. For a global or game setting, name the concrete subtype: 'GlobalFloat'/'GlobalInt'/'GlobalShort' or 'GameSettingFloat'/'GameSettingInt'/'GameSettingString'. A Global needs its value set (ops=[{field_path:'Data', value:...}]): a Global without Data is refused and nothing is written.")]
     public string? RecordType { get; init; }
 
     [SchemaRequired, JsonPropertyName("editorid"), Description("The EditorID the new record is referenced by (in SkyPatcher, SPID, xEdit); choose a clear, prefixed name.")]
     public string? Editorid { get; init; }
 
-    [JsonPropertyName("ops"), Description("The new record's fields: [{field_path, op?, value?, key?, values?, entries?, compose?, composes?}, …], the same op shape " + ToolNames.Apply + " takes, minus formid. e.g. ops=[{field_path:'Name', value:'My Spell'}, {field_path:'Effects', op:'Add', compose:{...}}]. Omit to create a bare record (type and editorid only).")]
+    [JsonPropertyName("ops"), Description("The new record's fields: [{field_path, op?, value?, key?, values?, entries?, compose?, composes?}, …], the same op shape " + ToolNames.Apply + " takes, minus formid. e.g. ops=[{field_path:'Name', value:'My Spell'}, {field_path:'Effects', op:'Add', compose:{...}}]. Omit to create a bare record (type and editorid only), except a Global, which is refused without Data.")]
     public CreateFieldOp[]? Ops { get; init; }
 
     [JsonPropertyName("parent"), Description("For a nested record: the parent it nests under (a dialogue line under a topic, a placed ref in a cell), either an existing parent's FormID 'XXXXXX:Plugin.esp' or the editorid of a record declared earlier in this records= array. That is how a topic and its lines are authored in one call: records=[{record_type:'DialogTopic', editorid:'MyTopic'}, {record_type:'DialogResponses', editorid:'MyTopic_L1', parent:'MyTopic', ops:[{field_path:'Prompt', value:'Hello'}]}]. Omit for a flat top-level record.")]
