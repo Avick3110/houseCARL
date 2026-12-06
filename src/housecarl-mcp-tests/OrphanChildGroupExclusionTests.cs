@@ -1,5 +1,7 @@
 using System.Text;
+using System.Text.Json;
 using HousecarlCore;
+using HousecarlMcp;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
@@ -101,20 +103,35 @@ public sealed class OrphanChildGroupExclusionTests : IDisposable
         AssertExcludedWholeWithoutBlamingARecord("HcOrphanCell.esp", OrphanExteriorCellChildren(),
             "Unexpected GRUP", 3, Key(0x801, "HcOrphanCell.esp"));
 
-    /// <summary>Unchanged: the in-place round-trip check (#961) refuses a plugin holding an orphan group, and the file is untouched.</summary>
+    /// <summary>Unchanged: in-place apply on an active plugin excluded for an orphan group is refused as an excluded target, and the file is untouched.</summary>
     [Fact]
     public void InPlaceOnAnOrphanWorldChildrenGroupIsStillRefused()
     {
         const string name = "HcOrphanInPlace.esp";
-        var path = WritePlugin(name, OrphanWorldChildren());
+        var game = Path.Combine(_dir, "game", "Data");
+        var inst = Path.Combine(_dir, "inst");
+        var modDir = Path.Combine(inst, "mods", "OrphanMod");
+        var prof = Path.Combine(inst, "profiles", "Default");
+        foreach (var d in new[] { game, modDir, prof }) Directory.CreateDirectory(d);
+        new SkyrimMod(new ModKey("Skyrim", ModType.Master), SkyrimRelease.SkyrimSE).BeginWrite
+            .ToPath(Path.Combine(game, "Skyrim.esm")).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
+        var path = Path.Combine(modDir, name);
+        File.Move(WritePlugin(name, OrphanWorldChildren()), path);
+        File.WriteAllText(Path.Combine(inst, "ModOrganizer.ini"),
+            "[General]\r\ngameName=Skyrim Special Edition\r\nselected_profile=@ByteArray(Default)\r\ngamePath=@ByteArray("
+            + Path.Combine(_dir, "game").Replace(@"\", @"\\") + ")\r\n");
+        File.WriteAllText(Path.Combine(prof, "loadorder.txt"), "# header\r\nSkyrim.esm\r\n" + name + "\r\n");
+        File.WriteAllText(Path.Combine(prof, "plugins.txt"), "*" + name + "\r\n");
+        File.WriteAllText(Path.Combine(prof, "modlist.txt"), "# header\r\n+OrphanMod\r\n");
         var before = File.ReadAllBytes(path);
-        var master = new SkyrimMod(ModKey.FromNameAndExtension("Skyrim.esm"), SkyrimRelease.SkyrimSE);
 
-        var refusal = SubrecordInventory.RoundTripRefusal(SkyrimMod.CreateFromBinary(path, SkyrimRelease.SkyrimSE), path,
-            new ISkyrimModGetter[] { master }, SubrecordInventory.Remedy.RecordLane);
+        string refusal;
+        using (var svc = LoadOrderService.WithInstance(inst, 0, new UserConfigStore(Path.Combine(_dir, "user.json"))))
+            refusal = ApplyTools.Apply(svc, in_place: name, acknowledge: true, ops: JsonDocument.Parse(
+                "[{\"formid\":\"" + FormIdToken.Of(Key(0x800, name)) + "\",\"field_path\":\"EditorID\",\"op\":\"Set\",\"value\":\"HcOrphanRenamed\"}]").RootElement);
 
-        Assert.NotNull(refusal);
-        Assert.Contains($"'{name}' is UNTOUCHED", refusal);
+        Assert.Contains($"cannot edit '{name}' in place: it was EXCLUDED from this session (Mutagen could not read it through", refusal);
+        Assert.Contains("The file is UNTOUCHED.", refusal);
         Assert.Equal(before, File.ReadAllBytes(path));
     }
 }
