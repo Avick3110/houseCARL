@@ -321,8 +321,9 @@ public static class NifService
         if (!normalized) return null;
         var bad = nums.Where(v => v < 0f || v > 1f).ToList();
         if (bad.Count == 0) return null;
-        return $"{WireName(prop)} given as {string.Join(", ", bad.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)))} "
-             + "— outside the 0-1 range Skyrim's shader treats this value as. Kept as asked (the format stores the "
+        var what = nums.Count == 1 ? "" : bad.Count == 1 ? " component" : " components";
+        return $"{WireName(prop)}{what} {string.Join(", ", bad.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)))} "
+             + $"{(bad.Count == 1 ? "is" : "are")} outside the 0-1 range Skyrim's shader treats this value as. Kept as asked (the format stores the "
              + "float given, and real meshes do carry out-of-range values), but if this came from NifSkope's 0-255 "
              + "colour picker, divide by 255.";
     }
