@@ -19,6 +19,17 @@ public sealed class ToFileReplaceTests : ArtifactTestBase, IClassFixture<Artifac
 
     internal static string ReplacedLine => "  replaced: " + WriteSentences.Twins.FileReplacedToFile + "\n";
 
+    /// <summary>A list file passed as its own call's @list and to_file=: the answer says REPLACED and the file now holds
+    /// <paramref name="tool"/>'s artifact, whose manifest echoes the list it was read from.</summary>
+    internal static void AssertListReplacedByItsOwnCall(string answer, string list, string tool, string listParam)
+    {
+        Assert.Contains(ReplacedLine, answer);
+        var (m, _, err) = ResultArtifact.ReadIdentity(list, File.ReadAllText(list));
+        Assert.Null(err);
+        Assert.Equal(tool, m!.Tool);
+        Assert.Contains(new KeyValuePair<string, string>(listParam, "@" + list), m.Query);
+    }
+
     string Own(string name)
     {
         var p = Art(name);

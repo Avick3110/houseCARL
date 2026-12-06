@@ -216,6 +216,17 @@ public sealed class NifSelectionTests : IDisposable
         Assert.Contains(ToFileReplaceTests.ReplacedLine, NifTools.NifInspect(_svc, paths: new[] { Arch1 }, to_file: file));
     }
 
+    /// <summary>A paths= list file named as its own call's to_file= is read, then replaced, and said (#1548).</summary>
+    [Fact]
+    public void APathListFileWrittenOverByItsOwnCallIsSaidReplaced()
+    {
+        var list = Path.Combine(_p.Root, "hcns-own-list.jsonl");
+        File.WriteAllText(list, Arch1 + "\n");
+
+        ToFileReplaceTests.AssertListReplacedByItsOwnCall(
+            NifTools.NifInspect(_svc, paths: new[] { "@" + list }, to_file: list), list, ToolNames.NifInspect, "paths");
+    }
+
     /// <summary>The json row and the to_file= row of a mods-tree file carry the address the text answer gives.</summary>
     [Fact]
     public void JsonAndToFileRowsOfAModsTreeFileCarryItsAddress()
