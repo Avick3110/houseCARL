@@ -46,7 +46,7 @@ public static class ApplyTools
             string? in_place = null,
         [Description(LaneSentences.Acknowledge)]
             bool acknowledge = false,
-        [Description("Run the whole pipeline (winner resolve, pre-flight, every op applied in memory, the reference check) and stop before anything touches disk. Returns the would-be values and masters, or the refusal the real call would give. " + LaneSentences.DryRunLanes)]
+        [Description("Run the whole pipeline (winner resolve, pre-flight, every op applied in memory, the reference check) and stop before anything touches disk. Returns the would-be values and masters, or the refusal the real call would give before saving. " + LaneSentences.DryRunLanes)]
             bool dry_run = false,
         [Description("Widen the read-back to every field of every record this call touched, not just the edited fields. " + LaneSentences.ReadbackIsTheFile)]
             bool readback = false,
