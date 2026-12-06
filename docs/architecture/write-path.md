@@ -436,7 +436,7 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   already run, and the one Phase-4 hazard the halt skips — a reference to a plugin outside the serialize's resolution
   context — is re-checked by the same membership test, so a dry run never says "would apply" about a write that would
   fail at that test. It is the real path halted, never a parallel validate-lite. Known limit: it does not serialize,
-  so it cannot see the full-parse check at the commit below; a dry run of `Remove Data` on a Global predicts success
+  so it cannot see the full-parse check at the commit above; a dry run of `Remove Data` on a Global predicts success
   and the real write is refused (#1456).
 - A nested create hosts its child in the parent's DEFINING plugin's version, not the load-order winner's: the child
   lives in the parent's child group and survives the parent record losing, so the winner's fields would cost a master
