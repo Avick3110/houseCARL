@@ -19,7 +19,7 @@ public sealed class UnreadableStageTests : IDisposable
     readonly ScratchMo2 _mo2 = new("hc-stage-check-");
     readonly LoadOrderService _svc;
     readonly string _userPath;
-    readonly FormKey _global, _userKw, _userGlobal;
+    readonly FormKey _global, _userKw, _userGlobal, _bareSrcList;
 
     public UnreadableStageTests()
     {
@@ -40,8 +40,20 @@ public sealed class UnreadableStageTests : IDisposable
         _userPath = _mo2.InMod("UserMod", uk);
         u.BeginWrite.ToPath(_userPath).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
 
-        _mo2.Profile(mk.FileName + "\r\n" + uk.FileName + "\r\n", "*" + mk.FileName + "\r\n*" + uk.FileName + "\r\n",
-            "+UserMod\r\n+MasterMod\r\n");
+        // A plugin Mutagen wrote with a Global left without Data, which a FormList holds: the overlay reads it, the full
+        // parse does not.
+        var bk = new ModKey("HcUsBareSrc", ModType.Plugin);
+        var b = new SkyrimMod(bk, SkyrimRelease.SkyrimSE);
+        var bg = new GlobalFloat(b) { EditorID = "HcUsBareSrcG" };
+        b.Globals.Add(bg);
+        var bl = b.FormLists.AddNew(); bl.EditorID = "HcUsBareSrcList";
+        bl.Items.Add(bg.FormKey);
+        _bareSrcList = bl.FormKey;
+        b.BeginWrite.ToPath(_mo2.InMod("BareSrcMod", bk)).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
+
+        _mo2.Profile(mk.FileName + "\r\n" + uk.FileName + "\r\n" + bk.FileName + "\r\n",
+            "*" + mk.FileName + "\r\n*" + uk.FileName + "\r\n*" + bk.FileName + "\r\n",
+            "+BareSrcMod\r\n+UserMod\r\n+MasterMod\r\n");
         _svc = _mo2.Open();
     }
 
@@ -127,6 +139,16 @@ public sealed class UnreadableStageTests : IDisposable
         Assert.StartsWith(Refusal, o.Error);
         Assert.Contains("'HcUsUser.esp' is untouched", o.Error);
         Assert.Equal(before, Sha(_userPath));
+    }
+
+    [Fact]
+    public void CopyingAListHoldingABareGlobalIntoANewPatchIsRefusedAndLeavesNoFolder()
+    {
+        var o = _svc.CopyClosure(_bareSrcList, new[] { SourcePoles.Winner }, new[] { "Items" }, Array.Empty<WalkExclusion>(),
+            null, "HcUsCopiedList", "HcUsCopy", null);
+        Assert.False(o.Success);
+        Assert.StartsWith(Refusal, o.EngineError);
+        Assert.Empty(Directory.EnumerateDirectories(_mo2.ModsDir, "houseCARL - HcUsCopy*"));
     }
 
     // Unchanged: the dry run predicts without serializing, so it does not see the refusal (a known limit).
