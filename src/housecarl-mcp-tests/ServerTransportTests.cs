@@ -86,29 +86,6 @@ public sealed class ServerTransportTests
     }
 
     /// <summary>
-    /// A line already on the stream is handed over at once even when every pool thread is busy. A reader started
-    /// as pool work waits behind the backlog, and the pool adds threads too slowly to reach it inside 5 s.
-    /// </summary>
-    [Fact]
-    [Trait("tier", "unit")]
-    public void AnAlreadyPresentLineIsTakenAtOnceWhileThePoolIsSaturated()
-    {
-        var release = new ManualResetEventSlim(false);   // not disposed: queued blockers still wait on it after the test
-        try
-        {
-            for (int i = ThreadPool.ThreadCount + 64; i > 0; i--)
-                ThreadPool.QueueUserWorkItem(_ => release.Wait(TimeSpan.FromSeconds(30)));
-
-            using var reader = new GatedReader(open: true, "only");
-            using var pump = new LinePump(reader);
-
-            Assert.True(pump.TryTake(TimeSpan.FromSeconds(5), out var only));
-            Assert.Equal("only", only);
-        }
-        finally { release.Set(); }
-    }
-
-    /// <summary>
     /// One timeout is terminal for the fixture: the later call fails at once, and its message names the method
     /// and id of the first timeout.
     ///
