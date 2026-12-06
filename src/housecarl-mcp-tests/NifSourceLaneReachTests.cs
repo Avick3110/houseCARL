@@ -66,7 +66,8 @@ public sealed class NifSourceLaneReachTests : IClassFixture<NifSourceLaneWorld>
 
         var r = own.Svc.NifSet(W.OffRel, Flags(), W.OffMod, null, null, inPlace: true, acknowledge: true);
 
-        Assert.Contains("and the copy named is not in it", r.Error);
+        Assert.Contains("and the copy named is not in it: read from '" + W.OffMod + "', a mod folder that is NOT enabled "
+                        + "in MO2 — you named it, so houseCARL read it off disk; the bytes are that mod's.", r.Error);
         Assert.False(r.InPlace);
     }
 
