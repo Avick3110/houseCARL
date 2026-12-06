@@ -58,6 +58,10 @@ public sealed class UnreadableStageTests : IDisposable
 
     BulkOp[] RemoveData => new[] { new BulkOp { Formid = ScratchMo2.Fid(_global), FieldPath = "Data", Verb = "Remove" } };
 
+    /// <summary>The refusal quotes Mutagen's own message, which names the missing FLTV, inside its parentheses.</summary>
+    static void QuotesMutagensFltv(string? error)
+        => Assert.Matches(@"cannot read the file this write staged \([^()]*FLTV[^()]*\)", error);
+
     static string Sha(string p) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p)));
 
     [Theory]
@@ -69,8 +73,7 @@ public sealed class UnreadableStageTests : IDisposable
         var o = Create("HcUsBare" + type, null, Rec(type, "HcUsBare" + type));
         Assert.False(o.Success);
         Assert.StartsWith(Refusal, o.Error);
-        Assert.Contains("FLTV", o.Error);
-        Assert.Contains("Data", o.Error);
+        QuotesMutagensFltv(o.Error);
         Assert.Contains("no 'HcUsBare" + type + ".esp' was made", o.Error);
         Assert.Empty(Directory.EnumerateDirectories(_mo2.ModsDir, "houseCARL - HcUsBare*"));
     }
@@ -107,7 +110,7 @@ public sealed class UnreadableStageTests : IDisposable
             "HcUsRemove", null);
         Assert.False(o.Success);
         Assert.StartsWith(Refusal, o.Error);
-        Assert.Contains("FLTV", o.Error);
+        QuotesMutagensFltv(o.Error);
         Assert.Empty(Directory.EnumerateDirectories(_mo2.ModsDir, "houseCARL - HcUsRemove*"));
     }
 
