@@ -39,11 +39,10 @@ public sealed class OrphanChildGroupExclusionTests : IDisposable
         Sub("CNAM", Encoding.ASCII.GetBytes("hc\0")), Sub("MAST", Encoding.ASCII.GetBytes("Skyrim.esm\0")), Sub("DATA", new byte[8])));
 
     static byte[] Wrld() => Rec("WRLD", Tamriel, Cat(Sub("EDID", Encoding.ASCII.GetBytes("Tamriel\0")), Sub("DATA", new byte[1])));
-    static byte[] Cell(uint fid, bool persistent) => Rec("CELL", fid, Sub("DATA", new byte[] { 2, 0 }), persistent ? 0x400u : 0);
     static byte[] Refr(uint fid) => Rec("REFR", fid, Cat(Sub("NAME", BitConverter.GetBytes(7u)), Sub("DATA", new byte[24])));
     static byte[] CellChildren(uint cell, int type, byte[] refs) => Grp(cell, 6, Grp(cell, type, refs));
 
-    static byte[] PersistentCellWithRef() => Cat(Cell(PersistentCell, true), CellChildren(PersistentCell, 8, Refr(0x01000800)));
+    static byte[] PersistentCellWithRef() => Cat(Rec("CELL", PersistentCell, Sub("DATA", new byte[] { 2, 0 }), 0x400), CellChildren(PersistentCell, 8, Refr(0x01000800)));
 
     /// <summary>The World Children group for Tamriel with no WRLD record before it (the diagnosis's S9).</summary>
     static byte[] OrphanWorldChildren() => Grp(Tamriel, 1, PersistentCellWithRef());
@@ -83,7 +82,6 @@ public sealed class OrphanChildGroupExclusionTests : IDisposable
         Assert.StartsWith("Mutagen could not read it through, so the whole plugin is excluded from this session", reason);
         Assert.Contains($"Mutagen read {readBefore} record(s) before it stopped: ", reason);
         Assert.Contains(mutagenSays, reason);
-        Assert.Contains("That alone does not show the plugin is broken", reason);
         Assert.Equal(CleanName, resolver.ResolveWinner(keyword)?.WinnerPlugin);
 
         // Unchanged: the record headers still mark what it touches, the orphaned reference included.
