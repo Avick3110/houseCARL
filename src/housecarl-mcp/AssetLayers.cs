@@ -1137,15 +1137,17 @@ internal sealed partial class AssetLayers
         // ---- IN-PLACE lane ----
         if (inPlace)
         {
-            // The lane overwrites the WINNING file with no backup, and its handshake is written about that file — so a copy the game is not loading is declined.
-            if (chosen.OffOrder)
+            // The lane overwrites the chosen loose copy in the active order (winner or named loser); both refusals state that copy's own facts.
+            if (chosenProv.Provenance is { } offOrder)
                 return NifSetResult.Fail(
-                    $"in-place edits the copy the game loads, but '{chosen.ProviderName}' supplied one it does not "
-                    + "(see the provenance note on a read). Drop in_place to write the edited mesh into a new houseCARL "
-                    + "folder instead (the default lane).", providers, profileName);
+                    "in-place overwrites only a copy in the active order (the winner, or an in-order copy source_provider= "
+                    + $"names), and the copy named is outside it: {offOrder}. Drop in_place to write the edited mesh into a "
+                    + "new houseCARL folder instead (the default lane).", providers, profileName);
             if (chosen.Kind != AssetKind.Loose || string.IsNullOrEmpty(chosen.LooseFilePath))
                 return NifSetResult.Fail(
-                    $"in-place needs a LOOSE copy to overwrite, but '{rel}' resolves to {chosen.ProviderName} ({KindLabel(chosen.Kind)}). " +
+                    "in-place needs a LOOSE copy to overwrite, but "
+                    + (editedIsWinner ? $"'{rel}' resolves to " : "the copy source_provider= names is ")
+                    + $"{chosen.ProviderName} ({KindLabel(chosen.Kind)}). " +
                     "Drop in_place to write a loose winning override into a new houseCARL folder instead (the default lane).", providers, profileName);
             var targetPath = chosen.LooseFilePath!;
             var meshName = Path.GetFileName(targetPath);
