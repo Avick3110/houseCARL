@@ -1380,7 +1380,7 @@ public static class WriteEngine
     /// <summary>Open the staged file with the full parse every later write opens its target with; a throw refuses the commit.</summary>
     static void RequireFullParse(string tmpPath, string outputPath)
     {
-        try { SharedRead.Mod(tmpPath); }
+        try { PluginTextEncoding.ReadStage(tmpPath, () => SharedRead.Mod(tmpPath)); }
         catch (Exception ex) { throw new UnreadableStageException(Path.GetFileName(outputPath), File.Exists(outputPath), ex); }
     }
 
