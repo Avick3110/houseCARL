@@ -311,7 +311,7 @@ public static class NifService
         ("alpha",             nameof(INiShader.Alpha),            true),
     };
 
-    /// <summary>A WARN-and-proceed note when a write lands outside the 0–1 convention, never a refusal.</summary>
+    /// <summary>A WARN-and-proceed note when a value asked lies outside the 0–1 convention, never a refusal.</summary>
     internal static string? ShaderRangeWarning(string wire, IReadOnlyList<float> nums)
     {
         var prop = ShaderValueProperty(wire);
@@ -321,7 +321,7 @@ public static class NifService
         if (!normalized) return null;
         var bad = nums.Where(v => v < 0f || v > 1f).ToList();
         if (bad.Count == 0) return null;
-        return $"{WireName(prop)} was set to {string.Join(", ", bad.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)))} "
+        return $"{WireName(prop)} given as {string.Join(", ", bad.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)))} "
              + "— outside the 0-1 range Skyrim's shader treats this value as. Kept as asked (the format stores the "
              + "float given, and real meshes do carry out-of-range values), but if this came from NifSkope's 0-255 "
              + "colour picker, divide by 255.";
