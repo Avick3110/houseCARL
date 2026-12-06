@@ -157,20 +157,67 @@ public sealed class UnreadableStageTests : IDisposable
         Operations = new[] { new BulkOp { FieldPath = "Data", Value = text } },
     };
 
-    // A refused new patch whose stage held UTF-8 text before its bare Global leaves no lane for the next patch of that name.
-    [Fact]
-    public void ARefusedUtf8StageLeavesNoLaneAndTheNextPatchOfItsNameIsWritten1252()
+    /// <summary>A new patch of <paramref name="name"/> with only 1252-spellable text, after a refused one whose stage went out UTF-8.</summary>
+    void TheNextPatchOfItsNameIsWritten1252(string name)
     {
-        var refused = Create("HcUsLane", null, Gmst("sHcUsLaneWide", "Café 日本"), Rec("GlobalFloat", "HcUsLaneBare"));
-        Assert.False(refused.Success);
-        Assert.StartsWith(Refusal, refused.Error);
-        Assert.Equal(PluginTextLane.AsciiOnly, PluginTextEncoding.LaneOf("HcUsLane.esp"));
-
-        var next = Create("HcUsLane", null, Gmst("sHcUsLaneNarrow", "Café"));
+        Assert.Equal(PluginTextLane.AsciiOnly, PluginTextEncoding.LaneOf(name + ".esp"));
+        var next = Create(name, null, Gmst("s" + name + "Narrow", "Café"));
         Assert.True(next.Success, next.Error);
         var bytes = File.ReadAllBytes(next.OutputPath);
         Assert.True(bytes.AsSpan().IndexOf("Café"u8) < 0, "the text went out UTF-8");
         Assert.True(bytes.AsSpan().IndexOf(new byte[] { (byte)'C', (byte)'a', (byte)'f', 0xE9 }) >= 0, "the text is not in Windows-1252");
+    }
+
+    // A new patch whose UTF-8 stage the full read refuses leaves no lane under its name.
+    [Fact]
+    public void AUtf8StageRefusedByTheFullReadLeavesNoLaneAndTheNextPatchOfItsNameIsWritten1252()
+    {
+        var refused = Create("HcUsLane", null, Gmst("sHcUsLaneWide", "Café 日本"), Rec("GlobalFloat", "HcUsLaneBare"));
+        Assert.False(refused.Success);
+        Assert.StartsWith(Refusal, refused.Error);
+        TheNextPatchOfItsNameIsWritten1252("HcUsLane");
+    }
+
+    // A new patch whose UTF-8 stage reads clean but whose commit check finds a file the call relied on changed leaves no lane.
+    [Fact]
+    public void AUtf8StageRefusedAtTheCommitCheckLeavesNoLaneAndTheNextPatchOfItsNameIsWritten1252()
+    {
+        var relied = Path.Combine(_mo2.Root, "relied.txt");
+        File.WriteAllText(relied, "x");
+        bool touched = false;
+        WritePatchBuilder.CreateOutcome refused;
+        using (MidCallChange.Begin())                   // the tool guard's call mark
+        {
+            MidCallChange.Open(relied, () => 0);         // the call relies on it
+            SharedRead.BeforeOpen.Value = p =>
+            {
+                if (touched || !p.Contains(".housecarl-tmp", StringComparison.OrdinalIgnoreCase)) return;
+                File.SetLastWriteTimeUtc(relied, DateTime.UtcNow.AddSeconds(5));
+                touched = true;
+            };
+            try { refused = Create("HcUsLaneMid", null, Gmst("sHcUsLaneMidWide", "Café 日本")); }
+            finally { SharedRead.BeforeOpen.Value = null; }
+        }
+        Assert.True(touched);
+        Assert.False(refused.Success);
+        Assert.Contains("'relied.txt' changed on disk during this call", refused.Error);
+        TheNextPatchOfItsNameIsWritten1252("HcUsLaneMid");
+    }
+
+    // A new patch whose UTF-8 stage reads clean but whose swap fails leaves no lane.
+    [Fact]
+    public void AUtf8StageRefusedAtTheSwapLeavesNoLaneAndTheNextPatchOfItsNameIsWritten1252()
+    {
+        AtomicFile.BeforeSwap.Value = p =>
+        {
+            if (Path.GetFileName(p).Equals("HcUsLaneSwap.esp", StringComparison.OrdinalIgnoreCase)) throw new IOException("swap refused");
+        };
+        WritePatchBuilder.CreateOutcome refused;
+        try { refused = Create("HcUsLaneSwap", null, Gmst("sHcUsLaneSwapWide", "Café 日本")); }
+        finally { AtomicFile.BeforeSwap.Value = null; }
+        Assert.False(refused.Success);
+        Assert.Contains("swap refused", refused.Error);
+        TheNextPatchOfItsNameIsWritten1252("HcUsLaneSwap");
     }
 
     // Unchanged: the dry run predicts without serializing, so it does not see the refusal (a known limit).

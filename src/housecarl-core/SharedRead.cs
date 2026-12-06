@@ -55,11 +55,11 @@ public static class SharedRead
 
     /// <summary>The whole plugin at <paramref name="path"/> read into memory, Mutagen's own path read with its reads
     /// opened through <see cref="Files"/>, in the read parameters <see cref="PluginTextEncoding.ReadFor"/> gives it.</summary>
-    public static SkyrimMod Mod(string path)
-        => SkyrimMod.CreateFromBinary(path, SkyrimRelease.SkyrimSE, Params(path, null));
+    public static SkyrimMod Mod(string path, bool fileLane = true)
+        => SkyrimMod.CreateFromBinary(path, SkyrimRelease.SkyrimSE, Params(path, null, fileLane));
 
-    static BinaryReadParameters Params(string path, string? dataDir)
-        => PluginTextEncoding.ReadFor(path, dataDir) with { FileSystem = Files };
+    static BinaryReadParameters Params(string path, string? dataDir, bool fileLane = true)
+        => PluginTextEncoding.ReadFor(path, dataDir, fileLane) with { FileSystem = Files };
 
     /// <summary>An archive reader whose every open shares Delete.</summary>
     public static IArchiveReader Archive(string path)

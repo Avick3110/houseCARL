@@ -100,11 +100,11 @@ public static class PluginTextEncoding
     /// <summary>The read parameters for opening one plugin, in this call's game language with its string tables from
     /// their winning MO2 layer (<see cref="InstanceText.FoldersFor"/>); per plugin, because the lane it resolves to is
     /// recorded against that plugin's name as its strings are decoded. <paramref name="dataDir"/> is the game Data a
-    /// caller outside any order build redirects to.</summary>
-    public static BinaryReadParameters ReadFor(string pluginPath, string? dataDir = null)
+    /// caller outside any order build redirects to; <paramref name="fileLane"/> false records the lane nowhere.</summary>
+    public static BinaryReadParameters ReadFor(string pluginPath, string? dataDir = null, bool fileLane = true)
     {
         var text = GameLanguage.Current;   // once per open, so one open never mixes two order builds
-        var sink = SinkFor(pluginPath, text.Language);
+        var sink = fileLane ? SinkFor(pluginPath, text.Language) : new LaneSink();
         var strings = new StringsReadParameters
         {
             // A plugin's lane is its own bytes'; the provider decodes a plain plugin's own text and a localized one's
@@ -136,18 +136,6 @@ public static class PluginTextEncoding
         var fresh = new LaneSink();
         Lanes[name] = (stamp, fresh);
         return fresh;
-    }
-
-    /// <summary>Run <paramref name="read"/>, a read of a staged file filed under its target's name; if it throws, drop
-    /// that name's lane record, so a file never committed leaves no lane.</summary>
-    public static void ReadStage(string stagePath, Action read)
-    {
-        try { read(); }
-        catch
-        {
-            Lanes.TryRemove(LaneKey(stagePath, GameLanguage.Current.Language), out _);
-            throw;
-        }
     }
 
     /// <summary>Whether the plugin's header sets the localized flag, peeked from its first 12 bytes once per file version;
