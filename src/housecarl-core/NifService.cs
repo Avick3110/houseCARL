@@ -322,7 +322,7 @@ public static class NifService
         var bad = nums.Where(v => v < 0f || v > 1f).ToList();
         if (bad.Count == 0) return null;
         return $"{WireName(prop)} was set to {string.Join(", ", bad.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)))} "
-             + "— outside the 0-1 range Skyrim's shader treats this value as. Written as asked (the format stores the "
+             + "— outside the 0-1 range Skyrim's shader treats this value as. Kept as asked (the format stores the "
              + "float given, and real meshes do carry out-of-range values), but if this came from NifSkope's 0-255 "
              + "colour picker, divide by 255.";
     }

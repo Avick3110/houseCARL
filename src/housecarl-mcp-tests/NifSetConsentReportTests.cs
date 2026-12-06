@@ -75,7 +75,8 @@ public sealed class NifSetConsentReportTests
         var text = Ask(w, new NifSetOp(NifSetOpKind.SetShaderValue, "LitShape", ShaderValue: "specular_color", ShaderNumbers: new[] { 255f, 255f, 255f }));
         int notes = text.IndexOf("\n  notes:\n    - ", StringComparison.Ordinal);
         Assert.True(notes >= 0, text);
-        Assert.Contains("outside the 0-1 range", text[notes..]);
+        Assert.Contains("outside the 0-1 range Skyrim's shader treats this value as. Kept as asked (the format stores", text[notes..]);
+        Assert.DoesNotContain("Written as asked", text);
     }
 
     [Fact]
