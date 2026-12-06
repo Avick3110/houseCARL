@@ -39,6 +39,31 @@ public sealed class NifInPlaceChosenCopyTests : IClassFixture<NifSourceLaneWorld
         Assert.Equal(before, File.ReadAllBytes(file));
     }
 
+    // Its own instance, as above; the list deny keeps the enabled mod's copy out of the build, so the file is read off disk.
+    [Fact]
+    public void InPlaceOnAnEnabledModsCopyItsFolderDidNotListIsRefusedAsNotInTheActiveOrder()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // the deny ACE that makes a folder unlistable is Windows-only
+        using var own = new W();
+        var file = Path.Combine(own.Root, "inst", "mods", W.LooseMod, W.FaceRel);
+        var before = File.ReadAllBytes(file);
+        var deny = Path.GetDirectoryName(file)!;
+        Assert.True(PlaceInstance.TryDenyList(deny), "the list deny did not bite on this machine");
+        try
+        {
+            using var svc = LoadOrderService.WithInstance(Path.Combine(own.Root, "inst"), 0,
+                                                          new UserConfigStore(Path.Combine(own.Root, "deny.json")));
+
+            var r = svc.NifSet(W.FaceRel, Flags(), W.LooseMod, null, null, inPlace: true, acknowledge: true);
+
+            Assert.Contains("and the copy named is not in it: read from '" + W.LooseMod
+                            + "', a mod folder that IS enabled in MO2, but whose folder did not read this build", r.Error);
+            Assert.False(r.InPlace);
+        }
+        finally { PlaceInstance.UndenyList(deny); }
+        Assert.Equal(before, File.ReadAllBytes(file));
+    }
+
     [Fact]
     public void InPlaceOnATickedModsUnboundArchiveGivesTheEngineDoesNotLoadReason()
     {
