@@ -192,7 +192,7 @@ public sealed class LoadOrderResolver : IDisposable
     public bool IsUnopenable(string pluginName)
         => _nameToIdx.TryGetValue(pluginName, out int i) && _snap.Unopenable.Contains(i);
 
-    /// <summary>Plugins EXCLUDED from this build (name → why): unopenable, or carrying a record Mutagen cannot parse. load_order_status reports them, so the exclusion is visible.</summary>
+    /// <summary>Plugins EXCLUDED from this build (name → why): unopenable, or one Mutagen could not read through. load_order_status reports them, so the exclusion is visible.</summary>
     public IReadOnlyDictionary<string, string> ExcludedPlugins => _snap.ExcludedPlugins;
 
     public int PluginCount => _paths.Length;
@@ -474,10 +474,12 @@ public sealed class LoadOrderResolver : IDisposable
                 {
                     touched = $"the records it overrides could not be listed either ({Concise(walk)}), so reads of them are not marked and writes to them are not refused";
                 }
-                Exclude(i, $"contains a record Mutagen cannot parse, so the whole plugin is excluded from this " +
-                           $"session (its records are not resolvable; {touched}) — read " +
-                           $"{keys.Count} record(s) before the failure: {Concise(ex)}. Fix or remove the upstream " +
-                           "plugin to restore access to it.",
+                // Mutagen's message may be about a group, not a record (#1520), so the sentence quotes it and claims no fault in the file.
+                Exclude(i, $"Mutagen could not read it through, so the whole plugin is excluded from this " +
+                           $"session (its records are not resolvable; {touched}) — Mutagen read " +
+                           $"{keys.Count} record(s) before it stopped: {Concise(ex)}. That alone does not show the plugin " +
+                           "is broken: if xEdit's Check for Errors finds nothing in it, report it to houseCARL with the " +
+                           "plugin; otherwise fix or remove the plugin upstream to restore access to it.",
                         failures, excluded, excludedPlugins);
                 continue;
             }
