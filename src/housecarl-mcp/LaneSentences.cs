@@ -50,7 +50,7 @@ internal static class LaneSentences
     /// <summary>dry_run=: what holds on every lane.</summary>
     internal const string DryRunLanes =
         "Works on every lane; an in-place dry run needs no acknowledge= and records no consent. A fault while saving " +
-        "the file still shows only on the real call.";
+        "the file, or the full read of the saved file that refuses a Global without Data, shows only on the real call.";
 
     /// <summary>readback=: what the read-back is not.</summary>
     internal const string ReadbackIsTheFile =

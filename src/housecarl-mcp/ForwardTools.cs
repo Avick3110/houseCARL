@@ -43,7 +43,7 @@ public static class ForwardTools
             string? in_place = null,
         [Description(LaneSentences.Acknowledge)]
             bool acknowledge = false,
-        [Description("Resolve every record from source=, copy each in memory, and stop before anything touches disk. Returns what would be forwarded (per record: the source, the winner it would out-rank, the replaced and redundant flags) and the expected masters, or the refusal the real call would give. " + LaneSentences.DryRunLanes)]
+        [Description("Resolve every record from source=, copy each in memory, and stop before anything touches disk. Returns what would be forwarded (per record: the source, the winner it would out-rank, the replaced and redundant flags) and the expected masters, or the refusal the real call would give before saving. " + LaneSentences.DryRunLanes)]
             bool dry_run = false,
         [Description("Also return every field of each forwarded record, to check the copy matches the source's without enabling the patch. " + LaneSentences.ReadbackIsTheFile)]
             bool readback = false,
