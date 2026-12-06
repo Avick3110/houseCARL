@@ -1369,11 +1369,19 @@ public static class WriteEngine
     {
         try
         {
+            RequireFullParse(tmpPath, outputPath);            // the next write's own read opens what this one commits
             MidCallChange.BeforeCommit();                     // every file this call relied on is still the one it read
             AtomicFile.Commit(tmpPath, outputPath);
             MidCallChange.AfterCommit(outputPath);
         }
         finally { CleanupStaged(tmpPath); }
+    }
+
+    /// <summary>Open the staged file with the full parse every later write opens its target with; a throw refuses the commit.</summary>
+    static void RequireFullParse(string tmpPath, string outputPath)
+    {
+        try { SharedRead.Mod(tmpPath); }
+        catch (Exception ex) { throw new UnreadableStageException(Path.GetFileName(outputPath), File.Exists(outputPath), ex); }
     }
 
     static void CleanupStaged(string tmpPath)
@@ -2867,6 +2875,28 @@ public sealed class NullArmSerializeException : InvalidOperationException
                "target is untouched. If no composition was involved, this is an engine/Mutagen inconsistency — surface it, " +
                "don't work around it.", inner)
     {
+    }
+}
+
+/// <summary>A commit refused because Mutagen's full parse could not open the staged file; nothing was committed.</summary>
+public sealed class UnreadableStageException : InvalidOperationException
+{
+    public UnreadableStageException(string fileName, bool targetExists, Exception inner) : base(Sentence(fileName, targetExists, inner), inner) { }
+
+    // Mutagen's RecordException from this parse names only the plugin (no FormKey, type or EditorID), and it wraps a
+    // file fault too, so the sentence keys on an IOException in the chain and quotes the innermost message.
+    static string Sentence(string name, bool targetExists, Exception ex)
+    {
+        var kept = targetExists ? $"'{name}' is untouched" : $"no '{name}' was made";
+        var (root, io) = (ex, false);
+        for (Exception? e = ex; e is not null; e = e.InnerException) (root, io) = (e, io || e is IOException);
+        if (io)
+            return $"houseCARL could not re-open its staged copy of '{name}' with Mutagen's full read to confirm the next " +
+                   $"write can open it ({root.Message}), so nothing was written and {kept}; rerun the call.";
+        return $"refused: Mutagen's full read, which every later write to '{name}' opens it with, cannot read the file " +
+               $"this write staged ({root.Message}), so nothing was written and {kept}; a record this call made or " +
+               "changed lacks a field that read requires: set the field the call left unset or removed (a Global's " +
+               "value, Data, is its FLTV) and rerun.";
     }
 }
 
