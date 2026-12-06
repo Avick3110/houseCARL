@@ -83,8 +83,8 @@ file held open is refused with the held-file sentence alone, the file kept. A pa
 file under the spelling given.
 
 The caller reads the same thing before the call: every writing `to_file=` parameter's text ends with
-`ToFileText.Replaces` (`ListInput.cs`, beside `ListText`), one constant, so the four descriptions cannot drift apart
-(#1548). It is not in `WriteSentences`: every `[MustState]` sentence there must reach an answer render, and this one
+`ToFileText.Replaces` (`ListInput.cs`, beside `ListText`), one constant, so that last sentence cannot drift apart
+across the four; the text before it is each tool's own (#1548). It is not in `WriteSentences`: every `[MustState]` sentence there must reach an answer render, and this one
 is description text only. decompile_script's `to_file=`, which only refuses, does not carry it, and neither does the
 `@file` list sentence, which tools with no `to_file=` publish too.
 
