@@ -826,7 +826,9 @@ static class NifSetWire
         AppendProviders(sb, d.Providers);
         // The note holds only when the winner is the copy edited.
         if (d.Ambiguous && d.EditedIsWinner)
-            sb.Append("  note: more than one source provides this mesh — the winner above was edited (loose beats BSA). Pass source_provider= to edit another copy.\n");
+            sb.Append("  note: more than one source provides this mesh — the winner above ")
+              .Append(ask ? "is the copy the acknowledged call edits" : "was edited")
+              .Append(" (loose beats BSA). Pass source_provider= to edit another copy.\n");
 
         var report = d.Report!;   // Consent and Written carry a report
         sb.Append(ask ? "\n  built + VERIFIED in memory" : "\n  applied + VERIFIED")
