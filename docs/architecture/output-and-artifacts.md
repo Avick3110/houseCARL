@@ -82,6 +82,12 @@ the bytes it holds), which keeps the `.tmp-<id>` name the results-folder prune k
 file held open is refused with the held-file sentence alone, the file kept. A path named in another case replaces the
 file under the spelling given.
 
+The caller reads the same thing before the call: every writing `to_file=` parameter's text ends with
+`ToFileText.Replaces` (`ListInput.cs`, beside `ListText`), one constant, so the four descriptions cannot drift apart
+(#1548). It is not in `WriteSentences`: every `[MustState]` sentence there must reach an answer render, and this one
+is description text only. decompile_script's `to_file=`, which only refuses, does not carry it, and neither does the
+`@file` list sentence, which tools with no `to_file=` publish too.
+
 ### Re-entering an artifact
 
 An `@<path>` list input whose target is an artifact yields that artifact's IDENTITY column as the list, and
