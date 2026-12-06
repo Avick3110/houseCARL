@@ -57,10 +57,10 @@ public sealed class NifSourceLaneReachTests : IClassFixture<NifSourceLaneWorld>
     public void AnEngineLoadedArchiveReachedByItsModsNameCarriesNoOffOrderNote()
         => Assert.DoesNotContain("[!] read from", NifTools.NifInspect(_w.Svc, new[] { W.FaceRel }, source_provider: W.BsaOnlyMod));
 
-    // Probe: "in_place refuses a copy the game is not loading". Its own instance: if the refusal regressed, the write
-    // would overwrite Off.bsa under every other test in this class.
+    // Probe: "in_place refuses a copy outside the active order" (an in-order shadowed copy is written). Its own instance:
+    // if the refusal regressed, the write would overwrite Off.bsa under every other test in this class.
     [Fact]
-    public void InPlaceRefusesACopyTheGameIsNotLoading()
+    public void InPlaceRefusesACopyOutsideTheActiveOrder()
     {
         using var own = new NifSourceLaneWorld();
 
