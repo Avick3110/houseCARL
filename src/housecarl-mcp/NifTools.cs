@@ -319,8 +319,9 @@ public static class NifTools
         [Description("set_shader_value: which lighting value — 'glossiness', 'specular_strength', 'specular_color', 'emissive_color', 'emissive_multiple', or 'alpha'.")] string shader_value = "",
         [Description("set_shader_value: the new value: one number for a scalar ('30'), or three comma-separated components for a colour ('1,0.5,0.25'). Colours and alpha are conventionally 0-1, not 0-255; a value outside that is written as asked, with a warning.")] string value = "",
         [Description("Optional. Edit a specific provider's copy instead of the VFS winner: " +
-                     ProviderNameSentence + "; a copy the game is not loading is stated on the default lane and " +
-                     "refused by in_place, unless the value is already there (see op=). Empty = the winner, or the " +
+                     ProviderNameSentence + "; a copy the game is not loading is stated on the default lane, and " +
+                     "in_place refuses one from outside the active order (an unticked mod, an archive no plugin " +
+                     "loads), unless the value is already there (see op=). Empty = the winner, or the " +
                      "into= folder's own copy when it holds this mesh; '" + AssetSourceChoice.WinnerToken + "' starts " +
                      "again from the winner.")]
             string source_provider = "",

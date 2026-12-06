@@ -1,0 +1,1 @@
+- **`housecarl_nif_set`'s `in_place=true` refusals now describe the copy `source_provider=` names: an unticked mod's copy as outside the active order, a named archive as that archive, never as the copy the game loads.** Check: `in_place=true` with `source_provider=` an unticked mod.

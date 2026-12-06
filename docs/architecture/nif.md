@@ -350,6 +350,12 @@ and writes what it measures then, so a file changed between the two calls is wri
 named in the answer; and a fresh file at a path acknowledged earlier (a mod reinstall) is not asked about again, its
 save changes named only after the overwrite.
 
+The in-place lane overwrites the chosen loose copy in the active order: the winner, or an in-order copy
+`source_provider=` names, shadowed or not. Its two refusals state that copy's own facts, the ones the success answer
+prints. An off-order copy (an unticked mod, an archive no plugin binds) is refused as outside the active order, with the
+same provenance reason a read gives; a copy in an archive is refused as not loose, and the refusal says the path
+resolves to that archive only when it is the winner (#1549).
+
 A green verify proves the DATA VALUE landed and that the edit changed nothing else — not that the face or the armour
 RENDERS right, and not that only the edited value changed in the file: what the save changes on its own is written, and
 listed in the written answer and, in place, in the consent prompt before anything is written (the report described
@@ -441,7 +447,8 @@ worse.
   `NifInspectWinnerNoteTests` — the winner note only on the winner; `NifOffOrderLineTests` — the NIF tools' off-order
   line has no place clause (unticked folder, unbound archive), and place's line is unchanged, text and json.
 - *Refusals*, the header and the lanes: `NifSetLaneRefusalTests` — `in_place=` beside `into=` states both lanes and
-  writes nothing; each refusal and the consent prompt name the mesh and the profile.
+  writes nothing; each refusal and the consent prompt name the mesh and the profile; `NifInPlaceChosenCopyTests` —
+  the in-place refusals name the chosen copy (unticked loose copy, unbound archive, named archive loser, archive winner).
 - *The consent prompt carries the report*: `NifSetConsentReportTests` — before any write, the prompt lists what the save
   also changes (the file byte-identical after), each op's before and after, the shapes sharing an edited block, a
   shader-value warning, and no save line when the save changes nothing; its report is the written answer's line for
