@@ -155,7 +155,7 @@ static class StatusWire
         }
     }
 
-    /// <summary>Plugins dropped from the index this build — unopenable, or carrying a record Mutagen cannot parse; rendered before the routine name lists so a long modlist cannot truncate it away.</summary>
+    /// <summary>Plugins dropped from the index this build — unopenable, or one Mutagen could not read through; rendered before the routine name lists so a long modlist cannot truncate it away.</summary>
     static void AppendExcluded(StringBuilder sb, IReadOnlyDictionary<string, string> excluded, int cap)
     {
         if (excluded.Count == 0) return;
