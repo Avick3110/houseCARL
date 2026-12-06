@@ -342,16 +342,19 @@ cannot sit beside `into=`.
 The in-place consent prompt is asked after `Set` has built and verified the edit, so it carries that report:
 `NifSetResult.NeedsAck` holds it, and `NifSetWire.Render` writes it with the same code as the written answer (the
 edited copy and providers, each op's before and after with the shapes sharing its block, the verification, what the save
-also changes), skips the lane outcome, then writes the notes and the handshake. The prompt names what the write
-would land, by construction. When it is asked is unchanged: the first landed in-place write per resolved path. Known
-limits: the acknowledged call reads the mesh again and writes what it measures then, so a file changed between the two
-calls is written as the second read finds it, named in the answer; and a fresh file at a path acknowledged earlier (a mod
-reinstall) is not asked about again, its save changes named only after the overwrite.
+also changes), skips the lane outcome, then writes the notes and the handshake. In the prompt the report opens with a
+line saying nothing is written yet, and its lead, shared-block and save lines say what the acknowledged call would
+write, not what was written. The prompt names what the write would land, by construction. When it is asked is
+unchanged: the first landed in-place write per resolved path. Known limits: the acknowledged call reads the mesh again
+and writes what it measures then, so a file changed between the two calls is written as the second read finds it,
+named in the answer; and a fresh file at a path acknowledged earlier (a mod reinstall) is not asked about again, its
+save changes named only after the overwrite.
 
 A green verify proves the DATA VALUE landed and that the edit changed nothing else — not that the face or the armour
-RENDERS right, and not that only the edited value changed in the file: what the save changes on its own is written and
-listed in the answer (and, in place, in the consent prompt before it), above. The geometry, the pixels and the final render stay unseen, so a rewritten path or a
-renamed shape still needs the in-game check.
+RENDERS right, and not that only the edited value changed in the file: what the save changes on its own is written, and
+listed in the written answer and, in place, in the consent prompt before anything is written (the report described
+above). The geometry, the pixels and the final render stay unseen, so a rewritten path or a renamed shape still needs
+the in-game check.
 
 ### The vendored NiflySharp fork
 
