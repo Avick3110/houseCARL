@@ -1140,8 +1140,8 @@ internal sealed partial class AssetLayers
             // The lane overwrites the chosen loose copy in the active order (winner or named loser); both refusals state that copy's own facts.
             if (chosenProv.Provenance is { } offOrder)
                 return NifSetResult.Fail(
-                    "in-place overwrites only a copy in the active order (the winner, or an in-order copy source_provider= "
-                    + $"names), and the copy named is outside it: {offOrder}. Drop in_place to write the edited mesh into a "
+                    "in-place overwrites only a copy in the active order as this build read it (the winner, or an in-order "
+                    + $"copy source_provider= names), and the copy named is not in it: {offOrder}. Drop in_place to write the edited mesh into a "
                     + "new houseCARL folder instead (the default lane).", providers, profileName);
             if (chosen.Kind != AssetKind.Loose || string.IsNullOrEmpty(chosen.LooseFilePath))
                 return NifSetResult.Fail(

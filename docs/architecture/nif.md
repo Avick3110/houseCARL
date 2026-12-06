@@ -352,8 +352,8 @@ save changes named only after the overwrite.
 
 The in-place lane overwrites the chosen loose copy in the active order: the winner, or an in-order copy
 `source_provider=` names, shadowed or not. Its two refusals state that copy's own facts, the ones the success answer
-prints. An off-order copy (an unticked mod, an archive no plugin binds) is refused as outside the active order, with the
-same provenance reason a read gives; a copy in an archive is refused as not loose, and the refusal says the path
+prints. An off-order copy (an unticked mod, an archive no plugin binds, an enabled mod's folder that did not list) is
+refused as not in the active order as the build read it, with the same provenance reason a read gives; a copy in an archive is refused as not loose, and the refusal says the path
 resolves to that archive only when it is the winner (#1549).
 
 A green verify proves the DATA VALUE landed and that the edit changed nothing else — not that the face or the armour

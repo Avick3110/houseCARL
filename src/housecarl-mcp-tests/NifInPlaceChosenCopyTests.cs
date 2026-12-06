@@ -8,7 +8,7 @@ using W = HousecarlMcpTests.NifSourceLaneWorld;
 
 namespace HousecarlMcpTests;
 
-/// <summary>#1549: nif_set's in_place refusals state the chosen copy's own facts (outside the active order; inside an
+/// <summary>#1549: nif_set's in_place refusals state the chosen copy's own facts (not in the active order as read; inside an
 /// archive), never that it is the copy the game loads or the one the path resolves to.</summary>
 [Trait("tier", "integration")]
 public sealed class NifInPlaceChosenCopyTests : IClassFixture<NifSourceLaneWorld>, IClassFixture<NifUnboundArchiveWorld>, IClassFixture<NifBoundArchiveWorld>
@@ -31,8 +31,8 @@ public sealed class NifInPlaceChosenCopyTests : IClassFixture<NifSourceLaneWorld
 
         var r = own.Svc.NifSet(W.FaceRel, Flags(), W.PrefixMod, null, null, inPlace: true, acknowledge: true);
 
-        Assert.Contains("in-place overwrites only a copy in the active order (the winner, or an in-order copy "
-                        + "source_provider= names), and the copy named is outside it: read from '" + W.PrefixMod
+        Assert.Contains("in-place overwrites only a copy in the active order as this build read it (the winner, or an "
+                        + "in-order copy source_provider= names), and the copy named is not in it: read from '" + W.PrefixMod
                         + "', a mod folder that is NOT enabled in MO2", r.Error);
         Assert.DoesNotContain("the copy the game loads", r.Error);
         Assert.False(r.InPlace);
@@ -44,7 +44,7 @@ public sealed class NifInPlaceChosenCopyTests : IClassFixture<NifSourceLaneWorld
     {
         var r = _unbound.Svc.NifSet(U.Rel, Flags(), U.Mod, null, null, inPlace: true, acknowledge: true);
 
-        Assert.Contains("and the copy named is outside it: read from '", r.Error);
+        Assert.Contains("and the copy named is not in it: read from '", r.Error);
         Assert.Contains("out of a root archive the engine does NOT load (no active plugin binds it)", r.Error);
         Assert.False(r.InPlace);
     }
@@ -70,13 +70,14 @@ public sealed class NifInPlaceChosenCopyTests : IClassFixture<NifSourceLaneWorld
     }
 
     [Fact]
-    public void SourceProviderTextSaysInPlaceRefusesOnlyACopyFromOutsideTheActiveOrder()
+    public void SourceProviderTextSaysInPlaceRefusesOnlyACopyTheActiveOrderDoesNotHold()
     {
         var text = typeof(NifTools).GetMethod(nameof(NifTools.NifSet))!.GetParameters()
             .Single(p => p.Name == "source_provider").GetCustomAttribute<DescriptionAttribute>()!.Description;
 
-        Assert.Contains("a copy the game is not loading is stated on the default lane, and in_place refuses one from "
-                        + "outside the active order (an unticked mod, an archive no plugin loads), unless the value is "
+        Assert.Contains("a copy the game is not loading is stated on the default lane, and in_place refuses one "
+                        + "the active order as read does not hold (an unticked mod, an archive no plugin loads, an "
+                        + "enabled mod's folder that would not list), unless the value is "
                         + "already there (see op=).", text);
     }
 }
