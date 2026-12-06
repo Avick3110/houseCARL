@@ -340,9 +340,9 @@ with `patch=` also given, it names `patch=` beside `in_place` as what to drop to
 cannot sit beside `into=`.
 
 The in-place consent prompt is asked after `Set` has built and verified the edit, so it carries that report:
-`NifSetResult.NeedsAck` holds it, and `NifSetWire.Render` writes it with the same method as the written answer (the
+`NifSetResult.NeedsAck` holds it, and `NifSetWire.Render` writes it with the same code as the written answer (the
 edited copy and providers, each op's before and after with the shapes sharing its block, the verification, what the save
-also changes), then the notes, then the handshake, and stops before the lane outcome. The prompt names what the write
+also changes), skips the lane outcome, then writes the notes and the handshake. The prompt names what the write
 would land, by construction. When it is asked is unchanged: the first landed in-place write per resolved path. Known
 limits: the acknowledged call reads the mesh again and writes what it measures then, so a file changed between the two
 calls is written as the second read finds it, named in the answer; and a fresh file at a path acknowledged earlier (a mod
