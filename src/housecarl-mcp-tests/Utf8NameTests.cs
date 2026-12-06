@@ -176,8 +176,8 @@ public sealed class Utf8NameTests : IDisposable
 
     /// <summary>Set the weapon's damage — a change that touches no text, so what the file's strings come back as is
     /// the write encoding and nothing else.</summary>
-    string Edit(FormKey weapon, string? in_place = null, string? patch = null) => ApplyTools.Apply(_svc,
-        ops: Je($@"[{{""formid"":""{Fid(weapon)}"",""field_path"":""BasicStats.Damage"",""op"":""Set"",""value"":""20""}}]"),
+    string Edit(FormKey weapon, string? in_place = null, string? patch = null, int damage = 20) => ApplyTools.Apply(_svc,
+        ops: Je($@"[{{""formid"":""{Fid(weapon)}"",""field_path"":""BasicStats.Damage"",""op"":""Set"",""value"":""{damage}""}}]"),
         in_place: in_place, acknowledge: in_place is not null, patch: patch);
 
     static bool HoldsBytes(byte[] hay, byte[] needle)
@@ -290,6 +290,19 @@ public sealed class Utf8NameTests : IDisposable
         Assert.False(FileHoldsBytes(path, Cp1252.GetBytes(LatinName)), "the accented name was flipped to 1252");
         Assert.True(HoldsBytes(before, Encoding.UTF8.GetBytes(LatinName)), "the fixture was not UTF-8 to begin with");
         Assert.Contains(LatinName, ReadName(_utf8LatinWeapon));
+    }
+
+    /// <summary>Unchanged: a second in-place edit of a UTF-8 plugin keeps its text UTF-8; the lane is the one its own
+    /// read refiles, the commit's read of the staged copy files none.</summary>
+    [Fact]
+    public void ASecondInPlaceEditOfAUtf8PluginKeepsItsTextUtf8()
+    {
+        Assert.DoesNotContain("error:", Edit(_utf8LatinWeapon, in_place: Utf8LatinName));
+        Assert.DoesNotContain("error:", Edit(_utf8LatinWeapon, in_place: Utf8LatinName, damage: 30));
+
+        var path = PluginPath("AccentMod", Utf8LatinName);
+        Assert.True(FileHolds(path, LatinName), "the accented name is no longer UTF-8");
+        Assert.False(FileHoldsBytes(path, Cp1252.GetBytes(LatinName)), "the accented name was flipped to 1252");
     }
 
     /// <summary>The mirror, and the arm the read-side one cannot cover: the reader accepts both encodings, so only
