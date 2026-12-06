@@ -97,7 +97,7 @@ public sealed class OutsideHolderTests : IDisposable
         FileStream? held = null;
         SharedRead.BeforeOpen.Value = p =>
         {
-            if (held is null && Path.GetFileName(p) == "HcOhPatch.esp" && File.Exists(p))
+            if (held is null && Path.GetFileName(p) == "HcOhPatch.esp" && !p.Contains(".housecarl-tmp") && File.Exists(p))
                 held = new FileStream(p, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         };
         string a;

@@ -200,14 +200,16 @@ public sealed class EmptyOnCreateTests
     }
 
     // GLOB / GMST / interior cell creates are outside the class: silent (unchanged bytes; nothing here writes them).
+    // The Global is given its value: one without it is refused before the commit (UnreadableStageTests).
     [Theory]
-    [InlineData("GlobalFloat")]
-    [InlineData("GameSettingFloat")]
-    [InlineData("Cell")]
-    public void OutsideTheClass_IsSilent(string type)
+    [InlineData("GlobalFloat", "Data")]
+    [InlineData("GameSettingFloat", null)]
+    [InlineData("Cell", null)]
+    public void OutsideTheClass_IsSilent(string type, string? valueField)
     {
         using var w = new World();
-        Assert.Empty(Created(w.Create(type, "HcEoOut" + type)).EmptySubrecords);
+        var ops = valueField is null ? Array.Empty<BulkOp>() : new[] { Set(valueField, "1") };
+        Assert.Empty(Created(w.Create(type, "HcEoOut" + type, null, ops)).EmptySubrecords);
     }
 
     // A nested create (a topic and its INFO) is outside the class: silent.
