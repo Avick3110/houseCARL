@@ -448,7 +448,9 @@ worse.
   line has no place clause (unticked folder, unbound archive), and place's line is unchanged, text and json.
 - *Refusals*, the header and the lanes: `NifSetLaneRefusalTests` — `in_place=` beside `into=` states both lanes and
   writes nothing; each refusal and the consent prompt name the mesh and the profile; `NifInPlaceChosenCopyTests` —
-  the in-place refusals name the chosen copy (unticked loose copy, unbound archive, named archive loser, archive winner).
+  the in-place refusals name the chosen copy (unticked loose copy, an enabled mod's copy its folder did not list,
+  unbound archive, named archive loser, archive winner unnamed and named by `*winner` or its own name), and the
+  `source_provider=` text names what in_place refuses.
 - *The consent prompt carries the report*: `NifSetConsentReportTests` — before any write, the prompt lists what the save
   also changes (the file byte-identical after), each op's before and after, the shapes sharing an edited block, a
   shader-value warning, and no save line when the save changes nothing; its report is the written answer's line for
