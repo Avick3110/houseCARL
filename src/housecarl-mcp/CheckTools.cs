@@ -163,7 +163,7 @@ public static class CheckTools
              "file re-enters via formids=[\"@<path>\"]. One file with 'family' and 'class' columns; a column a " +
              "family does not use is null. The rows are the sweep's findings, so the inline character budget cuts " +
              "nothing; what limit= cut is cut here too, and the manifest shows total above row_count. Refused with " +
-             "counts_only=true, but only after the sweep has run, so do not pair them.")]
+             "counts_only=true, but only after the sweep has run, so do not pair them." + ToFileText.Replaces)]
             string? to_file = null,
         [Description("Optional. Max characters before the response stops with a notice. 0 = the server default (~40k). The budget is divided among the families that ran and their parts, not spent in series. Raise it for a quest that owns many topics.")]
             int max_chars = 0) => Guard.Tool(ToolNames.Check, call =>
