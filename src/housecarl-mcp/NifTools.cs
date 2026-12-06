@@ -793,9 +793,9 @@ static class NifWire
 
 }
 
-/// <summary>Renders <see cref="NifSetResult"/>: the resolution, then exactly one of the in-place consent prompt
-/// (carried verbatim), a named refusal with nothing written, or the verified-write success with the before and after
-/// and where the file landed. A default-lane success never claims the edit is already winning on disk.</summary>
+/// <summary>Renders <see cref="NifSetResult"/>: the resolution, then exactly one of a named refusal with nothing
+/// written, the in-place consent prompt (the verified report the write would land, then the prompt verbatim), or the
+/// verified-write success with the same report and where the file landed. A default-lane success never claims the edit is already winning on disk.</summary>
 static class NifSetWire
 {
     public static string Render(NifSetResult d)
@@ -803,13 +803,6 @@ static class NifSetWire
         var sb = new StringBuilder();
         sb.Append("nif set — ").Append(d.RelPath.Length > 0 ? d.RelPath : "(mesh)")
           .Append("  (profile '").Append(d.ProfileName.Length > 0 ? d.ProfileName : "(unconfigured)").Append("')\n");
-
-        // in-place first-touch consent: a required confirmation returned verbatim, not an error.
-        if (d.State == NifSetState.Consent)
-        {
-            sb.Append('\n').Append(d.AckPrompt).Append('\n');
-            return sb.ToString().TrimEnd('\n');
-        }
 
         // refusal — nothing written, unless a write landed and failed its size check.
         if (d.State == NifSetState.Refused)
@@ -821,7 +814,35 @@ static class NifSetWire
             return sb.ToString().TrimEnd('\n');
         }
 
-        // success.
+        // The verified report, the same for the consent prompt and the write, so the prompt names what the write will.
+        AppendReport(sb, d);
+
+        // in-place first-touch consent: the report above, then the confirmation verbatim, not an error.
+        if (d.State == NifSetState.Consent)
+        {
+            AppendNotes(sb, d.Warnings);
+            sb.Append('\n').Append(d.AckPrompt).Append('\n');
+            return sb.ToString().TrimEnd('\n');
+        }
+
+        // lane outcome
+        if (d.InPlace)
+        {
+            sb.Append("\n  IN-PLACE: overwrote ").Append(d.InPlacePath).Append(" (your original — no houseCARL backup).");
+            sb.Append(d.EditedIsWinner
+                ? " The edit is live where the file already wins the VFS.\n"
+                : " NOTE: you edited a copy that another provider currently SHADOWS (you passed source_provider=), so this is not the winning copy in game until that changes.\n");
+        }
+        else
+            AppendFolderOutcome(sb, d);
+
+        AppendNotes(sb, d.Warnings);
+        return sb.ToString().TrimEnd('\n');
+    }
+
+    /// <summary>The edited copy, the providers, each op's before and after with its sharers, the verification and what the save also changed.</summary>
+    static void AppendReport(StringBuilder sb, NifSetResult d)
+    {
         if (d.Edited is not null)
             sb.Append("  edited copy: ").Append(d.Edited.Text)
               .Append(d.FolderCopy == NifFolderCopy.Edited ? " — the into= folder's own copy, so this edit builds on it" : "").Append('\n');
@@ -832,7 +853,7 @@ static class NifSetWire
         if (d.Ambiguous && d.EditedIsWinner)
             sb.Append("  note: more than one source provides this mesh — the winner above was edited (loose beats BSA). Pass source_provider= to edit another copy.\n");
 
-        var report = d.Report!;   // Written carries a report
+        var report = d.Report!;   // Consent and Written carry a report
         sb.Append("\n  applied + VERIFIED (two gates: only the op's block(s)").Append(report.HeaderChanged ? " and the header" : "").Append(" changed by the edit")
           .Append(report.Ops.Any(o => o.Shared.Count > 0) ? ", and other shapes link that block, so they changed with it" : "")
           .Append("; reload re-reads the value; census intact):\n");
@@ -853,61 +874,55 @@ static class NifSetWire
             sb.Append("  the save also changed (NiflySharp's save does this with or without the edit; written as listed):\n");
             foreach (var c in report.SaveChanges) sb.Append("    ").Append(c).Append('\n');
         }
+    }
 
-        // lane outcome
-        if (d.InPlace)
-        {
-            sb.Append("\n  IN-PLACE: overwrote ").Append(d.InPlacePath).Append(" (your original — no houseCARL backup).");
-            sb.Append(d.EditedIsWinner
-                ? " The edit is live where the file already wins the VFS.\n"
-                : " NOTE: you edited a copy that another provider currently SHADOWS (you passed source_provider=), so this is not the winning copy in game until that changes.\n");
-        }
+    /// <summary>The default lane's outcome: the folder written into and what is still owed for the edited copy to win.</summary>
+    static void AppendFolderOutcome(StringBuilder sb, NifSetResult d)
+    {
+        // An into= call did not create this folder, so it must not be announced as a new one.
+        sb.Append(d.FreshFolder ? "\n  wrote the verified mesh into a new mod folder: " : "\n  wrote the verified mesh into the mod folder: ")
+          .Append(d.OutputModFolder).Append('\n');
+        if (d.FolderCopy == NifFolderCopy.Replaced) sb.Append("  replaced: ").Append(WriteSentences.Twins.FileReplacedOwnFolder).Append('\n');
+        var folderName = Path.GetFileName(d.OutputModFolder) is { Length: > 0 } f ? f : "the new folder";
+        // The folder's modlist.txt standing decides what is still owed; docs/architecture/assets.md has the table.
+        var enableNeed = ModListStanding.EnableFor(d.FolderState);
+        string enable = WriteSentences.EnableFolder(enableNeed, "this folder");
+        const string notWonYet = " 'Wrote it' is not 'it wins' until you do.\n";
+        // A successful write can land with NO current winner, and there is nothing to sort above then.
+        if (d.CurrentWinner is null)
+            sb.Append(enableNeed == StepNeed.No
+                ? $"  WINS: nothing else provides this path, and '{folderName}' is enabled, so the edited copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh}) — nothing to enable or sort.\n"
+                : $"  TO MAKE IT WIN: nothing else provides this path — once '{folderName}' is enabled in MO2, the edited copy wins.{notWonYet}");
+        else if (d.WinnerIsDestination)
+            // The folder the mesh just landed in is the winner: an into= re-edit, already enabled and already on top.
+            sb.Append("  ALREADY WINS: '")
+              .Append(Path.GetFileName(d.OutputModFolder) is { Length: > 0 } own ? own : "the patch folder")
+              .Append("' already provided this mesh and is enabled, so the edited copy keeps winning — nothing to enable or sort.\n");
+        else if (d.WinnerLosesOnEnable)
+            // A BSA or the game's Data folder is the bottom of the root list: any enabled mod's loose copy beats it.
+            sb.Append(enableNeed == StepNeed.No
+                ? $"  WINS: '{folderName}' is enabled, and a loose file in an enabled mod beats {d.CurrentWinner} at any priority, so the edited copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh}) — nothing to enable or sort.\n"
+                : $"  TO MAKE IT WIN: {enable} — a loose file in an enabled mod beats {d.CurrentWinner} at any priority, so no sorting is needed.{notWonYet}");
+        else if (d.WinnerIsOverwrite)
+            // MO2's overwrite folder is the top loose root: no mod folder out-ranks it and no left-pane sort reaches it.
+            sb.Append("  TO MAKE IT WIN: ").Append(enableNeed == StepNeed.No ? "move or delete the copy in " : enable + ", then move or delete the copy in ")
+              .Append(d.CurrentWinner)
+              .Append(" — MO2's overwrite folder sits ABOVE every mod in the VFS, so neither enabling nor sorting takes this path off it.").Append(notWonYet);
+        else if (d.FolderState == ModFolderState.Unlisted)
+            // A folder MO2 has not seen registers at the highest priority, so ticking it is the whole job.
+            sb.Append("  TO MAKE IT WIN: enable this folder in MO2 — MO2 registers a folder it has not seen at the highest priority, so it out-ranks ")
+              .Append(d.CurrentWinner)
+              .Append(" with no sorting (loose beats BSA; among loose, the later mod wins). 'Wrote it' is not 'it wins' until you do.\n");
         else
-        {
-            // An into= call did not create this folder, so it must not be announced as a new one.
-            sb.Append(d.FreshFolder ? "\n  wrote the verified mesh into a new mod folder: " : "\n  wrote the verified mesh into the mod folder: ")
-              .Append(d.OutputModFolder).Append('\n');
-            if (d.FolderCopy == NifFolderCopy.Replaced) sb.Append("  replaced: ").Append(WriteSentences.Twins.FileReplacedOwnFolder).Append('\n');
-            var folderName = Path.GetFileName(d.OutputModFolder) is { Length: > 0 } f ? f : "the new folder";
-            // The folder's modlist.txt standing decides what is still owed; docs/architecture/assets.md has the table.
-            var enableNeed = ModListStanding.EnableFor(d.FolderState);
-            string enable = WriteSentences.EnableFolder(enableNeed, "this folder");
-            const string notWonYet = " 'Wrote it' is not 'it wins' until you do.\n";
-            // A successful write can land with NO current winner, and there is nothing to sort above then.
-            if (d.CurrentWinner is null)
-                sb.Append(enableNeed == StepNeed.No
-                    ? $"  WINS: nothing else provides this path, and '{folderName}' is enabled, so the edited copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh}) — nothing to enable or sort.\n"
-                    : $"  TO MAKE IT WIN: nothing else provides this path — once '{folderName}' is enabled in MO2, the edited copy wins.{notWonYet}");
-            else if (d.WinnerIsDestination)
-                // The folder the mesh just landed in is the winner: an into= re-edit, already enabled and already on top.
-                sb.Append("  ALREADY WINS: '")
-                  .Append(Path.GetFileName(d.OutputModFolder) is { Length: > 0 } own ? own : "the patch folder")
-                  .Append("' already provided this mesh and is enabled, so the edited copy keeps winning — nothing to enable or sort.\n");
-            else if (d.WinnerLosesOnEnable)
-                // A BSA or the game's Data folder is the bottom of the root list: any enabled mod's loose copy beats it.
-                sb.Append(enableNeed == StepNeed.No
-                    ? $"  WINS: '{folderName}' is enabled, and a loose file in an enabled mod beats {d.CurrentWinner} at any priority, so the edited copy wins once MO2 picks up the new file ({WriteSentences.MoRefresh}) — nothing to enable or sort.\n"
-                    : $"  TO MAKE IT WIN: {enable} — a loose file in an enabled mod beats {d.CurrentWinner} at any priority, so no sorting is needed.{notWonYet}");
-            else if (d.WinnerIsOverwrite)
-                // MO2's overwrite folder is the top loose root: no mod folder out-ranks it and no left-pane sort reaches it.
-                sb.Append("  TO MAKE IT WIN: ").Append(enableNeed == StepNeed.No ? "move or delete the copy in " : enable + ", then move or delete the copy in ")
-                  .Append(d.CurrentWinner)
-                  .Append(" — MO2's overwrite folder sits ABOVE every mod in the VFS, so neither enabling nor sorting takes this path off it.").Append(notWonYet);
-            else if (d.FolderState == ModFolderState.Unlisted)
-                // A folder MO2 has not seen registers at the highest priority, so ticking it is the whole job.
-                sb.Append("  TO MAKE IT WIN: enable this folder in MO2 — MO2 registers a folder it has not seen at the highest priority, so it out-ranks ")
-                  .Append(d.CurrentWinner)
-                  .Append(" with no sorting (loose beats BSA; among loose, the later mod wins). 'Wrote it' is not 'it wins' until you do.\n");
-            else
-                sb.Append(LooseWinnerStep(enableNeed, d.SortNeed, enable, folderName, d.CurrentWinner));
-        }
+            sb.Append(LooseWinnerStep(enableNeed, d.SortNeed, enable, folderName, d.CurrentWinner));
+    }
 
-        if (d.Warnings.Count > 0)
-        {
-            sb.Append("\n  notes:\n");
-            foreach (var w in d.Warnings) sb.Append("    - ").Append(w).Append('\n');
-        }
-        return sb.ToString().TrimEnd('\n');
+    /// <summary>The report's and the asset layer's warnings; nothing when there are none.</summary>
+    static void AppendNotes(StringBuilder sb, IReadOnlyList<string> warnings)
+    {
+        if (warnings.Count == 0) return;
+        sb.Append("\n  notes:\n");
+        foreach (var w in warnings) sb.Append("    - ").Append(w).Append('\n');
     }
 
     /// <summary>The next step for an existing folder against a loose winner in another mod, from what enabling and sorting are still owed.</summary>

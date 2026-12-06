@@ -459,7 +459,7 @@ public enum NifSetState { Consent, Refused, Written }
 /// bytes), it was the copy edited, or another copy was edited and written over it.</summary>
 public enum NifFolderCopy { None, Edited, Replaced }
 
-/// <summary>The data behind housecarl_nif_set: the VFS resolution joined to the verified write outcome, described by exactly one of <see cref="Report"/>, a named <see cref="Error"/> (nothing written, unless a write landed and failed its size check), and <see cref="NeedsAcknowledge"/>, the in-place first-touch consent prompt.</summary>
+/// <summary>The data behind housecarl_nif_set: the VFS resolution joined to the verified write outcome, described by exactly one of <see cref="Report"/> (written), a named <see cref="Error"/> (nothing written, unless a write landed and failed its size check), and <see cref="NeedsAcknowledge"/>, the in-place first-touch consent prompt, which carries the report the write would land.</summary>
 public sealed record NifSetResult(
     string RelPath,
     NifProvider? Edited,
@@ -480,8 +480,10 @@ public sealed record NifSetResult(
     public static NifSetResult Fail(string error, IReadOnlyList<NifProvider>? providers = null, string profileName = "")
         => new("", null, providers ?? Array.Empty<NifProvider>(), false, null, error, false, null, false, false, null, null, null, Array.Empty<string>(), profileName);
 
-    public static NifSetResult NeedsAck(string prompt, NifProvider edited, IReadOnlyList<NifProvider> providers, string profileName)
-        => new("", edited, providers, false, null, null, true, prompt, true, false, null, null, null, Array.Empty<string>(), profileName);
+    /// <summary>The consent prompt, carrying the verified report the write would land, so the prompt shows what the save will change.</summary>
+    public static NifSetResult NeedsAck(string prompt, NifProvider edited, IReadOnlyList<NifProvider> providers, bool ambiguous, bool editedIsWinner,
+        HousecarlCore.NifSetReport report, IReadOnlyList<string> warnings, string profileName)
+        => new("", edited, providers, ambiguous, report, null, true, prompt, true, editedIsWinner, null, null, null, warnings, profileName);
 
     /// <summary>Which of the three this result is; the tool's verdict and its render both branch on it.</summary>
     public NifSetState State => NeedsAcknowledge ? NifSetState.Consent
