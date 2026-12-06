@@ -106,6 +106,21 @@ public sealed class OrphanChildGroupExclusionTests : IDisposable
         AssertExcludedWholeWithoutBlamingARecord("HcOrphanCell.esp", OrphanExteriorCellChildren(),
             "Unexpected GRUP", 3, Key(0x801, "HcOrphanCell.esp"));
 
+    /// <summary>The known limit (S1): an orphan persistent Cell Children group under a WRLD the plugin carries raises
+    /// nothing, and its reference is not indexed.</summary>
+    [Fact]
+    public void AnOrphanPersistentCellChildrenGroupUnderItsOwnWorldIsReadButItsReferenceIsNotIndexed()
+    {
+        const string name = "HcOrphanPersistent.esp";
+        var path = WritePlugin(name, Cat(Wrld(), Grp(Tamriel, 1, CellChildren(PersistentCell, 8, Refr(0x01000800)))));
+
+        using var resolver = LoadOrderResolver.Build(new[] { path });
+
+        Assert.DoesNotContain(name, resolver.ExcludedPlugins.Keys);
+        Assert.Equal(name, resolver.ResolveWinner(Key(Tamriel, "Skyrim.esm"))?.WinnerPlugin);
+        Assert.Null(resolver.ResolveWinner(Key(0x800, name)));
+    }
+
     /// <summary>Unchanged: in-place apply on an active plugin excluded for an orphan group is refused as an excluded target, and the file is untouched.</summary>
     [Fact]
     public void InPlaceOnAnOrphanWorldChildrenGroupIsStillRefused()
