@@ -66,7 +66,7 @@ public sealed class NifSourceLaneReachTests : IClassFixture<NifSourceLaneWorld>
 
         var r = own.Svc.NifSet(W.OffRel, Flags(), W.OffMod, null, null, inPlace: true, acknowledge: true);
 
-        Assert.Contains("and the copy named is outside it", r.Error);
+        Assert.Contains("and the copy named is not in it", r.Error);
         Assert.False(r.InPlace);
     }
 
