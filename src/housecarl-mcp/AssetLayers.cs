@@ -1245,7 +1245,7 @@ internal sealed partial class AssetLayers
     string NifInPlaceHandshakeText(string meshName, string path) =>
         InPlaceConsent.HandshakeLead(meshName, path, "mesh", "overwrites") +
         "  • The written mesh is a WHOLE-FILE re-serialization through NiflySharp's writer, in the file's own block order (the way NifSkope / BodySlide rewrite a mesh on save), NOT a byte-surgical patch — then VERIFIED (the edit changed only the block(s) it targets, plus the header for a path-string swap or a rename; every shape that shares an edited block changes with it, named above; it reloads as a valid SE mesh).\n" +
-        "  • The save itself can change other blocks too (a skinned shape's partition layout, empty child slots): each one this save makes is listed above under 'the save also changed' (no such line: it changes none), and is written as listed, with no backup. Nothing is written yet; the acknowledged call reads the mesh again and writes what it measures then.\n" +
+        "  • The save itself can change other blocks too (a skinned shape's partition layout, empty child slots): each one this save makes is listed above under '" + NifSetWire.SaveChangesHeading + "' (no such line: it changes none), and is written as listed, with no backup. Nothing is written yet; the acknowledged call reads the mesh again and writes what it measures then.\n" +
         "  • It still refuses if the mesh can't be parsed or isn't a Skyrim SE stream.\n" +
         "  • The default lane (a NEW mod folder, originals untouched) stays the recommended way — this is the explicit opt-in.\n" +
         "Re-call the SAME edit with acknowledge=true to proceed.";
