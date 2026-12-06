@@ -132,7 +132,7 @@ public static class NifTools
             int max_chars = 0,
         [Description("Optional. Write the complete result to this absolute .jsonl path (line 1 = manifest, then one row " +
                      "per mesh, the format=json rows) and render only the manifest inline. It covers the whole " +
-                     "selection: limit= does not narrow it. Re-enter it via paths=[\"@<path>\"]; its identity column is 'path'. In row_schema a key without '?' is on every row, and 'key?' is on only some rows.")]
+                     "selection: limit= does not narrow it. Re-enter it via paths=[\"@<path>\"]; its identity column is 'path'. In row_schema a key without '?' is on every row, and 'key?' is on only some rows." + ToFileText.Replaces)]
             string? to_file = null,
         [Description("Retired: renamed paths=, the one name for a list of file paths on every file tool. A call passing this is refused.")]
             JsonElement? mesh_paths = null,

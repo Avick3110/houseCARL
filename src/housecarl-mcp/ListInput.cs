@@ -32,6 +32,13 @@ public static class ListText
     public const string Names = In + "a file with one entry per line, each trimmed of double quotes and blanks, or a JSON array of strings; an entry that itself starts with '@' is written '@@' inline.";
 }
 
+/// <summary>The sentence every writing <c>to_file=</c> parameter's text carries, said before the call as the answer's
+/// <c>WriteSentences.Twins.FileReplacedToFile</c> says it after.</summary>
+public static class ToFileText
+{
+    public const string Replaces = " A file already at the path is REPLACED by the result, a list this call reads from it included; houseCARL keeps no backup.";
+}
+
 /// <summary>A list-valued tool parameter as the caller sent it. Its entries are read only through
 /// <c>ListDoor.Read</c>, so every list goes through the one <c>@file</c> door; contract in
 /// docs/architecture/output-and-artifacts.md, "Re-entering an artifact".</summary>

@@ -181,7 +181,7 @@ public static class AssetTools
                      "whole selection: limit= does not narrow it and row_count equals total. Re-enter it via " +
                      "paths=[\"@<path>\"], or subtract it with exclude=[\"@<path>\"]; its identity column is 'path', so it " +
                      "is not a formids= list. Under a walk, one row per node in walk order, the same rows a spilled walk " +
-                     "writes: the files the walk reaches, which exclude= takes as the reached set. In row_schema a key without '?' is on every row, and 'key?' is on only some rows.")]
+                     "writes: the files the walk reaches, which exclude= takes as the reached set. In row_schema a key without '?' is on every row, and 'key?' is on only some rows." + ToFileText.Replaces)]
             string? to_file = null,
         [Description("Optional. Return a census instead of path rows: which MO2 layers win how many paths, which " +
                      "layers provide a copy that another layer wins over, how the winners split between loose and " +
