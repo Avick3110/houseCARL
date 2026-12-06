@@ -19,7 +19,7 @@ public sealed class UnreadableStageTests : IDisposable
     readonly ScratchMo2 _mo2 = new("hc-stage-check-");
     readonly LoadOrderService _svc;
     readonly string _userPath;
-    readonly FormKey _global;
+    readonly FormKey _global, _userKw;
 
     public UnreadableStageTests()
     {
@@ -32,7 +32,8 @@ public sealed class UnreadableStageTests : IDisposable
 
         var uk = new ModKey("HcUsUser", ModType.Plugin);
         var u = new SkyrimMod(uk, SkyrimRelease.SkyrimSE);
-        u.Keywords.AddNew().EditorID = "HcUsUserKw";
+        var kw = u.Keywords.AddNew(); kw.EditorID = "HcUsUserKw";
+        _userKw = kw.FormKey;
         _userPath = _mo2.InMod("UserMod", uk);
         u.BeginWrite.ToPath(_userPath).WithLoadOrder(Array.Empty<ISkyrimModGetter>()).Write();
 
@@ -54,6 +55,8 @@ public sealed class UnreadableStageTests : IDisposable
 
     WritePatchBuilder.CreateOutcome CreateInPlace(params CreateOp[] records)
         => _svc.CreateRecordsBatch(records, null, null, target: "HcUsUser.esp", inPlace: true, acknowledge: true);
+
+    BulkOp[] RemoveData => new[] { new BulkOp { Formid = ScratchMo2.Fid(_global), FieldPath = "Data", Verb = "Remove" } };
 
     static string Sha(string p) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p)));
 
@@ -100,7 +103,7 @@ public sealed class UnreadableStageTests : IDisposable
     [Fact]
     public void RemovingAGlobalsDataIntoAPatchIsRefused()
     {
-        var o = _svc.ApplyEdits(new[] { new BulkOp { Formid = ScratchMo2.Fid(_global), FieldPath = "Data", Verb = "Remove" } },
+        var o = _svc.ApplyEdits(RemoveData,
             "HcUsRemove", null);
         Assert.False(o.Success);
         Assert.StartsWith(Refusal, o.Error);
@@ -112,7 +115,7 @@ public sealed class UnreadableStageTests : IDisposable
     [Fact]
     public void ADryRunOfRemovingAGlobalsDataStillPredictsSuccess()
     {
-        var o = _svc.ApplyEdits(new[] { new BulkOp { Formid = ScratchMo2.Fid(_global), FieldPath = "Data", Verb = "Remove" } },
+        var o = _svc.ApplyEdits(RemoveData,
             "HcUsRemoveDry", null, dryRun: true);
         Assert.True(o.Success, o.Error);
     }
@@ -158,6 +161,14 @@ public sealed class UnreadableStageTests : IDisposable
     public void AStagedCopyHeldAtTheCheckOfANewPluginSaysRerun()
     {
         var o = WithStageHeld(() => _svc.CreatePlugin("HcUsHeldPlugin"));
+        Assert.False(o.Success);
+        Assert.StartsWith(Held, o.Error);
+    }
+
+    [Fact]
+    public void AStagedCopyHeldAtTheCheckOfAnInPlaceRemovalSaysRerun()
+    {
+        var o = WithStageHeld(() => _svc.RemoveRecords(new[] { ScratchMo2.Fid(_userKw) }, null, target: "HcUsUser.esp", inPlace: true, acknowledge: true));
         Assert.False(o.Success);
         Assert.StartsWith(Held, o.Error);
     }

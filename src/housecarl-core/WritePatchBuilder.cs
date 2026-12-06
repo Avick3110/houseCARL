@@ -1230,7 +1230,7 @@ public static class WritePatchBuilder
             session.ReleaseOverlay(fileName);
             try { WriteEngine.WriteInPlace(targetMod, ownMasters, targetPath, resolver.DataDir, isFaction: OwnerRanks.FactionIn(view)); }
             // The localized-target refusal names its own whole sentence, which this lane's lead would contradict.
-            catch (Exception ex) when (ex is LocalizedTargetUnsupportedException or TargetHeldOpenException) { return RemovalOutcome.Fail(ex.Message); }
+            catch (Exception ex) when (ex is LocalizedTargetUnsupportedException or TargetHeldOpenException or UnreadableStageException) { return RemovalOutcome.Fail(ex.Message); }
             catch (Exception ex)
                 { return RemovalOutcome.Fail($"writing '{fileName}' in place after removal failed (serialize or commit; the existing file is untouched): {WriteEngine.Describe(ex)}"); }
         }
@@ -1884,8 +1884,8 @@ public static class WritePatchBuilder
 
         // Serialize through the single WritePatch chokepoint with an EMPTY known-master set → zero masters.
         try { WriteEngine.WritePatch(mod, Array.Empty<ISkyrimModGetter>(), outPath, isFaction: null); }
-        catch (TargetHeldOpenException ex) { return CreatePluginOutcome.Fail(ex.Message); }   // a whole sentence of its own
-        catch (UnreadableStageException ex) { return CreatePluginOutcome.Fail(ex.Message); }   // and this one
+        catch (Exception ex) when (ex is TargetHeldOpenException or UnreadableStageException)
+            { return CreatePluginOutcome.Fail(ex.Message); }   // each a whole sentence of its own
         catch (Exception ex)
             { return CreatePluginOutcome.Fail($"writing the plugin failed (serialize or commit; nothing left on disk): {WriteEngine.Describe(ex)}"); }
 
