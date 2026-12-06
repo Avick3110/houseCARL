@@ -65,6 +65,17 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
             AssetTools.AssetStatus(_w.Svc, records: new[] { _w.Id("HcWalkLoopA") }, walk: Walks.On, to_file: file));
     }
 
+    /// <summary>A walk's paths= list file named as its own call's to_file= is read, then replaced, and said (#1548).</summary>
+    [Fact]
+    public void AWalkPathListFileWrittenOverByItsOwnCallIsSaidReplaced()
+    {
+        var list = Path.Combine(_w.Root, "own-walk-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        File.WriteAllText(list, AssetWalkWorld.CapeNif + "\n");
+
+        ToFileReplaceTests.AssertListReplacedByItsOwnCall(
+            AssetTools.AssetStatus(_w.Svc, paths: new[] { "@" + list }, walk: Walks.On, to_file: list), list, ToolNames.AssetStatus, "paths");
+    }
+
     /// <summary>links= on the whole-selection arms: a to_file= file and a ceiling spill carry each mesh row's links, and
     /// counts_only= is refused in one sentence.</summary>
     [Fact]

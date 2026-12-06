@@ -45,6 +45,20 @@ public sealed class AssetStatusSetTests : IClassFixture<AssetSelectWorld>
         finally { File.Delete(text); File.Delete(json); }
     }
 
+    /// <summary>A paths= list file named as its own call's to_file= is read, then replaced, and said (#1548).</summary>
+    [Fact]
+    public void APathListFileWrittenOverByItsOwnCallIsSaidReplaced()
+    {
+        var list = Temp("own-paths.jsonl");
+        File.WriteAllLines(list, new[] { _w.Rel("0001.nif") });
+        try
+        {
+            ToFileReplaceTests.AssertListReplacedByItsOwnCall(
+                AssetTools.AssetStatus(_w.Svc, new[] { "@" + list }, to_file: list), list, ToolNames.AssetStatus, "paths");
+        }
+        finally { File.Delete(list); }
+    }
+
     /// <summary>A path list re-entered from a file answers one row per path, each with its winner and whether that
     /// winner is loose or a BSA — the same answer an inline list gives, with the list somewhere the caller's own
     /// tools wrote it.</summary>

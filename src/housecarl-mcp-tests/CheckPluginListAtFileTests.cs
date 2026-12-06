@@ -142,6 +142,17 @@ public sealed class CheckPluginListAtFileTests : IClassFixture<CheckWorldFixture
             CheckTools.CheckTool(W.Svc, plugins: new[] { "HcCeWireMod.esp" }, to_file: artifact));
     }
 
+    /// <summary>A plugins= list file named as its own call's to_file= is read, then replaced, and said (#1548).</summary>
+    [Fact]
+    public void APluginListFileWrittenOverByItsOwnCallIsSaidReplaced()
+    {
+        var list = Path.Combine(W.Root, "own-list-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        File.WriteAllText(list, "HcCeWireMod.esp\n");
+
+        ToFileReplaceTests.AssertListReplacedByItsOwnCall(
+            CheckTools.CheckTool(W.Svc, plugins: new[] { "@" + list }, to_file: list), list, ToolNames.Check, "plugins");
+    }
+
     /// <summary>A to_file manifest echoes the list file, not the names it held.</summary>
     [Fact]
     public void AToFileManifestEchoesTheListFile()
