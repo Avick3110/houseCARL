@@ -71,7 +71,8 @@ public static class NifTools
                      "'Meshes\\actors\\character\\facegendata\\facegeom\\<defining master>\\00<6 hex>.nif' (Mutagen's spelling) is " +
                      "derived and read like any other path. 'XXXXXX:Plugin.esp', or the runtime form the game or " +
                      "console prints ('FE012800', '0501A51A'). The mesh is the one every FaceGen tool names: a " +
-                     "Traits-templated NPC reads its template root's head, and an NPC with no FaceGen pair is an " +
+                     "Traits-templated NPC reads its template root's head, an NPC a SkyPatcher visual-style line " +
+                     "draws from another NPC reads that NPC's (the line on its face line), and an NPC with no FaceGen pair is an " +
                      "error row per reason (a leveled template's pairless member or broken chain entry beside the " +
                      "other members' heads); a malformed FormID is one error row. The folder is the plugin that defines that NPC, never " +
                      "the conflict winner. Only the head mesh is read: the face tint is a texture, counted in a note " +

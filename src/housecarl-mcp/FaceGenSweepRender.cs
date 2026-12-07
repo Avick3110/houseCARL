@@ -15,8 +15,9 @@ internal static class FaceGenSweepRender
     internal static void AppendHead(StringBuilder sb, FaceGenCheckResult r)
     {
         sb.Append("scanned ").Append(r.NpcsScanned).Append(r.NpcsScanned == 1 ? " NPC · " : " NPCs · ")
-          .Append(r.NpcsTemplated + r.NpcsNoFaceGenRace + r.NpcsRaceUnresolved + r.NpcsUseTemplateFlag + r.NpcsTraitsNoTemplate)
+          .Append(r.NpcsTemplated + r.NpcsSkyPatcherFace + r.NpcsNoFaceGenRace + r.NpcsRaceUnresolved + r.NpcsUseTemplateFlag + r.NpcsTraitsNoTemplate)
           .Append(" excluded (").Append(r.NpcsTemplated).Append(" Template+Traits, ")
+          .Append(r.NpcsSkyPatcherFace).Append(" drawn from another NPC by a SkyPatcher line, ")
           .Append(r.NpcsNoFaceGenRace).Append(" on a race with no FaceGenHead flag, ")
           .Append(r.NpcsRaceUnresolved).Append(" with no race, a race not read or no pair for another reason, ")
           .Append(r.NpcsUseTemplateFlag).Append(" with ACBS flag 0x100, ")
@@ -123,6 +124,7 @@ internal static class FaceGenSweepRender
     {
         w.WriteNumber("npcs_scanned", r.NpcsScanned);
         w.WriteNumber("npcs_excluded_templated", r.NpcsTemplated);
+        w.WriteNumber("npcs_excluded_skypatcher_face", r.NpcsSkyPatcherFace);
         w.WriteNumber("npcs_excluded_no_facegen_race", r.NpcsNoFaceGenRace);
         w.WriteNumber("npcs_excluded_race_unresolved", r.NpcsRaceUnresolved);
         w.WriteNumber("npcs_excluded_use_template_flag", r.NpcsUseTemplateFlag);

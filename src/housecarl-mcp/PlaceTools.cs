@@ -466,7 +466,7 @@ static class PlaceWire
 /// <summary>One destination off the wire: a FormID (+ optional slot) or a Data-relative path, plus the optional per-member source and pole; either pole may be given once for the whole set.</summary>
 public sealed record PlaceTarget
 {
-    [JsonPropertyName("formid"), Description("The NPC's FormID 'XXXXXX:Plugin.esp'; houseCARL places the FaceGen pair its face is drawn from (a Traits-templated NPC's root's), so the NPC is read from the active order or the into= patch (a clone copy wrote there places before it is enabled); place any other not-yet-enabled NPC's file by path. Provide this or path.")]
+    [JsonPropertyName("formid"), Description("The NPC's FormID 'XXXXXX:Plugin.esp'; houseCARL places the FaceGen pair its face is drawn from (a Traits-templated NPC's root's, or the NPC's a SkyPatcher visual-style line draws it from), so the NPC is read from the active order or the into= patch (a clone copy wrote there places before it is enabled); place any other not-yet-enabled NPC's file by path. Provide this or path.")]
     public string? Formid { get; init; }
 
     [JsonPropertyName("kind"), Description("With formid: 'mesh' (head .nif) or 'tint' (face .dds). Omit to take the call's kind=, or both if that is omitted too. Ignored with path.")]

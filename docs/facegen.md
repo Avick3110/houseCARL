@@ -29,12 +29,24 @@ Which pair an NPC's face is drawn from is one answer, and every tool reads the s
 refuses an NPC with several template roots), and this check judges an NPC's own pair and leaves the rest out,
 naming no pair. The pair is
 Mutagen's resolved FaceGen link (the path above, spelled `Meshes\`/`Textures\`), asked on the NPC its face is drawn
-from. houseCARL adds two
+from. houseCARL adds three
 things Mutagen does not do:
 
 - **The Traits template walk.** An NPC whose `Template` is set with the `Traits` flag draws its face from the first
   NPC down that chain without the flag, so the answer is that root's pair, with the line "the face of template root
   X". A leveled-list template gives each member's pair, marked "one of N".
+- **The SkyPatcher face lines.** The game draws the face from the end of the NPC's face root chain, and the Traits
+  template is one writer of that root; SkyPatcher's `copyVisualStyle` is another, written after the template, at
+  data load and again after a save loads. An NPC a `copyVisualStyle` line applies to (the last such line in apply
+  order) draws its face from the line's donor: the donor's pair at the donor's key, judged against the donor's head
+  parts. The walk goes on from the donor, through its own template or its own line. The answer is the donor's
+  pair, with the line "the face of X, by SkyPatcher line <file>:<line> (copyVisualStyle=…)". A
+  `setRandomVisualStyle` or `addRandomVisualStyle` line picks one NPC of its form list per save, so each NPC in the
+  list is a root, "one of N". A line that does not hop leaves the NPC its own pair, with a note saying why: its
+  donor names no NPC in the order (SkyPatcher applies nothing), whether it applies to this NPC is unresolved (a
+  filter with no static evaluation), or the donor's face leads back to this NPC (SkyPatcher 8 skips such a line;
+  before 8 the game's face walk would not end). A line in an INI the game does not read (shadowed, its filename
+  gate unmet, or its folder switched off) is not read here either. xEdit and the Creation Kit show none of this.
 - **A reason when Mutagen names no pair**, the first input of its gate the record leaves unmet, stated once:
   - the race is not set, not read, or not a race;
   - the race has no `FaceGenHead` flag (a horse, a dragon, a draugr shell): no FaceGen, as the CK bakes none;
@@ -85,7 +97,9 @@ findings=["facegen"]`'s job, using the table below.
 
 The check leaves out, and counts by reason in its header, every NPC whose one answer is not its own pair: a
 Traits-templated NPC, whose face is its template root's bake (`housecarl_asset_status formids=` names that pair),
-and each NPC with a reason above — a race without `FaceGenHead`, the `Traits` flag with no `Template`, and `ACBS`
+an NPC a SkyPatcher line draws from another NPC ("drawn from another NPC by a SkyPatcher line",
+`npcs_excluded_skypatcher_face`), whose face root the check judges once at its own key instead, in or out of the
+scope, and each NPC with a reason above — a race without `FaceGenHead`, the `Traits` flag with no `Template`, and `ACBS`
 flag `0x100`, each its own count, and one count (`npcs_excluded_race_unresolved`) for the rest: no race, a race not
 read, or no pair for another reason. None is ever a finding.
 
@@ -186,8 +200,9 @@ nothing the user can observe.
 - **Grey that clears on save-and-reload** with a matched record and file is texture memory — oversized or
   uncompressed `.dds` files. Compress them with Cathedral Assets Optimizer or Ordenator.
 - **An appearance distributed at runtime** by SPID, or an `FFxxxxxx` base id on a dynamically spawned actor, is
-  not in the plugin records houseCARL reads. SkyPatcher *is* readable: `housecarl_records` with
-  `source={"overlay":"skypatcher","state":"post"}` returns the record after that layer replays.
+  not in the plugin records houseCARL reads. SkyPatcher *is* readable: its visual-style lines are part of the one
+  answer above, and `housecarl_records` with `source={"overlay":"skypatcher","state":"post"}` returns a record
+  after that layer replays.
 - **A face built from a RaceMenu `.jslot` preset** with no exported head is not facegen at all. Sculpt → Export
   Head, or Ctrl+F4, and then the files can be placed.
 - **A neck seam with a correctly coloured face** is a skin-path problem, not a tint one: the head `.nif` hardcodes
@@ -199,7 +214,8 @@ nothing the user can observe.
 **Make the right files win.** `housecarl_place` with a `formid` member and no `kind` places both halves of the
 pair the NPC's face is drawn from at once, into a new MO2 mod folder the user then enables. For a Traits-templated
 NPC that is its template root's pair, the face of every NPC on that root, and the row says "face: the face of
-template root X". The NPC is read from the active order or the `into=` patch; a leveled template's several roots,
+template root X"; for an NPC a SkyPatcher `copyVisualStyle` line draws from a donor, the donor's pair at the
+donor's key, with the line on the row. The NPC is read from the active order or the `into=` patch; a leveled template's several roots,
 or an NPC with no pair, refuses the call; place one root by its own FormID, or the file by `path=`. Place both halves from the same source — one alone re-creates the
 mismatch. No placement needs a slot-6 edit for the tint to render: the game loads the tint from the keyed path
 of the NPC the face is drawn from, not from the `.nif`'s slot 6. After a renumber or a re-home slot 6 still names the old key; rewriting it is

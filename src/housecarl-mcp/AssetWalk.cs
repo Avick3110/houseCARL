@@ -141,7 +141,7 @@ internal sealed partial class AssetLayers
             {
                 var chain = _host.BuildWalkSources(pin.View, session, captured.Roots, poles, overlays, out var chainErr);
                 if (chain is null) return Done(new(), new(), false, "error: " + chainErr);
-                try { cycles = WalkRecords(view, sourceProvider, pin.View, session, chain, seedRecords, overlays, AddFile, notes, values, leftOutTypes, ref leftOutAt, ref truncated); }
+                try { cycles = WalkRecords(view, sourceProvider, pin.View, session, FaceLinks(captured, pin.View, session), chain, seedRecords, overlays, AddFile, notes, values, leftOutTypes, ref leftOutAt, ref truncated); }
                 catch (WalkGrammar.WalkRefused r) { return Done(new(), new(), false, "error: " + r.Message); }
             }
 
@@ -243,7 +243,7 @@ internal sealed partial class AssetLayers
     /// from_source arm holds is read off the load order, and its rows say so. <paramref name="leftOut"/> gets the type of
     /// each record walk.through left out, and <paramref name="leftOutAt"/> the index of the note that counts them.
     /// Returns the record cycles over the links it followed, one out of a record at walk.depth too.</summary>
-    RecordCycles WalkRecords(AssetResolver.AssetView view, string? source, LoadOrderResolver.IndexView index, LoadOrderResolver.OverlaySession session, SourceChain chain, IReadOnlyList<FormKey> seeds, List<IDisposable> overlays, FileSink addFile,
+    RecordCycles WalkRecords(AssetResolver.AssetView view, string? source, LoadOrderResolver.IndexView index, LoadOrderResolver.OverlaySession session, Func<FormKey, FaceLink?> faceLink, SourceChain chain, IReadOnlyList<FormKey> seeds, List<IDisposable> overlays, FileSink addFile,
                              List<string> notes, WalkGrammar.Values values, List<string> leftOut, ref int leftOutAt, ref bool truncated)
     {
         int maxDepth = values.Depth, maxRecords = values.MaxNodes;
@@ -298,7 +298,7 @@ internal sealed partial class AssetLayers
         // Only these types are kept, so no cell or worldspace body holds its group's bytes past its depth.
         var members = new MemberReads(chain, keys => BodyGather.Winners(index, session, keys));
         IMajorRecordGetter? Fetch(FormKey fk) => members.Get(fk);
-        var faces = new NpcFace(Fetch, UnsetFor(chain.Arms.Select(a => a.Spelling), RecordSourcesUnset));
+        var faces = new NpcFace(Fetch, UnsetFor(chain.Arms.Select(a => a.Spelling), RecordSourcesUnset), faceLink);
 
         // Breadth-first by depth, each depth's records read at once through the door: the order a queue would enter them.
         for (int depth = 0; frontier.Count > 0; depth++)
@@ -335,7 +335,7 @@ internal sealed partial class AssetLayers
             }
             members.Know(steps.Select(s => s.Body).Where(b => b is INpcGetter or ILeveledNpcGetter or IRaceGetter)!);
             // Only the seed NPCs have their template chains read, for their FaceGen.
-            if (depth == 0) members.Templates(steps.Select(s => s.Body).OfType<INpcGetter>());
+            if (depth == 0) members.Templates(steps.Select(s => s.Body).OfType<INpcGetter>(), faceLink);
             // The child unions of this depth's cells and topics, read together across their plugins.
             var children = follow is null || everyLink ? ChildUnions(index, session, steps.Where(s => s.Body is not null).Select(s => (s.Key, s.Body!, s.Arm))) : null;
             var next = new List<(FormKey Key, string PulledBy)>();
@@ -552,10 +552,10 @@ internal sealed partial class AssetLayers
             return body;
         }
 
-        /// <summary>The records the face door asks for <paramref name="npcs"/> (template members, races), read a round per
+        /// <summary>The records the face door asks for <paramref name="npcs"/> (template members, donors, races), read a round per
         /// hop through <see cref="NpcFace.Prefetch"/>, so a face root and its race are in hand before FaceGenOf asks.</summary>
-        public void Templates(IEnumerable<INpcGetter> npcs)
-            => NpcFace.Prefetch(npcs, k => _read.TryGetValue(k, out var r) ? (true, r.Body) : (false, null), Read);
+        public void Templates(IEnumerable<INpcGetter> npcs, Func<FormKey, FaceLink?> link)
+            => NpcFace.Prefetch(npcs, k => _read.TryGetValue(k, out var r) ? (true, r.Body) : (false, null), Read, link);
     }
 
     /// <summary>An NPC's FaceGen nodes from the face door: its own pair, or its template root's, each member of a

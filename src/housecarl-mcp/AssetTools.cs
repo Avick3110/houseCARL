@@ -61,7 +61,8 @@ public static class AssetTools
                      "two folders). That is judged on the winning MO2 layer, so two archives of one mod are not " +
                      "flagged, nor are two files both in the game's Data folder or both in overwrite. The pair is " +
                      "the one every FaceGen tool names: the NPC record is read, a Traits-templated NPC gives its " +
-                     "template root's pair (a leveled template each member's, marked one of N), and an NPC with no " +
+                     "template root's pair (a leveled template each member's, marked one of N), an NPC a SkyPatcher " +
+                     "visual-style line draws from another NPC gives that NPC's pair, and an NPC with no " +
                      "pair (a race without FaceGenHead, ACBS flag 0x100, the Traits flag with no Template, a FormID " +
                      "no plugin defines) is an error row with the reason, one per reason: a leveled template's " +
                      "pairless member or broken chain entry is its own row, beside the other members' pairs. The folder is the defining master, never " +
@@ -98,7 +99,7 @@ public static class AssetTools
             bool links = false,
         [Description("Optional. Walk from the selected paths and records= to every file they reach, returning one node " +
                      "per file: the paths a record lists, its implicit files (a seed NPC's FaceGen head and tint, or its " +
-                     "Traits template root's, each member of a leveled template marked one of N; .pex scripts, fragment " +
+                     "Traits template root's or the NPC's a SkyPatcher visual-style line draws it from, each member of a leveled template marked one of N; .pex scripts, fragment " +
                      ".pex files, a start-game-enabled quest's Seq\\<plugin>.seq; a dialogue line's voice .fuz, or the " +
                      ".xwm/.wav and .lip it ships as, for a line that is a seed, a seeded topic's line, or one a form link reaches; no line is found off the NPC that speaks it), then the links each file names (a mesh's textures, SMP XML and " +
                      "BODYTRI, a script's parent .pex), recursively. Each node is marked from-source (source_provider= " +
@@ -177,7 +178,7 @@ public static class AssetTools
                      "render only the manifest inline, as housecarl_records and housecarl_check do. One row per " +
                      "resolved path: the winner, loose or BSA (and which archive), the whole provider chain, and on " +
                      "a formids= row the formid, the slot, the paired path, its winner, whether the two differ, and " +
-                     "face_note (the template root whose pair the row is, null for the NPC's own). The file covers the " +
+                     "face_note (the template root or the SkyPatcher line whose pair the row is, null for the NPC's own). The file covers the " +
                      "whole selection: limit= does not narrow it and row_count equals total. Re-enter it via " +
                      "paths=[\"@<path>\"], or subtract it with exclude=[\"@<path>\"]; its identity column is 'path', so it " +
                      "is not a formids= list. Under a walk, one row per node in walk order, the same rows a spilled walk " +

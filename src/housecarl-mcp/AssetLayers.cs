@@ -211,7 +211,7 @@ internal sealed partial class AssetLayers
         try
         {
             var (pin, assets) = _host.CapturePinAndAssets(null);
-            return new SelectionCapture(assets, seeds, Faces(pin, assets.Roots, npcKeys, faceSources), null);
+            return new SelectionCapture(assets, seeds, Faces(pin, assets, npcKeys, faceSources), null);
         }
         catch (Exception ex)
         {
@@ -224,10 +224,12 @@ internal sealed partial class AssetLayers
     /// <paramref name="pin"/> a round per hop, so a whole-order list costs a few batched reads. With
     /// <paramref name="sources"/>, the lane's own record sources are read in their order, first hit (place's and
     /// nif_inspect's winners first, the walk's from_source= as given; docs/architecture/assets.md, One FaceGen answer
-    /// per NPC); without, the winners alone.</summary>
-    Dictionary<FormKey, NpcFaceAnswer> Faces(LoadOrderService.ViewPin pin, Mo2Roots roots, IEnumerable<FormKey> keys, FaceSources? sources)
+    /// per NPC); without, the winners alone. The SkyPatcher layer of <paramref name="captured"/> is the face links.</summary>
+    Dictionary<FormKey, NpcFaceAnswer> Faces(LoadOrderService.ViewPin pin, AssetCapture captured, IEnumerable<FormKey> keys, FaceSources? sources)
     {
+        var roots = captured.Roots;
         using var session = pin.Resolver.OpenSession();
+        var link = FaceLinks(captured, pin.View, session);
         var overlays = new List<IDisposable>();
         try
         {
@@ -266,8 +268,8 @@ internal sealed partial class AssetLayers
                 };
             var reads = new RoundReads(round);
             reads.Read(want);
-            reads.FaceInputs(want.Select(k => reads.Peek(k).Body).OfType<INpcGetter>());
-            var door = new NpcFace(reads.Get, sources is null ? NpcFace.Unset : UnsetFor(sources.Poles, sources.Unset));
+            reads.FaceInputs(want.Select(k => reads.Peek(k).Body).OfType<INpcGetter>(), link);
+            var door = new NpcFace(reads.Get, sources is null ? NpcFace.Unset : UnsetFor(sources.Poles, sources.Unset), link);
             foreach (var k in want)
             {
                 if (unopened.Contains(k)) { faces[k] = NpcFaceAnswer.Fail(k, $"its record sources were not opened: {chainErr}"); continue; }
@@ -286,7 +288,7 @@ internal sealed partial class AssetLayers
     /// <paramref name="sources"/> too when the lane has any, or why the load order could not be read.</summary>
     public (IReadOnlyDictionary<FormKey, NpcFaceAnswer>? Faces, string? Error) NpcFaces(IReadOnlyCollection<FormKey> keys, FaceSources? sources = null)
     {
-        try { var (pin, roots) = _host.CapturePinAndRoots(null); return (Faces(pin, roots, keys, sources), null); }
+        try { var (pin, captured) = _host.CapturePinAndAssets(null); return (Faces(pin, captured, keys, sources), null); }
         catch (Exception ex) { return (null, $"the load order could not be read: {ex.Message}"); }
     }
 
