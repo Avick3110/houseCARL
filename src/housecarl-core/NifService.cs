@@ -979,7 +979,7 @@ public static class NifService
 /// <summary>The outcome of <see cref="NifService.Inspect"/>: exactly one of <see cref="Inspect"/> or <see cref="Error"/>.</summary>
 public sealed record NifInspectOutcome(NifInspect? Inspect, string? Error)
 {
-    /// <summary>The mesh's links, every site, when asked and read; see <see cref="NifLinks.Read(byte[])"/>.</summary>
+    /// <summary>The mesh's links, every site, when asked and read; see <see cref="NifLinks.Read(byte[], string?)"/>.</summary>
     public IReadOnlyList<NifLink>? Links { get; init; }
 
     /// <summary>Why the asked-for links could not be read.</summary>
