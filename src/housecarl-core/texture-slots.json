@@ -83,7 +83,7 @@
   { "slot": 6, "nifxml": "Multilayer / Tint",
     "read": [
       { "name": "InnerLayer", "types": ["MultiLayerParallax"], "source": "NK 506; CL MultiLayerParallax layer" },
-      { "name": "TintMask", "types": ["FaceTint"], "source": "NK 368; CL Facegen tint; NX FaceTint Tint(TS7); on a FaceGen head (facegeom\\<plugin>\\<00 FormID>.nif) the game replaces this texture at head attach with the tint at the head's own key (facetint\\<plugin>\\<00 FormID>.dds), so the slot's string is never drawn: GH FUN_1403bc400, FUN_1403b8bb0" }
+      { "name": "TintMask", "types": ["FaceTint"], "source": "NK 368; CL Facegen tint; NX FaceTint Tint(TS7); on a FaceGen head (facegeom\\<plugin>\\<00 FormID>.nif) the game replaces this texture at head attach, on the shape a Face-type head part names, with the tint at the head's own key (facetint\\<plugin>\\<00 FormID>.dds), so that shape's slot string is never drawn: GH FUN_1403bc400, FUN_1403b8bb0" }
     ],
     "unsettled": [
       { "flags": ["SLSF2.Multi_Layer_Parallax"], "why": "the Multi_Layer_Parallax flag without its shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type" }
