@@ -101,7 +101,7 @@ public static class SkyPatcherOverlay
         int LinesSkippedUnresolvedFilter,
         IReadOnlyList<(string File, int Line)> NoteLines,
         IReadOnlyList<(string File, int Line)> RidingLines,
-        IReadOnlyList<(string File, int Line)>? UnresolvedLines = null);
+        IReadOnlyList<(string File, int Line)> UnresolvedLines);
 
     // ---- entry: replay the ordered lines onto one record copy ----
 

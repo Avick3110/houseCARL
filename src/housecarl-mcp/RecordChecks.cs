@@ -330,10 +330,9 @@ internal sealed class RecordChecks
                 .ToList();
         }
 
-        using var session = resolver.OpenSession();
         var result = FaceGenCheck.Run(resolver, view, assets, PluginsIn, plugins, limit,
                                       offOrder.Count > 0 ? offOrder : null, recordScope, classes, countsOnly, excluded,
-                                      _host.FaceLinks(captured, view, session));
+                                      session => _host.FaceLinks(captured, view, session));
         // The build's warnings, taken in this one hold, ride only a sweep that ran.
         return result.Success ? result with { AssetWarnings = captured.Warnings } : result;
     }

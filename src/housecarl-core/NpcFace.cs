@@ -20,10 +20,7 @@ public sealed record FaceLink(IReadOnlyList<FormKey> Donors, string Line, string
 /// <summary>A face walk: the roots, the chain's errors, the line each root was reached through, the notes of lines
 /// that reach an NPC on the walk without hopping, and whether a line hopped.</summary>
 public sealed record FaceWalk(IReadOnlyList<INpcGetter> Roots, IReadOnlyList<string> Errors,
-                              IReadOnlyDictionary<FormKey, string> Via, IReadOnlyList<string> Notes, bool Redirected)
-{
-    public void Deconstruct(out IReadOnlyList<INpcGetter> roots, out IReadOnlyList<string> errors) { roots = Roots; errors = Errors; }
-}
+                              IReadOnlyDictionary<FormKey, string> Via, IReadOnlyList<string> Notes, bool Redirected);
 
 /// <summary>Which gate input left a face root with no pair, for a lane that counts them.</summary>
 public enum FaceGap { None, NoRace, RaceUnread, NoFaceGenHead, TraitsNoTemplate, UseTemplate, Other }
@@ -44,8 +41,7 @@ public sealed record NpcFaceAnswer(FormKey Npc, IReadOnlyList<FaceRoot> Roots, I
     /// is, one of N for several; the notes of lines that reach it without hopping; null for the NPC's own with none.</summary>
     public string? NoteFor(FaceRoot r)
     {
-        var of = r.Via is { } line ? $"the face of {FormIdToken.Of(r.Root)}, by SkyPatcher line {line}"
-               : r.Root == Npc ? null : $"the face of template root {FormIdToken.Of(r.Root)}";
+        var of = RootLabel(r) is { } label ? "the face of " + label : null;
         if (of is not null && Roots.Count > 1) of += $", one of {Roots.Count}";
         var parts = (of is null ? Array.Empty<string>() : new[] { of }).Concat(Notes ?? Array.Empty<string>()).ToList();
         return parts.Count == 0 ? null : string.Join("; ", parts);
@@ -57,10 +53,13 @@ public sealed record NpcFaceAnswer(FormKey Npc, IReadOnlyList<FaceRoot> Roots, I
         if (Reason is not null) { yield return Reason; yield break; }
         foreach (var e in Errors) yield return e;
         foreach (var r in Roots)
-            if (r.Reason is { } why)
-                yield return r.Via is { } line ? $"{FormIdToken.Of(r.Root)}, by SkyPatcher line {line}: {why}"
-                           : r.Root == Npc ? why : $"template root {FormIdToken.Of(r.Root)}: {why}";
+            if (r.Reason is { } why) yield return RootLabel(r) is { } label ? $"{label}: {why}" : why;
     }
+
+    /// <summary>Which root a row is, when not the NPC's own: the NPC a SkyPatcher line draws it from, or a template root.</summary>
+    string? RootLabel(FaceRoot r)
+        => r.Via is { } line ? $"{FormIdToken.Of(r.Root)}, by SkyPatcher line {line}"
+         : r.Root == Npc ? null : $"template root {FormIdToken.Of(r.Root)}";
 }
 
 /// <summary>The one door every lane asks for an NPC's face (DECISIONS 2026-11-05 (19)): the pair is Mutagen's resolved
@@ -71,7 +70,8 @@ public sealed record NpcFaceAnswer(FormKey Npc, IReadOnlyList<FaceRoot> Roots, I
 /// SkyPatcher layer, null when the lane has none; races are kept per door.</summary>
 public sealed class NpcFace(Func<FormKey, IMajorRecordGetter?> fetch, string unset = NpcFace.Unset, Func<FormKey, FaceLink?>? link = null)
 {
-    /// <summary>The SkyPatcher line that sets this NPC's face, or null when none reaches it.</summary>
+    /// <summary>The SkyPatcher line that sets this NPC's face, or null when none reaches it: a cheap gate before
+    /// <see cref="Of"/>, whose answer is what a lane reads.</summary>
     public FaceLink? LinkOf(FormKey npc) => link?.Invoke(npc);
 
     public const string Unset = "no plugin in this order defines it";

@@ -79,7 +79,7 @@ internal sealed partial class AssetLayers
             });
 
         /// <summary>One folder's lines in apply order, built once per context.</summary>
-        IReadOnlyList<SkyPatcherOverlay.OrderedLine> Lines(SkyPatcherDiscovery.FolderScan folder)
+        internal IReadOnlyList<SkyPatcherOverlay.OrderedLine> Lines(SkyPatcherDiscovery.FolderScan folder)
         {
             if (!_linesCache.TryGetValue(folder.Subfolder, out var lines))
                 _linesCache[folder.Subfolder] = lines = SkyPatcherDiscovery.OrderedLines(folder);
