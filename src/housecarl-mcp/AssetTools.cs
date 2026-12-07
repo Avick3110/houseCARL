@@ -761,12 +761,18 @@ static class AssetWire
         if (l.Link.Face is { } face) { AppendFaceTint(sb, l, face); return; }
         if (l.Link.Error is { } le) { sb.Append("      data path: none — ").Append(le).Append('\n'); return; }
         sb.Append("      data path: ").Append(l.Link.DataPath).Append("  ");
-        if (l.Hit is { Exists: true, Winner: { } w }) sb.Append("WINS: ").Append(Provider(w));
-        else if (l.Link.Slot is { Read: SlotRead.NotRead })
+        if (l.Hit is not { Exists: true, Winner: not null } && l.Link.Slot is { Read: SlotRead.NotRead })
             sb.Append("not read — this shape's shader never loads the slot, and nothing provides it")
               .Append(l.Hit?.Hidden is { } nh ? ": " + nh.Sentence() : "");
-        else sb.Append(l.Hit?.Hidden is { } h ? "ABSENT — " + h.Sentence() : "ABSENT");
+        else AppendHitStanding(sb, l.Hit);
         sb.Append('\n');
+    }
+
+    /// <summary>A link's standing: its winner, or ABSENT with the reason a hidden copy gives.</summary>
+    static void AppendHitStanding(StringBuilder sb, AssetHit? hit)
+    {
+        if (hit is { Exists: true, Winner: { } w }) sb.Append("WINS: ").Append(Provider(w));
+        else sb.Append(hit?.Hidden is { } h ? "ABSENT — " + h.Sentence() : "ABSENT");
     }
 
     /// <summary>A FaceGen head's slot 6: the string's Data path (or why it names none), not loaded, then the keyed tint the
@@ -778,8 +784,7 @@ static class AssetWire
         if (l.Head is { Drawn: false }) sb.Append("no NPC in this order draws this head");
         else
         {
-            if (l.Hit is { Exists: true, Winner: { } w }) sb.Append("WINS: ").Append(Provider(w));
-            else sb.Append(l.Hit?.Hidden is { } h ? "ABSENT — " + h.Sentence() : "ABSENT");
+            AppendHitStanding(sb, l.Hit);
             if (l.Head is { Error: { } err }) sb.Append(" (whether an NPC in this order draws this head was not read — ").Append(err).Append(')');
         }
         sb.Append('\n');

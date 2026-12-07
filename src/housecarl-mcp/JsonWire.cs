@@ -3212,17 +3212,21 @@ static class JsonWire
                 w.WriteString("data_path", face.Tint);
                 if (l.Head?.Drawn is { } drawn) w.WriteBoolean("drawn", drawn); else w.WriteNull("drawn");
                 if (l.Head?.Error is { } drawnErr) w.WriteString("drawn_error", drawnErr);
+                WriteHit(l.Hit);
+                w.WriteEndObject();
             }
-            if (l.Hit is { } lh)
-            {
-                w.WriteBoolean("exists", lh.Exists);
-                if (lh.Winner is { } lw) WriteAssetProvider(w, "winner", lw); else w.WriteNull("winner");
-                AbsentWords.Write(w, lh.Hidden);
-            }
-            if (l.Link.Face is not null) w.WriteEndObject();
+            else WriteHit(l.Hit);
             w.WriteEndObject();
         }
         w.WriteEndArray();
+
+        void WriteHit(AssetHit? hit)
+        {
+            if (hit is null) return;
+            w.WriteBoolean("exists", hit.Exists);
+            if (hit.Winner is { } lw) WriteAssetProvider(w, "winner", lw); else w.WriteNull("winner");
+            AbsentWords.Write(w, hit.Hidden);
+        }
     }
 
     /// <summary>One provider. <paramref name="name"/> null writes it as an array element.</summary>
