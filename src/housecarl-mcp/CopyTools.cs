@@ -26,8 +26,7 @@ public static class CopyTools
          "enabling it; that sweep reads records, not files. Textures baked inside a placed mesh are copied by " +
          "neither tool and still resolve from the source mod until you repoint them with " + ToolNames.NifSet +
          " set_path (texture_slot= the shape's slot; path= the copy's own texture). A head mesh's face tint is " +
-         "not one of them: the game loads it from the NPC's own facetint path (put it there with " + ToolNames.Place +
-         "), whatever the head's slot 6 names. " +
+         "not one of them: the game loads it from the NPC's own facetint path, whatever the head's slot 6 names. " +
          "Originals are never touched, and a refusal writes nothing.")]
     public static string Copy(
         LoadOrderService svc,
