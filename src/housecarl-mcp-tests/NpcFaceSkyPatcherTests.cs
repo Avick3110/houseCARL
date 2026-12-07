@@ -18,7 +18,7 @@ public sealed class NpcFaceSkyPatcherWorld : IDisposable
     public const string BaseMod = "SpBase", OverMod = "SpOver", ShadowMod = "SpShadow";
     public LoadOrderService Svc { get; }
     public Npc Target, Donor, TemplatedTarget, Root, ViaTemplate, TemplatedDonor, Root2, Unresolved, NoDonor, Loop1, Loop2,
-               Shadowed, Random, Donor3, BareTarget, BareTarget2, BareDonor, PairlessDonor, PairlessTarget;
+               Shadowed, Random, Donor3, BareTarget, BareTarget2, BareDonor, PairlessDonor, PairlessTarget, UnresolvedFirst;
 
     public NpcFaceSkyPatcherWorld()
     {
@@ -36,11 +36,13 @@ public sealed class NpcFaceSkyPatcherWorld : IDisposable
         TemplatedDonor.Template.SetTo(Root2);
         TemplatedDonor.Configuration.TemplateFlags = NpcConfiguration.TemplateFlag.Traits;
         ViaTemplate = N("HcSpViaTemplate");
-        // The one NPC of its race, which a finder line reaches through a narrower with no static evaluation.
+        // The NPCs of a race a finder line reaches through a narrower with no static evaluation; a later line names the second.
         var race2 = mod.Races.AddNew("HcSpRace2");
         race2.Flags = Race.Flag.Playable | Race.Flag.FaceGenHead;
         Unresolved = N("HcSpUnresolved");
         Unresolved.Race.SetTo(race2);
+        UnresolvedFirst = N("HcSpUnresolvedFirst");
+        UnresolvedFirst.Race.SetTo(race2);
         NoDonor = N("HcSpNoDonor");
         Loop1 = N("HcSpLoop1");
         Loop2 = N("HcSpLoop2");
@@ -73,7 +75,8 @@ public sealed class NpcFaceSkyPatcherWorld : IDisposable
             $"filterByNpcs={A(Loop2)}:copyVisualStyle={A(Loop1)}",
             $"filterByNpcs={A(Random)}:setRandomVisualStyle=HcFaceSpBase.esp|{styles.FormKey.ID:X}",
             $"filterByNpcs={A(BareTarget)},{A(BareTarget2)}:copyVisualStyle={A(BareDonor)}",
-            $"filterByNpcs={A(PairlessTarget)}:copyVisualStyle={A(PairlessDonor)}");
+            $"filterByNpcs={A(PairlessTarget)}:copyVisualStyle={A(PairlessDonor)}",
+            $"filterByNpcs={A(UnresolvedFirst)}:copyVisualStyle={A(Donor3)}");
         Ini(OverMod, "shadow.ini", $"filterByNpcs={A(Shadowed)}:copyVisualStyle={A(Donor)}");
 
         var shadow = new SkyrimMod(ModKey.FromFileName("HcFaceSpShadow.esp"), SkyrimRelease.SkyrimSE);
@@ -143,12 +146,24 @@ public sealed class NpcFaceSkyPatcherTests : IClassFixture<NpcFaceSkyPatcherWorl
         Assert.Contains("scanned 2 NPCs · 1 excluded (0 Template+Traits, 1 drawn from another NPC by a SkyPatcher line, ", text);
     }
 
-    /// <summary>A whole-order sweep reads the target's own baked pair as an NPC's files, not as inert.</summary>
+    /// <summary>An unresolved face line before a line that applies does not stop the later line drawing the face.</summary>
+    [Fact]
+    public void AnUnresolvedLineBeforeAnApplyingOneIsPassed()
+    {
+        var rows = FormidsRows(_w.UnresolvedFirst.FormKey);
+        Assert.Equal(2, rows.Count);
+        Assert.Contains(rows, r => Is(r, _w.Donor3.FormKey));
+        Assert.All(rows, r => Assert.StartsWith(Drawn(_w.Donor3.FormKey), Note(r)));
+    }
+
+    /// <summary>A whole-order sweep excludes every NPC a line draws from another NPC and reads none of their own pairs
+    /// as a finding, inert or otherwise.</summary>
     [Fact]
     public void AWholeOrderSweepDoesNotCallTheTargetsOwnPairInert()
     {
         var json = CheckTools.CheckTool(_w.Svc, findings: new[] { "facegen" }, format: "json");
         Assert.Matches(@"""whole_order"":\s*true", json);
+        Assert.Matches(@"""npcs_excluded_skypatcher_face"":\s*8[,\s]", json);
         Assert.DoesNotContain("\"inert\"", json);
         Assert.DoesNotContain(Id(_w.Target.FormKey), json);
     }
@@ -266,14 +281,14 @@ public sealed class NpcFaceSkyPatcherNamedWorld : IDisposable
     internal readonly FaceGenPoleWorld W = new("HcFaceSpN");
     public const string OffMod = "SpNamedOff";
     public LoadOrderService Svc { get; }
-    public Npc Target, DonorA, DonorB, Two, Late, NotNpc, AddRandom, ByEid, Off;
+    public Npc Target, DonorA, DonorB, Two, NotNpc, AddRandom, ByEid, Off;
 
     public NpcFaceSkyPatcherNamedWorld()
     {
         var mod = new SkyrimMod(ModKey.FromFileName("HcFaceSpNamed.esp"), SkyrimRelease.SkyrimSE);
         Npc N(string edid) { var n = mod.Npcs.AddNew(edid); n.Race.SetTo(W.Race); return n; }
-        (Target, DonorA, DonorB, Two, Late, NotNpc, AddRandom, ByEid) = (N("HcSpNTarget"), N("HcSpNDonorA"), N("HcSpNDonorB"),
-            N("HcSpNTwo"), N("HcSpNLate"), N("HcSpNNotNpc"), N("HcSpNAddRandom"), N("HcSpNByEid"));
+        (Target, DonorA, DonorB, Two, NotNpc, AddRandom, ByEid) = (N("HcSpNTarget"), N("HcSpNDonorA"), N("HcSpNDonorB"),
+            N("HcSpNTwo"), N("HcSpNNotNpc"), N("HcSpNAddRandom"), N("HcSpNByEid"));
         var styles = mod.FormLists.AddNew("HcSpNStyles");
         foreach (var d in new[] { DonorA, DonorB }) styles.Items.Add(new FormLink<ISkyrimMajorRecordGetter>(d.FormKey));
         W.Write(mod, "SpNamed", true, W.RaceMod);
@@ -288,8 +303,6 @@ public sealed class NpcFaceSkyPatcherNamedWorld : IDisposable
             $"filterByNpcs={A(Target)}:copyVisualStyle={A(DonorA)}",
             $"filterByNpcs={A(Two)}:copyVisualStyle={A(DonorA)}",
             $"filterByNpcs={A(Two)}:copyVisualStyle={A(DonorB)}",
-            $"filterByNpcs={A(Late)}:restrictToSkill=OneHanded~1~100:copyVisualStyle={A(DonorA)}",
-            $"filterByNpcs={A(Late)}:copyVisualStyle={A(DonorB)}",
             $"filterByNpcs={A(NotNpc)}:copyVisualStyle={A(styles)}",
             $"filterByNpcs={A(AddRandom)}:addRandomVisualStyle={A(styles)}",
             $"filterByNpcs={A(ByEid)}:copyVisualStyle=HcSpNDonorA") + "\r\n");
@@ -336,10 +349,6 @@ public sealed class NpcFaceSkyPatcherNamedTests : IClassFixture<NpcFaceSkyPatche
     /// <summary>Of two lines that both apply, the later in apply order draws the face.</summary>
     [Fact]
     public void TheLaterOfTwoApplyingLinesWins() => DrawnFrom(_w.Two.FormKey, _w.DonorB.FormKey);
-
-    /// <summary>An unresolved line before a line that applies does not stop the later line drawing the face.</summary>
-    [Fact]
-    public void AnUnresolvedLineBeforeAnApplyingOneIsPassed() => DrawnFrom(_w.Late.FormKey, _w.DonorB.FormKey);
 
     /// <summary>A donor token naming a record in the order that is not an NPC gives no hop and says so.</summary>
     [Fact]
