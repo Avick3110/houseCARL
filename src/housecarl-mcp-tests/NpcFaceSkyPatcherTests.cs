@@ -126,9 +126,31 @@ public sealed class NpcFaceSkyPatcherTests : IClassFixture<NpcFaceSkyPatcherWorl
         var rows = FormidsRows(npc);
         Assert.Equal(2, rows.Count);
         Assert.Contains(rows, r => Is(r, face));
+        Assert.Contains(rows, r => IsTint(r, face));
         Assert.All(rows, r => Assert.StartsWith(Drawn(face), Note(r)));
         Assert.All(rows, r => Assert.Contains(line, Note(r)));
         Assert.DoesNotContain(rows, r => Is(r, npc));
+    }
+
+    static bool IsTint(JsonElement row, FormKey fk)
+        => string.Equals(row.GetProperty("path").GetString(), FaceGenFixturePath.For(fk, FaceGenSlot.Tint), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A plugins= scope that selects only the target still judges its donor, which no scoped plugin touches.</summary>
+    [Fact]
+    public void APluginsScopeJudgesTheDonorOutsideIt()
+    {
+        var text = CheckTools.CheckTool(_w.Svc, plugins: new[] { "HcFaceSpOver.esp" }, findings: new[] { "facegen" });
+        Assert.Contains("scanned 2 NPCs · 1 excluded (0 Template+Traits, 1 drawn from another NPC by a SkyPatcher line, ", text);
+    }
+
+    /// <summary>A whole-order sweep reads the target's own baked pair as an NPC's files, not as inert.</summary>
+    [Fact]
+    public void AWholeOrderSweepDoesNotCallTheTargetsOwnPairInert()
+    {
+        var json = CheckTools.CheckTool(_w.Svc, findings: new[] { "facegen" }, format: "json");
+        Assert.Matches(@"""whole_order"":\s*true", json);
+        Assert.DoesNotContain("\"inert\"", json);
+        Assert.DoesNotContain(Id(_w.Target.FormKey), json);
     }
 
     Npc Npc(string name) => (Npc)typeof(NpcFaceSkyPatcherWorld).GetField(name)!.GetValue(_w)!;
@@ -233,6 +255,129 @@ public sealed class NpcFaceSkyPatcherTests : IClassFixture<NpcFaceSkyPatcherWorl
             Assert.Contains(rows, r => Is(r, d));
             Assert.Equal(2, rows.Count(r => Note(r) is { } n && n.StartsWith(Drawn(d)) && n.EndsWith(", one of 2")));
         }
+    }
+}
+
+/// <summary>The shape ARR holds: every face line names its NPCs by a direct list, so no NPC outside a list is replayed.
+/// po3 Tweaks is installed, so an NPC EditorID resolves. A gated INI (its gate plugin absent) holds a filterless line
+/// the game never reads.</summary>
+public sealed class NpcFaceSkyPatcherNamedWorld : IDisposable
+{
+    internal readonly FaceGenPoleWorld W = new("HcFaceSpN");
+    public const string OffMod = "SpNamedOff";
+    public LoadOrderService Svc { get; }
+    public Npc Target, DonorA, DonorB, Two, Late, NotNpc, AddRandom, ByEid, Off;
+
+    public NpcFaceSkyPatcherNamedWorld()
+    {
+        var mod = new SkyrimMod(ModKey.FromFileName("HcFaceSpNamed.esp"), SkyrimRelease.SkyrimSE);
+        Npc N(string edid) { var n = mod.Npcs.AddNew(edid); n.Race.SetTo(W.Race); return n; }
+        (Target, DonorA, DonorB, Two, Late, NotNpc, AddRandom, ByEid) = (N("HcSpNTarget"), N("HcSpNDonorA"), N("HcSpNDonorB"),
+            N("HcSpNTwo"), N("HcSpNLate"), N("HcSpNNotNpc"), N("HcSpNAddRandom"), N("HcSpNByEid"));
+        var styles = mod.FormLists.AddNew("HcSpNStyles");
+        foreach (var d in new[] { DonorA, DonorB }) styles.Items.Add(new FormLink<ISkyrimMajorRecordGetter>(d.FormKey));
+        W.Write(mod, "SpNamed", true, W.RaceMod);
+        foreach (var n in mod.Npcs) W.Bake("SpNamed", n.FormKey);
+        var modDir = W.ModDir("SpNamed");
+        SkyPatcherSwitchesFile.Write(modDir);
+        SkyPatcherSwitchesFile.WriteTweaks(modDir);
+        string A(ISkyrimMajorRecordGetter r) => $"HcFaceSpNamed.esp|{r.FormKey.ID:X}";
+        var dir = Path.Combine(modDir, "SKSE", "Plugins", "SkyPatcher", "npc");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "face.ini"), string.Join("\r\n",
+            $"filterByNpcs={A(Target)}:copyVisualStyle={A(DonorA)}",
+            $"filterByNpcs={A(Two)}:copyVisualStyle={A(DonorA)}",
+            $"filterByNpcs={A(Two)}:copyVisualStyle={A(DonorB)}",
+            $"filterByNpcs={A(Late)}:restrictToSkill=OneHanded~1~100:copyVisualStyle={A(DonorA)}",
+            $"filterByNpcs={A(Late)}:copyVisualStyle={A(DonorB)}",
+            $"filterByNpcs={A(NotNpc)}:copyVisualStyle={A(styles)}",
+            $"filterByNpcs={A(AddRandom)}:addRandomVisualStyle={A(styles)}",
+            $"filterByNpcs={A(ByEid)}:copyVisualStyle=HcSpNDonorA") + "\r\n");
+        File.WriteAllText(Path.Combine(dir, "HcFaceSpAbsent.esp.ini"), $"copyVisualStyle={A(DonorA)}\r\n");
+
+        // An NPC only an inactive plugin defines, read through its mod folder as a source_provider.
+        var off = new SkyrimMod(ModKey.FromFileName("HcFaceSpNamedOff.esp"), SkyrimRelease.SkyrimSE);
+        Off = off.Npcs.AddNew("HcSpNOff");
+        Off.Race.SetTo(W.Race);
+        W.Write(off, OffMod, false, W.RaceMod);
+        Svc = W.Open();
+    }
+
+    public void Dispose() => W.Dispose();
+}
+
+/// <summary>Face lines that name their NPCs by a direct list (docs/facegen.md, One answer per NPC).</summary>
+public sealed class NpcFaceSkyPatcherNamedTests : IClassFixture<NpcFaceSkyPatcherNamedWorld>
+{
+    readonly NpcFaceSkyPatcherNamedWorld _w;
+    public NpcFaceSkyPatcherNamedTests(NpcFaceSkyPatcherNamedWorld w) => _w = w;
+
+    static string Id(FormKey fk) => FormIdToken.Of(fk);
+    static bool Is(JsonElement row, FormKey fk)
+        => string.Equals(row.GetProperty("path").GetString(), FaceGenFixturePath.For(fk, FaceGenSlot.Mesh), StringComparison.OrdinalIgnoreCase);
+    static string? Note(JsonElement row) => row.TryGetProperty("face_note", out var n) ? n.GetString() : null;
+
+    List<JsonElement> Rows(FormKey npc)
+        => JsonDocument.Parse(AssetTools.AssetStatus(_w.Svc, formids: new[] { Id(npc) }, format: "json"))
+                       .RootElement.GetProperty("results").EnumerateArray().ToList();
+
+    void DrawnFrom(FormKey npc, FormKey donor)
+    {
+        var rows = Rows(npc);
+        Assert.Equal(2, rows.Count);
+        Assert.Contains(rows, r => Is(r, donor));
+        Assert.All(rows, r => Assert.StartsWith($"the face of {Id(donor)}, through SkyPatcher line ", Note(r)));
+    }
+
+    /// <summary>A target its line names by FormID draws from the donor.</summary>
+    [Fact]
+    public void ANamedTargetDrawsFromItsDonor() => DrawnFrom(_w.Target.FormKey, _w.DonorA.FormKey);
+
+    /// <summary>Of two lines that both apply, the later in apply order draws the face.</summary>
+    [Fact]
+    public void TheLaterOfTwoApplyingLinesWins() => DrawnFrom(_w.Two.FormKey, _w.DonorB.FormKey);
+
+    /// <summary>An unresolved line before a line that applies does not stop the later line drawing the face.</summary>
+    [Fact]
+    public void AnUnresolvedLineBeforeAnApplyingOneIsPassed() => DrawnFrom(_w.Late.FormKey, _w.DonorB.FormKey);
+
+    /// <summary>A donor token naming a record in the order that is not an NPC gives no hop and says so.</summary>
+    [Fact]
+    public void ADonorThatIsNotAnNpcLeavesTheOwnPair()
+    {
+        var rows = Rows(_w.NotNpc.FormKey);
+        Assert.Equal(2, rows.Count);
+        Assert.Contains(rows, r => Is(r, _w.NotNpc.FormKey));
+        Assert.All(rows, r => Assert.Contains("names no NPC in the active order", Note(r)));
+    }
+
+    /// <summary>An addRandomVisualStyle line, like setRandomVisualStyle, names every NPC of its list, one of N.</summary>
+    [Fact]
+    public void AnAddRandomStyleNamesEveryListNpcOneOfN()
+    {
+        var rows = Rows(_w.AddRandom.FormKey);
+        Assert.Equal(4, rows.Count);
+        foreach (var d in new[] { _w.DonorA.FormKey, _w.DonorB.FormKey })
+        {
+            Assert.Contains(rows, r => Is(r, d));
+            Assert.Equal(2, rows.Count(r => Note(r) is { } n && n.StartsWith($"the face of {Id(d)}, ") && n.EndsWith(", one of 2")));
+        }
+    }
+
+    /// <summary>A donor named by EditorID, as ARR's Auri and Remiel lines name theirs, resolves to that NPC.</summary>
+    [Fact]
+    public void AnEditorIdDonorResolves() => DrawnFrom(_w.ByEid.FormKey, _w.DonorA.FormKey);
+
+    /// <summary>A gated INI is not read: its filterless line does not put a replay on an NPC no line names, here one
+    /// outside the active order, which would carry the replay's failure as a note.</summary>
+    [Fact]
+    public void AGatedIniIsNotRead()
+    {
+        var (faces, error) = _w.Svc.NpcFaces(new[] { _w.Off.FormKey }, _w.Svc.ProviderFaceSources(NpcFaceSkyPatcherNamedWorld.OffMod));
+        Assert.Null(error);
+        var face = faces![_w.Off.FormKey];
+        Assert.Null(face.Reason);
+        Assert.Empty(face.Notes ?? Array.Empty<string>());
     }
 }
 
