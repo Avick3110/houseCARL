@@ -129,6 +129,22 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
         Assert.Same(before, AssetBuild(svc));
     }
 
+    /// <summary>A write to either other profile file between a file read and the cold record read drops the asset
+    /// build, as a modlist.txt write does.</summary>
+    [Theory]
+    [InlineData("loadorder.txt")]
+    [InlineData("plugins.txt")]
+    public void AProfileFileWriteBeforeTheColdRecordBuildDropsTheAssetBuild(string file)
+    {
+        using var w = World();
+        var svc = w.Open();
+        Status(svc, formid: false);
+        Assert.NotNull(AssetBuild(svc));
+        File.SetLastWriteTimeUtc(Path.Combine(w.Prof, file), DateTime.UtcNow.AddHours(1));
+        svc.CaptureView();
+        Assert.Null(AssetBuild(svc));
+    }
+
     /// <summary>Unchanged: with a record read before the place, the enable is an ordinary profile change.</summary>
     [Theory]
     [InlineData(true, true)]
