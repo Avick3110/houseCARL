@@ -311,7 +311,8 @@ public static class NifTools
                      "string (a .bgsm material, a .tri, a physics xml) without it. A head's slot 6 is tidiness, not a face " +
                      "fix: the game builds the tint path from the face's key (the defining master's folder and the " +
                      "local id; a Traits-templated NPC's template root) and loads that .dds, not this " +
-                     "string, so after a renumber or a copy onto another FormKey rename or place the .dds; rewriting " +
+                     "string, so after a renumber or a copy onto another FormKey rename or place both the head .nif and " +
+                     "the .dds at the new key; rewriting " +
                      "slot 6 only keeps the mesh consistent for NifSkope and Outfit Studio. Slots 0/1: a head mesh " +
                      "hardcoding the vanilla skin under a per-race body framework is the face-versus-body mismatch, " +
                      "not the dark-face bug; NPC Facegen Patcher rewrites a whole mod's meshes faster. Causes and " +
