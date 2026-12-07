@@ -498,7 +498,10 @@ plugin in the order, the FormID's winner is an NPC (or of a class the index did 
 counts it), and that NPC takes no traits from a template (`NpcFace.DrawsFromTemplate`), since the engine draws a
 templated NPC with its template root's head. The index answers the first two; only a key that could be an NPC has its
 winning body read. It is read off the call's index the first time a head site is met (`AssetLayers.HeadDraws`), so a
-call with no head reads no record; where none does, the line says so instead of a standing. On json the link keeps `raw` and `data_path`, adds `loaded: false`, and
+call with no head reads no record; where none does, the line says so instead of a standing. Where a plugin the order
+excluded as unreadable defines or overrides the key after its winner (`IndexView.ExcludedTouchers`), it may hold the
+NPC, so the drawn answer is not given: the line keeps the tint's standing and says it was not read, naming the plugin,
+as it does when the order's records could not be read at all. On json the link keeps `raw` and `data_path`, adds `loaded: false`, and
 carries the tint's `data_path`, `drawn` and standing in a `face_tint` object. A mesh with no Data path (a file on disk
 outside the mods tree), a name off the key form or with a foreign index byte, and every other slot read as before.
 Known limit: the engine replaces only the shape a Face-type head part names; the reader cannot see head parts and

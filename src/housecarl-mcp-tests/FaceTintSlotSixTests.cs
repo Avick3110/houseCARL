@@ -57,6 +57,11 @@ public sealed class FaceTintSlotSixTests : IDisposable
     const string KinTemplated = KinGeom + "00000802.nif";
     const string KinTemplatedTint = TintRoot + @"Kin.esp\00000802.dds";
 
+    // Bad.esp: an NPC at 000801 in a plugin excluded as unreadable, with a head whose keyed tint ships.
+    const string Bad = "Bad.esp";
+    const string BadHead = @"meshes\actors\character\facegendata\facegeom\Bad.esp\00000801.nif";
+    const string BadTint = TintRoot + @"Bad.esp\00000801.dds";
+
     readonly PlaceInstance _p = new();
     readonly LoadOrderService _svc;
 
@@ -79,7 +84,10 @@ public sealed class FaceTintSlotSixTests : IDisposable
         WriteKin(mod);
         foreach (var rel in new[] { KinRootTint, KinTemplatedTint }) PlaceInstance.Loose(mod, rel, "x"u8.ToArray());
         foreach (var rel in new[] { KinRoot, KinTemplated }) PlaceInstance.Loose(mod, rel, drawn);
-        _p.Profile(new[] { "Faces.esp", Kin }, new[] { "*Faces.esp", "*" + Kin }, new[] { "+" + Mod });
+        WriteBad(mod);
+        PlaceInstance.Loose(mod, BadTint, "x"u8.ToArray());
+        PlaceInstance.Loose(mod, BadHead, drawn);
+        _p.Profile(new[] { "Faces.esp", Kin, Bad }, new[] { "*Faces.esp", "*" + Kin, "*" + Bad }, new[] { "+" + Mod });
         _svc = _p.Open();
     }
 
@@ -96,6 +104,19 @@ public sealed class FaceTintSlotSixTests : IDisposable
         templated.Template.SetTo(root);
         templated.Configuration.TemplateFlags = NpcConfiguration.TemplateFlag.Traits;
         mod.BeginWrite.ToPath(Path.Combine(dir, Kin)).WithNoLoadOrder().Write();
+    }
+
+    /// <summary>Bad.esp: an NPC at 000801 and a package whose overstated PKCU stops Mutagen mid-plugin, so the order
+    /// excludes it while its record headers still name the NPC's key.</summary>
+    static void WriteBad(string dir)
+    {
+        var key = ModKey.FromFileName(Bad);
+        var mod = new SkyrimMod(key, SkyrimRelease.SkyrimSE);
+        mod.Npcs.Add(new Npc(new FormKey(key, 0x801), SkyrimRelease.SkyrimSE) { EditorID = "HcBadNpc" });
+        mod.Packages.AddNew().EditorID = "HcBadPackage";
+        var path = Path.Combine(dir, Bad);
+        mod.BeginWrite.ToPath(path).WithNoLoadOrder().Write();
+        ExcludedPluginTouchTests.OverstatePkcuLength(path);
     }
 
     public void Dispose() => _p.Dispose();
@@ -184,6 +205,17 @@ public sealed class FaceTintSlotSixTests : IDisposable
             .GetProperty("results").EnumerateArray()
             .Select(r => r.GetProperty("links").EnumerateArray().Single(l => l.TryGetProperty("face_tint", out _)).GetProperty("face_tint").GetProperty("drawn").GetBoolean());
         Assert.Equal(new[] { false, true }, rows);
+    }
+
+    /// <summary>A plugin excluded as unreadable may hold the NPC at the key, so the head keeps its tint's standing and
+    /// says the drawn answer was not read, naming the plugin.</summary>
+    [Fact]
+    public void AHeadWhoseNpcsPluginWasExcludedKeepsItsStandingAndNamesThePlugin()
+    {
+        var text = Paths(BadHead);
+
+        Assert.Contains("      face tint: " + BadTint + "  " + Win + " (whether an NPC in this order draws this head was not read — "
+                        + Bad + " defines or overrides this FormID and was excluded as unreadable)\n", text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
