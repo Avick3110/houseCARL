@@ -147,6 +147,7 @@ internal sealed partial class AssetLayers
             }
 
             // File edges: a mesh's links and a script's parent, read off the copy that answers the node.
+            heads.Expect(nodes.Where(n => n.Copy is not null).Select(n => n.Path));
             while (queue.Count > 0)
             {
                 var n = nodes[queue.Dequeue()];

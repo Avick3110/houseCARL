@@ -500,7 +500,10 @@ plugin in the order, the FormID's winner is an NPC (or of a class the index did 
 counts it), and that NPC takes no traits from a template (`NpcFace.DrawsFromTemplate`), since the engine draws a
 templated NPC with its template root's head. The index answers the first two; only a key that could be an NPC has its
 winning body read. It is read off the call's index the first time a head site is met (`AssetLayers.HeadDraws`), so a
-call with no head reads no record; where none does, the line says so instead of a standing. Where a plugin the order
+call with no head reads no record. That first read takes the bodies of every head the call has named
+(`HeadDraws.Expect`: the paths, the under= or formids= rows of the window or file, the walk's mesh nodes) in one
+gather, so each plugin's NPCs are walked once per call however many heads it reads, and a head met again reads none;
+a head the call did not name gathers again with any not yet read. Where none does, the line says so instead of a standing. Where a plugin the order
 excluded as unreadable defines or overrides the key after its winner (`IndexView.ExcludedTouchers`), it may hold the
 NPC, so the drawn answer is not given: the line keeps the tint's standing and says it was not read, naming the plugin,
 as it does when the order's records could not be read at all. On json the link keeps `raw` and `data_path` (and `error` where the

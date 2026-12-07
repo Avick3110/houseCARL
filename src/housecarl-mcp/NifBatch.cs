@@ -65,10 +65,11 @@ internal static class NifBatch
         if (source.Length > 0 && c.Entries.Any(e => e.OnDisk))
             notes.Add("source_provider= picks whose copy of a Data path is read; a file on disk is read as itself.");
 
+        var window = c.Window.Apply(sel.Rows);
+        heads?.Expect((c.CountsOnly || c.ToFile is not null ? sel.Rows : window).Where(r => !r.OnDisk).Select(r => r.Path));
         if (c.CountsOnly) return Census(ctx, notes);
         if (c.ToFile is { } toFile) return ToFile(svc, ctx, notes, toFile);
 
-        var window = c.Window.Apply(sel.Rows);
         var results = window.Select(ctx.Read).ToList();
         AddWonElsewhere(ctx, notes, results.Where((d, i) => ctx.WonElsewhere(window[i], d)).Count());
         return ToolAnswer.Served(c.Json ? InlineJson(svc, ctx, window, results, notes) : InlineText(svc, ctx, window, results, notes));
