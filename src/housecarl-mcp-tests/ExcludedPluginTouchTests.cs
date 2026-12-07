@@ -124,7 +124,7 @@ public sealed class ExcludedPluginTouchTests : IDisposable
     }
 
     /// <summary>Overstate the first PKCU subrecord's length so Mutagen throws mid-enumeration; the record headers stay intact.</summary>
-    static void OverstatePkcuLength(string path)
+    internal static void OverstatePkcuLength(string path)
     {
         var b = File.ReadAllBytes(path);
         for (int i = 0; i < b.Length - 6; i++)

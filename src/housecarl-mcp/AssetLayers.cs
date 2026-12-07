@@ -218,6 +218,10 @@ internal sealed partial class AssetLayers
         internal HeadDraw Of(FaceGenHeadKey head)
         {
             if (_index.Value is not { Resolver: { } r, View: var v }) return new(null, _index.Value.Error);
+            // A plugin excluded as unreadable that touches the key may hold the NPC, so no answer is given for it.
+            if (v.ContainsPlugin(head.Plugin)
+                && v.ExcludedTouchers(new FormKey(ModKey.FromFileName(head.Plugin), head.Local)) is { Count: > 0 } by)
+                return new(null, $"{string.Join(", ", by)} defines or overrides this FormID and was excluded as unreadable");
             try
             {
                 var session = _session ??= r.OpenSession();
