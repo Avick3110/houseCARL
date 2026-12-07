@@ -26,12 +26,19 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
     /// <summary>Rewrites modlist.txt as MO2 does when a mod is switched on, with a later mtime so the change is seen.</summary>
     static void Enable(PlaceInstance w, params string[] lines)
     {
-        var p = Path.Combine(w.Prof, "modlist.txt");
-        File.WriteAllText(p, "# header\r\n" + string.Join("\r\n", lines) + "\r\n");
-        File.SetLastWriteTimeUtc(p, DateTime.UtcNow.AddMinutes(1));
+        File.WriteAllText(Path.Combine(w.Prof, "modlist.txt"), "# header\r\n" + string.Join("\r\n", lines) + "\r\n");
+        w.TouchModlist();
     }
 
     static void EnableTheTestMod(PlaceInstance w) => Enable(w, "+" + Folder, "+Donor", "+Scorch");
+
+    /// <summary>The three answers ARR got wrong: status says enabled, provider= accepts the mod, and it wins the path.</summary>
+    static void AssertSeen(string firstStatus, string loadOrderStatus, string providerStatus)
+    {
+        Assert.Contains("ENABLED", loadOrderStatus);
+        Assert.DoesNotContain("not in the active load order", providerStatus);
+        Assert.Contains($"WINS: \"{Folder}\"", firstStatus);
+    }
 
     string Status(LoadOrderService svc, string? provider = null, bool formid = true)
     {
@@ -73,9 +80,7 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
         var s1 = formidFirst ? Status(svc) : Status(svc, formid: false);
         var lo = Lo(svc, w);
         var s2 = Status(svc, provider: Folder, formid: false);
-        Assert.Contains("ENABLED", lo);
-        Assert.DoesNotContain("not in the active load order", s2);
-        Assert.Contains($"WINS: \"{Folder}\"", s1);
+        AssertSeen(s1, lo, s2);
     }
 
     /// <summary>The same with a records-only read as the first index build, then a paths-only asset call.</summary>
@@ -136,8 +141,6 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
         var s1 = Status(svc);
         var lo = Lo(svc, w);
         var s2 = Status(svc, provider: Folder, formid: false);
-        Assert.Contains("ENABLED", lo);
-        Assert.DoesNotContain("not in the active load order", s2);
-        Assert.Contains($"WINS: \"{Folder}\"", s1);
+        AssertSeen(s1, lo, s2);
     }
 }
