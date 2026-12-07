@@ -56,9 +56,10 @@ public sealed record NpcFaceAnswer(FormKey Npc, IReadOnlyList<FaceRoot> Roots, I
             if (r.Reason is { } why) yield return RootLabel(r) is { } label ? $"{label}: {why}" : why;
     }
 
-    /// <summary>Which root a row is, when not the NPC's own: the NPC a SkyPatcher line draws it from, or a template root.</summary>
+    /// <summary>Which root a row is, when not the NPC's own: the root a SkyPatcher line led the walk to (the chain's
+    /// first line, whose donor may be a step before this root), or a template root.</summary>
     string? RootLabel(FaceRoot r)
-        => r.Via is { } line ? $"{FormIdToken.Of(r.Root)}, by SkyPatcher line {line}"
+        => r.Via is { } line ? $"{FormIdToken.Of(r.Root)}, through SkyPatcher line {line}"
          : r.Root == Npc ? null : $"template root {FormIdToken.Of(r.Root)}";
 }
 

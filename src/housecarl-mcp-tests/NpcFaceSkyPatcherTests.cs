@@ -101,7 +101,7 @@ public sealed class NpcFaceSkyPatcherTests : IClassFixture<NpcFaceSkyPatcherWorl
 
     static string Mesh(FormKey fk) => FaceGenFixturePath.For(fk, FaceGenSlot.Mesh);
     static string Id(FormKey fk) => FormIdToken.Of(fk);
-    static string Drawn(FormKey donor) => $"the face of {Id(donor)}, by SkyPatcher line ";
+    static string Drawn(FormKey donor) => $"the face of {Id(donor)}, through SkyPatcher line ";
 
     List<JsonElement> FormidsRows(FormKey npc)
         => JsonDocument.Parse(AssetTools.AssetStatus(_w.Svc, formids: new[] { Id(npc) }, format: "json"))
@@ -208,7 +208,7 @@ public sealed class NpcFaceSkyPatcherTests : IClassFixture<NpcFaceSkyPatcherWorl
     public void ADonorWithNoPairIsTheTargetsReason()
     {
         var error = Assert.Single(FormidsRows(_w.PairlessTarget.FormKey)).GetProperty("error").GetString();
-        Assert.Contains($"{Id(_w.PairlessDonor.FormKey)}, by SkyPatcher line ", error);
+        Assert.Contains($"{Id(_w.PairlessDonor.FormKey)}, through SkyPatcher line ", error);
         Assert.Contains(NpcFace.UseTemplateFlag, error);
     }
 
