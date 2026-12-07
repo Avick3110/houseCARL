@@ -56,11 +56,15 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
         return t;
     }
 
-    void Place(LoadOrderService svc)
+    /// <summary>Places the donor's bytes over the tint path into the test mod, and asserts they landed there.</summary>
+    void Place(LoadOrderService svc, PlaceInstance w)
     {
         var assets = JsonSerializer.Serialize(new[] { new { path = PlaceInstance.FacegenTintRel.Replace('\\', '/'), source = DonorRel.Replace('\\', '/'), source_provider = "Donor" } });
         using var doc = JsonDocument.Parse(assets);
-        log.WriteLine("---- place\n" + PlaceTools.Place(svc, doc.RootElement, patch: "Tint Test", into: null));
+        var t = PlaceTools.Place(svc, doc.RootElement, patch: "Tint Test", into: null);
+        log.WriteLine("---- place\n" + t);
+        Assert.Equal(Path.Combine(w.Mods, Folder, PlaceInstance.FacegenTintRel), w.PlacedFileFrom(t, PlaceInstance.FacegenTintRel));
+        Assert.Equal(new byte[] { 9, 9, 9, 9 }, File.ReadAllBytes(Path.Combine(w.Mods, Folder, PlaceInstance.FacegenTintRel)));
     }
 
     static object? AssetBuild(LoadOrderService svc)
@@ -76,7 +80,7 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
     {
         using var w = World();
         var svc = w.Open();
-        Place(svc);
+        Place(svc, w);
         EnableTheTestMod(w);
         var s1 = formidFirst ? Status(svc) : Status(svc, formid: false);
         var lo = Lo(svc, w);
@@ -90,7 +94,7 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
     {
         using var w = World();
         var svc = w.Open();
-        Place(svc);
+        Place(svc, w);
         EnableTheTestMod(w);
         svc.CaptureView();
         var s2 = Status(svc, provider: Folder, formid: false);
@@ -104,7 +108,7 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
     {
         using var w = World();
         var svc = w.Open();
-        Place(svc);
+        Place(svc, w);
         svc.CaptureView();
         EnableTheTestMod(w);
         var s2 = Status(svc, provider: Folder, formid: false);
@@ -136,7 +140,7 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
         var svc = w.Open();
         Lo(svc, w);
         if (warmAssetsFirst) Status(svc);
-        Place(svc);
+        Place(svc, w);
         if (registerDisabledFirst) { Enable(w, "-" + Folder, "+Donor", "+Scorch"); Status(svc); }
         EnableTheTestMod(w);
         var s1 = Status(svc);
