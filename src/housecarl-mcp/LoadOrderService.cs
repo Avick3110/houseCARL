@@ -216,8 +216,8 @@ public sealed partial class LoadOrderService : IDisposable, IAssetHost, ICheckHo
                     _resolver = LoadOrderResolver.Build(paths, ExplainPluginAbsence, Counters);
                     _text = text;
                     _resolvedPaths = paths;
-                    // A kept asset build must not be stranded by advancing the baseline here;
-                    // contract in docs/architecture/load-order-service.md.
+                    // An asset build kept across a hold drops here and the hold clears; any other drops on a stamp change in
+                    // PublishProfileReadLocked. Contract in docs/architecture/load-order-service.md.
                     if (_profileHeld is not null) { InvalidateAssetResolver(); _profileHeld = null; }
                     PublishProfileReadLocked(order, discovery, profileStamps);
                     _reResolvePending = false;                    // a full profile read: no put-off re-read is left
