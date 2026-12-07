@@ -38,6 +38,10 @@ public sealed class FaceTintSlotSixTests : IDisposable
     // A head whose slot 0 stores the same string as its slot 6.
     const string Twin = Geom + "00000803.nif";
 
+    // Heads no NPC reads: under a folder no plugin is named, and at the race's key.
+    const string NotAPlugin = @"meshes\actors\character\facegendata\facegeom\NotAPlugin\00000801.nif";
+    static readonly string AtRace = Geom + $"{FaceNpcPlugin.RaceId:X8}.nif";
+
     readonly PlaceInstance _p = new();
     readonly LoadOrderService _svc;
 
@@ -50,7 +54,7 @@ public sealed class FaceTintSlotSixTests : IDisposable
         foreach (var rel in new[] { DrawnTint, Shipped, @"textures\actors\character\female\femalehead.dds" })
             PlaceInstance.Loose(mod, rel, "x"u8.ToArray());
         var drawn = NifSetMeshes.Textured(Slots(@"data\" + OtherKey));
-        foreach (var rel in new[] { Drawn, Foreign, Plain }) PlaceInstance.Loose(mod, rel, drawn);
+        foreach (var rel in new[] { Drawn, Foreign, Plain, NotAPlugin, AtRace }) PlaceInstance.Loose(mod, rel, drawn);
         PlaceInstance.Loose(mod, Undrawn, NifSetMeshes.Textured(Slots(Shipped)));
         PlaceInstance.Loose(mod, Bare, NifSetMeshes.Textured(Slots(Shipped)));
         var twin = Slots(Shipped);
@@ -82,8 +86,17 @@ public sealed class FaceTintSlotSixTests : IDisposable
         Assert.Equal(OtherKey, site.DataPath);
         Assert.All(head.Where(l => l != site), l => Assert.Null(l.Face));
 
-        foreach (var off in new string?[] { null, Plain, Foreign, Geom + "head.nif", Geom + @"sub\00000801.nif" })
+        foreach (var off in new string?[] { null, Plain, Foreign, Geom + "head.nif", Geom + @"sub\00000801.nif", Geom + "00000801.bak" })
             Assert.All(NifLinks.Read(bytes, off).Links!, l => Assert.Null(l.Face));
+    }
+
+    [Fact]
+    public void OnlyAFaceTintShapesSlotSixCarriesTheKey()
+    {
+        var faceTint = NifLinks.Read(NifInspectFixtures.BuildSlotShape("FaceTint", ""), Drawn).Links!;
+        Assert.Equal(new[] { "SlotShape' texture slot 6" }, faceTint.Where(l => l.Face is not null).Select(l => l.Where[(l.Where.IndexOf('\'') + 1)..]));
+
+        Assert.All(NifLinks.Read(NifInspectFixtures.BuildSlotShape("Default", ""), Drawn).Links!, l => Assert.Null(l.Face));
     }
 
     [Fact]
@@ -113,6 +126,15 @@ public sealed class FaceTintSlotSixTests : IDisposable
 
         Assert.Contains(NotLoaded(Shipped) + "      face tint: " + UndrawnTint + "  no NPC in this order draws this head\n", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(Win, text.Split("texture slot 6")[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>The inert rule's other two cases: a folder that is no plugin in the order, and a key whose record is no NPC
+    /// (the race FaceNpcPlugin defines).</summary>
+    [Fact]
+    public void PathsSaysNoNpcDrawsAHeadUnderNoPluginOrAtANonNpcKey()
+    {
+        foreach (var head in new[] { NotAPlugin, AtRace })
+            Assert.Contains("  no NPC in this order draws this head\n", Paths(head), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -219,5 +241,16 @@ public sealed class FaceTintSlotSixTests : IDisposable
         var sb = new StringBuilder();
         AssetWire.AppendLink(sb, new ResolvedNifLink(link, _svc.AssetStatus(new[] { DrawnTint }).Results[0].Hit, head), slotName: false);
         Assert.Contains("face tint: " + DrawnTint + "  " + Win + " (whether an NPC in this order draws this head was not read — no plugins)\n", sb.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartObject();
+            JsonWire.WriteNifLinks(w, new AssetPathResult(Drawn, null, null) { Links = new[] { new ResolvedNifLink(link, null, head) } });
+            w.WriteEndObject();
+        }
+        var tint = JsonDocument.Parse(ms.ToArray()).RootElement.GetProperty("links")[0].GetProperty("face_tint");
+        Assert.Equal(JsonValueKind.Null, tint.GetProperty("drawn").ValueKind);
+        Assert.Equal("no plugins", tint.GetProperty("drawn_error").GetString());
     }
 }
