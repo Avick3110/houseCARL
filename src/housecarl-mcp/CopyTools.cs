@@ -27,7 +27,7 @@ public static class CopyTools
          "neither tool and still resolve from the source mod until you repoint them with " + ToolNames.NifSet +
          " set_path (texture_slot= the shape's slot; path= the copy's own texture). A head mesh's face tint is " +
          "not one of them: the game loads it from the keyed facetint path of the NPC the face is drawn from " +
-         "(a Traits-templated NPC's template root), whatever the head's slot 6 names. " +
+         "(a Traits-templated NPC's template root, or the NPC a SkyPatcher visual-style line draws it from), whatever the head's slot 6 names. " +
          "Originals are never touched, and a refusal writes nothing.")]
     public static string Copy(
         LoadOrderService svc,
