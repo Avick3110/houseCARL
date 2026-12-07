@@ -98,7 +98,8 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
         EnableTheTestMod(w);
         svc.CaptureView();
         var s2 = Status(svc, provider: Folder, formid: false);
-        Assert.DoesNotContain("not in the active load order", s2);
+        Assert.Contains($"WINS: \"{Folder}\"", s2);
+        Assert.Contains($"provider \"{Folder}\": wins", s2);
     }
 
     /// <summary>Unchanged: with no enable between, the index build reads the profile the file view was taken from, and
