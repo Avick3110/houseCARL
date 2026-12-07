@@ -779,7 +779,7 @@ static class AssetWire
     /// engine replaces it with at head attach, with its standing, or that no NPC in this order draws the head.</summary>
     static void AppendFaceTint(StringBuilder sb, ResolvedNifLink l, FaceGenHeadKey face)
     {
-        sb.Append("      data path: ").Append(l.Link.Error is { } le ? "none — " + le : l.Link.DataPath + "  " + FaceTintNotLoaded).Append('\n');
+        sb.Append("      data path: ").Append(l.Link.Error is { } le ? "none — " + le : l.Link.DataPath).Append("  ").Append(FaceTintNotLoaded).Append('\n');
         sb.Append("      face tint: ").Append(face.Tint).Append("  ");
         if (l.Head is { Drawn: false }) sb.Append("no NPC in this order draws this head");
         else
