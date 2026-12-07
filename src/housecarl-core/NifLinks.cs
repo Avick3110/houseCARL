@@ -57,10 +57,10 @@ public static class NifLinks
 
     /// <summary>The key of a mesh at <c>meshes\actors\character\facegendata\facegeom\&lt;P&gt;\&lt;name&gt;.nif</c>, the
     /// name the eight-hex form with index byte 00, the only name the engine looks a head up by; else null.</summary>
-    public static FaceGenHeadKey? HeadAt(string? meshPath)
+    static FaceGenHeadKey? HeadAt(string? meshPath)
     {
         if (meshPath is null) return null;
-        var p = meshPath.Trim().Replace('/', '\\').TrimStart('\\');
+        var p = AssetResolver.Normalize(meshPath.Trim());
         var root = FaceGenCheck.GeomRoot + "\\";
         if (!p.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return null;
         var tail = p[root.Length..];

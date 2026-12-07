@@ -485,7 +485,7 @@ ceiling-spill artifact row carries the same `links` member (and the manifest's r
 
 The links reader takes the mesh's Data path where the caller has one. At a FaceGen key
 (`meshes\actors\character\facegendata\facegeom\<P>\<name>.nif`, `<name>` the eight-hex form with index byte `00`,
-`NifLinks.HeadAt`), the texture-set slot 6 of a FaceTint-type lighting shape carries the head's key
+`NifLinks.Read`), the texture-set slot 6 of a FaceTint-type lighting shape carries the head's key
 (`NifLink.Face`): at head attach the engine replaces that slot's texture with the `.dds` at the same folder and name
 under `facetint\`, with no fallback to the string (2026-12-07, #1569; a static decompile, `FUN_1403bc400` and
 `FUN_1403b8bb0`). Both path builders take the same root NPC, file name and id, so a head is drawn with its own key's

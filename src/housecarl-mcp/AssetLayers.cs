@@ -152,7 +152,7 @@ internal sealed partial class AssetLayers
         }
 
         var results = new List<AssetPathResult>(window.Count);
-        var heads = NewHeadDraws();
+        var heads = links ? NewHeadDraws() : null;
         foreach (var sel in window)
         {
             var p = (sel.Path ?? "").Trim();
@@ -168,7 +168,7 @@ internal sealed partial class AssetLayers
                           { Standing = ProviderStandings.Of(hit, provider), FaceNote = sel.FaceNote };
                 if (links && hit.Exists && p.EndsWith(".nif", StringComparison.OrdinalIgnoreCase))
                 {
-                    var (read, readErr) = ResolveLinks(view, MeshLinks(view, view.ResolveForPlacement(p).Sources[0], p), heads);
+                    var (read, readErr) = ResolveLinks(view, MeshLinks(view, view.ResolveForPlacement(p).Sources[0], p), heads!);
                     row = row with { Links = read, LinksError = readErr };
                 }
                 results.Add(row);
@@ -953,8 +953,8 @@ internal sealed partial class AssetLayers
     }
 
     /// <summary>One path's inspect against the already-captured view. Every failure is a named per-path outcome, never a throw.
-    /// <paramref name="links"/>, when given, reads the copy's links too, the paths section's.</summary>
-    static NifInspectData NifInspectOne(AssetResolver.AssetView view, string rel, string? sourceProvider, HeadDraws? links)
+    /// <paramref name="heads"/>, when given, reads the copy's links too, the paths section's.</summary>
+    static NifInspectData NifInspectOne(AssetResolver.AssetView view, string rel, string? sourceProvider, HeadDraws? heads)
     {
         if (rel.Length == 0)
             return NifInspectData.Fail("", "empty mesh path. Pass a Data-relative path, e.g. 'meshes\\actors\\character\\facegendata\\facegeom\\Skyrim.esm\\00000007.nif'.");
@@ -992,11 +992,11 @@ internal sealed partial class AssetLayers
                 false, null, readErr ?? "could not read the resolved mesh bytes.");
 
         // One parse gives the model and, when the paths section wants them, the links of the copy read, every site.
-        var outcome = NifService.Inspect(bytes, links is not null, rel);
+        var outcome = NifService.Inspect(bytes, heads is not null, rel);
         var data = new NifInspectData(rel, NifProviderFor(chosen), providers, place.Ambiguous, false, outcome.Inspect, outcome.Error)
             { ReadIsWinner = IsWinner(place, chosen) };
-        if (links is null || outcome.Inspect is null) return data;
-        var (read, linksErr) = ResolveLinks(view, (outcome.Links, outcome.LinksError), links);
+        if (heads is null || outcome.Inspect is null) return data;
+        var (read, linksErr) = ResolveLinks(view, (outcome.Links, outcome.LinksError), heads);
         return data with { Links = read, LinksError = linksErr };
     }
 
