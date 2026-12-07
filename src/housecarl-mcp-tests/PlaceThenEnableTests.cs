@@ -67,7 +67,8 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
         => typeof(LoadOrderService).GetField("_assetResolver", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(svc);
 
     /// <summary>The ARR sequence on a fresh server: the place is the first call, so the file view is built before any
-    /// record index; the enable lands before the first record read.</summary>
+    /// record index; the enable lands before the first record read. `formidFirst: false` is a control that passes on
+    /// main too: a paths= call after the enable re-reads the profile through ReResolve, which drops the asset build there.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
