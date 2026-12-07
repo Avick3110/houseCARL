@@ -152,6 +152,7 @@ internal sealed partial class AssetLayers
         }
 
         var results = new List<AssetPathResult>(window.Count);
+        var heads = NewHeadDraws();
         foreach (var sel in window)
         {
             var p = (sel.Path ?? "").Trim();
@@ -167,7 +168,7 @@ internal sealed partial class AssetLayers
                           { Standing = ProviderStandings.Of(hit, provider), FaceNote = sel.FaceNote };
                 if (links && hit.Exists && p.EndsWith(".nif", StringComparison.OrdinalIgnoreCase))
                 {
-                    var (read, readErr) = ResolveLinks(view, MeshLinks(view, view.ResolveForPlacement(p).Sources[0]));
+                    var (read, readErr) = ResolveLinks(view, MeshLinks(view, view.ResolveForPlacement(p).Sources[0], p), heads);
                     row = row with { Links = read, LinksError = readErr };
                 }
                 results.Add(row);
@@ -193,11 +194,29 @@ internal sealed partial class AssetLayers
                                    Provider: provider, Texture: textures);
     }
 
-    /// <summary>Each link's Data path resolved against the load order, whatever copy the links were read from: the one
-    /// resolve asset_status links= and nif_inspect's paths section share.</summary>
-    static (IReadOnlyList<ResolvedNifLink>? Links, string? Error) ResolveLinks(AssetResolver.AssetView view, (IReadOnlyList<NifLink>? Links, string? Error) read)
+    /// <summary>The Data path each site loads resolved against the load order, whatever copy the links were read from, and
+    /// on a FaceGen head's slot 6 whether an NPC draws the head: the one resolve asset_status links= and nif_inspect's
+    /// paths section share.</summary>
+    static (IReadOnlyList<ResolvedNifLink>? Links, string? Error) ResolveLinks(AssetResolver.AssetView view, (IReadOnlyList<NifLink>? Links, string? Error) read, HeadDraws heads)
         => read.Links is not { } links ? (null, read.Error)
-         : (links.Select(l => new ResolvedNifLink(l, l.DataPath is { } d ? view.Resolve(d) : null)).ToList(), null);
+         : (links.Select(l => new ResolvedNifLink(l, l.Loads is { } d ? view.Resolve(d) : null, l.Face is { } f ? heads.Of(f) : null)).ToList(), null);
+
+    /// <summary>A call's reader of whether an NPC draws a FaceGen head (<see cref="FaceGenCheck.NpcAt"/>), off the call's
+    /// index taken at the first head asked about, so a call that meets no head reads no record.</summary>
+    internal HeadDraws NewHeadDraws() => new(() => _host.Resolver.Capture());
+
+    /// <summary>See <see cref="NewHeadDraws"/>.</summary>
+    internal sealed class HeadDraws(Func<LoadOrderResolver.IndexView> capture)
+    {
+        readonly Lazy<(LoadOrderResolver.IndexView? View, string? Error)> _index = new(() =>
+        {
+            try { return (capture(), null); }
+            catch (Exception ex) { return (null, ex.Message); }
+        });
+
+        internal HeadDraw Of(FaceGenHeadKey head)
+            => _index.Value is { View: { } v } ? new(FaceGenCheck.NpcAt(v, head.Plugin, head.Local), null) : new(null, _index.Value.Error);
+    }
 
     /// <summary>The one capture a <see cref="FileSelection"/> reads: the call's asset view, <paramref name="seeds"/> as
     /// given and, when they name an NPC, the face door's answers over the pin taken with it, or why the load order could
@@ -928,12 +947,14 @@ internal sealed partial class AssetLayers
     public NifInspectBatchData NifInspect(IReadOnlyList<string> relPaths, string? sourceProvider, bool links = false)
     {
         var captured = _host.CaptureAssets();
-        var results = relPaths.Select(p => InspectMesh(captured.View, captured.ModsRootOrNull, new MeshRow(p ?? "", false), sourceProvider, links)).ToList();
+        var heads = links ? NewHeadDraws() : null;
+        var results = relPaths.Select(p => InspectMesh(captured.View, captured.ModsRootOrNull, new MeshRow(p ?? "", false), sourceProvider, heads)).ToList();
         return new NifInspectBatchData(results, captured.View.BsaFailures, captured.View.RootFailures, captured.Warnings, captured.ProfileName);
     }
 
-    /// <summary>One path's inspect against the already-captured view. Every failure is a named per-path outcome, never a throw.</summary>
-    static NifInspectData NifInspectOne(AssetResolver.AssetView view, string rel, string? sourceProvider, bool links)
+    /// <summary>One path's inspect against the already-captured view. Every failure is a named per-path outcome, never a throw.
+    /// <paramref name="links"/>, when given, reads the copy's links too, the paths section's.</summary>
+    static NifInspectData NifInspectOne(AssetResolver.AssetView view, string rel, string? sourceProvider, HeadDraws? links)
     {
         if (rel.Length == 0)
             return NifInspectData.Fail("", "empty mesh path. Pass a Data-relative path, e.g. 'meshes\\actors\\character\\facegendata\\facegeom\\Skyrim.esm\\00000007.nif'.");
@@ -971,11 +992,11 @@ internal sealed partial class AssetLayers
                 false, null, readErr ?? "could not read the resolved mesh bytes.");
 
         // One parse gives the model and, when the paths section wants them, the links of the copy read, every site.
-        var outcome = NifService.Inspect(bytes, links);
+        var outcome = NifService.Inspect(bytes, links is not null, rel);
         var data = new NifInspectData(rel, NifProviderFor(chosen), providers, place.Ambiguous, false, outcome.Inspect, outcome.Error)
             { ReadIsWinner = IsWinner(place, chosen) };
-        if (!links || outcome.Inspect is null) return data;
-        var (read, linksErr) = ResolveLinks(view, (outcome.Links, outcome.LinksError));
+        if (links is null || outcome.Inspect is null) return data;
+        var (read, linksErr) = ResolveLinks(view, (outcome.Links, outcome.LinksError), links);
         return data with { Links = read, LinksError = linksErr };
     }
 

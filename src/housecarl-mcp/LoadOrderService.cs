@@ -419,6 +419,7 @@ public sealed partial class LoadOrderService : IDisposable, IAssetHost, ICheckHo
                                             IReadOnlyList<FaceGenSeed>? seeds, FaceSources? faceSources, bool needView,
                                             FileExclusion? exclude = null)
         => _assetLayers.SelectMeshes(entries, under, provider, seeds, faceSources, needView, exclude);
+    internal AssetLayers.HeadDraws NewHeadDraws() => _assetLayers.NewHeadDraws();
     public (IReadOnlyDictionary<FormKey, NpcFaceAnswer>? Faces, string? Error) NpcFaces(IReadOnlyCollection<FormKey> keys, FaceSources? sources = null) => _assetLayers.NpcFaces(keys, sources);
     public FaceSources? IntoFaceSources(string? into) => _assetLayers.IntoFaceSources(into);
     public FaceSources? ProviderFaceSources(string? provider) => _assetLayers.ProviderFaceSources(provider);

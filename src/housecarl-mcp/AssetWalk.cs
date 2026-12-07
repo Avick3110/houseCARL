@@ -152,11 +152,11 @@ internal sealed partial class AssetLayers
                 if (n.Copy is null) continue;
                 if (n.Path.EndsWith(".nif", StringComparison.OrdinalIgnoreCase))
                 {
-                    var (links, err) = MeshLinks(view, n.Copy);
+                    var (links, err) = MeshLinks(view, n.Copy, n.Path);
                     if (links is null) { notes.Add($"{n.Path}{WalkCut.LinksUnread}{err}"); continue; }
                     foreach (var l in links)
                     {
-                        if (l.DataPath is { } d) AddFile(d, l.Kind.Edge(), n.Path);
+                        if (l.Loads is { } d) AddFile(d, l.Kind.Edge(), n.Path);
                         else AddError(l.Raw, l.Kind.Edge(), n.Path, l.Error!);
                     }
                 }
@@ -205,12 +205,13 @@ internal sealed partial class AssetLayers
     static AssetWalkNode ErrorNode(string path, string edge, string pulledBy, string error)
         => new(path, edge, pulledBy, WalkStanding.Error, null, Error: error);
 
-    /// <summary>The files one copy of a mesh names, each once at its first site, unresolved; or why they could not be read.</summary>
-    internal static (IReadOnlyList<NifLink>? Links, string? Error) MeshLinks(AssetResolver.AssetView view, PlacementSource copy)
+    /// <summary>The files one copy of the mesh at <paramref name="meshPath"/> names, each once at its first site, unresolved;
+    /// or why they could not be read.</summary>
+    internal static (IReadOnlyList<NifLink>? Links, string? Error) MeshLinks(AssetResolver.AssetView view, PlacementSource copy, string meshPath)
     {
         var (bytes, readErr) = view.ReadSource(copy);
         if (bytes is null) return (null, readErr ?? "could not read the mesh bytes.");
-        var (links, err) = NifLinks.Read(bytes);
+        var (links, err) = NifLinks.Read(bytes, meshPath);
         return links is null ? (null, err) : (NifLinks.FirstSites(links), null);
     }
 

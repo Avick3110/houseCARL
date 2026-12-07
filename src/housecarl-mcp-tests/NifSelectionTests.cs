@@ -247,8 +247,8 @@ public sealed class NifSelectionTests : IDisposable
     [Fact]
     public void ARowFailingAtItsOwnErrorKeepsItsOnDisk()
     {
-        var disk = AssetLayers.InspectMesh(null, null, new MeshRow(Path.Combine(_p.Root, "hcns-own.nif"), true, Error: "bad row"), null, false);
-        var data = AssetLayers.InspectMesh(null, null, new MeshRow(Arch1, false, Error: "bad row"), null, false);
+        var disk = AssetLayers.InspectMesh(null, null, new MeshRow(Path.Combine(_p.Root, "hcns-own.nif"), true, Error: "bad row"), null, null);
+        var data = AssetLayers.InspectMesh(null, null, new MeshRow(Arch1, false, Error: "bad row"), null, null);
 
         Assert.Equal("bad row", disk.Error);
         Assert.True(disk.OnDisk);

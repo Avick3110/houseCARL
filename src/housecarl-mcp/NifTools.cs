@@ -95,7 +95,7 @@ public static class NifTools
                      "a behaviour graph or a sky-shader texture; the first two are in 'strings'), under each " +
                      "the Data path it names with the load order's winner, ABSENT (with the reason when MO2 hides the " +
                      "copy), or, at a 'not read' slot nothing provides, 'not read' rather than ABSENT, or, when it names " +
-                     "none, why; the links are read from the copy read, and each standing is the " +
+                     "none, why. " + AssetWire.FaceTintLinkWords + " The links are read from the copy read, and each standing is the " +
                      "load order's; " +
                      "'shader' the shader property (block type, '(shared with ...)' as for alpha, the shader type such as SkinTint / FaceTint / " +
                      "HairTint / EnvironmentMap / Parallax, the SLSF1+SLSF2 flags by name, and on a Skyrim-layout " +
