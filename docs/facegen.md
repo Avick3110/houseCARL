@@ -26,8 +26,9 @@ byte is masked to `00` because the file already lives in the defining plugin's o
 
 Which pair an NPC's face is drawn from is one answer, and every tool reads the same one: `housecarl_asset_status`
 `formids=` and `walk=true` and `housecarl_nif_inspect formids=` name it, `housecarl_place formid=` places it (and
-refuses an NPC with several template roots), and this check judges an NPC's own pair and leaves the rest out,
-naming no pair. The pair is
+refuses an NPC with several roots, a leveled template's or a random visual style's), and this check judges an NPC's
+own pair and leaves the rest out, naming no pair, except that the NPC a SkyPatcher line draws a face from is judged
+at its own key, whatever the call's `plugins=`, `exclude=` or record scope. The pair is
 Mutagen's resolved FaceGen link (the path above, spelled `Meshes\`/`Textures\`), asked on the NPC its face is drawn
 from. houseCARL adds three
 things Mutagen does not do:
@@ -39,14 +40,17 @@ things Mutagen does not do:
   template is one writer of that root; SkyPatcher's `copyVisualStyle` is another, written after the template, at
   data load and again after a save loads. An NPC a `copyVisualStyle` line applies to (the last such line in apply
   order) draws its face from the line's donor: the donor's pair at the donor's key, judged against the donor's head
-  parts. The walk goes on from the donor, through its own template or its own line. The answer is the donor's
-  pair, with the line "the face of X, by SkyPatcher line <file>:<line> (copyVisualStyle=…)". A
+  parts. The walk goes on from the donor, through its own template or its own line, and the answer is the pair
+  where it ends, with the line "the face of X, through SkyPatcher line <file>:<line> (copyVisualStyle=…)": X is
+  that end, and the line is the first on the way, so its donor is X only when the walk stops there. A
   `setRandomVisualStyle` or `addRandomVisualStyle` line picks one NPC of its form list per save, so each NPC in the
-  list is a root, "one of N". A line that does not hop leaves the NPC its own pair, with a note saying why: its
-  donor names no NPC in the order (SkyPatcher applies nothing), whether it applies to this NPC is unresolved (a
-  filter with no static evaluation), or the donor's face leads back to this NPC (SkyPatcher 8 skips such a line;
-  before 8 the game's face walk would not end). A line in an INI the game does not read (shadowed, its filename
-  gate unmet, or its folder switched off) is not read here either. xEdit and the Creation Kit show none of this.
+  list is a root, "one of N". A line that does not hop is read as absent, with a note saying why, so the NPC answers
+  its own pair, or its template root's when it has a Traits template: its donor names no NPC in the order
+  (SkyPatcher applies nothing), an unresolved face line comes after the last one that applies (whether it applies
+  to this NPC has no static evaluation), the donor's face leads back to this NPC (SkyPatcher 8 skips such a line;
+  before 8 the game's face walk would not end), or the SkyPatcher replay of the NPC failed. A line in an INI the
+  game does not read (shadowed, its filename gate unmet, or its folder switched off) is not read here either. xEdit
+  and the Creation Kit show none of this.
 - **A reason when Mutagen names no pair**, the first input of its gate the record leaves unmet, stated once:
   - the race is not set, not read, or not a race;
   - the race has no `FaceGenHead` flag (a horse, a dragon, a draugr shell): no FaceGen, as the CK bakes none;
@@ -168,8 +172,8 @@ the mod providing it is disabled.
 the engine looks up the new id and finds nothing. A merge changes the defining master too, so both the folder and
 the filename move. Renaming the files to the new key is the fix. Each head `.nif` also names a FaceTint `.dds`
 in texture slot 6, and a rename leaves that string at the old FormID, but the face does not come from it: the game
-builds the tint path from the key (the defining master's folder and the local id, as above; for a Traits-templated
-NPC, its template root's) and loads that `.dds`, whatever slot 6 names ([an in-game A/B by
+builds the tint path from the face root's key (the defining master's folder and the local id, as above; the root
+is a Traits-templated NPC's template root, or the NPC a SkyPatcher line draws the face from) and loads that `.dds`, whatever slot 6 names ([an in-game A/B by
 Piranha91](https://github.com/Piranha91/NPC-Plugin-Chooser-2/blob/master/docs/FaceTintEngineTest-2026-08.md) pointed
 slot 6 at a missing file and then at another NPC's tint; the face followed the keyed `.dds` both times). Rewriting
 slot 6 too (`housecarl_nif_set` `op="set_path"`, `texture_slot=6`) keeps the mesh consistent for tools that read
@@ -215,8 +219,8 @@ nothing the user can observe.
 pair the NPC's face is drawn from at once, into a new MO2 mod folder the user then enables. For a Traits-templated
 NPC that is its template root's pair, the face of every NPC on that root, and the row says "face: the face of
 template root X"; for an NPC a SkyPatcher `copyVisualStyle` line draws from a donor, the donor's pair at the
-donor's key, with the line on the row. The NPC is read from the active order or the `into=` patch; a leveled template's several roots,
-or an NPC with no pair, refuses the call; place one root by its own FormID, or the file by `path=`. Place both halves from the same source — one alone re-creates the
+donor's key, with the line on the row. The NPC is read from the active order or the `into=` patch; several roots
+(a leveled template's, or a random visual style's list), or an NPC with no pair, refuses the call; place one root by its own FormID, or the file by `path=`. Place both halves from the same source — one alone re-creates the
 mismatch. No placement needs a slot-6 edit for the tint to render: the game loads the tint from the keyed path
 of the NPC the face is drawn from, not from the `.nif`'s slot 6. After a renumber or a re-home slot 6 still names the old key; rewriting it is
 optional tidiness for tools that read the mesh.
