@@ -1,0 +1,1 @@
+- **`nif_inspect` paths and `asset_status links=true` no longer show a FaceGen head's slot-6 string as the face's tint: they mark it not loaded and name the keyed tint the game draws, or say no NPC draws the head.** Check with `nif_inspect sections=paths` on any facegeom head.
