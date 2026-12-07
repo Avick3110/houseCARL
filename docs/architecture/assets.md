@@ -648,7 +648,16 @@ reason, plus the chain's errors:
   `EnumerateAssetLinks(Resolved)` over a race cache the door holds, so no lane spells a FaceGen path of its own.
   The tests' face fixtures spell a key's path with `FaceGenFixturePath` (in the generator project), apart from the
   product's own check, so a test sees the two drift.
-- **houseCARL adds the Traits walk** (`FaceRoots`, capped at `TemplateChainCap` hops), which Mutagen lacks, and,
+- **houseCARL adds the face root walk** (`FaceRoots`, capped at `TemplateChainCap` hops), which Mutagen lacks: the
+  Traits template, and beside it the SkyPatcher visual-style lines (`copyVisualStyle`, `set/addRandomVisualStyle`),
+  which write the engine's face root after the template does and so hop first. The SkyPatcher layer lives above
+  core, so the host hands the door a link per NPC (`FaceLink`, from `AssetLayers.FaceLinks` in
+  `SkyPatcherFaceLinks.cs`): it indexes the NPC folders' game-visible face lines once per call, the NPCs a line's
+  direct list names (every NPC when a line has a finder or no direct list), and replays only those NPCs
+  (`SkyPatcherReplay.Replay`) to find the last line that applies (its directive) or is unresolved
+  (`SkyPatcherOverlayResult.UnresolvedLines`). A donor that names no NPC, an unresolved line after the last one that
+  applies, or a donor whose chain leads back gives no hop and a note. Every lane reads the link through the door;
+  none looks a line up itself. And,
   where Mutagen yields no link, **one reason**: the first unmet input of Mutagen's gate, in the order no race / race
   not read / not a race, no `FaceGenHead`, `Traits` with no `Template`, `ACBS` 0x100. Mutagen's gate is named as it
   is, not coded around: a 0x100 NPC the CK baked still gets the reason, not a pair.
@@ -662,7 +671,7 @@ reason, plus the chain's errors:
   not-found sentence.
 
 Each lane shows the answer in its own shape: a row per root path with `face_note` ("the face of template root X",
-", one of N"), an error row per reason (`no FaceGen pair — …`), a walk note, a `place` refusal (several roots, or no
+"the face of X, by SkyPatcher line …", ", one of N", and a non-hopping line's note), an error row per reason (`no FaceGen pair — …`), a walk note, a `place` refusal (several roots, or no
 pair), and the check's exclusion counts by `FaceGap`.
 
 The door reads each NPC, template and race through the lane's own record sources (`AssetLayers.Faces`, one fetch

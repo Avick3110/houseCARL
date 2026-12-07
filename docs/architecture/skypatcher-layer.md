@@ -1,6 +1,6 @@
 ---
 updated: 2026-11-17
-covers: [src/housecarl-core/SkyPatcherParse.cs, src/housecarl-core/SkyPatcherCatalog.cs, src/housecarl-core/SkyPatcherFieldMap.cs, src/housecarl-core/SkyPatcherDiscovery.cs, src/housecarl-core/SkyPatcherReach.cs, src/housecarl-core/SkyPatcherOverlay.cs, src/housecarl-core/SkyPatcherConflicts.cs, src/housecarl-core/SkyPatcherDraft.cs, src/housecarl-core/SkyPatcherEditorIds.cs, src/housecarl-mcp/SkyPatcherTools.cs, src/housecarl-mcp/SkyPatcherReplay.cs]
+covers: [src/housecarl-core/SkyPatcherParse.cs, src/housecarl-core/SkyPatcherCatalog.cs, src/housecarl-core/SkyPatcherFieldMap.cs, src/housecarl-core/SkyPatcherDiscovery.cs, src/housecarl-core/SkyPatcherReach.cs, src/housecarl-core/SkyPatcherOverlay.cs, src/housecarl-core/SkyPatcherConflicts.cs, src/housecarl-core/SkyPatcherDraft.cs, src/housecarl-core/SkyPatcherEditorIds.cs, src/housecarl-mcp/SkyPatcherTools.cs, src/housecarl-mcp/SkyPatcherReplay.cs, src/housecarl-mcp/SkyPatcherFaceLinks.cs]
 ---
 # The SkyPatcher layer
 
@@ -198,6 +198,12 @@ wrong value. Unknown keys, unmapped ops, unevaluable filters and value failures 
 warnings. Every CLEAN and COLLECTION op in the catalog has exactly one field-map entry, either a
 mapping or an explicit `Unmapped` with a reason; HARD ops have none, and CI rejects one that
 acquires a mapping.
+
+The visual-style ops (`copyVisualStyle`, `set/addRandomVisualStyle`) stay directives: the post state leaves the
+record's head parts as they are. What they change is the NPC's face root, which the face door reads instead
+(`NpcFace`; docs/architecture/assets.md, One FaceGen answer per NPC): `AssetLayers.FaceLinks`
+(`SkyPatcherFaceLinks.cs`) takes the last face directive in apply order as the hop, and a face line in
+`SkyPatcherOverlayResult.UnresolvedLines` after it as no hop, said.
 
 A warning rides an overlay read when its line bears on a record read: the line's verdict is Match
 or Unresolved for some record, or its NoMatch rests on the warned value. Inside a finder a token

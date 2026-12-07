@@ -13,6 +13,9 @@ internal interface ICheckHost : ILoadOrderHost
 
     /// <summary>A pinned index, the four MO2 roots and the asset resolver for that same profile (in a call, its frozen copy), in one <c>_gate</c> hold; <paramref name="afterPin"/> runs after the pin.</summary>
     (LoadOrderService.ViewPin Pin, Mo2Roots Roots, AssetResolver Assets) CapturePinRootsAndAssets(Action? afterPin);
+
+    /// <summary>The SkyPatcher lines that draw an NPC's face from another NPC, over <paramref name="captured"/>'s layer.</summary>
+    Func<FormKey, HousecarlCore.FaceLink?> FaceLinks(AssetCapture captured, LoadOrderResolver.IndexView view, LoadOrderResolver.OverlaySession session);
 }
 
 /// <summary>The checks area: the errors, scripts, facegen and dialogue sweeps.</summary>
@@ -327,8 +330,10 @@ internal sealed class RecordChecks
                 .ToList();
         }
 
+        using var session = resolver.OpenSession();
         var result = FaceGenCheck.Run(resolver, view, assets, PluginsIn, plugins, limit,
-                                      offOrder.Count > 0 ? offOrder : null, recordScope, classes, countsOnly, excluded);
+                                      offOrder.Count > 0 ? offOrder : null, recordScope, classes, countsOnly, excluded,
+                                      _host.FaceLinks(captured, view, session));
         // The build's warnings, taken in this one hold, ride only a sweep that ran.
         return result.Success ? result with { AssetWarnings = captured.Warnings } : result;
     }

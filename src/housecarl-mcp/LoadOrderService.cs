@@ -389,6 +389,10 @@ public sealed partial class LoadOrderService : IDisposable, IAssetHost, ICheckHo
                                                                  SkyPatcherDraft.Plan? draft, SkyPatcherOverlay.WarningSink? warnings)
         => _assetLayers.OpenSkyPatcherReplay(captured, view, session, out draftRefusal, draft, warnings);
 
+    // The face links for the checks area's facegen sweep.
+    Func<FormKey, FaceLink?> ICheckHost.FaceLinks(AssetCapture captured, LoadOrderResolver.IndexView view, LoadOrderResolver.OverlaySession session)
+        => _assetLayers.FaceLinks(captured, view, session);
+
     // The assets area's tool-facing surface; the bodies are in AssetLayers.cs and SkyPatcherReplay.cs.
     public AssetStatusData AssetStatus(IReadOnlyList<string> relPaths, IReadOnlyList<string>? under = null, int limit = 0, int offset = 0,
                                        IReadOnlyList<FaceGenSeed>? seeds = null, bool wholeSelection = false,

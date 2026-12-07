@@ -39,14 +39,15 @@ public static class FaceGenCheck
                                          SweepScope? recordScope = null,
                                          FaceGenFindingClass classes = FaceGenFindingClass.All,
                                          bool countsOnly = false,
-                                         SweepExclusion.Resolved? exclude = null)
+                                         SweepExclusion.Resolved? exclude = null,
+                                         Func<FormKey, FaceLink?>? link = null)
     {
         var findings = new List<FaceGenFinding>();
         var withheld = new List<FaceGenFinding>();
         var byClass = new Dictionary<string, int>(StringComparer.Ordinal);
         var byMod = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         int totalFound = 0, npcsScanned = 0, templated = 0, noPole = 0, noPoleUnreadable = 0, noFaceGenRace = 0, raceUnresolved = 0;
-        int excludedFromScope = 0, charGenPreset = 0, player = 0, useTemplateFlag = 0, traitsNoTemplate = 0;
+        int excludedFromScope = 0, charGenPreset = 0, player = 0, useTemplateFlag = 0, traitsNoTemplate = 0, skyPatcherFace = 0;
         bool listFamilySplit = classes != FaceGenFindingClass.All && classes.HasFlag(FaceGenFindingClass.FamilySplit);
         bool listNeverBaked = classes != FaceGenFindingClass.All && classes.HasFlag(FaceGenFindingClass.NeverBaked);
 
@@ -109,7 +110,9 @@ public static class FaceGenCheck
         using var session = resolver.OpenSession();
         // The face door over the winners, so the check's gate and pair are every lane's (docs/facegen.md).
         var reads = new RoundReads(keys => BodyGather.Winners(view, session, keys));
-        var faces = new NpcFace(reads.Get);
+        var faces = new NpcFace(reads.Get, link: link);
+        // The face roots of the NPCs a SkyPatcher line draws from another NPC, judged at their own keys after the selection.
+        var donors = new List<FormKey>();
 
         // One plugin's bodies for many NPCs; an open fault surfaces raw, as the one-record read this replaced surfaced it.
         void Collect(string plugin, IReadOnlyCollection<FormKey> keys, Dictionary<FormKey, IMajorRecordGetter> sink)
@@ -119,12 +122,20 @@ public static class FaceGenCheck
             { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(inner).Throw(); }
         }
 
-        void Judge(FormKey fk, IMajorRecordGetter body, string winnerPlugin, bool offOrderFile, int order)
+        void Judge(FormKey fk, IMajorRecordGetter body, string winnerPlugin, bool offOrderFile, int order, bool donor = false)
         {
-            if (recordScope is not null && !recordScope.Matches(fk, body)) return;
+            if (!donor && recordScope is not null && !recordScope.Matches(fk, body)) return;
             if (!judged.Add(fk)) return;
             npcsScanned++;
             if (body is not INpcGetter npc) return;
+            // A SkyPatcher line that draws the face from another NPC sets it after any template does: the face is that
+            // NPC's bake, so this NPC is excluded and the face root is judged at its own key.
+            if (faces.LinkOf(fk) is not null && faces.Of(fk, npc) is { Redirected: true } drawn)
+            {
+                skyPatcherFace++;
+                donors.AddRange(drawn.Roots.Select(r => r.Root));
+                return;
+            }
             // A face drawn from a template root is that root's bake, not this NPC's: excluded, as is an NPC Mutagen
             // names no pair for, counted by the reason.
             // The flag alone says the face is a template root's, so the chain is not walked for an answer thrown away.
@@ -193,6 +204,11 @@ public static class FaceGenCheck
                     catch (Exception e) { scanError ??= $"{name}: {e.GetType().Name}: {e.Message}"; }
                     finally { (ov as IDisposable)?.Dispose(); }
                 }
+
+            // Each face root a SkyPatcher line draws from, judged once at its load-order winner, whatever the scope.
+            foreach (var d in donors)
+                if (!judged.Contains(d) && view.ResolveWinner(d) is { } dw && reads.Get(d) is { } db)
+                    Judge(d, db, dw.WinnerPlugin, offOrderFile: false, next++, donor: true);
 
             // The stale-bake poles, one read per pole plugin; only the verdicts outlive its group.
             foreach (var g in poleWait.GroupBy(p => p.Pole, StringComparer.OrdinalIgnoreCase))
@@ -312,7 +328,8 @@ public static class FaceGenCheck
                                       assets.RootFailures, NoComparisonPoleUnreadable: noPoleUnreadable,
                                       ArchiveFailures: assets.BsaFailures,
                                       NeverBakedCharGenPreset: charGenPreset, NeverBakedPlayer: player,
-                                      NpcsUseTemplateFlag: useTemplateFlag, NpcsTraitsNoTemplate: traitsNoTemplate);
+                                      NpcsUseTemplateFlag: useTemplateFlag, NpcsTraitsNoTemplate: traitsNoTemplate,
+                                      NpcsSkyPatcherFace: skyPatcherFace);
 
         // ---- the per-NPC join ---------------------------------------------------------------------
         void Classify(FormKey fk, IMajorRecordGetter body, string winnerPlugin, bool offOrderFile, int order, string meshPath, string tintPath)
@@ -632,7 +649,8 @@ public sealed record FaceGenCheckResult(
     int NeverBakedCharGenPreset = 0,   // the 'never_baked' rows by kind
     int NeverBakedPlayer = 0,
     int NpcsUseTemplateFlag = 0,       // excluded: ACBS 0x100, for which Mutagen names no face
-    int NpcsTraitsNoTemplate = 0)      // excluded: the Traits flag with no Template, for which Mutagen names no face
+    int NpcsTraitsNoTemplate = 0,      // excluded: the Traits flag with no Template, for which Mutagen names no face
+    int NpcsSkyPatcherFace = 0)        // excluded: drawn from another NPC by a SkyPatcher line, whose face root is judged instead
 {
     public bool Success => Error is null;
 

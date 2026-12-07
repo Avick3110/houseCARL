@@ -92,7 +92,7 @@ public static class SkyPatcherOverlay
     /// <summary>One HARD op that applies to this record but has no static resolution; <see cref="Reason"/> names why.</summary>
     public sealed record SkyPatcherDirective(string File, int LineNumber, string Op, string RawValue, string Reason);
 
-    /// <summary>The overlay outcome for one record: what applied in order, what stayed a directive, the warnings that bear on it, the lines they ride on, and the lines holding notes because they do not reach it.</summary>
+    /// <summary>The overlay outcome for one record: what applied in order, what stayed a directive, the warnings that bear on it, the lines they ride on, the lines holding notes because they do not reach it, and the lines skipped because whether they apply is unresolved.</summary>
     public sealed record SkyPatcherOverlayResult(
         IReadOnlyList<SkyPatcherAppliedOp> Applied,
         IReadOnlyList<SkyPatcherDirective> Directives,
@@ -100,7 +100,8 @@ public static class SkyPatcherOverlay
         int LinesMatched,
         int LinesSkippedUnresolvedFilter,
         IReadOnlyList<(string File, int Line)> NoteLines,
-        IReadOnlyList<(string File, int Line)> RidingLines);
+        IReadOnlyList<(string File, int Line)> RidingLines,
+        IReadOnlyList<(string File, int Line)>? UnresolvedLines = null);
 
     // ---- entry: replay the ordered lines onto one record copy ----
 
@@ -113,6 +114,7 @@ public static class SkyPatcherOverlay
         var applied = new List<SkyPatcherAppliedOp>();
         var directives = new List<SkyPatcherDirective>();
         var warnings = new List<string>();
+        var unresolved = new List<(string File, int Line)>();
         var warn = new FilterWarnings(warnings);
         int matched = 0, unresolvedSkips = 0;
 
@@ -131,6 +133,7 @@ public static class SkyPatcherOverlay
             if (classified.UnknownKey)
             {
                 unresolvedSkips++;
+                unresolved.Add((line.File, line.LineNumber));
                 warn.Flush(rides: true);
                 warnings.Add($"{where}: {UnknownKeyText(line, catalog, recordCatalog)}");
                 continue;
@@ -143,6 +146,7 @@ public static class SkyPatcherOverlay
             if (verdict == FilterVerdict.Unresolved)
             {
                 unresolvedSkips++;
+                unresolved.Add((line.File, line.LineNumber));
                 var names = string.Join(", ", filters.Select(f => f.seg.Key));
                 warnings.Add($"{where}: line skipped — carries filter(s) with no static evaluation ({names}); whether it applies to {Ident(fk, editorId)} is UNRESOLVED (see the per-filter warning for why).");
                 continue;
@@ -179,7 +183,7 @@ public static class SkyPatcherOverlay
             }
         }
 
-        return new SkyPatcherOverlayResult(applied, directives, warnings, matched, unresolvedSkips, warn.NoteLines, warn.RidingLines);
+        return new SkyPatcherOverlayResult(applied, directives, warnings, matched, unresolvedSkips, warn.NoteLines, warn.RidingLines, unresolved);
     }
 
     static string ParseNoteText(string note) => $"parse note — {note}";

@@ -1,0 +1,1 @@
+- **An NPC a SkyPatcher `copyVisualStyle` line restyles now gets its donor's face on every FaceGen tool, and the facegen check judges the donor instead of the NPC's own unused bake.** Check: `asset_status formids=` on that NPC names the donor's pair and the line.
