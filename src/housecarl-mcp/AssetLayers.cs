@@ -203,14 +203,14 @@ internal sealed partial class AssetLayers
 
     /// <summary>A call's reader of whether an NPC draws a FaceGen head (<see cref="FaceGenCheck.NpcAt"/>), off the call's
     /// index taken at the first head asked about, so a call that meets no head reads no record.</summary>
-    internal HeadDraws NewHeadDraws() => new(() => _host.Resolver);
+    internal HeadDraws NewHeadDraws() => new(() => { var r = _host.Resolver; return (r, r.Capture()); });
 
     /// <summary>See <see cref="NewHeadDraws"/>. Holds the overlay session its NPC reads open until disposed.</summary>
-    internal sealed class HeadDraws(Func<LoadOrderResolver> resolver) : IDisposable
+    internal sealed class HeadDraws(Func<(LoadOrderResolver Resolver, LoadOrderResolver.IndexView View)> capture) : IDisposable
     {
         readonly Lazy<(LoadOrderResolver? Resolver, LoadOrderResolver.IndexView View, string? Error)> _index = new(() =>
         {
-            try { var r = resolver(); return (r, r.Capture(), null); }
+            try { var (r, v) = capture(); return (r, v, null); }
             catch (Exception ex) { return (null, default, ex.Message); }
         });
         LoadOrderResolver.OverlaySession? _session;
