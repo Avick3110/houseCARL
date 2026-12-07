@@ -235,3 +235,41 @@ public sealed class NpcFaceSkyPatcherTests : IClassFixture<NpcFaceSkyPatcherWorl
         }
     }
 }
+
+/// <summary>A face line carrying a key the SkyPatcher reference does not know: the overlay skips it as unresolved on
+/// every record, so the NPC it names and an NPC it does not name both keep their own pair, with the note.</summary>
+public sealed class NpcFaceSkyPatcherUnknownKeyTests : IDisposable
+{
+    readonly FaceGenPoleWorld _w = new("HcFaceSpKey");
+    readonly Npc _target, _other, _donor;
+    readonly LoadOrderService _svc;
+
+    public NpcFaceSkyPatcherUnknownKeyTests()
+    {
+        var mod = new SkyrimMod(ModKey.FromFileName("HcFaceSpKey.esp"), SkyrimRelease.SkyrimSE);
+        Npc N(string edid) { var n = mod.Npcs.AddNew(edid); n.Race.SetTo(_w.Race); return n; }
+        (_target, _other, _donor) = (N("HcSpKeyTarget"), N("HcSpKeyOther"), N("HcSpKeyDonor"));
+        _w.Write(mod, "SpKey", true, _w.RaceMod);
+        foreach (var n in mod.Npcs) _w.Bake("SpKey", n.FormKey);
+        SkyPatcherSwitchesFile.Write(_w.ModDir("SpKey"));
+        var dir = Path.Combine(_w.ModDir("SpKey"), "SKSE", "Plugins", "SkyPatcher", "npc");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "key.ini"),
+            $"filterByNpcs=HcFaceSpKey.esp|{_target.FormKey.ID:X}:hcNoSuchKey=1:copyVisualStyle=HcFaceSpKey.esp|{_donor.FormKey.ID:X}\r\n");
+        _svc = _w.Open();
+    }
+
+    public void Dispose() => _w.Dispose();
+
+    [Fact]
+    public void AnUnknownKeyLineIsUnresolvedOnEveryNpc()
+    {
+        foreach (var npc in new[] { _target.FormKey, _other.FormKey })
+        {
+            var rows = JsonDocument.Parse(AssetTools.AssetStatus(_svc, formids: new[] { FormIdToken.Of(npc) }, format: "json"))
+                                   .RootElement.GetProperty("results").EnumerateArray().ToList();
+            Assert.Contains(rows, r => string.Equals(r.GetProperty("path").GetString(), FaceGenFixturePath.For(npc, FaceGenSlot.Mesh), StringComparison.OrdinalIgnoreCase));
+            Assert.All(rows, r => Assert.Contains("whether it applies to this NPC is UNRESOLVED", r.GetProperty("face_note").GetString()));
+        }
+    }
+}

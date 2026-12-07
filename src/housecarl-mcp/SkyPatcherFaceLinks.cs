@@ -47,9 +47,10 @@ internal sealed partial class AssetLayers
                     if (face.seg is null) continue;
                     _lines[(line.File, line.LineNumber)] = (i, face.cls.Operation!.Name, face.seg.Values.FirstOrDefault(),
                                                             $"{line.File}:{line.LineNumber} ({face.seg.Key}={face.seg.RawValue})");
-                    // A line with a direct list and no finder reaches only the NPCs that list names.
+                    // A line with a direct list and no finder reaches only the NPCs that list names; one with a key the
+                    // reference does not know is unresolved on every NPC, as the overlay skips it on every record.
                     var shape = classified.Shape;
-                    if (shape.Direct.Count == 0 || shape.HasFinderReach) { _everyNpc = true; continue; }
+                    if (classified.UnknownKey || shape.Direct.Count == 0 || shape.HasFinderReach) { _everyNpc = true; continue; }
                     foreach (var (seg, _) in shape.Direct)
                         foreach (var v in seg.Values)
                             if (RuntimeTargets.Resolve(v, nameof(Npc), replay.Forms) is { } k) _named.Add(k);
@@ -78,7 +79,7 @@ internal sealed partial class AssetLayers
                               .Where(_lines.ContainsKey).Select(k => (Key: k, _lines[k].Order)).DefaultIfEmpty().MaxBy(x => x.Order);
             if (open.Key.File is not null && (hop.Key.File is null || open.Order > hop.Order))
                 return new FaceLink(Array.Empty<FormKey>(), _lines[open.Key].Text,
-                                    "whether it applies to this NPC is UNRESOLVED (a filter with no static evaluation), so the face is read without it");
+                                    "whether it applies to this NPC is UNRESOLVED (a records read with the SkyPatcher overlay says why), so the face is read without it");
             if (hop.Key.File is null) return null;
             var (_, op, value, text) = _lines[hop.Key];
             var token = value?.SubArgs.FirstOrDefault() ?? "";
