@@ -140,6 +140,8 @@ public sealed class FaceTintSlotSixTests : IDisposable
         Assert.Equal(DrawnTint, site.Loads);
         Assert.Equal(OtherKey, site.DataPath);
         Assert.All(head.Where(l => l != site), l => Assert.Null(l.Face));
+        // The key is matched ignoring case, the .NIF extension included.
+        Assert.Equal(0x801u, NifLinks.Read(bytes, Drawn.ToUpperInvariant()).Links!.Single(l => l.Where.EndsWith("texture slot 6")).Face?.Local);
 
         foreach (var off in new string?[] { null, Plain, Foreign, Geom + "head.nif", Geom + @"sub\00000801.nif", Geom + "00000801.bak" })
             Assert.All(NifLinks.Read(bytes, off).Links!, l => Assert.Null(l.Face));
@@ -172,6 +174,9 @@ public sealed class FaceTintSlotSixTests : IDisposable
 
         Assert.Contains(NotLoaded(OtherKey) + "      face tint: " + DrawnTint + "  " + Win + "\n", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("ABSENT", text, StringComparison.Ordinal);
+        // The service's own paths read, which the tool's batch does not go through, asks the drawn answer too.
+        var site = _svc.NifInspect(new[] { Drawn }, null, links: true).Results[0].Links!.Single(l => l.Link.Face is not null);
+        Assert.Equal(new HeadDraw(true, null), site.Head);
     }
 
     [Fact]
@@ -334,10 +339,13 @@ public sealed class FaceTintSlotSixTests : IDisposable
     [Fact]
     public void AWalkFromAnNpcListsItsKeyedTintOnce()
     {
-        var nodes = _svc.AssetWalk(Array.Empty<string>(), new[] { FormKey.Factory("000801:Faces.esp") }, null, null).Nodes.Select(n => n.Path).ToList();
+        var nodes = _svc.AssetWalk(Array.Empty<string>(), new[] { FormKey.Factory("000801:Faces.esp") }, null, null).Nodes;
 
-        Assert.Single(nodes, p => string.Equals(p, DrawnTint, StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(OtherKey, nodes, StringComparer.OrdinalIgnoreCase);
+        // The walk admits a path once, so "once" is: the tint's row is the face door's keyed one, and the head's slot 6,
+        // which loads that same tint, adds no row of its own for the string.
+        Assert.True(nodes.Single(n => string.Equals(n.Path, DrawnTint, StringComparison.OrdinalIgnoreCase)).Keyed);
+        Assert.DoesNotContain(nodes, n => string.Equals(n.Path, OtherKey, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(nodes, n => string.Equals(n.Path, Drawn, StringComparison.OrdinalIgnoreCase));
     }
 
     // ---- an order whose records could not be read ----
@@ -363,5 +371,22 @@ public sealed class FaceTintSlotSixTests : IDisposable
         var tint = JsonDocument.Parse(ms.ToArray()).RootElement.GetProperty("links")[0].GetProperty("face_tint");
         Assert.Equal(JsonValueKind.Null, tint.GetProperty("drawn").ValueKind);
         Assert.Equal("no plugins", tint.GetProperty("drawn_error").GetString());
+    }
+
+    /// <summary>The drawn answer is read only at a head site, so links= and paths answer a mesh off any key on an order
+    /// whose records cannot be read (no plugin is active).</summary>
+    [Fact]
+    public void ACallThatMeetsNoHeadReadsNoRecord()
+    {
+        using var p = new PlaceInstance();
+        var mod = p.Mod(Mod);
+        PlaceInstance.Loose(mod, Plain, NifSetMeshes.Textured(Slots(Shipped)));
+        PlaceInstance.Loose(mod, Shipped, "x"u8.ToArray());
+        p.Profile(Array.Empty<string>(), Array.Empty<string>(), new[] { "+" + Mod });
+        using var svc = p.Open();
+
+        var line = "data path: " + Shipped + "  " + Win + "\n";
+        Assert.Contains(line, AssetTools.AssetStatus(svc, new[] { Plain }, links: true), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(line, NifTools.NifInspect(svc, new[] { Plain }, sections: "paths"), StringComparison.OrdinalIgnoreCase);
     }
 }
