@@ -86,7 +86,7 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
 
     /// <summary>The same with a records-only read as the first index build, then a paths-only asset call.</summary>
     [Fact]
-    public void PlaceFirstThenARecordReadThenEnabledPaths()
+    public void PlaceThenEnableThenARecordReadThenPaths()
     {
         using var w = World();
         var svc = w.Open();
@@ -100,7 +100,7 @@ public sealed class PlaceThenEnableTests(ITestOutputHelper log)
     /// <summary>Unchanged: with no enable between, the index build reads the profile the file view was taken from, and
     /// the enable after it is the ordinary profile change.</summary>
     [Fact]
-    public void PlaceFirstThenARecordReadNoChange()
+    public void PlaceThenARecordReadThenEnableThenPaths()
     {
         using var w = World();
         var svc = w.Open();
