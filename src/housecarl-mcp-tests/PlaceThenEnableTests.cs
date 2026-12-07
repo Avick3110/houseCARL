@@ -1,0 +1,143 @@
+using System.Reflection;
+using System.Text.Json;
+using HousecarlMcp;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace HousecarlMcpTests;
+
+/// <summary>Place into a new mod, enable it the way MO2 does, then ask asset_status (#1565). The asset build must
+/// follow the profile read the record index is built from, whichever call came first.</summary>
+[Trait("tier", "integration")]
+public sealed class PlaceThenEnableTests(ITestOutputHelper log)
+{
+    const string DonorRel = @"textures\donor\tint.dds";
+    const string Folder = "houseCARL - Tint Test";
+
+    static PlaceInstance World()
+    {
+        var w = new PlaceInstance();
+        PlaceInstance.Loose(w.Mod("Scorch"), PlaceInstance.FacegenTintRel, new byte[] { 1, 2, 3 });
+        PlaceInstance.Loose(w.Mod("Donor"), DonorRel, new byte[] { 9, 9, 9, 9 });
+        w.ProfileWithDummy("Scorch", "+Donor", "+Scorch");
+        return w;
+    }
+
+    /// <summary>Rewrites modlist.txt as MO2 does when a mod is switched on, with a later mtime so the change is seen.</summary>
+    static void Enable(PlaceInstance w, params string[] lines)
+    {
+        var p = Path.Combine(w.Prof, "modlist.txt");
+        File.WriteAllText(p, "# header\r\n" + string.Join("\r\n", lines) + "\r\n");
+        File.SetLastWriteTimeUtc(p, DateTime.UtcNow.AddMinutes(1));
+    }
+
+    static void EnableTheTestMod(PlaceInstance w) => Enable(w, "+" + Folder, "+Donor", "+Scorch");
+
+    string Status(LoadOrderService svc, string? provider = null, bool formid = true)
+    {
+        var t = formid
+            ? AssetTools.AssetStatus(svc, formids: new[] { PlaceInstance.FacegenFormId }, provider: provider)
+            : AssetTools.AssetStatus(svc, paths: new[] { PlaceInstance.FacegenTintRel }, provider: provider);
+        log.WriteLine("---- asset_status " + (provider ?? "") + "\n" + t);
+        return t;
+    }
+
+    string Lo(LoadOrderService svc, PlaceInstance w)
+    {
+        var t = StatusTools.LoadOrderStatus(svc, new ToolPathResolver(new UserConfigStore(Path.Combine(w.Root, "user-lo.json"))), filter: Folder);
+        log.WriteLine("---- load_order_status\n" + t);
+        return t;
+    }
+
+    void Place(LoadOrderService svc)
+    {
+        var assets = JsonSerializer.Serialize(new[] { new { path = PlaceInstance.FacegenTintRel.Replace('\\', '/'), source = DonorRel.Replace('\\', '/'), source_provider = "Donor" } });
+        using var doc = JsonDocument.Parse(assets);
+        log.WriteLine("---- place\n" + PlaceTools.Place(svc, doc.RootElement, patch: "Tint Test", into: null));
+    }
+
+    static object? AssetBuild(LoadOrderService svc)
+        => typeof(LoadOrderService).GetField("_assetResolver", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(svc);
+
+    /// <summary>The ARR sequence on a fresh server: the place is the first call, so the file view is built before any
+    /// record index; the enable lands before the first record read.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PlaceAsTheFirstCallThenEnabled(bool formidFirst)
+    {
+        using var w = World();
+        var svc = w.Open();
+        Place(svc);
+        EnableTheTestMod(w);
+        var s1 = formidFirst ? Status(svc) : Status(svc, formid: false);
+        var lo = Lo(svc, w);
+        var s2 = Status(svc, provider: Folder, formid: false);
+        Assert.Contains("ENABLED", lo);
+        Assert.DoesNotContain("not in the active load order", s2);
+        Assert.Contains($"WINS: \"{Folder}\"", s1);
+    }
+
+    /// <summary>The same with a records-only read as the first index build, then a paths-only asset call.</summary>
+    [Fact]
+    public void PlaceFirstThenARecordReadThenEnabledPaths()
+    {
+        using var w = World();
+        var svc = w.Open();
+        Place(svc);
+        EnableTheTestMod(w);
+        svc.CaptureView();
+        var s2 = Status(svc, provider: Folder, formid: false);
+        Assert.DoesNotContain("not in the active load order", s2);
+    }
+
+    /// <summary>Unchanged: with no enable between, the index build reads the profile the file view was taken from, and
+    /// the enable after it is the ordinary profile change.</summary>
+    [Fact]
+    public void PlaceFirstThenARecordReadNoChange()
+    {
+        using var w = World();
+        var svc = w.Open();
+        Place(svc);
+        svc.CaptureView();
+        EnableTheTestMod(w);
+        var s2 = Status(svc, provider: Folder, formid: false);
+        Assert.DoesNotContain("not in the active load order", s2);
+    }
+
+    /// <summary>Unchanged: a file read, then a cold record read of the same profile, keeps the one asset build.</summary>
+    [Fact]
+    public void AColdRecordBuildOfTheSameProfileKeepsTheAssetBuild()
+    {
+        using var w = World();
+        var svc = w.Open();
+        Status(svc, formid: false);
+        var before = AssetBuild(svc);
+        Assert.NotNull(before);
+        svc.CaptureView();
+        Assert.Same(before, AssetBuild(svc));
+    }
+
+    /// <summary>Unchanged: with a record read before the place, the enable is an ordinary profile change.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void PlacedThenEnabledIsSeen(bool warmAssetsFirst, bool registerDisabledFirst)
+    {
+        using var w = World();
+        var svc = w.Open();
+        Lo(svc, w);
+        if (warmAssetsFirst) Status(svc);
+        Place(svc);
+        if (registerDisabledFirst) { Enable(w, "-" + Folder, "+Donor", "+Scorch"); Status(svc); }
+        EnableTheTestMod(w);
+        var s1 = Status(svc);
+        var lo = Lo(svc, w);
+        var s2 = Status(svc, provider: Folder, formid: false);
+        Assert.Contains("ENABLED", lo);
+        Assert.DoesNotContain("not in the active load order", s2);
+        Assert.Contains($"WINS: \"{Folder}\"", s1);
+    }
+}

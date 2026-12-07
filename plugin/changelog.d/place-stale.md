@@ -1,0 +1,1 @@
+- **`asset_status` sees a mod enabled after a session-opening `place`, instead of naming the old winner and refusing `provider=`.** Check: in a fresh session, place into a new mod, enable it, run `asset_status`.
