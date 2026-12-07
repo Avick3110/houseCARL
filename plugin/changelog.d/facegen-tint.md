@@ -1,0 +1,1 @@
+- **`housecarl_nif_set`, `housecarl_copy` and the dark-face guide no longer say a head's slot 6 decides the face tint: the game loads the `.dds` at the NPC's own key, so the fix is renaming or placing that file, and rewriting slot 6 is optional tidiness.** Check: read `nif_set`'s `path=` description.
