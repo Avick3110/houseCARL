@@ -62,6 +62,11 @@ public sealed class FaceTintSlotSixTests : IDisposable
     const string BadHead = @"meshes\actors\character\facegendata\facegeom\Bad.esp\00000801.nif";
     const string BadTint = TintRoot + @"Bad.esp\00000801.dds";
 
+    // Junk.esp: not a plugin at all, so the order cannot open it or list what it holds; a head under it whose tint ships.
+    const string Junk = "Junk.esp";
+    const string JunkHead = @"meshes\actors\character\facegendata\facegeom\Junk.esp\00000801.nif";
+    const string JunkTint = TintRoot + @"Junk.esp\00000801.dds";
+
     readonly PlaceInstance _p = new();
     readonly LoadOrderService _svc;
 
@@ -87,7 +92,10 @@ public sealed class FaceTintSlotSixTests : IDisposable
         WriteBad(mod);
         PlaceInstance.Loose(mod, BadTint, "x"u8.ToArray());
         PlaceInstance.Loose(mod, BadHead, drawn);
-        _p.Profile(new[] { "Faces.esp", Kin, Bad }, new[] { "*Faces.esp", "*" + Kin, "*" + Bad }, new[] { "+" + Mod });
+        PlaceInstance.Loose(mod, Junk, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+        PlaceInstance.Loose(mod, JunkTint, "x"u8.ToArray());
+        PlaceInstance.Loose(mod, JunkHead, drawn);
+        _p.Profile(new[] { "Faces.esp", Kin, Bad, Junk }, new[] { "*Faces.esp", "*" + Kin, "*" + Bad, "*" + Junk }, new[] { "+" + Mod });
         _svc = _p.Open();
     }
 
@@ -221,6 +229,17 @@ public sealed class FaceTintSlotSixTests : IDisposable
 
         Assert.Contains("      face tint: " + BadTint + "  " + Win + " (whether an NPC in this order draws this head was not read — "
                         + Bad + " defines or overrides this FormID and was excluded as unreadable)\n", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A head's own plugin that could not be opened lists nothing it holds, so the head keeps its tint's standing
+    /// and says the drawn answer was not read, naming the plugin.</summary>
+    [Fact]
+    public void AHeadWhosePluginCouldNotBeOpenedKeepsItsStandingAndNamesThePlugin()
+    {
+        var text = Paths(JunkHead);
+
+        Assert.Contains("      face tint: " + JunkTint + "  " + Win + " (whether an NPC in this order draws this head was not read — "
+                        + Junk + " was excluded as unreadable, so whether it defines this FormID was not read)\n", text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

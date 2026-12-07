@@ -503,10 +503,12 @@ winning body read. It is read off the call's index the first time a head site is
 call with no head reads no record. That first read takes the bodies of every head the call has named
 (`HeadDraws.Expect`: the paths, the under= or formids= rows of the window or file, the walk's mesh nodes) in one
 gather, so each plugin's NPCs are walked once per call however many heads it reads, and a head met again reads none;
-a head the call did not name gathers again with any not yet read. Where none does, the line says so instead of a standing. Where a plugin the order
+a head the call did not name gathers again with any not yet read. Where no NPC draws the head, the line says so instead of a standing. Where a plugin the order
 excluded as unreadable defines or overrides the key after its winner (`IndexView.ExcludedTouchers`), it may hold the
-NPC, so the drawn answer is not given: the line keeps the tint's standing and says it was not read, naming the plugin,
-as it does when the order's records could not be read at all. On json the link keeps `raw` and `data_path` (and `error` where the
+NPC, so the drawn answer is not given: the line keeps the tint's standing and says it was not read, naming the plugin.
+The same holds where the head's own plugin was excluded and no list names it at the key: one that would not open, or
+whose record headers could not be walked, lists no keys (one whose list lacks the key is hedged too). The line says the
+same when the order's records could not be read at all. On json the link keeps `raw` and `data_path` (and `error` where the
 string names none), adds `loaded: false`, and moves the standing into a `face_tint` object: the tint's `data_path`,
 `drawn` (null where it was not read, with `drawn_error` saying why), `exists`, `winner` and the hidden-copy words; the
 link itself carries no `exists` or `winner`, and the text prints no winner on its `data path:` line. A mesh with no Data path (a file on disk
