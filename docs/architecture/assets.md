@@ -492,7 +492,9 @@ under `facetint\`, with no fallback to the string (2026-12-07, #1569; a static d
 tint whichever NPC draws it, and the mapping needs no record. `NifLink.Loads` is that tint there and the string's
 Data path everywhere else, and every reader takes it: `ResolveLinks` resolves it, `FirstSites` keys the site by it,
 and the walk follows it, so a walk from a head reaches the keyed tint, not the string's file, and a walk from an NPC
-meets the tint it already added through the face door once. Each line still prints the string as stored and its Data
+meets the tint it already added through the face door once. The walk asks the drawn answer below for each head it
+reads off its own pinned index, and a tint node it adds from a head no NPC draws carries the note
+`no NPC in this order draws this head` (or why that was not read) in text and json. Each line still prints the string as stored and its Data
 path, marked `not loaded`. Whether an NPC in the order draws the head is `FaceGenCheck.NpcAt`: the folder is a
 plugin in the order, the FormID's winner is an NPC (or of a class the index did not see, as the sweep's file half
 counts it), and that NPC takes no traits from a template (`NpcFace.DrawsFromTemplate`), since the engine draws a

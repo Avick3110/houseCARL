@@ -131,6 +131,7 @@ internal sealed partial class AssetLayers
         foreach (var (raw, error) in badSeeds) AddError(raw, WalkEdgeKind.Seed, "the selection", error);
 
         using var session = pin.Resolver.OpenSession();
+        using var heads = new HeadDraws(() => (pin.Resolver, pin.View));
         var overlays = new List<IDisposable>();
         var leftOutTypes = new List<string>();
         int leftOutAt = -1;
@@ -156,7 +157,7 @@ internal sealed partial class AssetLayers
                     if (links is null) { notes.Add($"{n.Path}{WalkCut.LinksUnread}{err}"); continue; }
                     foreach (var l in links)
                     {
-                        if (l.Loads is { } d) AddFile(d, l.Kind.Edge(), n.Path);
+                        if (l.Loads is { } d) AddFile(d, l.Kind.Edge(), n.Path, note: l.Face is { } f ? AssetWire.HeadNote(heads.Of(f)) : null);
                         else AddError(l.Raw, l.Kind.Edge(), n.Path, l.Error!);
                     }
                 }

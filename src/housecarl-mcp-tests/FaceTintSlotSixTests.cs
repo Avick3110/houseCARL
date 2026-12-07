@@ -315,6 +315,22 @@ public sealed class FaceTintSlotSixTests : IDisposable
         Assert.DoesNotContain(Shipped, nodes, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>A walk from a head no NPC draws notes it on the keyed tint's node, in text and json; a walk from a drawn
+    /// head gives its tint no note.</summary>
+    [Fact]
+    public void AWalkFromAHeadNoNpcDrawsNotesItOnTheTintsNode()
+    {
+        var nodes = _svc.AssetWalk(new[] { Undrawn, Drawn }, Array.Empty<FormKey>(), null, null).Nodes;
+        Assert.Equal(AssetWire.NoNpcDraws, nodes.Single(n => string.Equals(n.Path, UndrawnTint, StringComparison.OrdinalIgnoreCase)).Note);
+        Assert.Null(nodes.Single(n => string.Equals(n.Path, DrawnTint, StringComparison.OrdinalIgnoreCase)).Note);
+
+        var text = AssetTools.AssetStatus(_svc, new[] { Undrawn }, walk: Walks.On);
+        var tintBlock = text[text.IndexOf("\n" + UndrawnTint + "\n", StringComparison.OrdinalIgnoreCase)..];
+        Assert.Contains("  note: " + AssetWire.NoNpcDraws, tintBlock, StringComparison.Ordinal);
+        var json = JsonDocument.Parse(AssetTools.AssetStatus(_svc, new[] { Undrawn }, walk: Walks.On, format: "json")).RootElement;
+        Assert.Contains(AssetWire.NoNpcDraws, json.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AWalkFromAnNpcListsItsKeyedTintOnce()
     {
