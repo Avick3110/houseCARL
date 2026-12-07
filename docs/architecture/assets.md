@@ -653,7 +653,8 @@ reason, plus the chain's errors:
   which write the engine's face root after the template does and so hop first. The SkyPatcher layer lives above
   core, so the host hands the door a link per NPC (`FaceLink`, from `AssetLayers.FaceLinks` in
   `SkyPatcherFaceLinks.cs`): it indexes the NPC folders' game-visible face lines once per call, the NPCs a line's
-  direct list names (every NPC when a line has a finder or no direct list), and replays only those NPCs
+  direct list names (every NPC when a line has a finder, no direct list, or a key the SkyPatcher reference does not
+  know, which the overlay skips as unresolved on every record), and replays only those NPCs
   (`SkyPatcherReplay.Replay`) to find the last line that applies (its directive) or is unresolved
   (`SkyPatcherOverlayResult.UnresolvedLines`). A donor that names no NPC, an unresolved line after the last one that
   applies, or a donor whose chain leads back gives no hop and a note. Every lane reads the link through the door;
