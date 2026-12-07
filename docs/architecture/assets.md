@@ -481,6 +481,27 @@ mod's copy is not read). A plain row is unchanged. A `to_file=` or
 ceiling-spill artifact row carries the same `links` member (and the manifest's row schema names it only then);
 `counts_only=` has no rows and refuses `links=`.
 
+### A head's slot 6
+
+The links reader takes the mesh's Data path where the caller has one. At a FaceGen key
+(`meshes\actors\character\facegendata\facegeom\<P>\<name>.nif`, `<name>` the eight-hex form with index byte `00`,
+`NifLinks.HeadAt`), the texture-set slot 6 of a FaceTint-type lighting shape carries the head's key
+(`NifLink.Face`): at head attach the engine replaces that slot's texture with the `.dds` at the same folder and name
+under `facetint\`, with no fallback to the string (2026-12-07, #1569; a static decompile, `FUN_1403bc400` and
+`FUN_1403b8bb0`). Both path builders take the same root NPC, file name and id, so a head is drawn with its own key's
+tint whichever NPC draws it, and the mapping needs no record. `NifLink.Loads` is that tint there and the string's
+Data path everywhere else, and every reader takes it: `ResolveLinks` resolves it, `FirstSites` keys the site by it,
+and the walk follows it, so a walk from a head reaches the keyed tint, not the string's file, and a walk from an NPC
+meets the tint it already added through the face door once. Each line still prints the string as stored and its Data
+path, marked `not loaded`. Whether an NPC in the order draws the head is the file half's inert rule
+(`FaceGenCheck.NpcAt`: the folder is a plugin in the order and the FormID's winner is an NPC), read off the call's
+index the first time a head site is met (`AssetLayers.HeadDraws`), so a call with no head reads no record; where none
+does, the line says so instead of a standing. On json the link keeps `raw` and `data_path`, adds `loaded: false`, and
+carries the tint's `data_path`, `drawn` and standing in a `face_tint` object. A mesh with no Data path (a file on disk
+outside the mods tree), a name off the key form or with a foreign index byte, and every other slot read as before.
+Known limit: the engine replaces only the shape a Face-type head part names; the reader cannot see head parts and
+treats every FaceTint slot 6 in a head as the face's.
+
 ### Walking the links
 
 `asset_status walk=true` is SPEC §3's construct with a second edge kind, record or file → file
