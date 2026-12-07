@@ -38,6 +38,11 @@ public sealed class FaceTintSlotSixTests : IDisposable
     // A head whose slot 0 stores the same string as its slot 6.
     const string Twin = Geom + "00000803.nif";
 
+    // Drawn (NPC 000804), its slot 6 a drive-rooted CharGen string with no data folder, which names no Data path.
+    const string CharGen = Geom + "00000804.nif";
+    const string CharGenString = @"C:\SKSE\Plugins\CharGen\Imperial.dds";
+    const string CharGenTint = TintRoot + @"Faces.esp\00000804.dds";
+
     // Heads no NPC reads: under a folder no plugin is named, and at the race's key.
     const string NotAPlugin = @"meshes\actors\character\facegendata\facegeom\NotAPlugin\00000801.nif";
     static readonly string AtRace = Geom + $"{FaceNpcPlugin.RaceId:X8}.nif";
@@ -50,7 +55,7 @@ public sealed class FaceTintSlotSixTests : IDisposable
     public FaceTintSlotSixTests()
     {
         var mod = _p.Mod(Mod);
-        FaceNpcPlugin.Write(mod, "Faces.esp", 0x801, 0x802, 0x803);
+        FaceNpcPlugin.Write(mod, "Faces.esp", 0x801, 0x802, 0x803, 0x804);
         foreach (var rel in new[] { DrawnTint, Shipped, @"textures\actors\character\female\femalehead.dds" })
             PlaceInstance.Loose(mod, rel, "x"u8.ToArray());
         var drawn = NifSetMeshes.Textured(Slots(@"data\" + OtherKey));
@@ -60,6 +65,7 @@ public sealed class FaceTintSlotSixTests : IDisposable
         var twin = Slots(Shipped);
         twin[0] = Shipped;
         PlaceInstance.Loose(mod, Twin, NifSetMeshes.Textured(twin));
+        PlaceInstance.Loose(mod, CharGen, NifSetMeshes.Textured(Slots(CharGenString)));
         _p.Profile(new[] { "Faces.esp" }, new[] { "*Faces.esp" }, new[] { "+" + Mod });
         _svc = _p.Open();
     }
@@ -135,6 +141,20 @@ public sealed class FaceTintSlotSixTests : IDisposable
     {
         foreach (var head in new[] { NotAPlugin, AtRace })
             Assert.Contains("  no NPC in this order draws this head\n", Paths(head), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PathsSaysAHeadsSlotSixNamingNoDataPathIsNotLoaded()
+    {
+        var text = Paths(CharGen);
+        var site = text[text.IndexOf("texture slot 6", StringComparison.Ordinal)..];
+
+        Assert.StartsWith("texture slot 6 (TintMask): `" + CharGenString + "`\n      data path: none — ", site, StringComparison.Ordinal);
+        Assert.Contains("  " + AssetWire.FaceTintNotLoaded + "\n      face tint: " + CharGenTint + "  ABSENT\n", site, StringComparison.OrdinalIgnoreCase);
+        var json = JsonDocument.Parse(AssetTools.AssetStatus(_svc, new[] { CharGen }, links: true, format: "json")).RootElement;
+        var link = json.GetProperty("results")[0].GetProperty("links").EnumerateArray().Single(l => l.GetProperty("where").GetString()!.EndsWith("texture slot 6"));
+        Assert.False(link.GetProperty("loaded").GetBoolean());
+        Assert.True(link.TryGetProperty("error", out _));
     }
 
     [Fact]
