@@ -260,9 +260,9 @@ public sealed class AssetWalkTests : IClassFixture<AssetWalkWorld>
             n.Template.SetTo(to);
             n.Configuration.TemplateFlags = NpcConfiguration.TemplateFlag.Traits;
         }
-        var (roots, errors) = NpcFace.FaceRoots(a, fk => mod.Npcs.TryGetValue(fk));
-        Assert.Empty(roots);
-        Assert.Contains(errors, e => e.Contains("loops") && e.Contains(FormIdToken.Of(a.FormKey)) && e.Contains(FormIdToken.Of(b.FormKey)));
+        var walk = NpcFace.FaceRoots(a, fk => mod.Npcs.TryGetValue(fk));
+        Assert.Empty(walk.Roots);
+        Assert.Contains(walk.Errors, e => e.Contains("loops") && e.Contains(FormIdToken.Of(a.FormKey)) && e.Contains(FormIdToken.Of(b.FormKey)));
     }
 
     static readonly string[] ActorQuest = { "HcWalkActorQuest" };

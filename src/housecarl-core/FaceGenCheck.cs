@@ -40,7 +40,7 @@ public static class FaceGenCheck
                                          FaceGenFindingClass classes = FaceGenFindingClass.All,
                                          bool countsOnly = false,
                                          SweepExclusion.Resolved? exclude = null,
-                                         Func<FormKey, FaceLink?>? link = null)
+                                         Func<LoadOrderResolver.OverlaySession, Func<FormKey, FaceLink?>>? links = null)
     {
         var findings = new List<FaceGenFinding>();
         var withheld = new List<FaceGenFinding>();
@@ -110,7 +110,8 @@ public static class FaceGenCheck
         using var session = resolver.OpenSession();
         // The face door over the winners, so the check's gate and pair are every lane's (docs/facegen.md).
         var reads = new RoundReads(keys => BodyGather.Winners(view, session, keys));
-        var faces = new NpcFace(reads.Get, link: link);
+        // The host's SkyPatcher face links, built over this sweep's own session.
+        var faces = new NpcFace(reads.Get, link: links?.Invoke(session));
         // The face roots of the NPCs a SkyPatcher line draws from another NPC, judged at their own keys after the selection.
         var donors = new List<FormKey>();
 
@@ -207,7 +208,7 @@ public static class FaceGenCheck
 
             // Each face root a SkyPatcher line draws from, judged once at its load-order winner, whatever the scope.
             foreach (var d in donors)
-                if (!judged.Contains(d) && view.ResolveWinner(d) is { } dw && reads.Get(d) is { } db)
+                if (view.ResolveWinner(d) is { } dw && reads.Get(d) is { } db)
                     Judge(d, db, dw.WinnerPlugin, offOrderFile: false, next++, donor: true);
 
             // The stale-bake poles, one read per pole plugin; only the verdicts outlive its group.

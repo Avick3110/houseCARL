@@ -37,7 +37,7 @@ internal sealed partial class AssetLayers
                 var folder = replay.Scan.Folders.FirstOrDefault(f => f.Catalog is not null && f.Subfolder.Equals(map.Subfolder, StringComparison.OrdinalIgnoreCase));
                 if (folder is null) continue;
                 // The game-visible lines only: a shadowed or gated INI and a folder switched off are not read.
-                var ordered = SkyPatcherDiscovery.OrderedLines(folder);
+                var ordered = replay.Lines(folder);
                 for (int i = 0; i < ordered.Count; i++)
                 {
                     var line = ordered[i];
@@ -73,15 +73,13 @@ internal sealed partial class AssetLayers
                 return new FaceLink(Array.Empty<FormKey>(), "",
                                     $"the SkyPatcher replay of {FormIdToken.Of(npc)} failed, so whether a line draws its face from another NPC is not read: {error}");
             var results = replay.Folders.Select(f => f.Result).OfType<SkyPatcherOverlay.SkyPatcherOverlayResult>().ToList();
-            var hop = results.SelectMany(r => r.Directives).Select(d => (d.File, Line: d.LineNumber))
-                             .Where(_lines.ContainsKey).Select(k => (Key: k, _lines[k].Order)).DefaultIfEmpty().MaxBy(x => x.Order);
-            var open = results.SelectMany(r => r.UnresolvedLines ?? Array.Empty<(string File, int Line)>())
-                              .Where(_lines.ContainsKey).Select(k => (Key: k, _lines[k].Order)).DefaultIfEmpty().MaxBy(x => x.Order);
-            if (open.Key.File is not null && (hop.Key.File is null || open.Order > hop.Order))
-                return new FaceLink(Array.Empty<FormKey>(), _lines[open.Key].Text,
+            var hop = Last(results.SelectMany(r => r.Directives).Select(d => (d.File, d.LineNumber)));
+            var open = Last(results.SelectMany(r => r.UnresolvedLines));
+            if (open is { } o && (hop is null || _lines[o].Order > _lines[hop.Value].Order))
+                return new FaceLink(Array.Empty<FormKey>(), _lines[o].Text,
                                     "whether it applies to this NPC is UNRESOLVED (a records read with the SkyPatcher overlay says why), so the face is read without it");
-            if (hop.Key.File is null) return null;
-            var (_, op, value, text) = _lines[hop.Key];
+            if (hop is not { } h) return null;
+            var (_, op, value, text) = _lines[h];
             var token = value?.SubArgs.FirstOrDefault() ?? "";
             if (op.Equals("copyVisualStyle", StringComparison.OrdinalIgnoreCase))
                 return RuntimeTargets.Resolve(token, nameof(Npc), _replay.Forms) is { } donor && IsNpc(donor)
@@ -94,6 +92,10 @@ internal sealed partial class AssetLayers
                 ? new FaceLink(members, text)
                 : new FaceLink(Array.Empty<FormKey>(), text, $"its form list '{token}' names no NPC in the active order, so SkyPatcher applies nothing");
         }
+
+        /// <summary>The face line of <paramref name="keys"/> last in apply order, or null when none is a face line.</summary>
+        (string File, int Line)? Last(IEnumerable<(string File, int Line)> keys)
+            => keys.Where(_lines.ContainsKey).Select(k => ((string File, int Line)?)k).MaxBy(k => _lines[k!.Value].Order);
 
         bool IsNpc(FormKey fk) => _view.ResolveWinner(fk) is not null && _view.WinnerClassOf(fk) is { } cls && typeof(INpcGetter).IsAssignableFrom(cls);
     }
