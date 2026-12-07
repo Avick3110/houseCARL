@@ -25,7 +25,7 @@ public sealed class FaceTintSlotTextTests
     {
         var text = NifSetPath;
         Assert.Contains("slot 6 is tidiness, not a face fix", text);
-        Assert.Contains("builds the tint path from the NPC's FormID", text);
+        Assert.Contains("builds the tint path from the face's key", text);
         Assert.DoesNotContain("renders grey even after the files are renamed", text);
     }
 
@@ -33,7 +33,7 @@ public sealed class FaceTintSlotTextTests
     public void CopySaysTheFaceTintComesFromTheNpcsOwnPath()
     {
         var text = CopyText;
-        Assert.Contains("loads it from the NPC's own facetint path", text);
+        Assert.Contains("loads it from the keyed facetint path of the NPC the face is drawn from", text);
         Assert.DoesNotContain("6 for a head mesh's tint", text);
     }
 
@@ -41,8 +41,8 @@ public sealed class FaceTintSlotTextTests
     public void FaceGenDocSaysTheKeyedTintDecidesTheFace()
     {
         var text = string.Join(' ', FaceGenDoc.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        Assert.Contains("builds the tint path from the NPC's FormID and loads that `.dds`, whatever slot 6 names", text);
-        Assert.Contains("the game loads the tint from the NPC's keyed path, not from the `.nif`'s slot 6", text);
+        Assert.Contains("loads that `.dds`, whatever slot 6 names", text);
+        Assert.Contains("the game loads the tint from the keyed path of the NPC the face is drawn from, not from the `.nif`'s slot 6", text);
         Assert.DoesNotContain("slot 6 needs rewriting", text);
         Assert.DoesNotContain("a rename alone leaves that path pointing at the old FormID", text);
     }
