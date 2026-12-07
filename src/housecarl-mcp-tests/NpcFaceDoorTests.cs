@@ -270,7 +270,7 @@ public sealed class NpcFaceDoorTests : IClassFixture<NpcFaceDoorWorld>
 
         var placed = Place(npc, "HcDoorPlaceL");
         Assert.StartsWith("error:", placed);
-        Assert.Contains("2 template roots", placed);
+        Assert.Contains("draws its face from 2 roots", placed);
         Assert.Contains(Id(_w.Root.FormKey), placed);
         Assert.Contains(Id(_w.Root2.FormKey), placed);
     }

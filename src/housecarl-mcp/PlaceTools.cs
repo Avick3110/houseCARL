@@ -39,7 +39,8 @@ public static class PlaceTools
                      "'<archive.bsa>' | '<Data-relative path>', source_provider?: 'SomeMod' | 'X - Textures.bsa' | '" +
                      AssetSourceChoice.WinnerToken + "' }, or \"@<absolute path>\" to read that same array from a " +
                      "JSON file. One destination is a set of one. A malformed member, or a formid member the NPC's " +
-                     "face names no one pair for (no pair, or several template roots), refuses the whole call and " +
+                     "face names no one pair for (no pair, or several roots: a leveled template, a SkyPatcher random " +
+                     "visual style), refuses the whole call and " +
                      "places nothing; a source that is ambiguous, absent or unreadable fails that member only, and " +
                      "the rest still place.")]
             JsonElement? assets = null,
@@ -201,8 +202,8 @@ public static class PlaceTools
         };
     }
 
-    /// <summary>The one pair the face door names for <paramref name="fk"/>: its own, or its one template root's. No
-    /// pair, or a leveled template's several roots, is a named error.</summary>
+    /// <summary>The one pair the face door names for <paramref name="fk"/>: its own, or its one face root's. No pair,
+    /// or several roots (a leveled template's, a random visual style's list), is a named error.</summary>
     static FaceRoot? PairOf(FormKey fk, Func<FormKey, (NpcFaceAnswer? Face, string? Error)> faceOf, string where,
                             out string? error, out string? note)
     {
@@ -211,7 +212,7 @@ public static class PlaceTools
         if (face is null) { error = where + NpcFaceAnswer.NoPair(noOrder!); return null; }
         if (face.Roots.Count > 1)
         {
-            error = $"{where}{FormIdToken.Of(fk)} draws its face from {face.Roots.Count} template roots ("
+            error = $"{where}{FormIdToken.Of(fk)} draws its face from {face.Roots.Count} roots ("
                   + string.Join(", ", face.Roots.Select(r => FormIdToken.Of(r.Root))) + "); place one by its own FormID.";
             return null;
         }
