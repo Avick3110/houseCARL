@@ -89,7 +89,7 @@ public static class AssetTools
         [Description("Optional. On every .nif row that resolves, list the files the winning copy names, each with the " +
                      "Data path it maps to and that path's winner or ABSENT ('not read' instead of ABSENT for a " +
                      "texture-set slot the shape's shader never loads), each file once at its first site (one line per kind " +
-                     "and stored string, matched ignoring case): texture-set slots, effect-shader textures, and the root node's " +
+                     "and stored string, or on a FaceGen head's slot 6 per its face tint, matched ignoring case): texture-set slots, effect-shader textures, and the root node's " +
                      "'HDT Skinned Mesh Physics Object' (the HDT-SMP physics XML, Data-relative) and 'BODYTRI' " +
                      "(meshes-relative) string extra data. With provider=, the links are still the winning copy's, " +
                      "and the heading names it. A string that names no Data path says why. " + AssetWire.FaceTintLinkWords + " " + ToolNames.NifInspect +
