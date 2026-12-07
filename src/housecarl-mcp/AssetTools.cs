@@ -102,7 +102,7 @@ public static class AssetTools
                      "Traits template root's or the NPC's a SkyPatcher visual-style line draws it from, each member of a leveled template marked one of N; .pex scripts, fragment " +
                      ".pex files, a start-game-enabled quest's Seq\\<plugin>.seq; a dialogue line's voice .fuz, or the " +
                      ".xwm/.wav and .lip it ships as, for a line that is a seed, a seeded topic's line, or one a form link reaches; no line is found off the NPC that speaks it), then the links each file names (a mesh's textures, where a FaceGen head's " +
-                     "FaceTint slot 6 is the tint at the head's own key, its node noting a head no NPC in the order draws; SMP XML and " +
+                     "FaceTint slot 6 is the tint at the head's own key, its node noting a head no NPC in the order draws, or why that was not read; SMP XML and " +
                      "BODYTRI, a script's parent .pex), recursively. Each node is marked from-source (source_provider= " +
                      "ships it), elsewhere (another provider wins it, named), present, or absent; keyed nodes sit at a " +
                      "FormID-named path, so they serve only a copy that keeps the FormKey; a copy that changes it leaves them at the old id. A formids= " +
@@ -806,7 +806,10 @@ static class AssetWire
         "On a FaceGen head (facegeom\\<plugin>\\<00 FormID>.nif), a FaceTint shape's slot 6 is 'not loaded': the game replaces " +
         "it with the tint at the head's own key, printed as 'face tint:' with that file's winner or ABSENT, or 'no NPC in " +
         "this order draws this head' when the FormID's winner is no NPC, or an NPC that takes its traits from a template " +
-        "(drawn with the template root's head); a walk follows the face tint, not the string, and notes a head no NPC draws on the tint's node.";
+        "(drawn with the template root's head); where that could not be read (a plugin excluded as unreadable may hold the " +
+        "NPC, or the order's records did not read), the standing is followed by '(whether an NPC in this order draws this " +
+        "head was not read — <why>)'. A walk follows the face tint, not the string, and notes on the tint's node a head no " +
+        "NPC draws, or why that was not read.";
 
     /// <summary>Why a head's slot-6 string has no standing: the engine draws the face with the tint at the head's key.</summary>
     internal const string FaceTintNotLoaded = "not loaded — the game draws a FaceGen head with the tint at the head's own key (face tint, below)";
