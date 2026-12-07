@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-07
+updated: 2026-12-07
 covers: [src/housecarl-core/DeletedRecordRule.cs, src/housecarl-core/ErrorCheck.cs, src/housecarl-core/SweepExclusion.cs, src/housecarl-core/SweepFamilies.cs, src/housecarl-core/SweepScope.cs, src/housecarl-mcp/CheckOutcome.cs, src/housecarl-mcp/RecordChecks.cs, src/housecarl-mcp/CheckTools.cs, src/housecarl-mcp/CheckAccounting.cs, src/housecarl-mcp/CheckArtifact.cs, src/housecarl-mcp/CheckTextRender.cs, src/housecarl-mcp/CheckSentences.cs, src/housecarl-mcp/CheckSweep.cs, src/housecarl-mcp/SweepSharedInput.cs, src/housecarl-mcp/SweepOffOrderScope.cs, src/housecarl-mcp/FaceGenSweepRender.cs, src/housecarl-core/RecordLinks.cs, src/housecarl-core/ClosureWalk.cs, src/housecarl-mcp/AssetWalk.cs, src/housecarl-mcp/RecordWalk.cs]
 ---
 # The check families' contracts
@@ -236,7 +236,9 @@ accounting's emitted counts, the `limit=` and `max_chars=` echoes, `findings_def
 - `src/housecarl-mcp/SweepSharedInput.cs` — the input refusals every family shares, checked once before the merged
   response; `SweepOffOrderScope.cs` — the `plugins=` split into active and off-order names, and the per-call memo
   `SweepOffOrderMemo` that carries the split and the call's one composition read.
-- `src/housecarl-mcp/FaceGenSweepRender.cs` — the facegen family's render in both transports.
+- `src/housecarl-mcp/FaceGenSweepRender.cs` — the facegen family's render in both transports. Its header counts
+  each exclusion reason, among them the NPCs a SkyPatcher line draws from another NPC (json
+  `npcs_excluded_skypatcher_face`; [`assets.md`](assets.md), One FaceGen answer per NPC).
 - `src/housecarl-mcp/SweepDemand.cs` — what each subject of a merged response wants, measured before the render. Its
   contract is in [`render-budget.md`](render-budget.md), which covers the file.
 - `src/housecarl-mcp/CheckOutcome.cs` — `CheckOutcome`, and `DialogueOutcome`, whose four seed words are in
@@ -247,7 +249,9 @@ accounting's emitted counts, the `limit=` and `max_chars=` echoes, `findings_def
 
 What the area needs from outside itself is the members of `ICheckHost`, declared at the top of `RecordChecks.cs`:
 the FormID door from the head, and the dialogue sweep's capture, `CapturePinRootsAndAssets(afterPin)`, which is
-the pin-and-roots hold plus the asset resolver (in a call, its frozen copy). The type filter is `ILoadOrderHost.Types` and the pin-and-roots
+the pin-and-roots hold plus the asset resolver (in a call, its frozen copy), and `FaceLinks(captured, view,
+session)`, the SkyPatcher face links the head relays from the assets area (`AssetLayers.FaceLinks`) for the facegen
+sweep's face door. The type filter is `ILoadOrderHost.Types` and the pin-and-roots
 capture the errors sweep takes is `CapturePinAndRoots(afterPin)`; both are on the shared door. The dialogue fold
 is a static, `RecordReads.OpenDialogueFold`, so it is called directly. The members every area
 shares come through the door it extends, `ILoadOrderHost` in `src/housecarl-mcp/LoadOrderHost.cs`
