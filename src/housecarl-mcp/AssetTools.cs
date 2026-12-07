@@ -178,7 +178,9 @@ public static class AssetTools
                      "render only the manifest inline, as housecarl_records and housecarl_check do. One row per " +
                      "resolved path: the winner, loose or BSA (and which archive), the whole provider chain, and on " +
                      "a formids= row the formid, the slot, the paired path, its winner, whether the two differ, and " +
-                     "face_note (the template root or the SkyPatcher line whose pair the row is, null for the NPC's own). The file covers the " +
+                     "face_note (the template root, or the root a SkyPatcher line leads to, whose pair the row is; then each " +
+                     "SkyPatcher face line that reaches the NPC without drawing it from another NPC, and why, on the " +
+                     "NPC's own pair too; null for the NPC's own pair with no such line). The file covers the " +
                      "whole selection: limit= does not narrow it and row_count equals total. Re-enter it via " +
                      "paths=[\"@<path>\"], or subtract it with exclude=[\"@<path>\"]; its identity column is 'path', so it " +
                      "is not a formids= list. Under a walk, one row per node in walk order, the same rows a spilled walk " +
