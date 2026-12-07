@@ -348,6 +348,28 @@ public sealed class FaceTintSlotSixTests : IDisposable
         Assert.Contains(nodes, n => string.Equals(n.Path, Drawn, StringComparison.OrdinalIgnoreCase));
     }
 
+    // ---- one read of a plugin's NPCs per call ----
+
+    /// <summary>Faces.esp holds four NPCs with heads; every head reader asks about them all with one walk of its NPCs,
+    /// a head met twice included.</summary>
+    [Fact]
+    public void ACallOverManyHeadsUnderOnePluginWalksItsNpcsOnce()
+    {
+        int NpcWalks(Action call)
+        {
+            var before = _svc.Counters.GroupReads.GetValueOrDefault(("Faces.esp", "Npcs"));
+            call();
+            return _svc.Counters.GroupReads.GetValueOrDefault(("Faces.esp", "Npcs")) - before;
+        }
+        var heads = new[] { Drawn, Bare, Twin, CharGen, Drawn };
+
+        Assert.Equal(1, NpcWalks(() => NifTools.NifInspect(_svc, null, under: new[] { Geom.TrimEnd('\\') }, sections: "paths")));
+        Assert.Equal(1, NpcWalks(() => NifTools.NifInspect(_svc, null, under: new[] { Geom.TrimEnd('\\') }, sections: "paths", counts_only: true)));
+        Assert.Equal(1, NpcWalks(() => AssetTools.AssetStatus(_svc, heads, links: true)));
+        Assert.Equal(1, NpcWalks(() => _svc.NifInspect(heads, null, links: true)));
+        Assert.Equal(1, NpcWalks(() => _svc.AssetWalk(heads, Array.Empty<FormKey>(), null, null)));
+    }
+
     // ---- an order whose records could not be read ----
 
     [Fact]

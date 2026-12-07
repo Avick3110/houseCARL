@@ -153,6 +153,7 @@ internal sealed partial class AssetLayers
 
         var results = new List<AssetPathResult>(window.Count);
         using var heads = links ? NewHeadDraws() : null;
+        heads?.Expect(window.Select(s => s.Path));
         foreach (var sel in window)
         {
             var p = (sel.Path ?? "").Trim();
@@ -214,6 +215,17 @@ internal sealed partial class AssetLayers
             catch (Exception ex) { return (null, default, ex.Message); }
         });
         LoadOrderResolver.OverlaySession? _session;
+        readonly List<FaceGenHeadKey> _expected = new();
+        readonly Dictionary<string, Func<FormKey, IMajorRecordGetter?>> _read = new(StringComparer.OrdinalIgnoreCase);
+
+        static string Key(FaceGenHeadKey h) => h.Plugin + "|" + h.Local.ToString("X6");
+
+        /// <summary>The meshes this call will read: the first head asked about reads the NPCs of every one at a key at once.</summary>
+        internal void Expect(IEnumerable<string?> meshPaths)
+        {
+            foreach (var p in meshPaths)
+                if (NifLinks.HeadAt(p) is { } h) _expected.Add(h);
+        }
 
         internal HeadDraw Of(FaceGenHeadKey head)
         {
@@ -224,10 +236,24 @@ internal sealed partial class AssetLayers
                 return new(null, $"{string.Join(", ", by)} defines or overrides this FormID and was excluded as unreadable");
             try
             {
-                var session = _session ??= r.OpenSession();
-                return new(FaceGenCheck.NpcAt(v, head.Plugin, head.Local, k => BodyGather.Winners(v, session, new[] { k })(k)), null);
+                if (!_read.TryGetValue(Key(head), out var winners)) winners = Gather(r, v, head);
+                return new(FaceGenCheck.NpcAt(v, head.Plugin, head.Local, winners), null);
             }
             catch (Exception ex) { return new(null, $"its record was not read: {ex.Message}"); }
+        }
+
+        /// <summary>One read of the winning NPC bodies of <paramref name="head"/> and every expected head not yet read, so
+        /// each plugin's NPCs are walked once however many heads the call meets.</summary>
+        Func<FormKey, IMajorRecordGetter?> Gather(LoadOrderResolver r, LoadOrderResolver.IndexView v, FaceGenHeadKey head)
+        {
+            var heads = _expected.Where(h => !_read.ContainsKey(Key(h))).Append(head).ToList();
+            var wanted = new HashSet<FormKey>();
+            // NpcAt asks for a body only at a key the index says could be an NPC, so this collects exactly the keys it will ask.
+            foreach (var h in heads) FaceGenCheck.NpcAt(v, h.Plugin, h.Local, k => { wanted.Add(k); return null; });
+            var winners = BodyGather.Winners(v, _session ??= r.OpenSession(), wanted);
+            foreach (var h in heads) _read[Key(h)] = winners;
+            _expected.Clear();
+            return winners;
         }
 
         public void Dispose() => _session?.Dispose();
@@ -963,6 +989,7 @@ internal sealed partial class AssetLayers
     {
         var captured = _host.CaptureAssets();
         using var heads = links ? NewHeadDraws() : null;
+        heads?.Expect(relPaths);
         var results = relPaths.Select(p => InspectMesh(captured.View, captured.ModsRootOrNull, new MeshRow(p ?? "", false), sourceProvider, heads)).ToList();
         return new NifInspectBatchData(results, captured.View.BsaFailures, captured.View.RootFailures, captured.Warnings, captured.ProfileName);
     }
