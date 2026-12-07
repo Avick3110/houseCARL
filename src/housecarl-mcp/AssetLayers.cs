@@ -233,7 +233,8 @@ internal sealed partial class AssetLayers
             // A plugin excluded as unreadable that touches the key may hold the NPC, so no answer is given for it.
             if (v.ContainsPlugin(head.Plugin)
                 && v.ExcludedTouchers(new FormKey(ModKey.FromFileName(head.Plugin), head.Local)) is { Count: > 0 } by)
-                return new(null, $"{string.Join(", ", by)} defines or overrides this FormID and was excluded as unreadable");
+                return new(null, by.Count == 1 ? $"{by[0]} defines or overrides this FormID and was excluded as unreadable"
+                                               : $"{string.Join(", ", by)} define or override this FormID and were excluded as unreadable");
             try
             {
                 if (!_read.TryGetValue(Key(head), out var winners)) winners = Gather(r, v, head);
