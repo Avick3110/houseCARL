@@ -794,7 +794,8 @@ static class AssetWire
     internal const string FaceTintLinkWords =
         "On a FaceGen head (facegeom\\<plugin>\\<00 FormID>.nif), a FaceTint shape's slot 6 is 'not loaded': the game replaces " +
         "it with the tint at the head's own key, printed as 'face tint:' with that file's winner or ABSENT, or 'no NPC in " +
-        "this order draws this head' when no NPC in the order has that FormID; a walk follows the face tint, not the string.";
+        "this order draws this head' when the FormID's winner is no NPC, or an NPC that takes its traits from a template " +
+        "(drawn with the template root's head); a walk follows the face tint, not the string.";
 
     /// <summary>Why a head's slot-6 string has no standing: the engine draws the face with the tint at the head's key.</summary>
     internal const string FaceTintNotLoaded = "not loaded — the game draws a FaceGen head with the tint at the head's own key (face tint, below)";

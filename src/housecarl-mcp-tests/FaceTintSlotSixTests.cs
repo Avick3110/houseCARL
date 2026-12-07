@@ -2,7 +2,9 @@ using System.Text;
 using System.Text.Json;
 using HousecarlCore;
 using HousecarlMcp;
+using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Skyrim;
 using Xunit;
 
 namespace HousecarlMcpTests;
@@ -47,6 +49,14 @@ public sealed class FaceTintSlotSixTests : IDisposable
     const string NotAPlugin = @"meshes\actors\character\facegendata\facegeom\NotAPlugin\00000801.nif";
     static readonly string AtRace = Geom + $"{FaceNpcPlugin.RaceId:X8}.nif";
 
+    // Kin.esp: a template root (000801) and an NPC that takes its traits from it (000802), each with a head and its tint.
+    const string Kin = "Kin.esp";
+    const string KinGeom = @"meshes\actors\character\facegendata\facegeom\Kin.esp\";
+    const string KinRoot = KinGeom + "00000801.nif";
+    const string KinRootTint = TintRoot + @"Kin.esp\00000801.dds";
+    const string KinTemplated = KinGeom + "00000802.nif";
+    const string KinTemplatedTint = TintRoot + @"Kin.esp\00000802.dds";
+
     readonly PlaceInstance _p = new();
     readonly LoadOrderService _svc;
 
@@ -66,8 +76,26 @@ public sealed class FaceTintSlotSixTests : IDisposable
         twin[0] = Shipped;
         PlaceInstance.Loose(mod, Twin, NifSetMeshes.Textured(twin));
         PlaceInstance.Loose(mod, CharGen, NifSetMeshes.Textured(Slots(CharGenString)));
-        _p.Profile(new[] { "Faces.esp" }, new[] { "*Faces.esp" }, new[] { "+" + Mod });
+        WriteKin(mod);
+        foreach (var rel in new[] { KinRootTint, KinTemplatedTint }) PlaceInstance.Loose(mod, rel, "x"u8.ToArray());
+        foreach (var rel in new[] { KinRoot, KinTemplated }) PlaceInstance.Loose(mod, rel, drawn);
+        _p.Profile(new[] { "Faces.esp", Kin }, new[] { "*Faces.esp", "*" + Kin }, new[] { "+" + Mod });
         _svc = _p.Open();
+    }
+
+    /// <summary>Kin.esp: a plain NPC at 000801 and, at 000802, an NPC with the Traits template flag set to it.</summary>
+    static void WriteKin(string dir)
+    {
+        var key = ModKey.FromFileName(Kin);
+        var mod = new SkyrimMod(key, SkyrimRelease.SkyrimSE);
+        var race = new Race(new FormKey(key, FaceNpcPlugin.RaceId), SkyrimRelease.SkyrimSE) { EditorID = "HcKinRace", Flags = Race.Flag.FaceGenHead };
+        mod.Races.Add(race);
+        var root = new Npc(new FormKey(key, 0x801), SkyrimRelease.SkyrimSE) { EditorID = "HcKinRoot" };
+        var templated = new Npc(new FormKey(key, 0x802), SkyrimRelease.SkyrimSE) { EditorID = "HcKinTemplated" };
+        foreach (var npc in new[] { root, templated }) { npc.Race.SetTo(race); mod.Npcs.Add(npc); }
+        templated.Template.SetTo(root);
+        templated.Configuration.TemplateFlags = NpcConfiguration.TemplateFlag.Traits;
+        mod.BeginWrite.ToPath(Path.Combine(dir, Kin)).WithNoLoadOrder().Write();
     }
 
     public void Dispose() => _p.Dispose();
@@ -141,6 +169,21 @@ public sealed class FaceTintSlotSixTests : IDisposable
     {
         foreach (var head in new[] { NotAPlugin, AtRace })
             Assert.Contains("  no NPC in this order draws this head\n", Paths(head), StringComparison.Ordinal);
+    }
+
+    /// <summary>The engine draws a Traits-templated NPC with its template root's head, so no NPC draws the head at the
+    /// templated NPC's key, and the root's head is drawn.</summary>
+    [Fact]
+    public void PathsSaysNoNpcDrawsAHeadAtATemplatedNpcsKey()
+    {
+        var text = AssetTools.AssetStatus(_svc, new[] { KinTemplated, KinRoot }, links: true);
+
+        Assert.Contains("      face tint: " + KinTemplatedTint + "  no NPC in this order draws this head\n", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("      face tint: " + KinRootTint + "  " + Win + "\n", text, StringComparison.OrdinalIgnoreCase);
+        var rows = JsonDocument.Parse(AssetTools.AssetStatus(_svc, new[] { KinTemplated, KinRoot }, links: true, format: "json")).RootElement
+            .GetProperty("results").EnumerateArray()
+            .Select(r => r.GetProperty("links").EnumerateArray().Single(l => l.TryGetProperty("face_tint", out _)).GetProperty("face_tint").GetProperty("drawn").GetBoolean());
+        Assert.Equal(new[] { false, true }, rows);
     }
 
     [Fact]

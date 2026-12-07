@@ -52,8 +52,8 @@ internal static class NifBatch
         // The capture's mods root; a call with no capture reads only files on disk, and takes the roots' when configured.
         var modsRoot = sel.Captured is { } captured ? captured.ModsRootOrNull
                        : svc.ConfigPromptOrNull() is null ? svc.ModsRootOrNull : null;
-        var ctx = new Ctx(c, sel, provider, source, sel.Captured?.ProfileName ?? svc.ProfileName, modsRoot,
-                          c.Want.Contains("paths") ? svc.NewHeadDraws() : null);
+        using var heads = c.Want.Contains("paths") ? svc.NewHeadDraws() : null;
+        var ctx = new Ctx(c, sel, provider, source, sel.Captured?.ProfileName ?? svc.ProfileName, modsRoot, heads);
 
         var notes = new List<string>(sel.Notes);
         if (sel.NotMeshes > 0)

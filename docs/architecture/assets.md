@@ -493,10 +493,12 @@ tint whichever NPC draws it, and the mapping needs no record. `NifLink.Loads` is
 Data path everywhere else, and every reader takes it: `ResolveLinks` resolves it, `FirstSites` keys the site by it,
 and the walk follows it, so a walk from a head reaches the keyed tint, not the string's file, and a walk from an NPC
 meets the tint it already added through the face door once. Each line still prints the string as stored and its Data
-path, marked `not loaded`. Whether an NPC in the order draws the head is the file half's inert rule
-(`FaceGenCheck.NpcAt`: the folder is a plugin in the order and the FormID's winner is an NPC), read off the call's
-index the first time a head site is met (`AssetLayers.HeadDraws`), so a call with no head reads no record; where none
-does, the line says so instead of a standing. On json the link keeps `raw` and `data_path`, adds `loaded: false`, and
+path, marked `not loaded`. Whether an NPC in the order draws the head is `FaceGenCheck.NpcAt`: the folder is a
+plugin in the order, the FormID's winner is an NPC (or of a class the index did not see, as the sweep's file half
+counts it), and that NPC takes no traits from a template (`NpcFace.DrawsFromTemplate`), since the engine draws a
+templated NPC with its template root's head. The index answers the first two; only a key that could be an NPC has its
+winning body read. It is read off the call's index the first time a head site is met (`AssetLayers.HeadDraws`), so a
+call with no head reads no record; where none does, the line says so instead of a standing. On json the link keeps `raw` and `data_path`, adds `loaded: false`, and
 carries the tint's `data_path`, `drawn` and standing in a `face_tint` object. A mesh with no Data path (a file on disk
 outside the mods tree), a name off the key form or with a foreign index byte, and every other slot read as before.
 Known limit: the engine replaces only the shape a Face-type head part names; the reader cannot see head parts and
