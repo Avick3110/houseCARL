@@ -163,17 +163,17 @@ public sealed class NpcFace(Func<FormKey, IMajorRecordGetter?> fetch, string uns
         {
             var hops = chain.Append(FormIdToken.Of(next)).ToList();
             if (chain.Count >= TemplateChainCap || chain.Contains(FormIdToken.Of(next)))
-            { errors.Add($"the Traits template chain loops: {string.Join(" → ", hops)}"); return; }
+            { errors.Add($"the face root chain loops: {string.Join(" → ", hops)}"); return; }
             IMajorRecordGetter? body;
             try { body = fetch(next); }
-            catch (Exception ex) { errors.Add($"a record in the Traits template chain was not read: {string.Join(" → ", hops)} — {ex.Message}"); return; }
+            catch (Exception ex) { errors.Add($"a record in the face root chain was not read: {string.Join(" → ", hops)} — {ex.Message}"); return; }
             if (body is INpcGetter t) { Walk(t, hops, line); return; }
             if (body is ILeveledNpcGetter)
             {
                 foreach (var r in TemplateHops(body)) Follow(r, hops, line);
                 return;
             }
-            errors.Add($"the Traits template chain ends on a record that does not resolve to an NPC or a leveled list: {string.Join(" → ", hops)}");
+            errors.Add($"the face root chain ends on a record that does not resolve to an NPC or a leveled list: {string.Join(" → ", hops)}");
         }
         void Walk(INpcGetter n, List<string> chain, string? line)
         {
