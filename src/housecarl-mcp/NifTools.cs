@@ -308,11 +308,12 @@ public static class NifTools
                      "target= names instead.")] string texture_slot = "",
         [Description("set_path: the new path: a Data-relative texture (e.g. " +
                      "'textures\\...\\facetint\\Mod.esp\\00000ABC.dds') with texture_slot, or the replacement header " +
-                     "string (a .bgsm material, a .tri, a physics xml) without it. Slot 6 needs rewriting when an ESL " +
-                     "compaction, a merge that renumbers the FormID, or a copy onto a different FormKey leaves the " +
-                     "baked FaceTint path at the old id, and the face renders grey even after the files are renamed; " +
-                     "FaceGenEslify and similar tools rename the files and leave this step to NifSkope. A " +
-                     "same-FormID, same-defining-master placement needs no edit here. Slots 0/1: a head mesh " +
+                     "string (a .bgsm material, a .tri, a physics xml) without it. A head's slot 6 is tidiness, not a face " +
+                     "fix: the game builds the tint path from the NPC's FormID and loads that .dds, not the string " +
+                     "here, so after an ESL compaction, a merge that renumbers the FormID, or a copy onto a different " +
+                     "FormKey the face is fixed by renaming or placing the .dds. Rewriting slot 6 as well keeps the " +
+                     "mesh consistent for tools that read it (NifSkope, Outfit Studio); FaceGenEslify and similar " +
+                     "tools leave it at the old id. Slots 0/1: a head mesh " +
                      "hardcoding the vanilla skin under a per-race body framework is the face-versus-body mismatch, " +
                      "not the dark-face bug; NPC Facegen Patcher rewrites a whole mod's meshes faster. Causes and " +
                      "repairs by class: " + ReadSentences.FaceGenDocUrl + ".")] string path = "",

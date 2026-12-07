@@ -152,10 +152,13 @@ the mod providing it is disabled.
 
 **ESL compaction and merges.** Compacting FormIDs renumbers local ids but does not rename the facegen files, so
 the engine looks up the new id and finds nothing. A merge changes the defining master too, so both the folder and
-the filename move. There is a second half to this one: each head `.nif` embeds the FaceTint `.dds` path in
-texture slot 6, and a rename alone leaves that path pointing at the old FormID. `housecarl_nif_set` rewrites it
-(`op="set_path"`, `texture_slot=6`); FaceGenEslify and its siblings automate the rename but leave that as a manual
-step.
+the filename move. Renaming the files to the new key is the fix. Each head `.nif` also names a FaceTint `.dds`
+in texture slot 6, and a rename leaves that string at the old FormID, but the face does not come from it: the game
+builds the tint path from the NPC's FormID and loads that `.dds`, whatever slot 6 names ([an in-game A/B by
+Piranha91](https://github.com/Piranha91/NPC-Plugin-Chooser-2/blob/master/docs/FaceTintEngineTest-2026-08.md) pointed
+slot 6 at a missing file and then at another NPC's tint; the face followed the keyed `.dds` both times). Rewriting
+slot 6 too (`housecarl_nif_set` `op="set_path"`, `texture_slot=6`) keeps the mesh consistent for tools that read
+it, such as NifSkope and Outfit Studio; FaceGenEslify and its siblings leave it at the old id.
 
 **Head parts and dependencies.** A record referencing a head part whose mesh is absent or replaced, or a required
 appearance framework (High Poly Head, KS Hairdos) disabled while the record still references it, gives partial
@@ -197,9 +200,9 @@ pair the NPC's face is drawn from at once, into a new MO2 mod folder the user th
 NPC that is its template root's pair, the face of every NPC on that root, and the row says "face: the face of
 template root X". The NPC is read from the active order or the `into=` patch; a leveled template's several roots,
 or an NPC with no pair, refuses the call; place one root by its own FormID, or the file by `path=`. Place both halves from the same source — one alone re-creates the
-mismatch. A same-FormID, same-defining-master placement needs no mesh edit: the `.nif` already embeds the path
-that resolves to the destination's `.dds`. Only a renumber or a re-home breaks that, and then slot 6 needs
-rewriting.
+mismatch. No placement needs a mesh edit for the face to render: the game loads the tint from the NPC's keyed
+path, not from the `.nif`'s slot 6. After a renumber or a re-home slot 6 still names the old key; rewriting it is
+optional tidiness for tools that read the mesh.
 
 **Bring the right appearance onto the record.** When the file is the intended appearance and a non-appearance
 plugin won the record, `housecarl_forward` copies the whole `NPC_` from the appearance plugin into a winning
