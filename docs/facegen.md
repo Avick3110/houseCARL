@@ -159,7 +159,7 @@ NPC, its template root's) and loads that `.dds`, whatever slot 6 names ([an in-g
 Piranha91](https://github.com/Piranha91/NPC-Plugin-Chooser-2/blob/master/docs/FaceTintEngineTest-2026-08.md) pointed
 slot 6 at a missing file and then at another NPC's tint; the face followed the keyed `.dds` both times). Rewriting
 slot 6 too (`housecarl_nif_set` `op="set_path"`, `texture_slot=6`) keeps the mesh consistent for tools that read
-it, such as NifSkope and Outfit Studio; FaceGenEslify and its siblings leave it at the old id.
+it, such as NifSkope and Outfit Studio; FaceGenEslify leaves it at the old id, while ESLifier patches it to the new one.
 
 **Head parts and dependencies.** A record referencing a head part whose mesh is absent or replaced, or a required
 appearance framework (High Poly Head, KS Hairdos) disabled while the record still references it, gives partial
