@@ -8,7 +8,8 @@
   "PG": "PGPatcher PGMutagen.cs and RecordEdits.cpp (TXST field to NIF slot map)",
   "TPBR": "alandtse open-shaders wiki, True PBR (the PBR flag needs the Default shader type)",
   "NS": "NifScan v0.3.2 by zilav, Nexus Skyrim 75916 (its checked issues and its -fixdds conversion)",
-  "MSL": "Microsoft, Legacy formats: map DX9 formats to DX10/DX11 (which DXGI format each D3D9 format maps to, or none)"
+  "MSL": "Microsoft, Legacy formats: map DX9 formats to DX10/DX11 (which DXGI format each D3D9 format maps to, or none)",
+  "GH": "a static Ghidra decompile of SkyrimSE.exe 1.6.1170 (the head-attach step that loads a FaceGen head's keyed tint)"
 },
 "nifscanUnsupported": {
   "formats": ["B5G6R5_UNORM", "X1R5G5B5"],
@@ -82,7 +83,7 @@
   { "slot": 6, "nifxml": "Multilayer / Tint",
     "read": [
       { "name": "InnerLayer", "types": ["MultiLayerParallax"], "source": "NK 506; CL MultiLayerParallax layer" },
-      { "name": "TintMask", "types": ["FaceTint"], "source": "NK 368; CL Facegen tint; NX FaceTint Tint(TS7)" }
+      { "name": "TintMask", "types": ["FaceTint"], "source": "NK 368; CL Facegen tint; NX FaceTint Tint(TS7); on a FaceGen head (facegeom\\<plugin>\\<00 FormID>.nif) the game replaces this texture at head attach with the tint at the head's own key (facetint\\<plugin>\\<00 FormID>.dds), so the slot's string is never drawn: GH FUN_1403bc400, FUN_1403b8bb0" }
     ],
     "unsettled": [
       { "flags": ["SLSF2.Multi_Layer_Parallax"], "why": "the Multi_Layer_Parallax flag without its shader type: what the engine does when type and flag disagree is open", "source": "CL CreateMaterial follows the type" }
