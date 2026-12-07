@@ -92,7 +92,7 @@ public static class AssetTools
                      "and stored string, matched ignoring case): texture-set slots, effect-shader textures, and the root node's " +
                      "'HDT Skinned Mesh Physics Object' (the HDT-SMP physics XML, Data-relative) and 'BODYTRI' " +
                      "(meshes-relative) string extra data. With provider=, the links are still the winning copy's, " +
-                     "and the heading names it. A string that names no Data path says why. " + ToolNames.NifInspect +
+                     "and the heading names it. A string that names no Data path says why. " + AssetWire.FaceTintLinkWords + " " + ToolNames.NifInspect +
                      " sections=paths lists every site. A " +
                      "to_file= or spilled file carries the same links on each row; refused with counts_only=, and " +
                      "with a walk (walk=true or a walk object), which already follows these files as nodes.")]
@@ -751,12 +751,14 @@ static class AssetWire
     /// <summary>One file a mesh names, as both asset_status links= and nif_inspect's paths section print it: the kind,
     /// where in the mesh (with the slot table's label when asked), the string as stored, then the Data path with its
     /// winner, ABSENT with the reason a hidden copy gives, or why the string names no Data path. A slot the shape's
-    /// shader never loads is "not read", never ABSENT.</summary>
+    /// shader never loads is "not read", never ABSENT. A FaceGen head's slot 6 says its string is not loaded and names
+    /// the keyed tint the face loads with its standing, or that no NPC in the order draws the head.</summary>
     internal static void AppendLink(StringBuilder sb, ResolvedNifLink l, bool slotName)
     {
         sb.Append("    ").Append(l.Link.Kind.Token()).Append(" — ").Append(l.Link.Where);
         if (slotName && l.Link.Slot is { } slot) sb.Append(" (").Append(slot.Label).Append(')');
         sb.Append(": `").Append(l.Link.Raw).Append("`\n");
+        if (l.Link.Face is { } face) { AppendFaceTint(sb, l, face); return; }
         if (l.Link.Error is { } le) { sb.Append("      data path: none — ").Append(le).Append('\n'); return; }
         sb.Append("      data path: ").Append(l.Link.DataPath).Append("  ");
         if (l.Hit is { Exists: true, Winner: { } w }) sb.Append("WINS: ").Append(Provider(w));
@@ -766,6 +768,31 @@ static class AssetWire
         else sb.Append(l.Hit?.Hidden is { } h ? "ABSENT — " + h.Sentence() : "ABSENT");
         sb.Append('\n');
     }
+
+    /// <summary>A FaceGen head's slot 6: the string's Data path (or why it names none), not loaded, then the keyed tint the
+    /// engine replaces it with at head attach, with its standing, or that no NPC in this order draws the head.</summary>
+    static void AppendFaceTint(StringBuilder sb, ResolvedNifLink l, FaceGenHeadKey face)
+    {
+        sb.Append("      data path: ").Append(l.Link.Error is { } le ? "none — " + le : l.Link.DataPath + "  " + FaceTintNotLoaded).Append('\n');
+        sb.Append("      face tint: ").Append(face.Tint).Append("  ");
+        if (l.Head is { Drawn: false }) sb.Append("no NPC in this order draws this head");
+        else
+        {
+            if (l.Hit is { Exists: true, Winner: { } w }) sb.Append("WINS: ").Append(Provider(w));
+            else sb.Append(l.Hit?.Hidden is { } h ? "ABSENT — " + h.Sentence() : "ABSENT");
+            if (l.Head is { Error: { } err }) sb.Append(" (whether an NPC in this order draws this head was not read — ").Append(err).Append(')');
+        }
+        sb.Append('\n');
+    }
+
+    /// <summary>The links= and paths descriptions' sentence on a FaceGen head's slot 6.</summary>
+    internal const string FaceTintLinkWords =
+        "On a FaceGen head (facegeom\\<plugin>\\<00 FormID>.nif), a FaceTint shape's slot 6 is 'not loaded': the game replaces " +
+        "it with the tint at the head's own key, printed as 'face tint:' with that file's winner or ABSENT, or 'no NPC in " +
+        "this order draws this head' when no NPC in the order has that FormID; a walk follows the face tint, not the string.";
+
+    /// <summary>Why a head's slot-6 string has no standing: the engine draws the face with the tint at the head's key.</summary>
+    internal const string FaceTintNotLoaded = "not loaded — the game draws a FaceGen head with the tint at the head's own key (face tint, below)";
 
     /// <summary>The named provider's standing on this path, on a provider= call only.</summary>
     static void AppendStanding(StringBuilder sb, AssetStatusData d, AssetPathResult r)

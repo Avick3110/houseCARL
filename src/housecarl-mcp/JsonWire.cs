@@ -3204,12 +3204,22 @@ static class JsonWire
             w.WriteString("raw", l.Link.Raw);
             WriteNullable(w, "data_path", l.Link.DataPath);
             if (l.Link.Error is not null) w.WriteString("error", l.Link.Error);
+            // A head's slot 6: the string is not loaded, so its standing is the keyed tint's, under face_tint.
+            if (l.Link.Face is { } face)
+            {
+                w.WriteBoolean("loaded", false);
+                w.WriteStartObject("face_tint");
+                w.WriteString("data_path", face.Tint);
+                if (l.Head?.Drawn is { } drawn) w.WriteBoolean("drawn", drawn); else w.WriteNull("drawn");
+                if (l.Head?.Error is { } drawnErr) w.WriteString("drawn_error", drawnErr);
+            }
             if (l.Hit is { } lh)
             {
                 w.WriteBoolean("exists", lh.Exists);
                 if (lh.Winner is { } lw) WriteAssetProvider(w, "winner", lw); else w.WriteNull("winner");
                 AbsentWords.Write(w, lh.Hidden);
             }
+            if (l.Link.Face is not null) w.WriteEndObject();
             w.WriteEndObject();
         }
         w.WriteEndArray();

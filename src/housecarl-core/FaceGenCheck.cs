@@ -517,6 +517,17 @@ public static class FaceGenCheck
     static string TypeNameOf(Type recordClass)
         => RecordNaming.StripGetterInterface(WriteEngine.PrimaryGetter(recordClass)?.Name ?? "record");
 
+    /// <summary>Whether an NPC in this order can read the bake keyed <paramref name="plugin"/>\<paramref name="local"/>:
+    /// the folder is a plugin in the order and the FormID's winner is an NPC, or of a class the index did not see. The
+    /// file half's inert rule, for a reader that has a head and no sweep.</summary>
+    public static bool NpcAt(LoadOrderResolver.IndexView view, string plugin, uint local)
+    {
+        if (!view.ContainsPlugin(plugin)) return false;
+        var fk = new FormKey(ModKey.FromFileName(plugin), local);
+        return view.ResolveWinner(fk) is not null
+            && (view.WinnerClassOf(fk) is not { } cls || typeof(INpcGetter).IsAssignableFrom(cls));
+    }
+
     /// <summary>Parse a facegen filename into its index byte and 6-hex local id, or null when it is not the eight-hex form.</summary>
     public static (byte Index, uint Local)? ParseKeyFile(string fileName)
     {

@@ -31,8 +31,12 @@ public sealed record AssetPathResult(string RelPath, AssetHit? Hit, string? Erro
     public string? LinksError { get; init; }
 }
 
-/// <summary>One file a mesh names, with the load order's answer for its Data path; <see cref="Hit"/> is null when the string names no Data path.</summary>
-public sealed record ResolvedNifLink(NifLink Link, AssetHit? Hit);
+/// <summary>One file a mesh names, with the load order's answer for the Data path the site loads (<see cref="NifLink.Loads"/>);
+/// <see cref="Hit"/> is null when it names none. On a FaceGen head's slot 6, <see cref="Head"/> says whether an NPC draws the head.</summary>
+public sealed record ResolvedNifLink(NifLink Link, AssetHit? Hit, HeadDraw? Head = null);
+
+/// <summary>Whether an NPC in this order draws a FaceGen head, or, when the order's records could not be read, null and why.</summary>
+public readonly record struct HeadDraw(bool? Drawn, string? Error);
 
 /// <summary>One entry of <c>asset_status</c>'s <c>formids=</c> SELECT: the caller's raw token, the FormKey it parsed to, or the sentence to report instead. A malformed token is ONE error row, never a failed call.</summary>
 public sealed record FaceGenSeed(string Token, FormKey? Key, string? Error)

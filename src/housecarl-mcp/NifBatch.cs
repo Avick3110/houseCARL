@@ -27,10 +27,10 @@ internal static class NifBatch
     };
 
     /// <summary>The call's view and the policy each row is read under.</summary>
-    sealed record Ctx(Call C, MeshSelectionData Sel, string Provider, string Source, string Profile, string? ModsRoot)
+    sealed record Ctx(Call C, MeshSelectionData Sel, string Provider, string Source, string Profile, string? ModsRoot, AssetLayers.HeadDraws? Heads)
     {
         internal NifInspectData Read(MeshRow r) =>
-            AssetLayers.InspectMesh(Sel.Captured?.View, ModsRoot, r, Source.Length > 0 ? Source : null, C.Want.Contains("paths"));
+            AssetLayers.InspectMesh(Sel.Captured?.View, ModsRoot, r, Source.Length > 0 ? Source : null, Heads);
 
         /// <summary>A mesh the provider= walk matched whose winner, not <see cref="Provider"/>'s copy, was chosen.</summary>
         internal bool WonElsewhere(MeshRow r, NifInspectData d) =>
@@ -52,7 +52,8 @@ internal static class NifBatch
         // The capture's mods root; a call with no capture reads only files on disk, and takes the roots' when configured.
         var modsRoot = sel.Captured is { } captured ? captured.ModsRootOrNull
                        : svc.ConfigPromptOrNull() is null ? svc.ModsRootOrNull : null;
-        var ctx = new Ctx(c, sel, provider, source, sel.Captured?.ProfileName ?? svc.ProfileName, modsRoot);
+        var ctx = new Ctx(c, sel, provider, source, sel.Captured?.ProfileName ?? svc.ProfileName, modsRoot,
+                          c.Want.Contains("paths") ? svc.NewHeadDraws() : null);
 
         var notes = new List<string>(sel.Notes);
         if (sel.NotMeshes > 0)

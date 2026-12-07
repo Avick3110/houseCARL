@@ -33,8 +33,8 @@ public static class NifService
     }
 
     /// <summary>Inspect a mesh from its raw bytes — the model, or a named error; never a throw and never a partial model.
-    /// With <paramref name="links"/>, the same parse also gives <see cref="NifLinks"/>' links.</summary>
-    public static NifInspectOutcome Inspect(byte[] bytes, bool links = false)
+    /// With <paramref name="links"/>, the same parse also gives <see cref="NifLinks"/>' links, read at <paramref name="meshPath"/>.</summary>
+    public static NifInspectOutcome Inspect(byte[] bytes, bool links = false, string? meshPath = null)
     {
         var (nif, loadErr) = Load(bytes);
         if (nif is null) return new NifInspectOutcome(null, loadErr);
@@ -43,7 +43,7 @@ public static class NifService
         if (model is null) return new NifInspectOutcome(null, readErr);
         var outcome = new NifInspectOutcome(model, null);
         if (!links) return outcome;
-        var (read, linksErr) = NifLinks.Read(nif);
+        var (read, linksErr) = NifLinks.Read(nif, meshPath);
         return outcome with { Links = read, LinksError = linksErr };
     }
 

@@ -60,7 +60,7 @@ internal sealed partial class AssetLayers
 
     /// <summary>One selected mesh read: a file on disk as that file, or a Data path through <paramref name="view"/> to its
     /// winner or <paramref name="sourceProvider"/>'s copy. Every failure is that row's named error, never a throw.</summary>
-    internal static NifInspectData InspectMesh(AssetResolver.AssetView? view, string? modsRoot, MeshRow row, string? sourceProvider, bool links)
+    internal static NifInspectData InspectMesh(AssetResolver.AssetView? view, string? modsRoot, MeshRow row, string? sourceProvider, HeadDraws? links)
     {
         var rel = row.Path.Trim();
         NifInspectData data;
@@ -75,7 +75,7 @@ internal sealed partial class AssetLayers
 
     /// <summary>A mesh file on disk, read as that file. One inside the mods tree names its Data path and mod folder, the
     /// address that reads the same copy through the load order.</summary>
-    static NifInspectData InspectFile(AssetResolver.AssetView? view, string? modsRoot, string path, bool links)
+    static NifInspectData InspectFile(AssetResolver.AssetView? view, string? modsRoot, string path, HeadDraws? links)
     {
         string full;
         try { full = Path.GetFullPath(path); }
@@ -87,16 +87,17 @@ internal sealed partial class AssetLayers
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { return NifInspectData.Fail(full, $"could not read the file — {ex.Message}") with { OnDisk = true }; }
 
-        string? note = ModsPathAddress.Split(full, modsRoot) is { RelPath: { } inside } hit
+        var inMod = ModsPathAddress.Split(full, modsRoot);
+        string? note = inMod is { RelPath: { } inside } hit
             ? $"this file is in the mod folder '{hit.ModFolder}' and was read as the file on disk; " +
               $"paths=[\"{inside}\"] source_provider=\"{hit.ModFolder}\" reads that copy through the load order."
             : null;
-        var outcome = NifService.Inspect(bytes, links);
+        var outcome = NifService.Inspect(bytes, links is not null, inMod?.RelPath);
         var data = new NifInspectData(full, null, Array.Empty<NifProvider>(), false, false, outcome.Inspect, outcome.Error)
             { OnDisk = true, DiskNote = note };
-        if (!links || outcome.Inspect is null) return data;
+        if (links is null || outcome.Inspect is null) return data;
         if (view is not { } v) return data with { LinksError = "no load order is read on this call, so the Data paths this mesh names were not resolved" };
-        var (read, linksErr) = ResolveLinks(v, (outcome.Links, outcome.LinksError));
+        var (read, linksErr) = ResolveLinks(v, (outcome.Links, outcome.LinksError), links);
         return data with { Links = read, LinksError = linksErr };
     }
 }
