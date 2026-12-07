@@ -517,15 +517,17 @@ public static class FaceGenCheck
     static string TypeNameOf(Type recordClass)
         => RecordNaming.StripGetterInterface(WriteEngine.PrimaryGetter(recordClass)?.Name ?? "record");
 
-    /// <summary>Whether an NPC in this order can read the bake keyed <paramref name="plugin"/>\<paramref name="local"/>:
-    /// the folder is a plugin in the order and the FormID's winner is an NPC, or of a class the index did not see. The
-    /// file half's inert rule, for a reader that has a head and no sweep.</summary>
-    public static bool NpcAt(LoadOrderResolver.IndexView view, string plugin, uint local)
+    /// <summary>Whether an NPC in this order draws the bake keyed <paramref name="plugin"/>\<paramref name="local"/>: the
+    /// folder is a plugin in the order, the FormID's winner is an NPC (or of a class the index did not see), and that NPC
+    /// takes no traits from a template, whose root's bake it is drawn with. <paramref name="winner"/> reads the winning
+    /// body, asked only once the index says the key could be an NPC.</summary>
+    public static bool NpcAt(LoadOrderResolver.IndexView view, string plugin, uint local, Func<FormKey, IMajorRecordGetter?> winner)
     {
         if (!view.ContainsPlugin(plugin)) return false;
         var fk = new FormKey(ModKey.FromFileName(plugin), local);
-        return view.ResolveWinner(fk) is not null
-            && (view.WinnerClassOf(fk) is not { } cls || typeof(INpcGetter).IsAssignableFrom(cls));
+        if (view.ResolveWinner(fk) is null) return false;
+        if (view.WinnerClassOf(fk) is { } cls && !typeof(INpcGetter).IsAssignableFrom(cls)) return false;
+        return winner(fk) is not INpcGetter npc || !NpcFace.DrawsFromTemplate(npc);
     }
 
     /// <summary>Parse a facegen filename into its index byte and 6-hex local id, or null when it is not the eight-hex form.</summary>

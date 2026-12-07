@@ -152,7 +152,7 @@ internal sealed partial class AssetLayers
         }
 
         var results = new List<AssetPathResult>(window.Count);
-        var heads = links ? NewHeadDraws() : null;
+        using var heads = links ? NewHeadDraws() : null;
         foreach (var sel in window)
         {
             var p = (sel.Path ?? "").Trim();
@@ -203,19 +203,30 @@ internal sealed partial class AssetLayers
 
     /// <summary>A call's reader of whether an NPC draws a FaceGen head (<see cref="FaceGenCheck.NpcAt"/>), off the call's
     /// index taken at the first head asked about, so a call that meets no head reads no record.</summary>
-    internal HeadDraws NewHeadDraws() => new(() => _host.Resolver.Capture());
+    internal HeadDraws NewHeadDraws() => new(() => _host.Resolver);
 
-    /// <summary>See <see cref="NewHeadDraws"/>.</summary>
-    internal sealed class HeadDraws(Func<LoadOrderResolver.IndexView> capture)
+    /// <summary>See <see cref="NewHeadDraws"/>. Holds the overlay session its NPC reads open until disposed.</summary>
+    internal sealed class HeadDraws(Func<LoadOrderResolver> resolver) : IDisposable
     {
-        readonly Lazy<(LoadOrderResolver.IndexView? View, string? Error)> _index = new(() =>
+        readonly Lazy<(LoadOrderResolver? Resolver, LoadOrderResolver.IndexView View, string? Error)> _index = new(() =>
         {
-            try { return (capture(), null); }
-            catch (Exception ex) { return (null, ex.Message); }
+            try { var r = resolver(); return (r, r.Capture(), null); }
+            catch (Exception ex) { return (null, default, ex.Message); }
         });
+        LoadOrderResolver.OverlaySession? _session;
 
         internal HeadDraw Of(FaceGenHeadKey head)
-            => _index.Value is { View: { } v } ? new(FaceGenCheck.NpcAt(v, head.Plugin, head.Local), null) : new(null, _index.Value.Error);
+        {
+            if (_index.Value is not { Resolver: { } r, View: var v }) return new(null, _index.Value.Error);
+            try
+            {
+                var session = _session ??= r.OpenSession();
+                return new(FaceGenCheck.NpcAt(v, head.Plugin, head.Local, k => BodyGather.Winners(v, session, new[] { k })(k)), null);
+            }
+            catch (Exception ex) { return new(null, $"its record was not read: {ex.Message}"); }
+        }
+
+        public void Dispose() => _session?.Dispose();
     }
 
     /// <summary>The one capture a <see cref="FileSelection"/> reads: the call's asset view, <paramref name="seeds"/> as
@@ -947,7 +958,7 @@ internal sealed partial class AssetLayers
     public NifInspectBatchData NifInspect(IReadOnlyList<string> relPaths, string? sourceProvider, bool links = false)
     {
         var captured = _host.CaptureAssets();
-        var heads = links ? NewHeadDraws() : null;
+        using var heads = links ? NewHeadDraws() : null;
         var results = relPaths.Select(p => InspectMesh(captured.View, captured.ModsRootOrNull, new MeshRow(p ?? "", false), sourceProvider, heads)).ToList();
         return new NifInspectBatchData(results, captured.View.BsaFailures, captured.View.RootFailures, captured.Warnings, captured.ProfileName);
     }
