@@ -503,8 +503,10 @@ winning body read. It is read off the call's index the first time a head site is
 call with no head reads no record; where none does, the line says so instead of a standing. Where a plugin the order
 excluded as unreadable defines or overrides the key after its winner (`IndexView.ExcludedTouchers`), it may hold the
 NPC, so the drawn answer is not given: the line keeps the tint's standing and says it was not read, naming the plugin,
-as it does when the order's records could not be read at all. On json the link keeps `raw` and `data_path`, adds `loaded: false`, and
-carries the tint's `data_path`, `drawn` and standing in a `face_tint` object. A mesh with no Data path (a file on disk
+as it does when the order's records could not be read at all. On json the link keeps `raw` and `data_path` (and `error` where the
+string names none), adds `loaded: false`, and moves the standing into a `face_tint` object: the tint's `data_path`,
+`drawn` (null where it was not read, with `drawn_error` saying why), `exists`, `winner` and the hidden-copy words; the
+link itself carries no `exists` or `winner`, and the text prints no winner on its `data path:` line. A mesh with no Data path (a file on disk
 outside the mods tree), a name off the key form or with a foreign index byte, and every other slot read as before.
 Known limit: the engine replaces only the shape a Face-type head part names; the reader cannot see head parts and
 treats every FaceTint slot 6 in a head as the face's.
@@ -894,6 +896,11 @@ provided either; the generic lane does not, because it legitimately answers for 
   gets no hint on `asset_status`, and on a mesh tool the convention sentence names its Data form, unverified; each NIF slot's Data path answers as a direct `asset_status` call; a slot the door refuses is its own
   error line, saying why and what to give; a folder named `data` below the first segment stays in the path, a leading
   separator is dropped, and a leading or drive-rooted Data folder is still cut.
+- *A head's slot 6*: `FaceTintSlotSixTests` — the reader gives a head's FaceTint slot 6 its keyed tint and no other
+  site or mesh off the key; `paths`, `links=` (text, json, file) and the walk read it by path, `formids=`, `under=`
+  and on disk; no NPC draws a head under no plugin, at a non-NPC key or at a Traits-templated NPC's key; an excluded
+  plugin at the key and an unreadable order hedge the drawn answer; a string naming no Data path is still
+  `not loaded`; a walk notes an undrawn head on its tint node.
 - *A mesh's links* and *Walking the links*: `AssetWalkTests` — the root SMP string and a `data\` slot resolve with
   their winners, and a row without `links=` is unchanged; a disabled donor's walk marks each node from-source,
   elsewhere (named) or absent and `place` takes the set; the FaceGen pair is race-gated and keyed; a templated NPC

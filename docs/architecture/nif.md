@@ -170,7 +170,8 @@ Each is resolved by the same resolve (`AssetLayers.ResolveLinks`), off the parse
 (`AssetWire.AppendLink`): the kind, where in the mesh, the string as stored, then a `data path:` line with the load
 order's winner, `ABSENT` (with the hidden copy's sentence when MO2 hides it), or `none — <why>` when the door
 ([assets.md](assets.md), From a link to a Data path) makes no Data path of it. So a FaceGen head's three forms
-(`Actors\…`, `textures\…`, `data\textures\…`) name the winner a direct `asset_status` call on the mapped path names.
+(`Actors\…`, `textures\…`, `data\textures\…`) name the winner a direct `asset_status` call on the mapped path names,
+except on a FaceGen head's own FaceTint slot 6, whose string prints no winner (below).
 Two differences from `links=`, both deliberate: `paths` lists every site, so a file at two slots (or an effect texture
 and a slot) is two lines, because `texture_slot=` names a slot; `links=` and the walk keep each file once at its first
 site (`NifLinks.FirstSites`). And `paths` adds the slot table's label. On both surfaces a slot the shader never loads
@@ -184,7 +185,7 @@ whitespace-only string is no link on either surface. The section first says whos
 `read from:` copy, a `source_provider=` copy included) and that each standing is the load order's: each Data path
 resolves against the load order, never against the named copy's own mod. None of `asset_status`'s per-path ABSENT hedges rides a link line,
 so an unread archive or an unlisted root is named only in the header's notes. The `shapes` section keeps the raw slot
-strings, and `nif_set` writes the string it is given (Pinned by: `NifOneReaderTests`, `AssetLinkDataPathTests`).
+strings, and `nif_set` writes the string it is given (Pinned by: `NifOneReaderTests`, `AssetLinkDataPathTests`; a head's slot 6 by `FaceTintSlotSixTests`).
 
 `NifService.Load` is the parse every mesh opens through: `Inspect`, `NifLinks.Read` and `nif_set`'s `Set`. `Inspect`
 and `Set` also share one structure read (`ReadStructure`), so a mesh that will not open gets the same sentence from
