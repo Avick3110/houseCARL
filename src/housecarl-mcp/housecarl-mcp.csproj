@@ -35,7 +35,7 @@
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
     <!-- Texture PNGs (MIT), with the Win32 native library the win-x64 publish ships as libSkiaSharp.dll. -->
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>
