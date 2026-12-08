@@ -239,7 +239,7 @@ public sealed class FaceTintSlotSixTests : IDisposable
         var text = Paths(JunkHead);
 
         Assert.Contains("      face tint: " + JunkTint + "  " + Win + " (whether an NPC in this order draws this head was not read — "
-                        + Junk + " was excluded as unreadable, so whether it defines this FormID was not read)\n", text, StringComparison.OrdinalIgnoreCase);
+                        + Junk + " was excluded as unreadable, so its records were not read)\n", text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
