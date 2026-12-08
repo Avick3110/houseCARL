@@ -1,1 +1,0 @@
-- **`nif_set`'s in-place confirmation shows, before writing, each edit's before and after, shapes sharing an edited block, and other blocks the save changes.** Check: in place, Serana's `00002B6C.nif` (Hood Plus Hair for Serana Re-Imagined) lists "the save also changes".
