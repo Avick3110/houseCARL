@@ -1,1 +1,0 @@
-- **After a session opens with a file-only call (`place`, `nif_set`, `nif_inspect`, `asset_status paths=` or `under=`, an SKSE read), a mod enabled in MO2 is seen: `asset_status` and `place` name it the winner, and `provider=` accepts it.** Check: fresh session, place into a new mod, enable it, run `asset_status formids=`.

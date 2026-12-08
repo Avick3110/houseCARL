@@ -1,1 +1,0 @@
-- **`housecarl_nif_set`, `housecarl_copy` and the dark-face guide no longer say a head's slot 6 decides the face tint; after a renumber, rename or place both the head `.nif` and the `.dds`.** Check: read `nif_set`'s `path=` description.

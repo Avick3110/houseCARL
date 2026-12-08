@@ -1,1 +1,0 @@
-- **`housecarl_nif_set`'s `in_place=true` refusals now describe the copy `source_provider=` names: an unticked mod's copy as not in the active order, a named archive loser as that archive, not as where the path resolves.** Check: `in_place=true` with `source_provider=` an unticked mod.

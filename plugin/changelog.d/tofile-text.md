@@ -1,1 +1,0 @@
-- **The `to_file=` text of records, check, asset_status and nif_inspect now says a file already at the path is REPLACED, a list the call reads from it included, with no backup.** Check: read any of the four `to_file` parameters.
