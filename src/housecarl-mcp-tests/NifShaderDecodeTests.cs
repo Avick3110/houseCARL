@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Linq;
+using System.Reflection;
 using HousecarlCore;
 using Xunit;
 using static HousecarlMcpTests.NifInspectFixtures;
@@ -148,12 +150,12 @@ public sealed class NifShaderDecodeTests
     /// <summary>A FaceTint shape's slot 2 by flag, from the stock shader package (#1514): FaceGen without Soft or Rim
     /// samples no slot 2, and no stock FaceGen shader carries Rim, so slots 2 to 7 are unsettled there on any type.</summary>
     [Theory]
-    [InlineData("FaceTint", FaceGen, 2, "not read")]                                          // was SubsurfaceTint
-    [InlineData("FaceTint", "", 2, "not read")]                                               // was SubsurfaceTint
-    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 2, "unsettled")]                 // was SubsurfaceTint
-    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 3, "unsettled")]                 // was Detail
-    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 6, "unsettled")]                 // was TintMask
-    [InlineData("FaceTint", FaceGen + "|SLSF2.Soft_Lighting|SLSF2.Rim_Lighting", 2, "unsettled")] // was SoftLighting
+    [InlineData("FaceTint", FaceGen, 2, "not read")]
+    [InlineData("FaceTint", "", 2, "not read")]
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 2, "unsettled")]
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 3, "unsettled")]
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 6, "unsettled")]
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Soft_Lighting|SLSF2.Rim_Lighting", 2, "unsettled")]
     [InlineData("Default", FaceGen + "|SLSF2.Rim_Lighting", 2, "unsettled")]                  // the flag picks the technique, not the type
     [InlineData("FaceTint", "SLSF2.Rim_Lighting", 2, "RimLighting")]                          // no FaceGen flag: technique 0 has Rim shaders
     public void AFaceTintSlotFollowsTheStockShaders(string type, string flags, int slot, string label)
@@ -200,11 +202,10 @@ public sealed class NifShaderDecodeTests
 
     /// <summary>nif_set's texture_slot description names slot 2's meanings as the table has them, with no subsurface (#1514).</summary>
     [Fact]
-    public void TheTextureSlotDescriptionNamesSlot2AsTheTableDoes()
+    public void TheTextureSlotDescriptionNamesSlot2AsGlowSoftOrRim()
     {
         var text = typeof(HousecarlMcp.NifTools).GetMethod(nameof(HousecarlMcp.NifTools.NifSet))!.GetParameters()
-            .Single(p => p.Name == "texture_slot").GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
-            .Cast<System.ComponentModel.DescriptionAttribute>().Single().Description;
+            .Single(p => p.Name == "texture_slot").GetCustomAttribute<DescriptionAttribute>()!.Description;
         Assert.Contains("slot 2 may be glow, soft lighting or rim lighting", text);
         Assert.DoesNotContain("subsurface", text, StringComparison.OrdinalIgnoreCase);
     }
