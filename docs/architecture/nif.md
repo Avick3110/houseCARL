@@ -152,14 +152,16 @@ what a Skyrim lighting shape reads there, from its shader type, both flag words 
 `Unused01` in NiflySharp, on the `Default` type). `NifService.SlotUse` asks it for each slot of an SK-layout shader
 (off the layout it answers null and the slot prints bare, as above), and every surface prints the answer's label:
 the slot's name where the shader reads it, `unsettled` where no source settles it, `not read` where the shader never
-loads it. The rules follow the shader TYPE, because the engine's material class does (CommonLib `CreateMaterial`); a
-flag set without the type that uses it (Glow_Map, Parallax, an environment flag) is `unsettled`, never named, since
-what the engine does when type and flag disagree is open. Types with no lighting material (Tree Anim, LOD objects,
-Cloud), the landscape types, and a FaceGen shape with Rim_Lighting (flags `Facegen_Detail_Map` and `Rim_Lighting`,
-any type: the flag picks the FaceGen technique, and the stock shader package has no FaceGen pixel shader with rim
-light) are `unsettled` on slots 2 to 7, checked before the rows (`unsettledShapes`). A FaceTint shape's slot 2 with
-neither Soft_Lighting nor Rim_Lighting is `not read`: the engine binds the facegen subsurface map there, but no stock
-FaceGen shader without those flags samples it (#1514). Slot 8 is `not read` on every type, checked first. Each rule carries its source, and a rule no verified
+loads it. The rows follow the shader TYPE, because the engine's material class and its texture members do (CommonLib
+`CreateMaterial`); a flag set without the type that uses it (Glow_Map, Parallax, an environment flag) is `unsettled`,
+never named, since what the engine does when type and flag disagree is open. The pixel shader is another matter: the
+engine sets its technique from the flags in turn, the type no input, `Facegen_Detail_Map` setting FaceGen (4) and a
+later technique flag replacing it (Ghidra 0x1414adfb0). So types with no lighting material (Tree Anim, LOD objects,
+Cloud), the landscape types, and a shape with flags `Facegen_Detail_Map` and `Rim_Lighting` on any type (the stock
+shader package has no FaceGen pixel shader with rim light) are `unsettled` on slots 2 to 7, checked before the rows
+(`unsettledShapes`). A FaceTint shape's slot 2 with neither Soft_Lighting nor Rim_Lighting is `not read`: its material
+holds the facegen subsurface map there, but no stock shader without those flags samples it, neither the FaceGen
+technique (with `Facegen_Detail_Map`) nor technique 0 (without), whose shaders sample it only with Soft or Rim (#1514). Slot 8 is `not read` on every type, checked first. Each rule carries its source, and a rule no verified
 source backs is not in the table. Types and flags are NiflySharp's enum names, checked when the table loads: a name
 it does not know fails the load, naming it.
 

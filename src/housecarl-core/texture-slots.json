@@ -35,8 +35,8 @@
   },
   {
     "flags": ["SLSF1.Facegen_Detail_Map", "SLSF2.Rim_Lighting"],
-    "why": "the stock shader package holds no FaceGen pixel shader with Rim_Lighting, so the game finds no shader for the pass; Community Shaders compiles one and reads slot 2 as the rim map",
-    "source": "SP shaders011.fxp: 0 of 456 FaceGen (technique 4) pixel shaders carry Rim_Lighting; GH 0x1414adfb0 (Facegen_Detail_Map picks technique 4, Rim_Lighting adds 0x800), 0x14150c2d0 (the shader lookup answers none for a missing ID)"
+    "why": "the stock shader package holds no FaceGen pixel shader with Rim_Lighting, and the Facegen_Detail_Map flag sets the FaceGen technique on any shader type unless a later technique flag replaces it, so the game finds no shader for the pass; Community Shaders compiles one and reads slot 2 as the rim map",
+    "source": "SP shaders011.fxp: 0 of 456 FaceGen (technique 4) pixel shaders carry Rim_Lighting; GH 0x1414adfb0 (the technique set from the flags in turn, the type no input: Facegen_Detail_Map sets 4, a later technique flag replaces it, Rim_Lighting adds 0x800), 0x14150c2d0 (the shader lookup answers none for a missing ID)"
   }
 ],
 "slots": [
