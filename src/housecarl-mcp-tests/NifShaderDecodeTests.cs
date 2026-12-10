@@ -154,7 +154,10 @@ public sealed class NifShaderDecodeTests
     [InlineData("FaceTint", "", 2, "not read")]
     [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 2, "unsettled")]
     [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 3, "unsettled")]
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 4, "unsettled")]
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 5, "unsettled")]
     [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 6, "unsettled")]
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 7, "unsettled")]
     [InlineData("FaceTint", FaceGen + "|SLSF2.Soft_Lighting|SLSF2.Rim_Lighting", 2, "unsettled")]
     [InlineData("Default", FaceGen + "|SLSF2.Rim_Lighting", 2, "unsettled")]                  // the flag picks the technique, not the type
     [InlineData("FaceTint", "SLSF2.Rim_Lighting", 2, "RimLighting")]                          // no FaceGen flag: technique 0 has Rim shaders
