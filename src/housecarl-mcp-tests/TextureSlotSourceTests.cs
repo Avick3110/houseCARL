@@ -43,6 +43,17 @@ public sealed class TextureSlotSourceTests
         Assert.Equal("Detail", TextureSlotTable.Shipped.Use(3, BSLightingShaderType.FaceTint, 0, 0).Name);
     }
 
+    /// <summary>The skill's slot-2 row names no subsurface map, and its before-the-rows list names the FaceGen+Rim case by
+    /// its flags (#1514).</summary>
+    [Fact]
+    public void TheSkillPrintsTheFaceGenRimCaseByItsFlags()
+    {
+        var slots = TextureSlotSkillText.Regions()["texture.slots"];
+        Assert.DoesNotContain("SubsurfaceTint", slots);
+        Assert.Contains("- **flag `SLSF1.Facegen_Detail_Map` and `SLSF2.Rim_Lighting`**: unsettled, because the stock shader package", slots);
+        Assert.Contains("- **type `TreeAnim` or `LODObjects` or `LODObjectsHD` or `Cloud`**: unsettled", slots);
+    }
+
     [Fact]
     public void AFlagOrTypeNiflySharpDoesNotNameIsRefusedByName()
     {
@@ -57,8 +68,8 @@ public sealed class TextureSlotSourceTests
     public void EveryRuleNamesItsSource()
     {
         var t = TextureSlotTable.Shipped;
-        Assert.All(t.Slots.SelectMany(s => s.Reads.Concat(s.Unsettled)).Concat(t.UnsettledTypes), r => Assert.False(string.IsNullOrWhiteSpace(r.Source)));
-        Assert.All(t.Slots.SelectMany(s => s.Unsettled).Concat(t.UnsettledTypes), r => Assert.False(string.IsNullOrWhiteSpace(r.Why)));
+        Assert.All(t.Slots.SelectMany(s => s.Reads.Concat(s.Unsettled)).Concat(t.UnsettledShapes), r => Assert.False(string.IsNullOrWhiteSpace(r.Source)));
+        Assert.All(t.Slots.SelectMany(s => s.Unsettled).Concat(t.UnsettledShapes), r => Assert.False(string.IsNullOrWhiteSpace(r.Why)));
         Assert.All(t.Slots.Where(s => s.Universal is not null || s.Reads.Count == 0), s => Assert.False(string.IsNullOrWhiteSpace(s.Source)));
         Assert.False(string.IsNullOrWhiteSpace(t.NifScanSource));
     }

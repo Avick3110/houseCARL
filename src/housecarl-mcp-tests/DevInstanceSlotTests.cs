@@ -26,6 +26,17 @@ public sealed class DevInstanceSlotTests : IDisposable
         var text = Shapes(@"meshes\actors\character\facegendata\facegeom\skyrim.esm\00013255.nif");
         Assert.Contains(@"tex[3] (Detail): Actors\Character\Male\MaleHeadDetail_Rough01.dds", text, StringComparison.Ordinal);
         Assert.Contains("'MaleHeadNord': BSLightingShaderProperty  type FaceTint", text, StringComparison.Ordinal);
+        Assert.Contains("tex[2] (SoftLighting): ", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>A vanilla child head carries Facegen_Detail_Map without Soft or Rim lighting, and no stock FaceGen shader
+    /// of that kind samples slot 2, so its _sk path is never drawn (#1514).</summary>
+    [DevInstanceFact]
+    public void AVanillaChildHeadsSlot2IsNotRead()
+    {
+        var text = Shapes(@"meshes\actors\character\facegendata\facegeom\dawnguard.esm\00003ff7.nif");
+        Assert.Contains("'MaleHeadChild': BSLightingShaderProperty  type FaceTint", text, StringComparison.Ordinal);
+        Assert.Contains(@"tex[2] (not read): Actors\Character\MaleChild\HeadHuman_sk.dds", text, StringComparison.Ordinal);
     }
 
     /// <summary>Vanilla hair carries only slots 0 and 1, so this pins the names it has and that no slot is a tint

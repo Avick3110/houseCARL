@@ -143,6 +143,22 @@ public sealed class NifShaderDecodeTests
     public void ASlotPrintsTheSlotTablesMeaning(string type, string flags, int slot, string label)
         => Assert.Equal(Expected(slot, label), SlotLine(type, flags, slot));
 
+    const string FaceGen = "SLSF1.Facegen_Detail_Map";
+
+    /// <summary>A FaceTint shape's slot 2 by flag, from the stock shader package (#1514): FaceGen without Soft or Rim
+    /// samples no slot 2, and no stock FaceGen shader carries Rim, so slots 2 to 7 are unsettled there on any type.</summary>
+    [Theory]
+    [InlineData("FaceTint", FaceGen, 2, "not read")]                                          // was SubsurfaceTint
+    [InlineData("FaceTint", "", 2, "not read")]                                               // was SubsurfaceTint
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 2, "unsettled")]                 // was SubsurfaceTint
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 3, "unsettled")]                 // was Detail
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 6, "unsettled")]                 // was TintMask
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Soft_Lighting|SLSF2.Rim_Lighting", 2, "unsettled")] // was SoftLighting
+    [InlineData("Default", FaceGen + "|SLSF2.Rim_Lighting", 2, "unsettled")]                  // the flag picks the technique, not the type
+    [InlineData("FaceTint", "SLSF2.Rim_Lighting", 2, "RimLighting")]                          // no FaceGen flag: technique 0 has Rim shaders
+    public void AFaceTintSlotFollowsTheStockShaders(string type, string flags, int slot, string label)
+        => Assert.Equal(Expected(slot, label), SlotLine(type, flags, slot));
+
     /// <summary>Names the table keeps as they shipped; these pin unchanged behaviour and pass without the table too.</summary>
     [Theory]
     [InlineData("Default", "", 0, "Diffuse")]
@@ -150,7 +166,11 @@ public sealed class NifShaderDecodeTests
     [InlineData("Parallax", "", 3, "Height")]
     [InlineData("FaceTint", "", 6, "TintMask")]
     [InlineData("FaceTint", "SLSF2.Soft_Lighting", 2, "SoftLighting")]
-    [InlineData("FaceTint", "SLSF2.Rim_Lighting", 2, "SubsurfaceTint")]
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Soft_Lighting", 2, "SoftLighting")]  // a vanilla adult head's flags
+    [InlineData("FaceTint", FaceGen, 6, "TintMask")]
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 0, "Diffuse")]        // slots 0-1 before the FaceGen+Rim case
+    [InlineData("FaceTint", FaceGen + "|SLSF2.Rim_Lighting", 1, "Normal")]
+    [InlineData("Default", "SLSF2.Unused01|" + FaceGen + "|SLSF2.Rim_Lighting", 2, "Emissive")] // True PBR before it
     [InlineData("GlowShader", "SLSF2.Glow_Map", 2, "GlowMap")]
     [InlineData("EyeEnvmap", "", 4, "Environment")]
     [InlineData("EnvironmentMap", "SLSF1.Environment_Mapping", 5, "EnvironmentMask")]
@@ -177,6 +197,17 @@ public sealed class NifShaderDecodeTests
     [InlineData("LODLandscape", "", 1, "Normal")]
     public void ARuleHoldsEachTypeItListsAndItsPlaceInOrder(string type, string flags, int slot, string label)
         => Assert.Equal(Expected(slot, label), SlotLine(type, flags, slot));
+
+    /// <summary>nif_set's texture_slot description names slot 2's meanings as the table has them, with no subsurface (#1514).</summary>
+    [Fact]
+    public void TheTextureSlotDescriptionNamesSlot2AsTheTableDoes()
+    {
+        var text = typeof(HousecarlMcp.NifTools).GetMethod(nameof(HousecarlMcp.NifTools.NifSet))!.GetParameters()
+            .Single(p => p.Name == "texture_slot").GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
+            .Cast<System.ComponentModel.DescriptionAttribute>().Single().Description;
+        Assert.Contains("slot 2 may be glow, soft lighting or rim lighting", text);
+        Assert.DoesNotContain("subsurface", text, StringComparison.OrdinalIgnoreCase);
+    }
 
     // probe: "the FO4-layout mesh parses clean" + "the fixture really is read as the FO4 layout"
     [Fact]

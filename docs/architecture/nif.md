@@ -155,7 +155,11 @@ the slot's name where the shader reads it, `unsettled` where no source settles i
 loads it. The rules follow the shader TYPE, because the engine's material class does (CommonLib `CreateMaterial`); a
 flag set without the type that uses it (Glow_Map, Parallax, an environment flag) is `unsettled`, never named, since
 what the engine does when type and flag disagree is open. Types with no lighting material (Tree Anim, LOD objects,
-Cloud) and the landscape types are `unsettled` on slots 2 to 7; slot 8 is `not read` on every type, checked first. Each rule carries its source, and a rule no verified
+Cloud), the landscape types, and a FaceGen shape with Rim_Lighting (flags `Facegen_Detail_Map` and `Rim_Lighting`,
+any type: the flag picks the FaceGen technique, and the stock shader package has no FaceGen pixel shader with rim
+light) are `unsettled` on slots 2 to 7, checked before the rows (`unsettledShapes`). A FaceTint shape's slot 2 with
+neither Soft_Lighting nor Rim_Lighting is `not read`: the engine binds the facegen subsurface map there, but no stock
+FaceGen shader without those flags samples it (#1514). Slot 8 is `not read` on every type, checked first. Each rule carries its source, and a rule no verified
 source backs is not in the table. Types and flags are NiflySharp's enum names, checked when the table loads: a name
 it does not know fails the load, naming it.
 
