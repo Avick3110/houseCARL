@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using HousecarlCore;
 using HousecarlGenerator;
 using NiflySharp.Enums;
@@ -63,15 +64,22 @@ public sealed class TextureSlotSourceTests
         Assert.Contains("'Glow' is not a shader type NiflySharp names", type.Message);
     }
 
-    /// <summary>The evidence rule: every rule that names or unsettles a slot carries its source.</summary>
+    /// <summary>The evidence rule: every rule that names or unsettles a slot carries its source, and every source key it
+    /// cites (a part's leading NK, CL, SP, ...) is one the table's sources define.</summary>
     [Fact]
     public void EveryRuleNamesItsSource()
     {
         var t = TextureSlotTable.Shipped;
-        Assert.All(t.Slots.SelectMany(s => s.Reads.Concat(s.Unsettled)).Concat(t.UnsettledShapes), r => Assert.False(string.IsNullOrWhiteSpace(r.Source)));
+        var rules = t.Slots.SelectMany(s => s.Reads.Concat(s.Unsettled)).Concat(t.UnsettledShapes).ToList();
+        Assert.All(rules, r => Assert.NotEmpty(CitedKeys(r.Source)));
+        Assert.All(rules.Select(r => r.Source).Concat(t.Slots.Select(s => s.Source)).Append(t.PbrSource).Append(t.TxstSource).Append(t.NifScanSource)
+            .SelectMany(CitedKeys), key => Assert.True(t.Sources.ContainsKey(key), $"'{key}' is cited but not in sources"));
         Assert.All(t.Slots.SelectMany(s => s.Unsettled).Concat(t.UnsettledShapes), r => Assert.False(string.IsNullOrWhiteSpace(r.Why)));
         Assert.All(t.Slots.Where(s => s.Universal is not null || s.Reads.Count == 0), s => Assert.False(string.IsNullOrWhiteSpace(s.Source)));
         Assert.False(string.IsNullOrWhiteSpace(t.NifScanSource));
     }
+
+    static IEnumerable<string> CitedKeys(string? source)
+        => Regex.Matches(source ?? "", "(?:^|; )([A-Z]{2,4})(?=[ :])").Select(m => m.Groups[1].Value);
 }
 
