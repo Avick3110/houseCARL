@@ -167,8 +167,10 @@ it does not know fails the load, naming it.
 
 The generator's `skill-text` mode prints the table into the `texture-reference` skill's marked regions
 (`TextureSlotSkillText`); `TextureSlotSourceTests` holds the committed text equal to a fresh print. Pinned by
-`NifShaderDecodeTests.ASlotPrintsTheSlotTablesMeaning` (one row per rule that changed a shipped label) and
-`ASlotKeepsTheNameItShippedWith`, and on the dev instance by `DevInstanceSlotTests` (`HOUSECARL_DEV_INSTANCE`).
+`NifShaderDecodeTests.ASlotPrintsTheSlotTablesMeaning` (one row per rule that changed a shipped label),
+`AFaceTintSlotFollowsTheStockShaders` (the FaceTint slot 2 and FaceGen+Rim rows) and `ASlotKeepsTheNameItShippedWith`,
+and on the dev instance by `DevInstanceSlotTests` (`HOUSECARL_DEV_INSTANCE`; `AVanillaChildHeadsSlot2IsNotRead` for a
+child head's slot 2).
 
 The `paths` section is the mesh's links as `NifLinks` reads them, the one reader `asset_status links=` and the walk
 use (slots, effect-shader textures, the root's SMP and `BODYTRI` strings; [assets.md](assets.md), A mesh's links).
