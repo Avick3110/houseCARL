@@ -32,7 +32,7 @@ public static class NifTools
          "unknown blocks (named, never dropped), and the shape names. sections= adds detail. Data values only: " +
          "geometry and visual content are not read.\n\n" +
          "Use it for 'what shapes / bones / textures / partitions / alpha does this mesh have', 'does it glow / use " +
-         "soft lighting / subsurface skin / env-mapping', a facegen mesh's baked shape names and tint path, a " +
+         "soft or rim lighting / env-mapping', a facegen mesh's baked shape names and tint path, a " +
          "skeleton's bone names, or a dark-face mesh's flags, alpha and partitions. " + ToolNames.AssetStatus +
          " says which mod's copy wins; sections=paths names the winner of each file the mesh names.\n\n" +
          "Select — paths= | under= | provider= | formids=; one is required, and they compose.\n" +
