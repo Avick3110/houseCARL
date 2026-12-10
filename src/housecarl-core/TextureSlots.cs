@@ -52,7 +52,7 @@ public sealed record SlotRow(int Slot, string NifXml, string? Universal, IReadOn
 public sealed record TextureSlotTable(
     IReadOnlyDictionary<string, string> Sources,
     string PbrFlag, string PbrType, string PbrSource, string PbrOtherType,
-    IReadOnlyList<SlotRule> UnsettledTypes,
+    IReadOnlyList<SlotRule> UnsettledShapes,
     IReadOnlyList<SlotRow> Slots,
     IReadOnlyList<(string Field, int Slot)> Txst, string TxstSource,
     IReadOnlyList<string> NifScanUnsupported, string NifScanSource)
@@ -76,7 +76,7 @@ public sealed record TextureSlotTable(
 
         if (_pbr.Matches(type, flags1, flags2))
             return type != _pbrType ? Unsettled : row.PbrName is { } p ? new(SlotRead.Read, p) : NotRead;
-        if (First(UnsettledTypes, type, flags1, flags2) is not null) return Unsettled;
+        if (First(UnsettledShapes, type, flags1, flags2) is not null) return Unsettled;
         if (First(row.Reads, type, flags1, flags2) is { } read) return new(SlotRead.Read, read.Name);
         return First(row.Unsettled, type, flags1, flags2) is not null ? Unsettled : NotRead;
     }
@@ -112,7 +112,7 @@ public sealed record TextureSlotTable(
         return new TextureSlotTable(
             root.GetProperty("sources").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!),
             Text(pbr, "flag"), Text(pbr, "type"), Text(pbr, "source"), Text(pbr, "otherType"),
-            root.GetProperty("unsettledTypes").EnumerateArray().Select(Rule).ToList(),
+            root.GetProperty("unsettledShapes").EnumerateArray().Select(Rule).ToList(),
             root.GetProperty("slots").EnumerateArray().Select(Row).ToList(),
             txst.GetProperty("fields").EnumerateArray().Select(f => (Text(f, "field"), f.GetProperty("slot").GetInt32())).ToList(),
             Text(txst, "source"),

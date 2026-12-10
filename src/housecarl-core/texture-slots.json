@@ -9,7 +9,8 @@
   "TPBR": "alandtse open-shaders wiki, True PBR (the PBR flag needs the Default shader type)",
   "NS": "NifScan v0.3.2 by zilav, Nexus Skyrim 75916 (its checked issues and its -fixdds conversion)",
   "MSL": "Microsoft, Legacy formats: map DX9 formats to DX10/DX11 (which DXGI format each D3D9 format maps to, or none)",
-  "GH": "a static Ghidra decompile of SkyrimSE.exe 1.6.1170 (the head-attach step that loads a FaceGen head's keyed tint)"
+  "GH": "a static Ghidra decompile of SkyrimSE.exe 1.6.1170 (the head-attach step that loads a FaceGen head's keyed tint; the lighting shader's technique choice from the flags and its shader lookup)",
+  "SP": "the stock shader package, Skyrim - Shaders.bsa shadersfx\\shaders011.fxp, disassembled (which lighting pixel shaders exist per technique and flag set, and which registers each samples)"
 },
 "nifscanUnsupported": {
   "formats": ["B5G6R5_UNORM", "X1R5G5B5"],
@@ -21,7 +22,7 @@
   "source": "CS TruePBR.cpp 640 (SLSF2 bit 23, engine bit 55 kMenuScreen); TPBR (Default type)",
   "otherType": "Community Shaders makes the PBR material from the flag on any type, but the True PBR guide says the type must be Default"
 },
-"unsettledTypes": [
+"unsettledShapes": [
   {
     "types": ["TreeAnim", "LODObjects", "LODObjectsHD", "Cloud"],
     "why": "CreateMaterial makes no lighting material for this shader type, so which of slots 2 to 7 it reads is not traced",
@@ -31,6 +32,11 @@
     "types": ["MultitextureLandscape", "LODLandscape", "LODLandscapeNoise", "MultitextureLandscapeLODBlend"],
     "why": "a landscape material holds its layers from texture-set records, not from the mesh's slots 2 to 7",
     "source": "CL BSLightingShaderMaterialLandscape.h"
+  },
+  {
+    "flags": ["SLSF1.Facegen_Detail_Map", "SLSF2.Rim_Lighting"],
+    "why": "the stock shader package holds no FaceGen pixel shader with Rim_Lighting, so the game finds no shader for the pass; Community Shaders compiles one and reads slot 2 as the rim map",
+    "source": "SP shaders011.fxp: 0 of 456 FaceGen (technique 4) pixel shaders carry Rim_Lighting; GH 0x1414adfb0 (Facegen_Detail_Map picks technique 4, Rim_Lighting adds 0x800), 0x14150c2d0 (the shader lookup answers none for a missing ID)"
   }
 ],
 "slots": [
@@ -40,7 +46,6 @@
     "read": [
       { "name": "GlowMap", "types": ["GlowShader"], "source": "NK 352; CL Glowmap material" },
       { "name": "SoftLighting", "flags": ["SLSF2.Soft_Lighting"], "source": "NK 627-630; CL Base rimSoftLighting" },
-      { "name": "SubsurfaceTint", "types": ["FaceTint"], "source": "NK 370; CL Facegen subsurface" },
       { "name": "RimLighting", "flags": ["SLSF2.Rim_Lighting"], "source": "NK 627-630; CL Base rimSoftLighting" }
     ],
     "unsettled": [

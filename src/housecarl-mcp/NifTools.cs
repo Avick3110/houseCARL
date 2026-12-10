@@ -303,7 +303,7 @@ public static class NifTools
         [Description("set_path: the BSShaderTextureSet slot index (0 diffuse, 1 normal, 6 tint/skin/detail, ...), " +
                      "the binary index " + ToolNames.NifInspect + " prints. NifSkope numbers the same slot one " +
                      "higher (binary 6 is its slot 7). The '(Name)' a read prints beside a slot is derived from the " +
-                     "shader type and SLSF flags, not the index (slot 2 may be glow, skin subsurface or soft " +
+                     "shader type and SLSF flags, not the index (slot 2 may be glow, soft lighting or rim " +
                      "lighting), so pass the number, never the name. On a head shape slot 6 is the per-NPC FaceTint " +
                      ".dds and slots 0/1 are the base skin diffuse and normal. Omit to swap the header string " +
                      "target= names instead.")] string texture_slot = "",
