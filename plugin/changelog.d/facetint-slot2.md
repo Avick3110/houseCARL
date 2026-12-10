@@ -1,0 +1,1 @@
+- **`nif_inspect` no longer names a FaceGen head's slot 2 `SubsurfaceTint`: without soft or rim lighting it prints `not read`, and a FaceGen shape with rim lighting prints slots 2 to 7 `unsettled`.** Check: a vanilla child head (`dawnguard.esm\00003ff7.nif`) prints `tex[2] (not read)`.
