@@ -276,6 +276,15 @@ public sealed class ErrorEnvelopeTests
         finally { File.Delete(file); }
     }
 
+    // probe: an input past 200 characters is its first 200 and then "…"; one of 200 is itself
+    [Fact]
+    public void AnInputPastTheCapIsCutAndMarked()
+    {
+        string Input(string input) => TypedResult.Error(ErrorAnswer.Render(ErrorCodes.FormidMalformed, "bad.", input, null)).Input!;
+        Assert.Equal(new string('a', 200) + "…", Input(new string('a', 250)));
+        Assert.Equal(new string('a', 200), Input(new string('a', 200)));
+    }
+
     sealed record ProbeHead(string Label) : IResultPart;
 
     /// <summary>The moved tool's answer through Guard, on a call whose order carries a note.</summary>
