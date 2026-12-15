@@ -157,7 +157,8 @@ public sealed class ResultWriterTests : IDisposable
         Assert.Equal("rows_cut_to_file", cut.GetProperty("reason").GetProperty("code").GetString());
         var lines = File.ReadAllLines(cut.GetProperty("file").GetString()!);
         Assert.Equal("formid", TypedResult.Root(lines[0]).GetProperty("identity").GetString());
-        Assert.Equal(50, lines.Length - 1);
+        Assert.Equal(Enumerable.Range(0, 50).Select(i => $"{i:X6}:A.esp"),
+                     lines.Skip(1).Select(l => TypedResult.Root(l).GetProperty("formid").GetString()));   // every row, in the answer's order
     }
 
     // probe: past the file row ceiling no file is written and the cut says so
