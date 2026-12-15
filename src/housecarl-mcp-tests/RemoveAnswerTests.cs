@@ -136,6 +136,16 @@ public sealed class RemoveAnswerTests : IClassFixture<WriteSurfaceWorld>
         Assert.Contains(_w.SubjectFid, e.Text);
     }
 
+    // probe: a runtime FormID pasted with its plugin rides under the same code, the six-digit plugin form in its text
+    [Fact]
+    public void AHybridFormIdIsCodedAsARuntimeOne()
+    {
+        var hybrid = "00" + _w.SubjectFid;   // eight runtime digits plus the plugin suffix
+        var e = TypedResult.Error(RemoveTools.Remove(_w.Svc, formids: new[] { hybrid }, into: "X.esp"));
+        Assert.Equal((ErrorCodes.FormidRuntimeRefused, hybrid), (e.Code, e.Input));
+        Assert.Contains($"Write '{_w.SubjectFid}'", e.Text);
+    }
+
     // probe: a result artifact (the file a cut writes) does not drive a removal: refused under its code, naming the file
     [Fact]
     public void AResultArtifactIsRefusedNamingTheFile()

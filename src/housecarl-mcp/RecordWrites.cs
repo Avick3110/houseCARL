@@ -505,11 +505,12 @@ internal sealed partial class RecordWrites
                 $"refused — {problems.Count} of {formids.Count} formid(s) malformed; NOTHING removed:\n  - " + string.Join("\n  - ", problems))
                 with { Code = firstCode, Input = firstBad };
 
-        // The first bad entry is the error's input, and its kind the code: a runtime FormID the write door refused, or malformed.
+        // The first bad entry is the error's input, and its kind the code: a runtime FormID (bare or with its plugin), or malformed.
         void Bad(string raw, Exception? ex)
         {
             if (firstCode is not null) return;
-            (firstBad, firstCode) = (raw, ex is FormIdDoor.WriteRefusal ? Results.ErrorCodes.FormidRuntimeRefused : Results.ErrorCodes.FormidMalformed);
+            var runtime = ex is FormIdDoor.WriteRefusal || RuntimeFormId.HybridNote(raw) is not null;
+            (firstBad, firstCode) = (raw, runtime ? Results.ErrorCodes.FormidRuntimeRefused : Results.ErrorCodes.FormidMalformed);
         }
 
         lock (_host.WriteGate)                                           // removal re-serializes the patch — same gate
