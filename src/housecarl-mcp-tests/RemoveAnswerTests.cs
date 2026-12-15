@@ -169,6 +169,15 @@ public sealed class RemoveInPlaceAnswerTests : IDisposable
         Assert.Equal(new[] { _w.SubjectFid }, args.GetProperty("formids").EnumerateArray().Select(e => e.GetString()));
         Assert.Equal(_w.ReplacerName, args.GetProperty("in_place").GetString());
         Assert.True(args.GetProperty("acknowledge").GetBoolean());
+        Assert.False(args.TryGetProperty("max_chars", out _));   // the call set none
+    }
+
+    // probe: the consent's next call carries the max_chars= the call set, so following it keeps the asked cap
+    [Fact]
+    public void TheConsentsNextCarriesMaxChars()
+    {
+        var r = TypedResult.Served(RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, in_place: _w.ReplacerName, max_chars: 5000));
+        Assert.Equal(5000, Assert.Single(TypedResult.Next(r)).GetProperty("args").GetProperty("max_chars").GetInt32());
     }
 
     // probe: the consent's next call repeats formids= as the caller spelled it: an @file list stays the @file

@@ -90,7 +90,7 @@ public static class RemoveTools
         // The lane the CALL named; contract in docs/architecture/write-path.md.
         var lane = hasInPlace ? "in_place" : "into";
         if (outcome.NeedsAcknowledge)
-            return ToolAnswer.Typed(Consent(outcome, lane, formids!.Entries, in_place!));
+            return ToolAnswer.Typed(Consent(outcome, lane, formids!.Entries, in_place!, max_chars));
         if (!outcome.Success)
             return ToolAnswer.Error(outcome.Code ?? ErrorCodes.RemoveFailed, outcome.Error ?? "", outcome.Input, outcome.Stamp);
         return ToolAnswer.Typed(Removed(outcome, lane, max_chars, svc.ResultsDir, clock.ElapsedMilliseconds));
@@ -98,10 +98,11 @@ public static class RemoveTools
 
     /// <summary>The first-touch consent answer: served, not an error, its prompt a note and its next call the same
     /// call with acknowledge=true.</summary>
-    static ITypedDocument Consent(WritePatchBuilder.RemovalOutcome o, string lane, IReadOnlyList<string> formids, string inPlace)
+    static ITypedDocument Consent(WritePatchBuilder.RemovalOutcome o, string lane, IReadOnlyList<string> formids, string inPlace, int maxChars)
     {
         var plugin = PluginName.Of(o.OutputPath);
         var args = new Dictionary<string, object?> { ["formids"] = formids, ["in_place"] = inPlace, ["acknowledge"] = true };
+        if (maxChars != 0) args["max_chars"] = maxChars;
         var next = new NextCall(Sentences.AcknowledgeInPlace.Code, ToolNames.Remove, args,
                                 Sentences.AcknowledgeInPlace.Fill(("plugin", plugin.Name)));
         return new TypedDocument<ConsentHead, RemovedRow>(ToolNames.Remove,
