@@ -110,19 +110,16 @@ public static class RemoveTools
     }
 
     /// <summary>The removal answer: what was dropped, the file's masters and how many records remain, the sentences a
-    /// modder needs about the file, and the next step.</summary>
+    /// modder needs about the file, the next step among them.</summary>
     static ITypedDocument Removed(WritePatchBuilder.RemovalOutcome o, string lane, int maxChars, string resultsDir, long ms)
     {
         var plugin = PluginName.Of(o.OutputPath);
         var notes = new List<Note>();
-        var next = new List<NextCall>();
         if (o.InPlace)
             notes.AddRange([Sentences.InPlaceRewritten.Note(), Sentences.RoundTripChecked.Note(), Sentences.ModAlreadyActive.Note()]);
         if (o.Note is { } note) notes.Add(Sentences.WriteNote.Note(("text", note)));
         if (o.RemainingRecords == 0) notes.Add(o.InPlace ? Sentences.PluginNowEmpty.Note() : Sentences.PatchNowEmpty.Note());
-        else if (o.InPlace)
-            next.Add(new NextCall(Sentences.RemoveMoreInPlace.Code, ToolNames.Remove,
-                new Dictionary<string, object?> { ["in_place"] = plugin.Name }, Sentences.RemoveMoreInPlace.Fill(("plugin", plugin.Name))));
+        else if (o.InPlace) notes.Add(Sentences.RemoveMoreInPlace.Note(("plugin", plugin.Name)));   // a note: the call needs formids= the answer cannot know
         else notes.Add(Sentences.ResortIfWinnerChanged.Note());
 
         var rows = o.Removed.Select(r => new RemovedRow(FormIdValue.Of(r.Target), EditorIdValue.Of(r.EditorId), new RecordTypeName(r.RecordType))).ToList();
@@ -130,7 +127,7 @@ public static class RemoveTools
                                    o.RemainingRecords, o.Masters.Select(PluginName.Of).ToList(), o.Removed.Count);
         var list = new RowList<RemovedRow>("removed", rows, "formid",
             [new("lane", lane), new("plugin", plugin.Name)], [Sentences.RemovedAllOrNothing.Note()]);
-        return new TypedDocument<RemovedHead, RemovedRow>(ToolNames.Remove, new Envelope(true, o.Stamp, notes), head, next,
+        return new TypedDocument<RemovedHead, RemovedRow>(ToolNames.Remove, new Envelope(true, o.Stamp, notes), head, [],
             list, maxChars, resultsDir, new Accounting(o.Removed.Count, ms));
     }
 }
