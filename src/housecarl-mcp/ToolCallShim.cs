@@ -203,7 +203,7 @@ internal static class ToolCallShim
 
     /// <summary>Undeclared arguments get a named refusal listing the offenders and the supported parameters; null to
     /// proceed. Skipped for a free-form schema, and must run after <see cref="CoerceObviousShapes"/>.</summary>
-    internal static CallToolResult? UnknownParameters(CallToolRequestParams p, JsonElement schema, bool json = false)
+    internal static CallToolResult? UnknownParameters(CallToolRequestParams p, JsonElement schema, bool json)
     {
         if (Undeclared(p, schema) is not { } u) return null;
         var (unknown, supported) = u;
