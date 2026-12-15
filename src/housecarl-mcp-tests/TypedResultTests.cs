@@ -275,6 +275,34 @@ public sealed class ErrorEnvelopeTests
         finally { File.Delete(file); }
     }
 
+    sealed record ProbeHead(string Label) : IResultPart;
+
+    /// <summary>The moved tool's answer through Guard, on a call whose order carries a note.</summary>
+    static JsonElement WithOrderNote(ToolAnswer answer)
+    {
+        ToolAnswer Body(ToolCall call)
+        {
+            call.Context.HoldPin(null!, new CallContext.CallBuild(default, null, null, "Default", "the order note."));
+            return answer;
+        }
+        return TypedResult.Root(TypedAnswerTests.Answer(() => Guard.Tool(ToolNames.Remove, Body)).Text);
+    }
+
+    // probe: the order's note is the first note of the moved tool's typed answer and of its error, never a member ahead of ok
+    [Fact]
+    public void TheOrderNoteIsTheFirstNoteNeverAMember()
+    {
+        var typed = WithOrderNote(ToolAnswer.Typed(new TypedDocument<ProbeHead, ProbeHead>(ToolNames.Remove,
+            new Envelope(true, null, [new Note("tool_note", "t")]), new ProbeHead("h"), [], null, 0, "")));
+        var error = WithOrderNote(ToolAnswer.Error(ErrorCodes.FormidsEmpty, "formids= is empty.", "formids"));
+        foreach (var r in new[] { typed, error })
+        {
+            Assert.Equal("ok", r.EnumerateObject().First().Name);
+            Assert.False(r.TryGetProperty("order_note", out _));
+            Assert.Equal("order_note", TypedResult.NoteCodes(r)[0]);
+        }
+    }
+
     // probe: the Guard's refusal on an unmoved tool is the coded error when the call asked for json, and text when not
     [Fact]
     public void TheGuardsRefusalFollowsTheCallsFormatOnAnUnmovedTool()
