@@ -34,8 +34,8 @@ keep their own renderers until then. Their errors already take the shape below w
   reason, file, next, notes}`: `fits_at` is the smallest `max_chars` the whole answer fits in, `reason` a coded
   sentence, `file` a result artifact holding every row (manifest line first, identity column named, so it re-enters
   other tools by `@file`). No file is written past the render row ceiling (`RenderBudget.DefaultMaxRenderRows`), or
-  when the write fails; the reason says which, and `file` is null. When the answer without its rows is already past
-  `max_chars`, no row is kept and the reason says so; the answer then overruns, and `fits_at` names the cap.
+  when the write fails; the reason says which, and `file` is null. When the answer without its rows, with a cut
+  keeping none, is already past `max_chars`, no row is kept and the reason says the cap is below it; the answer then overruns, and `fits_at` names the cap.
 - **An error is `{ok:false, error:{code, text, input}, epoch}`**, with the order's notes after it when the call read
   an order that carries one. `input` is the one offending item (past 200 characters, its first 200 and then `…`) or the parameter's name
   for a whole-call refusal, null when no input caused it. Errors are never capped and never carry rows. The text
@@ -66,7 +66,7 @@ keep their own renderers until then. Their errors already take the shape below w
 - *One name per identity*: `IdentityRuleTests` — a raw string under `formid` fails the rule, every result type keeps
   it, each identity is written as its string.
 - *Page* and *cut*: `ResultWriterTests` (`APageGivesTheNextPageAsANextCall`, `ACutWritesEveryRowToTheFileItNames`,
-  `PastTheRowCeilingNoFileIsWrittenAndTheCutSaysSo`, `AFileThatCannotBeWrittenIsNamed`);
+  `TheBelowReasonIsSaidOnlyWhenNoCutFits`, `PastTheRowCeilingNoFileIsWrittenAndTheCutSaysSo`, `AFileThatCannotBeWrittenIsNamed`);
   `WriteSurfaceTransportTests.RemoveCapWritesEveryRowToTheFileItNames` and `RemoveCapKeepsTheRowsThatFitWhole`.
 - *An error*, *which calls get it*: `ErrorEnvelopeTests` (the Guard's refusal and internal failure on the moved tool,
   and on an unmoved tool by the call's format), `ErrorEnvelopeWireTests` (a binding refusal and the config prompt

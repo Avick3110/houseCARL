@@ -161,6 +161,24 @@ public sealed class ResultWriterTests : IDisposable
                      lines.Skip(1).Select(l => TypedResult.Root(l).GetProperty("formid").GetString()));   // every row, in the answer's order
     }
 
+    // probe: at every cap, "below this answer without its rows" is said only when a cut keeping no row would not fit
+    // either, and every other cut fits its cap
+    [Fact]
+    public void TheBelowReasonIsSaidOnlyWhenNoCutFits()
+    {
+        int whole = Doc(3, 0).Render([]).Length;
+        for (int cap = 1; cap < whole; cap++)
+        {
+            var raw = Doc(3, cap).Render([]);
+            var reason = TypedResult.Root(raw).GetProperty("cut").GetProperty("reason");
+            if (reason.GetProperty("code").GetString() != "rows_cut_below_fixed_part") { Assert.True(raw.Length <= cap, $"max_chars={cap}: {raw.Length}"); continue; }
+            // the same answer with the to-file reason, shown 0, in place of the below one
+            int toFile = raw.Length - ResultJson.Of(Sentences.RowsCutBelowFixedPart.Note(("max_chars", cap), ("total", 3))).Length
+                                    + ResultJson.Of(Sentences.RowsCutToFile.Note(("max_chars", cap), ("shown", 0), ("total", 3))).Length;
+            Assert.True(toFile > cap, $"max_chars={cap} said below, but a cut keeping no row is {toFile}");
+        }
+    }
+
     // probe: past the file row ceiling no file is written and the cut says so
     [Fact]
     public void PastTheRowCeilingNoFileIsWrittenAndTheCutSaysSo()

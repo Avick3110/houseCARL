@@ -79,7 +79,8 @@ internal sealed record TypedDocument<THead, TRow>(
 
         // Cut: every row to a file first, so the cut can name it; then as many rows as fit beside the cut that says so.
         var (file, fileError, tooCostly) = WriteFile(rows);
-        int fixedPart = sb.Length + Tail(MakeCut(0, full, cap, file, fileError, tooCostly, belowFixed: true)).Length;
+        // Below only when no row fits beside the shortest cut the keep loop could write (shown = 0).
+        int fixedPart = sb.Length + Tail(MakeCut(0, full, cap, file, fileError, tooCostly, belowFixed: false)).Length;
         bool below = fixedPart > cap;
         // The cut's length moves only with the digits of shown, so the longest it can be (shown = every row) bounds it.
         int tail = Tail(MakeCut(rows.Count, full, cap, file, fileError, tooCostly, false)).Length;
