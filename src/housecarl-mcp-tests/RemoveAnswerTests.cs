@@ -171,6 +171,17 @@ public sealed class RemoveInPlaceAnswerTests : IDisposable
         Assert.True(args.GetProperty("acknowledge").GetBoolean());
     }
 
+    // probe: the consent's next call repeats formids= as the caller spelled it: an @file list stays the @file
+    [Fact]
+    public void TheConsentsNextRepeatsAnAtFileListAsSpelled()
+    {
+        var list = Path.Combine(_w.Root, "consent-formids.txt");
+        File.WriteAllText(list, _w.SubjectFid + "\n");
+        var r = TypedResult.Served(RemoveTools.Remove(_w.Svc, formids: new[] { "@" + list }, in_place: _w.ReplacerName));
+        var args = Assert.Single(TypedResult.Next(r)).GetProperty("args");
+        Assert.Equal(new[] { "@" + list }, args.GetProperty("formids").EnumerateArray().Select(e => e.GetString()));
+    }
+
     // probe: an acknowledged in-place removal says the original was rewritten, the round trip held, the folder is active, and how to remove more
     [Fact]
     public void AnInPlaceRemovalSaysTheFileWasRewrittenAndHowToRemoveMore()
