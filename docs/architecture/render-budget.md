@@ -24,8 +24,8 @@ text lane's StringBuilder measures. The json lane is written as UTF-8, so its st
 count and is not the number the caller capped; `CharCountedStream` converts as the bytes go past and is the
 one place that lane takes its length from, so no site can measure one unit and state the other.
 
-`JsonTextEncoder` is the ONE encoder behind every json the server writes, inline response and spilled artifact
-alike, so the same row cannot spell the same name two ways depending on where it landed. `Utf8JsonWriter`'s
+`JsonTextEncoder` is the encoder behind every json an unmoved tool writes, inline response and spilled artifact
+alike (a typed result and its cut file use `UnsafeRelaxedJsonEscaping` instead; `docs/architecture/typed-result.md`), so the same row cannot spell the same name two ways depending on where it landed. `Utf8JsonWriter`'s
 default escapes every character above ASCII; `UnicodeRanges.All` widens the set left UNESCAPED to the Basic
 Multilingual Plane (#754), and two constraints hold that bound:
 
@@ -322,7 +322,7 @@ reaches only the calling test's flow) is the meter's clock for tests.
 `SweepDemand.cs` is the demand pass and `BodyAllocation.cs` the max-min fill; `SweepEmission.cs` holds `SweepSubject`
 and `BoundedBody`; `BatchRender.cs` is the write-and-retract batch render; `TransportAccounting.cs` is the four-cause
 omission block; `RowProjection.cs` is the `rows` project form. `src/housecarl-core/CharCountedStream.cs` is where the
-json lane takes its length from, and `src/housecarl-core/JsonTextEncoder.cs` is the one encoder. Entry points:
+json lane takes its length from, and `src/housecarl-core/JsonTextEncoder.cs` is the unmoved tools' encoder. Entry points:
 `max_chars=` on every tool that takes it, the merged `housecarl_check` response, and the render bound on
 `housecarl_records` and `housecarl_asset_status`.
 

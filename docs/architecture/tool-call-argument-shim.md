@@ -103,8 +103,9 @@ not bind), each built as an error result directly; every body refusal, the confi
 until setup is done) and the tool-path prompt, and the Guard's own (a plugin changed mid-call, the call's record and file views split across a load-order change, a profile
 locked mid-re-sort, a refused game language, an explicit-paths overwrite root that is not a folder, a mods folder that
 will not open, an unhandled exception). The
-mods-folder refusal is text on every transport, its sentence followed by a pointer to `load_order_status`, which
-still answers. The in-place consent prompt is
+mods-folder refusal is its sentence followed by a pointer to `load_order_status`, which still answers: text on a text
+call of an unmoved tool, and the coded error `mods_folder_unreadable` on a moved tool or a `format=json` call, as
+every Guard refusal is (`docs/architecture/typed-result.md`). The in-place consent prompt is
 served: it is a question the next call answers, `needs_acknowledge` in json (on `remove`, the `outcome`, and a
 `next` call that acknowledges). A per-row error inside a
 served batch is not a refusal. A tool method called directly, outside the filter, opens no verdict and

@@ -9,7 +9,7 @@ covers: [src/housecarl-mcp/JsonWire.cs, src/housecarl-mcp/FieldFold.cs, src/hous
 This file is the home of the json transport's own contracts — what a document may say and how it may say it. The
 budget those documents are written against is a different subject and lives in
 `docs/architecture/render-budget.md`: `max_chars` counts characters, `CharCountedStream` is where a json lane takes
-its length from, `JsonTextEncoder` is the one encoder, and `BoundedBody` is the one place a merged check appends
+its length from, `JsonTextEncoder` is the unmoved tools' encoder, and `BoundedBody` is the one place a merged check appends
 anything a cap can refuse. Nothing here restates any of that.
 
 ## Contracts
@@ -221,7 +221,7 @@ override. `readback_requested` is where the ask lives.
 The truncation remedy on a write document is lane-aware for the same reason. "Raise `max_chars` to see the rest" is
 safe on `into=`, `in_place=` and a dry run, but on the default lane a re-issue auto-suffixes a second patch, a repeated
 remove is refused outright, and a repeated create allocates the records again. Each write renderer names the remedy its
-own lane can survive.
+own lane can survive; remove, on the typed result, says it as the cut note `removed_all_or_nothing`.
 
 ## Pinned by
 
