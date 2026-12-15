@@ -301,6 +301,7 @@ public sealed class ErrorEnvelopeTests
         string Input(string input) => TypedResult.Error(ErrorAnswer.Render(ErrorCodes.FormidMalformed, "bad.", input, null)).Input!;
         Assert.Equal(new string('a', 200) + "…", Input(new string('a', 250)));
         Assert.Equal(new string('a', 200), Input(new string('a', 200)));
+        Assert.Equal(new string('a', 199) + "…", Input(new string('a', 199) + "\U0001F600" + "tail"));   // a pair across the cap goes whole
     }
 
     sealed record ProbeHead(string Label) : IResultPart;

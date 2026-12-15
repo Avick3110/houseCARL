@@ -60,7 +60,7 @@ internal static class ErrorAnswer
 
     internal static string Render(string code, string text, string? input, OrderStamp? stamp, IReadOnlyList<Note>? lead = null)
     {
-        var body = new ErrorBody(code, Bare(text), input is { Length: > InputCap } ? input[..InputCap] + "…" : input);
+        var body = new ErrorBody(code, Bare(text), Capped(input));
         var sb = new StringBuilder("{");
         Envelope.Member(sb, "ok", false, first: true);
         Envelope.Member(sb, "error", body);
@@ -68,6 +68,14 @@ internal static class ErrorAnswer
         var notes = Envelope.NotesOf(lead ?? [], stamp, []);
         if (notes.Count > 0) Envelope.Member(sb, "notes", notes);
         return sb.Append('}').ToString();
+    }
+
+    /// <summary><paramref name="input"/> past <see cref="InputCap"/>: its first whole characters, never half a surrogate pair, then "…".</summary>
+    static string? Capped(string? input)
+    {
+        if (input is not { Length: > InputCap }) return input;
+        int n = char.IsHighSurrogate(input[InputCap - 1]) ? InputCap - 1 : InputCap;
+        return input[..n] + "…";
     }
 
     /// <summary>The sentence without the text lane's <c>error: </c> lead.</summary>
