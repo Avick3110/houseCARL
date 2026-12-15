@@ -55,7 +55,9 @@ Text and dense are untouched by the leaf shape: dense already pivots one row per
 ### `ok` is a discriminant, and it is document-level only
 
 - A whole-call refusal **on the read surface** writes `ok:false` and the message through `WriteRefusal`, so the shape
-  cannot be stated one way in one renderer and another in the next. The write lanes write `ok` themselves, on both
+  cannot be stated one way in one renderer and another in the next. The message is the coded error object of
+  [`typed-result.md`](typed-result.md), `{code, text, input}`, under the code `refused` until the tool moves; the write
+  lanes' refusal arms write it through `WriteError`. The write lanes write `ok` themselves, on both
   outcomes (below), and must not also call `WriteRefusal` — that would put a second `ok` in the document.
 - A per-ROW `error` — a malformed FormID in a batch, a seed that did not resolve — is **not** a refusal. The call
   succeeded and rendered a row that failed. Those sites keep a bare `error` and must never gain `ok`.
@@ -131,7 +133,7 @@ the spill write beside it already does.
 **Every renderer that takes a cap writes it, and taking a cap is the test.** A document with no rows to cut still
 has a cap it can miss outright: the `counts_only=` census renderers (`RenderCounts`, `RenderNamedCounts`) took no
 `max_chars` at all, which left the json census over the ceiling in silence while its text twin settled. They take one
-now. `RenderError` is the one renderer without a cap and stays so — a refusal is not bounded by `max_chars`.
+now. `ErrorAnswer.Render` is the one renderer without a cap and stays so — a refusal is not bounded by `max_chars`.
 
 The `housecarl_skse` family documents are written by `SkseJsonDoc.Write` rather than by a `JsonWire` renderer, and
 they get the member there, from the CALLER's `max_chars` rather than the budget left after their tail reserve. Their

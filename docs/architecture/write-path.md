@@ -632,7 +632,8 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   wrote, which is the caller's-own-spelling half.
 - `WriteSurfaceTransportTests`, `WriteSurfaceInPlaceTransportTests` and `WriteSurfaceReportRenderTests` — the
   `lane` value names the lane the CALL asked for on an `into=` refusal and on an in-place consent prompt as much as
-  on a success, and is spelled the same on apply / create / remove / forward; the lane-aware truncation remedy on
+  on a success, and is spelled the same on apply / create / forward (remove's refusal names the `into=` value as its
+  error's `input`, `RemoveIntoRefusalNamesTheIntoValue`; its answer is [`typed-result.md`](typed-result.md)'s); the lane-aware truncation remedy on
   `into=` (the plain re-issue), on the default lane (a SECOND patch mod) and on `in_place=` (a READ, never
   re-serializing the caller's original); `write_seq`'s `patch=`/`into=` pair refused BY NAME on both transports,
   and its absent epoch stated with its reason on both.
