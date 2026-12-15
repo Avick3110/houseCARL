@@ -235,6 +235,46 @@ public sealed class ErrorEnvelopeTests
         Assert.StartsWith($"{ToolNames.Remove} failed unexpectedly — InvalidOperationException: boom.", e.Text);
     }
 
+    // probe: each of the Guard's named refusals on the moved tool rides under its own code
+    [Theory]
+    [InlineData(ErrorCodes.ProfileUnreadable)]
+    [InlineData(ErrorCodes.FileHeldOpen)]
+    [InlineData(ErrorCodes.ExplicitRootRefused)]
+    public void EachNamedGuardRefusalHasItsOwnCode(string code)
+    {
+        Exception ex = code switch
+        {
+            ErrorCodes.ProfileUnreadable => new ProfileUnreadableException("plugins.txt", new IOException("held")),
+            ErrorCodes.FileHeldOpen => new FileHeldOpenException("A.esp", new IOException("held")),
+            _ => new ExplicitRootRefusedException("the root is not a folder."),
+        };
+        ToolAnswer Refuse(ToolCall _) => throw ex;
+        Assert.Equal(code, TypedResult.Error(TypedAnswerTests.Answer(() => Guard.Tool(ToolNames.Remove, Refuse)).Text).Code);
+    }
+
+    // probe: a file the call relied on changed on disk mid-call: the moved tool's refusal is order_changed_mid_call
+    [Fact]
+    public void AMidCallChangeOnTheMovedToolIsCoded()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "hc-midcall-" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(file, "before");
+        try
+        {
+            ToolAnswer Change(ToolCall _)
+            {
+                MidCallChange.Open(file, () => 0);
+                File.WriteAllText(file, "changed during the call");
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
+                try { MidCallChange.Open(file, () => 0); } catch (LoadOrderChangedMidCallException) { }
+                return ToolAnswer.Served("{}");
+            }
+            var (text, refused) = TypedAnswerTests.Answer(() => Guard.Tool(ToolNames.Remove, Change));
+            Assert.True(refused, text);
+            Assert.Equal(ErrorCodes.OrderChanged, TypedResult.Error(text).Code);
+        }
+        finally { File.Delete(file); }
+    }
+
     // probe: the Guard's refusal on an unmoved tool is the coded error when the call asked for json, and text when not
     [Fact]
     public void TheGuardsRefusalFollowsTheCallsFormatOnAnUnmovedTool()
