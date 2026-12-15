@@ -131,6 +131,7 @@ public sealed class ResultWriterTests : IDisposable
     public void APageGivesTheNextPageAsANextCall()
     {
         var r = TypedResult.Root(Doc(3, 0, new Page(10, 3, 20)).Render([]));
+        Assert.Equal(new[] { "ok", "epoch", "notes", "page", "next" }, r.EnumerateObject().Select(p => p.Name).Take(5));
         Assert.Equal(20, r.GetProperty("page").GetProperty("total").GetInt32());
         var next = Assert.Single(TypedResult.Next(r));
         Assert.Equal(("next_page", 13, 3), (next.GetProperty("code").GetString(),
