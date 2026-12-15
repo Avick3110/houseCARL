@@ -491,19 +491,26 @@ internal sealed partial class RecordWrites
         // Parse every formid first, collecting ALL problems (all-or-nothing, like the edit path). Pure — outside the gate.
         var keys = new List<FormKey>(formids.Count);
         var problems = new List<string>();
-        string? firstBad = null;
+        string? firstBad = null, firstCode = null;
         var door = _host.OpenWriteFormIdDoor();
         for (int i = 0; i < formids.Count; i++)
         {
             var raw = formids[i];
-            if (string.IsNullOrWhiteSpace(raw)) { problems.Add($"formids[{i}]: empty."); firstBad ??= raw; continue; }
+            if (string.IsNullOrWhiteSpace(raw)) { problems.Add($"formids[{i}]: empty."); Bad(raw, null); continue; }
             try { keys.Add(door.Parse(raw)); }
-            catch (Exception ex) { problems.Add(FormIdDoor.Sentence(ex, $"formids[{i}]: ", $"formids[{i}] '{raw}': {ex.Message}. Expected 'XXXXXX:Plugin.esp'.")); firstBad ??= raw; }
+            catch (Exception ex) { problems.Add(FormIdDoor.Sentence(ex, $"formids[{i}]: ", $"formids[{i}] '{raw}': {ex.Message}. Expected 'XXXXXX:Plugin.esp'.")); Bad(raw, ex); }
         }
         if (problems.Count > 0)
             return WritePatchBuilder.RemovalOutcome.Fail(
                 $"refused — {problems.Count} of {formids.Count} formid(s) malformed; NOTHING removed:\n  - " + string.Join("\n  - ", problems))
-                with { Code = Results.ErrorCodes.FormidMalformed, Input = firstBad };
+                with { Code = firstCode, Input = firstBad };
+
+        // The first bad entry is the error's input, and its kind the code: a runtime FormID the write door refused, or malformed.
+        void Bad(string raw, Exception? ex)
+        {
+            if (firstCode is not null) return;
+            (firstBad, firstCode) = (raw, ex is FormIdDoor.WriteRefusal ? Results.ErrorCodes.FormidRuntimeRefused : Results.ErrorCodes.FormidMalformed);
+        }
 
         lock (_host.WriteGate)                                           // removal re-serializes the patch — same gate
         {
