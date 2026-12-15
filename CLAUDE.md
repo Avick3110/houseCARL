@@ -42,6 +42,7 @@ Code comments call the first two of these the cornerstones. A design question th
 | `src/housecarl-mcp/RecordWrites.cs` | The writes area: apply, remove, forward, in-place, output path, copy, create, create_plugin, the light flag; its own class, `RecordWrites(IWriteHost)`, across this file and `RecordCopy.cs`, `RecordCreates.cs`, `RecordReshape.cs`, `RecordLightFlag.cs` and `WriteMappers.cs` |
 | `src/housecarl-mcp/OutputLocations.cs` | The output area: output folders, plugin locate, `.seq`; its own class, `OutputLocations(IOutputHost)` |
 | `src/housecarl-mcp/ServiceResults.cs` | The result records and enums those lanes return |
+| `src/housecarl-mcp/Results/` | The typed result a moved tool answers: `Envelope.cs`, `ResultWriter.cs`, `Identity.cs`, `Sentences.cs`, `Errors.cs` (docs/architecture/typed-result.md) |
 | `src/housecarl-mcp/TypeLookup.cs` | Shared: the type lookup (`type=` string to getter types), one per service, held by the head as `Types` |
 | `src/housecarl-core/` | Record, asset, read, and write engines; the load-order resolver |
 | `src/housecarl-generator/` | Build-time schema generator; also the manual probes, run by name |
