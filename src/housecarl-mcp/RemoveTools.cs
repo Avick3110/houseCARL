@@ -19,7 +19,7 @@ public static class RemoveTools
         "[{code, tool, args, text}], outcome ('removed' or 'needs_acknowledge'), lane ('into' or 'in_place'), plugin, " +
         "output_path, then on 'removed': mod, bytes, remaining_records (0: the file now holds none), masters, " +
         "total_removed, removed [{formid, editorid, type, signature}], cut {shown, total, max_chars, fits_at, reason, " +
-        "file, next, notes} (only when max_chars held fewer rows than were removed; every row is then in the file), " +
+        "file, next, notes} (only when max_chars held fewer rows than were removed; file holds every row, null past the row ceiling or on a failed write), " +
         "accounting {rows, ms}. A refusal is ok:false with error {code, text, input}.";
 
     [McpServerTool(Name = ToolNames.Remove, Title = "Remove whole records"),
@@ -47,9 +47,9 @@ public static class RemoveTools
             string? in_place = null,
         [Description(LaneSentences.Acknowledge)]
             bool acknowledge = false,
-        [Description("This tool answers JSON only: omit format=, or pass 'json'; 'text' is refused. " + LaneSentences.Epoch)]
+        [Description("This tool answers JSON only: omit format=, or pass 'json'; 'text' is refused. Every answer and error carries an 'epoch' member: the epoch of the index build it was answered from, null when the call consulted none.")]
             string? format = null,
-        [Description("Character limit on the reply. Rows past it are left out of the reply and written, every one, to a results file the reply's cut names; the write is unaffected. 0 = the server default (~40k)")]
+        [Description("Character limit on the reply. Rows past it are left out of the reply, and every row is written to a results file the reply's cut names, unless the rows are past the row ceiling or the file cannot be written (cut.file is then null and cut.reason says which); the write is unaffected. 0 = the server default (~40k)")]
             int max_chars = 0) => Guard.Tool(ToolNames.Remove, call =>
     {
         // format first, ahead of the unconfigured-MO2 prompt; contract in docs/architecture/write-path.md.
