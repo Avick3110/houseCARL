@@ -69,6 +69,7 @@ Grouped to match the "Where things live" table in [CLAUDE.md](../CLAUDE.md), so 
 | [`architecture/output-and-artifacts.md`](architecture/output-and-artifacts.md) | Everything houseCARL writes lands in a houseCARL-owned MO2 mod folder, a folder the caller named outright, or a result artifact file. |
 | [`architecture/render-budget.md`](architecture/render-budget.md) | Two budgets share the word: `max_chars`, how wide a response may be, and the render bound, how long a call may spend rendering before it refuses up front. |
 | [`architecture/json-wire.md`](architecture/json-wire.md) | The json transport's own contracts: what a machine-readable document may say and how it may say it. |
+| [`architecture/typed-result.md`](architecture/typed-result.md) | A moved tool answers one typed result as compact JSON: one envelope, one writer, coded sentences and errors, the cut and its file. `housecarl_remove` is the first. |
 | [`architecture/tool-schema-publication.md`](architecture/tool-schema-publication.md) | The SDK generates each tool's `inputSchema` from its C# signature; three things it cannot get right are corrected at registration, and a fourth pass cuts the result to a nesting depth. |
 | [`architecture/tool-call-argument-shim.md`](architecture/tool-call-argument-shim.md) | A call-tool filter that runs before the SDK binds a call's JSON arguments, so a malformed argument shape is an answer a caller can self-correct from instead of an opaque dead end. |
 
@@ -135,3 +136,4 @@ Grouped to match the "Where things live" table in [CLAUDE.md](../CLAUDE.md), so 
 | [`decisions/0003-guards-move-to-a-standard-test-project.md`](decisions/0003-guards-move-to-a-standard-test-project.md) | Guards move to a standard test project, behind a residue countdown. Superseded 2026-09-04. |
 | [`decisions/0004-tool-names-are-compile-time-constants.md`](decisions/0004-tool-names-are-compile-time-constants.md) | Tool names are compile-time constants, never spelled by hand. |
 | [`decisions/0005-the-1x-tools-are-deleted-not-deprecated.md`](decisions/0005-the-1x-tools-are-deleted-not-deprecated.md) | The 1.x tools are deleted, not deprecated. |
+| [`decisions/0006-tools-answer-one-typed-result.md`](decisions/0006-tools-answer-one-typed-result.md) | Tools move one at a time onto one typed result, JSON only, with coded errors on every `format=json` call. |
