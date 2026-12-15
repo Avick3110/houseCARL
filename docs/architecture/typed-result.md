@@ -11,8 +11,9 @@ keep their own renderers until then. Their errors already take the shape below w
 
 ## Contracts
 - **One envelope, in this order:** `ok`, `epoch`, `excluded_plugins` (only when the build lost plugins), `notes`,
-  `next`, `page` (only when paged), the tool's own members, the row list, `cut` (only when cut), `accounting`. A head
-  member may not reuse an envelope name; the writer refuses it.
+  `page` (only when paged), `next`, the tool's own members, the row list, `cut` (only when cut), `accounting` (only
+  when the answer has one; remove's consent answer has none). A head member may not reuse an envelope name; the
+  writer refuses it.
 - **One writer.** Every member and every row is written by the serializer from its type; nobody writes a key by
   hand. The rows are written one per line, measured, and kept or not against `max_chars`; `cut` and `accounting`
   come after them, so nothing is written twice. Compact, snake_case, and the relaxed encoder: an apostrophe, `<` and
