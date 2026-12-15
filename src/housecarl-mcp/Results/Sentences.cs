@@ -20,9 +20,17 @@ internal sealed record Sentence(string Code, string Template, string[] Claims, s
     {
         if (!_holes.SetEquals(values.Select(v => v.Name)))
             throw new ArgumentException($"sentence '{Code}' has holes [{string.Join(", ", _holes)}], given [{string.Join(", ", values.Select(v => v.Name))}]");
-        var sb = new StringBuilder(Template);
-        foreach (var (name, value) in values) sb.Replace("{" + name + "}", value?.ToString() ?? "");
-        return sb.ToString();
+        // One pass over the template, so a value holding "{hole}" is written as itself, never filled again.
+        var sb = new StringBuilder();
+        int at = 0;
+        for (int i = Template.IndexOf('{'); i >= 0; i = Template.IndexOf('{', i + 1))
+        {
+            int j = Template.IndexOf('}', i);
+            if (j < 0 || !_holes.Contains(Template[(i + 1)..j])) continue;
+            sb.Append(Template, at, i - at).Append(values.First(v => v.Name == Template[(i + 1)..j]).Value?.ToString() ?? "");
+            at = j + 1;
+        }
+        return sb.Append(Template, at, Template.Length - at).ToString();
     }
 
     /// <summary>The note this sentence says, with its holes filled.</summary>

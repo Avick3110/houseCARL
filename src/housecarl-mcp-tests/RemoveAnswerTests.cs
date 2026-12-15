@@ -88,6 +88,15 @@ public sealed class RemoveAnswerTests : IClassFixture<WriteSurfaceWorld>
                      RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, format: "JSON"));
     }
 
+    // probe: an unknown format= is echoed as the caller spelled it, even when it looks like one of the sentence's holes
+    [Fact]
+    public void AnUnknownFormatIsEchoedAsSpelled()
+    {
+        var e = TypedResult.Error(RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, format: "{tool}"));
+        Assert.Equal(ErrorCodes.FormatUnknown, e.Code);
+        Assert.Contains("format='{tool}'", e.Text);
+    }
+
     // probe: format=json on a served removal answers the same document as no format=, on two twin patches
     [Fact]
     public void FormatJsonOnAServedRemovalChangesNothing()
