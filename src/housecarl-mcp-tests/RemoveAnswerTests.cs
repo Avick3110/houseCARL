@@ -177,7 +177,10 @@ public sealed class RemoveInPlaceAnswerTests : IDisposable
     {
         var r = TypedResult.Served(RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, in_place: _w.ReplacerName, acknowledge: true));
         Assert.Equal(("removed", "in_place"), (r.GetProperty("outcome").GetString(), r.GetProperty("lane").GetString()));
-        Assert.Equal(new[] { "in_place_rewritten", "round_trip_checked", "mod_already_active" }, TypedResult.NoteCodes(r).Take(3));
+        Assert.Equal(new[] { "in_place_rewritten", "round_trip_checked", "mod_already_active", "remove_more_in_place" },
+                     TypedResult.NoteCodes(r));
+        Assert.Equal(Path.GetFullPath(_w.ReplacerPath), Path.GetFullPath(r.GetProperty("output_path").GetString()!));
+        Assert.Equal("W2Repl", r.GetProperty("mod").GetString());
         Assert.True(r.GetProperty("remaining_records").GetInt32() > 0);   // the replacer carries other records
         Assert.Equal(new[] { _w.MasterName }, r.GetProperty("masters").EnumerateArray().Select(m => m.GetString()));   // they still need the master
         Assert.Empty(TypedResult.Next(r));   // removing more needs formids= this answer cannot know: a note, not a call
