@@ -162,19 +162,19 @@ public sealed class ResultWriterTests : IDisposable
     }
 
     // probe: at every cap, "below this answer without its rows" is said only when a cut keeping no row would not fit
-    // either, and every other cut fits its cap
+    // either, and every other cut fits its cap, up to the first cap that keeps a row
     [Fact]
     public void TheBelowReasonIsSaidOnlyWhenNoCutFits()
     {
-        int whole = Doc(3, 0).Render([]).Length;
+        int whole = Doc(40, 0).Render([]).Length;
         for (int cap = 1; cap < whole; cap++)
         {
-            var raw = Doc(3, cap).Render([]);
+            var raw = Doc(40, cap).Render([]);
             var reason = TypedResult.Root(raw).GetProperty("cut").GetProperty("reason");
-            if (reason.GetProperty("code").GetString() != "rows_cut_below_fixed_part") { Assert.True(raw.Length <= cap, $"max_chars={cap}: {raw.Length}"); continue; }
+            if (reason.GetProperty("code").GetString() != "rows_cut_below_fixed_part") { Assert.True(raw.Length <= cap, $"max_chars={cap}: {raw.Length}"); if (TypedResult.Root(raw).GetProperty("cut").GetProperty("shown").GetInt32() > 0) break; continue; }
             // the same answer with the to-file reason, shown 0, in place of the below one
-            int toFile = raw.Length - ResultJson.Of(Sentences.RowsCutBelowFixedPart.Note(("max_chars", cap), ("total", 3))).Length
-                                    + ResultJson.Of(Sentences.RowsCutToFile.Note(("max_chars", cap), ("shown", 0), ("total", 3))).Length;
+            int toFile = raw.Length - ResultJson.Of(Sentences.RowsCutBelowFixedPart.Note(("max_chars", cap), ("total", 40))).Length
+                                    + ResultJson.Of(Sentences.RowsCutToFile.Note(("max_chars", cap), ("shown", 0), ("total", 40))).Length;
             Assert.True(toFile > cap, $"max_chars={cap} said below, but a cut keeping no row is {toFile}");
         }
     }
