@@ -177,7 +177,7 @@ public sealed class AssetStatusJsonLaneTests : IClassFixture<AssetSelectWorld>
         var root = Parse(AssetTools.AssetStatus(_w.Svc, Array.Empty<string>(), format: "json"));
 
         Assert.False(root.GetProperty("ok").GetBoolean());
-        Assert.Contains("all empty", root.GetProperty("error").GetString());
+        Assert.Contains("all empty", root.GetProperty("error").GetProperty("text").GetString());
     }
 
     /// <summary>An unrecognized format is named rather than falling through to text on a typo.</summary>
@@ -213,7 +213,7 @@ public sealed class AssetStatusJsonLaneTests : IClassFixture<AssetSelectWorld>
         var root = Parse(PlaceTools.Place(_w.Svc, new[] { new PlaceTarget() }, format: "json"));
 
         Assert.False(root.GetProperty("ok").GetBoolean());
-        Assert.Contains("exactly one of formid or path", root.GetProperty("error").GetString());
+        Assert.Contains("exactly one of formid or path", root.GetProperty("error").GetProperty("text").GetString());
     }
 }
 
@@ -392,7 +392,7 @@ public class PlaceJsonRenderTests
     public void BothOfPlacesRefusalDoorsWriteTheSameDocumentShape()
     {
         var fromOutcome = Parse(JsonWire.RenderPlaceOutcome(PlaceOutcome.Fail("no assets to place."), 80_000));
-        var fromToolLayer = Parse(JsonWire.RenderError("no assets to place.", null));
+        var fromToolLayer = Parse(HousecarlMcp.Results.ErrorAnswer.Render(HousecarlMcp.Results.ErrorCodes.Refused, "no assets to place.", null, null));
 
         Assert.False(fromOutcome.GetProperty("ok").GetBoolean());
         Assert.Equal(JsonValueKind.Null, fromOutcome.GetProperty("epoch").ValueKind);

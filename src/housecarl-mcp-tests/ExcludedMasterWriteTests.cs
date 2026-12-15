@@ -125,11 +125,11 @@ public sealed class ExcludedMasterWriteTests :
     [Fact]
     public void AnInPlaceRemoveOverAnUnopenableDeclaredMasterIsANamedRefusal()
     {
-        var r = RemoveTools.Remove(_main.Svc, formids: new[] { _main.SubjectFid }, in_place: ExcludedMasterMainOrder.CleanName, acknowledge: true);
-        Assert.StartsWith("error:", r);
-        Assert.Contains(ExcludedMasterMainOrder.BrokenName, r, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(Unopenable, r);
-        Assert.Contains("UNTOUCHED", r);
+        var (code, text, _) = TypedResult.Error(RemoveTools.Remove(_main.Svc, formids: new[] { _main.SubjectFid }, in_place: ExcludedMasterMainOrder.CleanName, acknowledge: true));
+        Assert.Equal(HousecarlMcp.Results.ErrorCodes.RemoveFailed, code);
+        Assert.Contains(ExcludedMasterMainOrder.BrokenName, text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Unopenable, text);
+        Assert.Contains("UNTOUCHED", text);
     }
 
     // ---- the patch lane, a real order with Skyrim.esm and Update.esm ----

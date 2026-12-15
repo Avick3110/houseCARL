@@ -156,7 +156,7 @@ public sealed class EpochCheckSweepTests
         Assert.Contains(seam, CheckTextRender.RenderCheck(torn, 20000));
 
         var doc = JsonDocument.Parse(JsonWire.RenderCheck(torn, 20000)).RootElement;
-        Assert.Equal(seam, doc.GetProperty("error").GetString());
+        Assert.Equal(seam, doc.GetProperty("error").GetProperty("text").GetString());
         Assert.False(doc.TryGetProperty("families", out _));       // no section survives a torn seam
         Assert.False(doc.TryGetProperty("order_degraded", out _)); // and no marker from a build in doubt
     }

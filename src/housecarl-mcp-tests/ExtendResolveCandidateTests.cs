@@ -182,7 +182,9 @@ public sealed class ExtendResolveCandidateTests
             Assert.DoesNotContain("into=\"Alpha.esp\"", r.Error);
             Assert.True(OneSentence(r.Error!), r.Error);
 
-            var rm = RemoveTools.Remove(w.Svc, new[] { w.Fid }, into: "GhostLocked").Trim();
+            var (code, rm, input) = TypedResult.Error(RemoveTools.Remove(w.Svc, new[] { w.Fid }, into: "GhostLocked"));
+            Assert.Equal(HousecarlMcp.Results.ErrorCodes.PatchUnresolved, code);
+            Assert.Equal("GhostLocked", input);
             Assert.Contains("could not scan it just now", rm);
             Assert.DoesNotContain("owns no patch", rm);
             Assert.DoesNotContain("making the patch first", rm);
@@ -197,7 +199,8 @@ public sealed class ExtendResolveCandidateTests
     {
         using var w = new ExtendResolveRig();
 
-        var bare = RemoveTools.Remove(w.Svc, new[] { w.Fid }, into: "Nothing").Trim();
+        var (code, bare, _) = TypedResult.Error(RemoveTools.Remove(w.Svc, new[] { w.Fid }, into: "Nothing"));
+        Assert.Equal(HousecarlMcp.Results.ErrorCodes.PatchUnresolved, code);
 
         Assert.Contains("houseCARL owns no patch holding a plugin yet", bare);
         Assert.True(OneSentence(bare), bare);

@@ -688,7 +688,7 @@ public sealed class RecordsArtifactTests : ArtifactTestBase, IClassFixture<Artif
     {
         var doc = Je(RecordsTools.Records(Svc, types: new[] { "SPEL" }, format: "json",
                                           to_file: UnwritableTarget("blocked-scan", "x.jsonl")));
-        Assert.Contains("could not write", doc.GetProperty("error").GetString());
+        Assert.Contains("could not write", doc.GetProperty("error").GetProperty("text").GetString());
         Assert.Equal(W.Epoch0, doc.GetProperty("epoch").GetString());
     }
 

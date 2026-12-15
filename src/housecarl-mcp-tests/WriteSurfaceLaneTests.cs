@@ -58,19 +58,19 @@ public sealed class WriteSurfaceLaneTests : IClassFixture<WriteSurfaceWorld>
     [Fact]
     public void RemoveWithNoLaneIsRefused()
     {
-        var r = RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid });
-        Assert.StartsWith("error:", r);
-        Assert.Contains("into=", r);
-        Assert.Contains("in_place=", r);
+        var (code, text, _) = TypedResult.Error(RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }));
+        Assert.Equal(HousecarlMcp.Results.ErrorCodes.LaneMissing, code);
+        Assert.Contains("into=", text);
+        Assert.Contains("in_place=", text);
     }
 
     // probe: remove: into= + in_place= is refused BY NAME
     [Fact]
     public void RemoveIntoAndInPlaceIsRefused()
     {
-        var r = RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, into: "W2B.esp", in_place: _w.ReplacerName);
-        Assert.StartsWith("error:", r);
-        Assert.Contains("Name one", r);
+        var (code, text, _) = TypedResult.Error(RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, into: "W2B.esp", in_place: _w.ReplacerName));
+        Assert.Equal(HousecarlMcp.Results.ErrorCodes.LaneConflict, code);
+        Assert.Contains("Name one", text);
     }
 
     // probe: forward in place: a non-active target is refused post-capture, and the refusal carries its epoch
@@ -98,10 +98,9 @@ public sealed class WriteSurfaceInPlaceLaneTests : IDisposable
     [Fact]
     public void RemoveInPlaceFirstTouchIsAnEpochStampedConsentPrompt()
     {
-        var r = RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, in_place: _w.ReplacerName);
-        Assert.False(r.StartsWith("error:"), r);
-        Assert.Contains("acknowledge=true", r);
-        Assert.Contains("\nepoch=", r);
+        var r = TypedResult.Served(RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, in_place: _w.ReplacerName));
+        Assert.True(Assert.Single(TypedResult.Next(r)).GetProperty("args").GetProperty("acknowledge").GetBoolean());
+        Assert.False(string.IsNullOrEmpty(r.GetProperty("epoch").GetString()));
     }
 
     // probe: create in place: the FIRST touch returns the one-time CONSENT prompt, not an error and not a write

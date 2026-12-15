@@ -66,7 +66,7 @@ public sealed class SkseFindingsWireShapeTests
 
         using var doc = JsonDocument.Parse(r.Text);
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Contains("is not a family on this tool", doc.RootElement.GetProperty("error").GetString());
+        Assert.Contains("is not a family on this tool", doc.RootElement.GetProperty("error").GetProperty("text").GetString());
     }
 
     /// <summary>The published declaration the shim judges against: a string OR an array, plus null for optional.</summary>

@@ -19,7 +19,7 @@ public sealed class TexturePixelFormTests(TexturePixelWorld w) : IClassFixture<T
 
     static JsonElement Doc(string answer) => JsonDocument.Parse(answer).RootElement;
     static List<JsonElement> Rows(string answer) => Doc(answer).GetProperty("rows").EnumerateArray().ToList();
-    static string Error(string answer) => Doc(answer).GetProperty("error").GetString()!;
+    static string Error(string answer) => Doc(answer).GetProperty("error").GetProperty("text").GetString()!;
     static JsonElement Row(List<JsonElement> rows, string provider) => Assert.Single(rows, r => r.GetProperty("provider").GetString() == provider);
 
     static string Bound(int copies, bool toFile) =>

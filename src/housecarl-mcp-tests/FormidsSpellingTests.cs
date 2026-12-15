@@ -24,9 +24,11 @@ public sealed class FormidsSpellingTests : RecordsTestBase
     [Fact]
     public void RemoveLabelsAMalformedFormidFormidsIndex()
     {
-        var text = RemoveTools.Remove(Svc, formids: new[] { "NOTAFORMID" }, into: "HcRmLbl.esp");
+        var (code, text, input) = TypedResult.Error(RemoveTools.Remove(Svc, formids: new[] { "NOTAFORMID" }, into: "HcRmLbl.esp"));
 
-        Refused(text, "formids[0]");
+        Assert.Equal(HousecarlMcp.Results.ErrorCodes.FormidMalformed, code);
+        Assert.Equal("NOTAFORMID", input);
+        Assert.Contains("formids[0]", text);
         Assert.DoesNotContain("formid[0]", text);
     }
 }

@@ -21,7 +21,7 @@ public sealed class TextureFormTests(TextureFormWorld w) : IClassFixture<Texture
 
     static List<JsonElement> Rows(string answer) => Doc(answer).GetProperty("rows").EnumerateArray().ToList();
 
-    static string Error(string answer) => Doc(answer).GetProperty("error").GetString()!;
+    static string Error(string answer) => Doc(answer).GetProperty("error").GetProperty("text").GetString()!;
 
     static JsonElement Row(List<JsonElement> rows, string provider) =>
         Assert.Single(rows, r => r.GetProperty("provider").GetString() == provider);
