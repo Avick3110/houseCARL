@@ -43,7 +43,7 @@ internal static class ErrorCodes
     internal const string FormidsEmpty = "formids_empty";
     internal const string FormidsArtifactRefused = "formids_artifact_refused";
     internal const string FormidMalformed = "formid_malformed";
-    internal const string RecordNotCarried = "record_not_carried";
+    internal const string RecordNotCarried = WritePatchBuilder.NotCarriedCode;
     internal const string PatchUnresolved = "patch_unresolved";
     internal const string InPlaceTargetInactive = "in_place_target_inactive";
     internal const string RemoveFailed = "remove_failed";
@@ -63,10 +63,8 @@ internal static class ErrorAnswer
         var sb = new StringBuilder("{");
         Envelope.Member(sb, "ok", false, first: true);
         Envelope.Member(sb, "error", body);
-        Envelope.Member(sb, "epoch", stamp?.Epoch);
-        if (stamp is { Degraded: true } s) Envelope.Member(sb, "excluded_plugins", s.ExcludedPlugins.Select(PluginName.Of).ToList());
-        var notes = (lead ?? []).ToList();
-        if (stamp?.Note is { } degraded) notes.Add(Sentences.OrderDegraded.Note(("text", degraded)));
+        Envelope.WriteStamp(sb, stamp);
+        var notes = Envelope.NotesOf(lead ?? [], stamp, []);
         if (notes.Count > 0) Envelope.Member(sb, "notes", notes);
         return sb.Append('}').ToString();
     }

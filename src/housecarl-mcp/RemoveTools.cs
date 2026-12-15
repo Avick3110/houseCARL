@@ -53,10 +53,12 @@ public static class RemoveTools
             int max_chars = 0) => Guard.Tool(ToolNames.Remove, call =>
     {
         // format first, ahead of the unconfigured-MO2 prompt; contract in docs/architecture/write-path.md.
-        if (format?.Trim() is { Length: > 0 } f && !f.Equals("json", StringComparison.OrdinalIgnoreCase))
-            return f.Equals("text", StringComparison.OrdinalIgnoreCase)
-                ? ToolAnswer.Error(ErrorCodes.FormatTextRefused, Sentences.FormatTextRefused.Fill(("tool", ToolNames.Remove)), "format")
-                : ToolAnswer.Error(ErrorCodes.FormatUnknown, Sentences.FormatUnknown.Fill(("format", format), ("tool", ToolNames.Remove)), "format");
+        // The shared format= parser decides the spelling: null and 'json' answer, 'text' is refused, anything else is unknown.
+        bool asksJson = Wire.WantsJson(format, out var ferr);
+        if (ferr is not null)
+            return ToolAnswer.Error(ErrorCodes.FormatUnknown, Sentences.FormatUnknown.Fill(("format", format), ("tool", ToolNames.Remove)), "format");
+        if (!asksJson && !string.IsNullOrWhiteSpace(format))
+            return ToolAnswer.Error(ErrorCodes.FormatTextRefused, Sentences.FormatTextRefused.Fill(("tool", ToolNames.Remove)), "format");
         if (svc.ConfigPromptOrNull() is { } prompt)
             return ToolAnswer.Error(ErrorCodes.Mo2NotConfigured, prompt);
 
@@ -88,7 +90,7 @@ public static class RemoveTools
         // The lane the CALL named; contract in docs/architecture/write-path.md.
         var lane = hasInPlace ? "in_place" : "into";
         if (outcome.NeedsAcknowledge)
-            return ToolAnswer.Typed(Consent(outcome, lane, formids!.Entries, in_place!, max_chars, svc.ResultsDir));
+            return ToolAnswer.Typed(Consent(outcome, lane, formids!.Entries, in_place!));
         if (!outcome.Success)
             return ToolAnswer.Error(outcome.Code ?? ErrorCodes.RemoveFailed, outcome.Error ?? "", outcome.Input, outcome.Stamp);
         return ToolAnswer.Typed(Removed(outcome, lane, max_chars, svc.ResultsDir, clock.ElapsedMilliseconds));
@@ -96,8 +98,7 @@ public static class RemoveTools
 
     /// <summary>The first-touch consent answer: served, not an error, its prompt a note and its next call the same
     /// call with acknowledge=true.</summary>
-    static ITypedDocument Consent(WritePatchBuilder.RemovalOutcome o, string lane, IReadOnlyList<string> formids,
-                                  string inPlace, int maxChars, string resultsDir)
+    static ITypedDocument Consent(WritePatchBuilder.RemovalOutcome o, string lane, IReadOnlyList<string> formids, string inPlace)
     {
         var plugin = PluginName.Of(o.OutputPath);
         var args = new Dictionary<string, object?> { ["formids"] = formids, ["in_place"] = inPlace, ["acknowledge"] = true };
@@ -105,7 +106,7 @@ public static class RemoveTools
                                 Sentences.AcknowledgeInPlace.Fill(("plugin", plugin.Name)));
         return new TypedDocument<ConsentHead, RemovedRow>(ToolNames.Remove,
             new Envelope(true, o.Stamp, [Sentences.InPlaceConsent.Note(("text", o.Error))]),
-            new ConsentHead("needs_acknowledge", lane, plugin, o.OutputPath), [next], null, maxChars, resultsDir);
+            new ConsentHead("needs_acknowledge", lane, plugin, o.OutputPath), [next], null, MaxChars: 0, ResultsDir: "");   // no rows: nothing to cut or file
     }
 
     /// <summary>The removal answer: what was dropped, the file's masters and how many records remain, the sentences a
@@ -124,8 +125,7 @@ public static class RemoveTools
                 new Dictionary<string, object?> { ["in_place"] = plugin.Name }, Sentences.RemoveMoreInPlace.Fill(("plugin", plugin.Name))));
         else notes.Add(Sentences.ResortIfWinnerChanged.Note());
 
-        var rows = o.Removed.Select(r => new RemovedRow(FormIdValue.Of(r.Target), EditorIdValue.Of(r.EditorId),
-                                                        new RecordTypeName(r.RecordType), new RecordTypeName(r.RecordType).Signature)).ToList();
+        var rows = o.Removed.Select(r => new RemovedRow(FormIdValue.Of(r.Target), EditorIdValue.Of(r.EditorId), new RecordTypeName(r.RecordType))).ToList();
         var head = new RemovedHead("removed", lane, plugin, o.OutputPath, ModName.Holding(o.OutputPath), o.Bytes,
                                    o.RemainingRecords, o.Masters.Select(PluginName.Of).ToList(), o.Removed.Count);
         var list = new RowList<RemovedRow>("removed", rows, "formid",
@@ -140,7 +140,10 @@ internal sealed record RemovedHead(string Outcome, string Lane, PluginName Plugi
                                    int RemainingRecords, IReadOnlyList<PluginName> Masters, int TotalRemoved) : IResultPart;
 
 /// <summary>One removed record: its FormID, EditorID (null when it has none), catalog type and signature.</summary>
-internal sealed record RemovedRow(FormIdValue Formid, EditorIdValue Editorid, RecordTypeName Type, string? Signature) : IResultPart;
+internal sealed record RemovedRow(FormIdValue Formid, EditorIdValue Editorid, RecordTypeName Type) : IResultPart
+{
+    public string? Signature => Type.Signature;
+}
 
 /// <summary>The consent answer's own members: the file the acknowledged call would rewrite.</summary>
 internal sealed record ConsentHead(string Outcome, string Lane, PluginName Plugin, string OutputPath) : IResultPart;

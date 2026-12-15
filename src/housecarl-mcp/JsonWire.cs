@@ -67,6 +67,12 @@ static class JsonWire
         WriteError(w, error);
     }
 
+    /// <summary>A write outcome that did not succeed: the consent prompt as <c>confirmation</c>, else the error.</summary>
+    static void WriteFailure(Utf8JsonWriter w, bool needsAcknowledge, string? error)
+    {
+        if (needsAcknowledge) WriteNullable(w, "confirmation", error); else WriteError(w, error);
+    }
+
     /// <summary>A whole-call refusal's <c>error</c> member in the D5 shape, <c>{code, text, input}</c>, under the code
     /// <see cref="Results.ErrorCodes.Refused"/> until its tool moves to the typed result and codes it.</summary>
     internal static void WriteError(Utf8JsonWriter w, string? error)
@@ -2377,7 +2383,7 @@ static class JsonWire
             if (!o.Success)
             {
                 // NeedsAcknowledge carries its prompt in Error — labelled as a prompt, never as an error string.
-                if (o.NeedsAcknowledge) WriteNullable(w, "confirmation", o.Error); else WriteError(w, o.Error);
+                WriteFailure(w, o.NeedsAcknowledge, o.Error);
                 w.WriteEndObject();
                 // Flush BEFORE reading the stream: this return is INSIDE the writer's using-block.
                 w.Flush();
@@ -2481,7 +2487,7 @@ static class JsonWire
             WriteEpoch(w, o.Stamp);
             if (!o.Success)
             {
-                if (o.NeedsAcknowledge) WriteNullable(w, "confirmation", o.Error); else WriteError(w, o.Error);
+                WriteFailure(w, o.NeedsAcknowledge, o.Error);
                 w.WriteEndObject();
                 w.Flush();          // INSIDE the using — without it the buffered document is unwritten and the
                 return Finish(ms);  // caller gets an EMPTY string.
@@ -2706,7 +2712,7 @@ static class JsonWire
             WriteEpoch(w, o.Stamp);
             if (!o.Success)
             {
-                if (o.NeedsAcknowledge) WriteNullable(w, "confirmation", o.Error); else WriteError(w, o.Error);
+                WriteFailure(w, o.NeedsAcknowledge, o.Error);
                 w.WriteEndObject();
                 w.Flush();          // INSIDE the using — an unflushed refusal renders EMPTY. See RenderPatchOutcome.
                 return Finish(ms);

@@ -206,16 +206,17 @@ public sealed class WriteSurfaceTransportTests : IClassFixture<WriteSurfaceWorld
     {
         var (file, ids) = Keywords("W2CapJ", 20);
         var whole = RemoveTools.Remove(_w.Svc, formids: ids.ToArray(), into: file, max_chars: 400000);
-        var fitsAt = whole.Length;
+        // Well under the whole answer (whose accounting ms varies by a few digits per call), well over its fixed part.
+        var cap = whole.Length - 300;
         var (file2, ids2) = Keywords("W2CapK", 20);
-        var r = RemoveTools.Remove(_w.Svc, formids: ids2.ToArray(), into: file2, max_chars: fitsAt - 1);
+        var r = RemoveTools.Remove(_w.Svc, formids: ids2.ToArray(), into: file2, max_chars: cap);
         var root = TypedResult.Served(r);
         var cut = root.GetProperty("cut");
         Assert.Equal(TypedResult.Rows(root, "removed").Count, cut.GetProperty("shown").GetInt32());
         Assert.InRange(cut.GetProperty("shown").GetInt32(), 1, 19);
-        Assert.Equal(fitsAt, cut.GetProperty("fits_at").GetInt32());
+        Assert.True(cut.GetProperty("fits_at").GetInt32() > cap);
         Assert.Equal("rows_cut_to_file", cut.GetProperty("reason").GetProperty("code").GetString());
-        Assert.True(r.Length <= fitsAt - 1, $"{r.Length} > {fitsAt - 1}");
+        Assert.True(r.Length <= cap, $"{r.Length} > {cap}");
         Assert.All(TypedResult.Rows(root, "removed"), row => Assert.Contains("\n" + row.GetRawText(), r));
     }
 

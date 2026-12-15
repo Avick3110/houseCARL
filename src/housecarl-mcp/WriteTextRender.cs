@@ -76,7 +76,7 @@ static partial class WriteTools
     static string Epoch(WritePatchBuilder.ForwardOutcome o) => WriteSentences.Epoch(o.Stamp);
 
     /// <summary>The "keep going on this plugin" line for a completed IN-PLACE write, in the one declared spelling.</summary>
-    static string InPlaceAgainHint(string verb, string file) =>
+    internal static string InPlaceAgainHint(string verb, string file) =>   // internal: remove's catalogue entry spells it the same
         $"{verb}, pass in_place=\"{file}\" again (no further confirmation needed for it).";
 
     /// <summary>The dry_run=true confirmation: the same pipeline ran and stopped at the point of no return, so this

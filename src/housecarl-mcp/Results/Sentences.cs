@@ -12,12 +12,14 @@ internal sealed record NextCall(string Code, string Tool, IReadOnlyDictionary<st
 /// <see cref="NoClaims"/> says why an entry pins none (its text is built elsewhere and passed through whole).</summary>
 internal sealed record Sentence(string Code, string Template, string[] Claims, string? NoClaims = null)
 {
+    /// <summary>The template's holes, read once.</summary>
+    readonly IReadOnlySet<string> _holes = HolesOf(Template);
+
     /// <summary>The text with every hole filled; a hole left unfilled, or a value for no hole, is a bug and throws.</summary>
     public string Fill(params (string Name, object? Value)[] values)
     {
-        var holes = Holes().ToHashSet(StringComparer.Ordinal);
-        if (!holes.SetEquals(values.Select(v => v.Name)))
-            throw new ArgumentException($"sentence '{Code}' has holes [{string.Join(", ", holes)}], given [{string.Join(", ", values.Select(v => v.Name))}]");
+        if (!_holes.SetEquals(values.Select(v => v.Name)))
+            throw new ArgumentException($"sentence '{Code}' has holes [{string.Join(", ", _holes)}], given [{string.Join(", ", values.Select(v => v.Name))}]");
         var sb = new StringBuilder(Template);
         foreach (var (name, value) in values) sb.Replace("{" + name + "}", value?.ToString() ?? "");
         return sb.ToString();
@@ -26,14 +28,18 @@ internal sealed record Sentence(string Code, string Template, string[] Claims, s
     /// <summary>The note this sentence says, with its holes filled.</summary>
     public Note Note(params (string Name, object? Value)[] values) => new(Code, Fill(values));
 
-    /// <summary>The names of the template's holes, in order.</summary>
-    public IEnumerable<string> Holes()
+    /// <summary>The names of the template's holes.</summary>
+    public IEnumerable<string> Holes() => _holes;
+
+    static IReadOnlySet<string> HolesOf(string template)
     {
-        for (int i = Template.IndexOf('{'); i >= 0; i = Template.IndexOf('{', i + 1))
+        var holes = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = template.IndexOf('{'); i >= 0; i = template.IndexOf('{', i + 1))
         {
-            int j = Template.IndexOf('}', i);
-            if (j > i + 1 && Template[(i + 1)..j].All(c => char.IsAsciiLetterLower(c) || c == '_')) yield return Template[(i + 1)..j];
+            int j = template.IndexOf('}', i);
+            if (j > i + 1 && template[(i + 1)..j].All(c => char.IsAsciiLetterLower(c) || c == '_')) holes.Add(template[(i + 1)..j]);
         }
+        return holes;
     }
 }
 
@@ -78,7 +84,7 @@ internal static class Sentences
         ["kept every subrecord at its length", "values not compared"]);
 
     internal static readonly Sentence ModAlreadyActive = new("mod_already_active",
-        "the mod folder is already active in your load order; re-sort only if a winner changed",
+        "the mod folder is " + WriteSentences.ModFolderAlreadyActive,
         ["already active", "re-sort only if a winner changed"]);
 
     internal static readonly Sentence PluginNowEmpty = new("plugin_now_empty",
@@ -108,7 +114,7 @@ internal static class Sentences
         ["acknowledge=true", "in place"]);
 
     internal static readonly Sentence RemoveMoreInPlace = new("remove_more_in_place",
-        "to remove more records from this plugin in place, pass in_place=\"{plugin}\" again (no further confirmation needed for it)",
+        WriteTools.InPlaceAgainHint("to remove more records from this plugin in place", "{plugin}"),
         ["in_place=", "no further confirmation"]);
 
     // ---- errors whose text is the catalogue's (the other error codes are ErrorCodes') ---------------
