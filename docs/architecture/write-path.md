@@ -138,7 +138,8 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   whether, its own fresh-write path works. Both default to claiming nothing, so a lane added later cannot inherit a
   sentence that is false for it.
 - The sentence catalogue: every user-facing write sentence has ONE source in `WriteSentences`, because each outcome
-  renders twice (text and json). `Twins` holds what BOTH transports must state; a sentence that is prose on one
+  renders twice (text and json); remove answers one typed result, its sentences in `Sentences`
+  (`docs/architecture/typed-result.md`). `Twins` holds what BOTH transports must state; a sentence that is prose on one
   transport by design stays on the outer class.
 - Every catalogue const DECIDES: `[MustState]` phrases that must still appear in it, or `[NoClaims]` with a stated
   reason. An undecorated const fails by name rather than going unchecked, and a phrase is the claim, not the topic.
@@ -324,7 +325,8 @@ through, and the home of the `PatchEdit` / `CreateSpec` / `ForwardSpec` shapes t
   `into=` and on a dry run, a SECOND patch mod on the default lane, a read-back on `in_place=`, and a READ rather
   than a re-issue after a create, which would allocate the records again. A removal is the one exception with no lane
   to consult — it is all-or-nothing over the `formids=` passed, so those rows ARE that set and a re-issue is refused.
-  The budget and cut-notice mechanics are [`render-budget.md`](render-budget.md)'s.
+  The budget and cut-notice mechanics are [`render-budget.md`](render-budget.md)'s; remove's cut is the typed
+  result's ([`typed-result.md`](typed-result.md)), its remedy the note `removed_all_or_nothing`.
 - The touched-record verify is forced on the in-place lane and renders compact by default, in full only on
   `full_readback=true`. A dry run's records come from the in-memory would-be content and the render says so first, so
   a dry run can never read like a write.

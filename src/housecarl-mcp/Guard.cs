@@ -46,7 +46,7 @@ internal static class Guard
         return led.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = JsonTextEncoder.Encoder });
     }
 
-    /// <summary>The Guard's own refusals, each text on every transport.</summary>
+    /// <summary>The Guard's own refusals: text on a text call of an unmoved tool, else the coded error.</summary>
     static ToolAnswer Caught(string tool, ToolCall call, Exception ex) => Changed(call) ?? ex switch
     {
         // a profile file locked by MO2 mid-re-sort, a file another program holds open, a game language houseCARL cannot
