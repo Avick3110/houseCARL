@@ -62,17 +62,20 @@ keep their own renderers until then. Their errors already take the shape below w
 - *One envelope*, *one writer*: `RemoveAnswerTests.TheAnswerIsCompactWithOneRowPerLineAndTheEnvelopeFirst`;
   `ResultWriterTests` — the lead and degraded-order notes first, a head member reusing an envelope name, the encoder.
 - *A sentence is a coded note*: `SentenceCatalogueTests.EachSentenceStatesItsClaims` (one case per code),
-  `CodesAreUniqueAndSnakeCase`, `AHoleLeftOrInventedThrows`.
+  `CodesAreUniqueAndSnakeCase`, `AHoleLeftOrInventedThrows`; `RemoveAnswerTests.AnUnknownFormatIsEchoedAsSpelled` (a
+  value holding a hole's name is not filled again).
 - *One name per identity*: `IdentityRuleTests` — a raw string under `formid` fails the rule, every result type keeps
   it, each identity is written as its string.
 - *Page* and *cut*: `ResultWriterTests` (`APageGivesTheNextPageAsANextCall`, `ACutWritesEveryRowToTheFileItNames`,
   `TheBelowReasonIsSaidOnlyWhenNoCutFits`, `PastTheRowCeilingNoFileIsWrittenAndTheCutSaysSo`, `AFileThatCannotBeWrittenIsNamed`);
   `WriteSurfaceTransportTests.RemoveCapWritesEveryRowToTheFileItNames` and `RemoveCapKeepsTheRowsThatFitWhole`.
-- *An error*, *which calls get it*: `ErrorEnvelopeTests` (the Guard's refusal and internal failure on the moved tool,
-  and on an unmoved tool by the call's format), `ErrorEnvelopeWireTests` (a binding refusal and the config prompt
+- *An error*, *which calls get it*: `ErrorEnvelopeTests` (the Guard's refusal, internal failure, mid-call change and
+  each named refusal's code on the moved tool, and on an unmoved tool by the call's format; the input's cap), `ErrorEnvelopeWireTests` (a binding refusal and the config prompt
   under `format=json`, the moved tool's config prompt), `ToolCallShimWirePathTests.AStrayTargetOnRemoveIsTheCodedUnknownParameterError`.
-- *A consent prompt*: `RemoveInPlaceAnswerTests.TheConsentAnswerIsServedAndItsNextIsTheAcknowledgedCall`.
-- *`format=`*: `RemoveAnswerTests.FormatTextIsRefusedAndJsonChangesNothing`.
+- *A consent prompt*: `RemoveInPlaceAnswerTests.TheConsentAnswerIsServedAndItsNextIsTheAcknowledgedCall`,
+  `TheConsentsNextCarriesMaxChars`, `TheConsentsNextRepeatsAnAtFileListAsSpelled`.
+- *The order's note*: `ErrorEnvelopeTests.TheOrderNoteIsTheFirstNoteNeverAMember`.
+- *`format=`*: `RemoveAnswerTests.FormatTextIsRefusedAndJsonChangesNothing`, `FormatJsonOnAServedRemovalChangesNothing`.
 - *remove's answer*: `RemoveAnswerTests`, `RemoveInPlaceAnswerTests.AnInPlaceRemovalSaysTheFileWasRewrittenAndHowToRemoveMore`,
   `ExtendResolveRefusalTests.TheInPlaceLaneTheRefusalNoLongerNamesStillRemovesTheRecord` (`plugin_now_empty`);
   `RemoveAnswerTests.TheDescriptionNamesEveryAnswerKey` holds the description's key list to the result types.
