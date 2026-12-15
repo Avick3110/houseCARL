@@ -128,7 +128,7 @@ public static class WritePatchBuilder
         /// <summary>An honesty note appended to a SUCCESSFUL outcome — a side effect that didn't land cleanly.</summary>
         public string? Note { get; init; }
 
-        /// <summary>A refusal's stable code (housecarl_remove's error code), or null for an engine failure the answer codes as remove_failed.</summary>
+        /// <summary>A refusal's stable code (housecarl_remove's error code), or null for every refusal not yet coded, which the answer codes as remove_failed (its text names the cause).</summary>
         public string? Code { get; init; }
 
         /// <summary>The one input a refusal names: the first offending FormID, or the file named.</summary>
