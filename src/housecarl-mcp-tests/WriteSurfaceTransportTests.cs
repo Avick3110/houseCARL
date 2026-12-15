@@ -137,7 +137,7 @@ public sealed class WriteSurfaceTransportTests : IClassFixture<WriteSurfaceWorld
         Assert.Equal("in_place", d.GetProperty("lane").GetString());
     }
 
-    // probe: the into= lane is spelled the same on create / forward / remove — the parameter's own name
+    // probe: the into= lane is spelled the same on create and forward — the parameter's own name
     [Fact]
     public void IntoLaneIsSpelledTheSameOnCreateAndForward()
     {
