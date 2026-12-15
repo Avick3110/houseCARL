@@ -166,9 +166,8 @@ public sealed class RemoveInPlaceAnswerTests : IDisposable
         Assert.Equal(("removed", "in_place"), (r.GetProperty("outcome").GetString(), r.GetProperty("lane").GetString()));
         Assert.Equal(new[] { "in_place_rewritten", "round_trip_checked", "mod_already_active" }, TypedResult.NoteCodes(r).Take(3));
         Assert.True(r.GetProperty("remaining_records").GetInt32() > 0);   // the replacer carries other records
-        var next = Assert.Single(TypedResult.Next(r));
-        Assert.Equal("remove_more_in_place", next.GetProperty("code").GetString());
-        Assert.Equal(_w.ReplacerName, next.GetProperty("args").GetProperty("in_place").GetString());
+        Assert.Empty(TypedResult.Next(r));   // removing more needs formids= this answer cannot know: a note, not a call
+        Assert.Contains(_w.ReplacerName, TypedResult.Note(r, "remove_more_in_place"));
         Assert.DoesNotContain("plugin_now_empty", TypedResult.NoteCodes(r));
     }
 }

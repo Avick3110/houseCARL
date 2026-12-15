@@ -20,7 +20,8 @@ keep their own renderers until then. Their errors already take the shape below w
 - **A sentence is a coded note**, `{code, text}`. Codes are snake_case and stable, and a test asserts codes, never
   wording. The catalogue (`Sentences`) holds one entry per code with its claim phrases, and each code's test pins
   them; an entry whose text is built elsewhere and passed through whole says so (`NoClaims`) instead. Every fact a
-  sentence states is also a member. A next step that is a call is a `next` entry, `{code, tool, args, text}`.
+  sentence states is also a member. A next step that is a call the tool accepts as given is a `next` entry,
+  `{code, tool, args, text}`; a step that needs arguments the answer cannot know is a note.
 - **One name, type and format per identity**: `formid` (`FormIdValue`, `"013255:Skyrim.esm"`), `editorid`
   (`EditorIdValue`, null when none), `plugin` (`PluginName`), `mod` (`ModName`, `"Data"` and `"overwrite"` as
   themselves), `archive` (`ArchiveName`), `path` (`DataPath`, Data-relative, forward slashes), `type`
@@ -53,7 +54,7 @@ keep their own renderers until then. Their errors already take the shape below w
   `remaining_records`, `masters`, `total_removed`, and `removed [{formid, editorid, type, signature}]`. Its notes:
   in place, `in_place_rewritten`, `round_trip_checked`, `mod_already_active`; the write lanes' joined note as
   `write_note`; a file left empty, `plugin_now_empty` (in place) or `patch_now_empty`; else `resort_if_winner_changed`
-  on `into=`, and on in place the `next` call `remove_more_in_place`. A cut adds the note `removed_all_or_nothing`:
+  on `into=`, and on in place `remove_more_in_place` (a note: removing more needs `formids=`). A cut adds the note `removed_all_or_nothing`:
   the rows are the `formids=` passed and a repeat is refused. Its own error codes are in `ErrorCodes`.
 
 ## Pinned by
