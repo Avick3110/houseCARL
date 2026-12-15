@@ -46,7 +46,7 @@ keep their own renderers until then. Their errors already take the shape below w
   tool's refusal carries the code `refused` until its tool moves; the config prompt is `mo2_not_configured`
   everywhere.
 - **A consent prompt is not an error**: a served answer, `ok:true`, `outcome:"needs_acknowledge"`, the prompt as the
-  note `in_place_consent`, and a `next` that is the same call with `acknowledge=true`.
+  note `in_place_consent`, and a `next` that is the same call with `acknowledge=true` (its `formids`, `in_place`, and `max_chars` when set).
 - **The order's note** goes into `notes` first, before any cut, on a typed answer and on a JSON error; a string
   answer of an unmoved tool keeps today's lead.
 - **`format=` on a moved tool:** `json` (any case) changes nothing, `text` is refused with `format_text_refused`,
