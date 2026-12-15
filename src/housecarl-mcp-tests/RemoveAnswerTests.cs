@@ -88,6 +88,19 @@ public sealed class RemoveAnswerTests : IClassFixture<WriteSurfaceWorld>
                      RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, format: "JSON"));
     }
 
+    // probe: format=json on a served removal answers the same document as no format=, on two twin patches
+    [Fact]
+    public void FormatJsonOnAServedRemovalChangesNothing()
+    {
+        var (a, idsA) = Keywords("RaFmtA", 2);
+        var (b, idsB) = Keywords("RaFmtB", 2);
+        var plain = RemoveTools.Remove(_w.Svc, formids: new[] { idsA[0] }, into: a);
+        var json = RemoveTools.Remove(_w.Svc, formids: new[] { idsB[0] }, into: b, format: "json");
+        static string Twin(string raw, string stem) =>
+            System.Text.RegularExpressions.Regex.Replace(raw.Replace(stem, "RaFmtX"), @"""(ms|epoch)"":(\d+|""[^""]*"")", "\"$1\":0");
+        Assert.Equal(Twin(plain, "RaFmtA"), Twin(json, "RaFmtB"));
+    }
+
     // probe: the unconfigured-MO2 prompt is the coded error
     [Fact]
     public void TheUnconfiguredPromptIsCoded()
