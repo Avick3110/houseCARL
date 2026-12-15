@@ -37,7 +37,7 @@ keep their own renderers until then. Their errors already take the shape below w
   when the write fails; the reason says which, and `file` is null. When the answer without its rows is already past
   `max_chars`, no row is kept and the reason says so; the answer then overruns, and `fits_at` names the cap.
 - **An error is `{ok:false, error:{code, text, input}, epoch}`**, with the order's notes after it when the call read
-  an order that carries one. `input` is the one offending item (capped at 200 characters) or the parameter's name
+  an order that carries one. `input` is the one offending item (past 200 characters, its first 200 and then `…`) or the parameter's name
   for a whole-call refusal, null when no input caused it. Errors are never capped and never carry rows. The text
   lane's `error: ` lead is stripped.
 - **Which calls get it:** every error of a moved tool; on any other tool, every error of a call that asked for
