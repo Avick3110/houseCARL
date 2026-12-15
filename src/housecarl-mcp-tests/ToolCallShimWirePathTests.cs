@@ -153,7 +153,6 @@ public sealed class ToolCallShimWirePathTests
     /// rewrite onto <c>in_place</c>, which would engage the opt-in overwrite lane from a call that never spelled it.</summary>
     [Theory]
     [InlineData(ToolNames.Apply, """{"ops":[],"target":"X.esp"}""")]
-    [InlineData(ToolNames.Remove, """{"formids":["000800:X.esp"],"target":"X.esp"}""")]
     public void AStrayTargetOnAToolWithInPlaceIsANamedUnknown_NotInPlace(string tool, string args)
     {
         var r = _s.Call(tool, args);
@@ -162,6 +161,20 @@ public sealed class ToolCallShimWirePathTests
         Assert.False(r.BodyRan, r.Describe());
         Assert.Contains("unknown parameter: target", r.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("in_place (expects", r.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>The same stray <c>target=</c> on remove, which answers JSON only: the D5 error, coded, naming the
+    /// parameter as its input.</summary>
+    [Fact]
+    public void AStrayTargetOnRemoveIsTheCodedUnknownParameterError()
+    {
+        var r = _s.Call(ToolNames.Remove, """{"formids":["000800:X.esp"],"target":"X.esp"}""");
+
+        Assert.True(r.IsError, r.Describe());
+        Assert.False(r.BodyRan, r.Describe());
+        var (code, text, input) = TypedResult.Error(r.Text);
+        Assert.Equal((HousecarlMcp.Results.ErrorCodes.UnknownParameter, "target"), (code, input));
+        Assert.DoesNotContain("in_place (expects", text, StringComparison.Ordinal);
     }
 
     /// <summary>1.x's <c>plugin_name=</c> is not mapped onto <c>esl_flag</c>'s own <c>source=</c>: the one

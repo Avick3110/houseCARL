@@ -62,7 +62,7 @@ public sealed class CheckPluginListAtFileTests : IClassFixture<CheckWorldFixture
 
         var root = JsonDocument.Parse(text).RootElement;
         Assert.False(root.GetProperty("ok").GetBoolean());
-        Assert.Contains("plugins=[\"@<path>\"] alone", root.GetProperty("error").GetString());
+        Assert.Contains("plugins=[\"@<path>\"] alone", root.GetProperty("error").GetProperty("text").GetString());
     }
 
     [Fact]

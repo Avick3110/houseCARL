@@ -186,7 +186,7 @@ public sealed class PatchIntoLaneRefusalTests
 
         using var doc = JsonDocument.Parse(r);
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
-        var error = doc.RootElement.GetProperty("error").GetString()!;
+        var error = doc.RootElement.GetProperty("error").GetProperty("text").GetString()!;
         Assert.Contains("HcLaneA", error);
         Assert.Contains("HcLaneB.esp", error);
         Assert.Contains("the two lanes are exclusive", error);

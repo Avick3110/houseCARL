@@ -75,7 +75,7 @@ public sealed class RecordsScanProjectionTests : BulkRecordsTestBase
     {
         var bad = new[] { "NoSuchField = 5" };
         var error = Doc(RecordsTools.Records(Svc, types: Weap, where: bad, format: "json"))
-                    .GetProperty("error").GetString()!;
+                    .GetProperty("error").GetProperty("text").GetString()!;
         Assert.Contains("'NoSuchField' is not a field", error);
         Assert.Contains(error, RecordsTools.Records(Svc, types: Weap, where: bad));
     }

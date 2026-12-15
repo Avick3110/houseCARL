@@ -39,8 +39,8 @@ public sealed class WriteSurfaceRemovePluralTests : IClassFixture<WriteSurfaceWo
     public void ManyRecordsDropInOneCall()
     {
         var (path, ids) = ThreeInOnePatch("W2RmM");
-        var r = RemoveTools.Remove(_w.Svc, formids: new[] { ids[0], ids[1] }, into: Path.GetFileName(path));
-        Assert.StartsWith("removed 2 records", r);
+        var r = TypedResult.Served(RemoveTools.Remove(_w.Svc, formids: new[] { ids[0], ids[1] }, into: Path.GetFileName(path)));
+        Assert.Equal(("removed", 2), (r.GetProperty("outcome").GetString(), r.GetProperty("total_removed").GetInt32()));
         var left = EditorIdsIn(path);
         Assert.DoesNotContain("W2RmMA", left);
         Assert.DoesNotContain("W2RmMB", left);
@@ -52,9 +52,10 @@ public sealed class WriteSurfaceRemovePluralTests : IClassFixture<WriteSurfaceWo
     public void OneNotCarriedTargetRemovesNothing()
     {
         var (path, ids) = ThreeInOnePatch("W2RmN");
-        var r = RemoveTools.Remove(_w.Svc, formids: new[] { ids[2], _w.SubjectFid }, into: Path.GetFileName(path));
-        Assert.StartsWith("error:", r);
-        Assert.Contains("not carried by patch", r);
+        var (code, text, input) = TypedResult.Error(RemoveTools.Remove(_w.Svc, formids: new[] { ids[2], _w.SubjectFid }, into: Path.GetFileName(path)));
+        Assert.Equal(HousecarlMcp.Results.ErrorCodes.RecordNotCarried, code);
+        Assert.Equal(_w.SubjectFid, input);
+        Assert.Contains("not carried by patch", text);
         Assert.Contains("W2RmNC", EditorIdsIn(path));
     }
 
@@ -63,8 +64,8 @@ public sealed class WriteSurfaceRemovePluralTests : IClassFixture<WriteSurfaceWo
     public void EmptyFormidsIsRefused()
     {
         var (path, _) = ThreeInOnePatch("W2RmE");
-        var r = RemoveTools.Remove(_w.Svc, formids: Array.Empty<string>(), into: Path.GetFileName(path));
-        Assert.StartsWith("error:", r);
-        Assert.Contains("formids=", r);
+        var (code, _, input) = TypedResult.Error(RemoveTools.Remove(_w.Svc, formids: Array.Empty<string>(), into: Path.GetFileName(path)));
+        Assert.Equal(HousecarlMcp.Results.ErrorCodes.FormidsEmpty, code);
+        Assert.Equal("formids", input);
     }
 }

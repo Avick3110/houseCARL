@@ -224,7 +224,7 @@ public sealed class NewFileTextEncodingTests : IDisposable
     public void RemovingFromAUtf8PatchKeepsItUtf8()
     {
         var svc = Open("ENGLISH");
-        Assert.DoesNotContain("error:", RemoveTools.Remove(svc, formids: new[] { Fid(_ownedDrop) }, into: Owned));
+        TypedResult.Served(RemoveTools.Remove(svc, formids: new[] { Fid(_ownedDrop) }, into: Owned));
         Assert.True(HoldsUtf8(Output(Owned), OverName), "the kept name left UTF-8");
     }
 

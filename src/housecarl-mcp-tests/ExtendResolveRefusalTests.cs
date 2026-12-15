@@ -158,14 +158,14 @@ public sealed class ExtendResolveRefusalTests
         using var w = new ExtendResolveRig();
         w.Seed();
 
-        var modern = RemoveTools.Remove(w.Svc, new[] { w.Fid }, into: "GhostRemove");
+        var modern = TypedResult.Error(RemoveTools.Remove(w.Svc, new[] { w.Fid }, into: "GhostRemove")).Text;
         Assert.DoesNotContain("in_place", modern);
         Assert.DoesNotContain("target=", modern);
         Assert.Contains("; try into=\"", modern);
 
-        var noLane = RemoveTools.Remove(w.Svc, new[] { w.Fid });
-        Assert.Contains("no lane named", noLane);
-        Assert.DoesNotContain("patch is required", noLane);
+        var noLane = TypedResult.Error(RemoveTools.Remove(w.Svc, new[] { w.Fid }));
+        Assert.Equal(HousecarlMcp.Results.ErrorCodes.LaneMissing, noLane.Code);
+        Assert.DoesNotContain("patch is required", noLane.Text);
     }
 
     // the not-found refusal fires for this record too; in_place="<plugin filename>" reaches the first-time
@@ -183,11 +183,20 @@ public sealed class ExtendResolveRefusalTests
         });
         var fid = ScratchMo2.Fid(fk);
 
-        Assert.Contains("cannot extend: no houseCARL patch named 'GhostRemove'", RemoveTools.Remove(w.Svc, new[] { fid }, into: "GhostRemove"));
-        Assert.Contains("first-time confirmation", RemoveTools.Remove(w.Svc, new[] { fid }, in_place: "RemoveHere.esp"));
+        Assert.Contains("cannot extend: no houseCARL patch named 'GhostRemove'",
+                        TypedResult.Error(RemoveTools.Remove(w.Svc, new[] { fid }, into: "GhostRemove")).Text);
+        var consent = TypedResult.Served(RemoveTools.Remove(w.Svc, new[] { fid }, in_place: "RemoveHere.esp"));
+        Assert.Equal("needs_acknowledge", consent.GetProperty("outcome").GetString());
+        Assert.Contains("in_place_consent", TypedResult.NoteCodes(consent));
 
-        var done = RemoveTools.Remove(w.Svc, new[] { fid }, in_place: "RemoveHere.esp", acknowledge: true);
-        Assert.Contains("removed 1 record from RemoveHere.esp IN PLACE", done);
+        var done = TypedResult.Served(RemoveTools.Remove(w.Svc, new[] { fid }, in_place: "RemoveHere.esp", acknowledge: true));
+        Assert.Equal(("removed", "in_place", "RemoveHere.esp", 1),
+                     (done.GetProperty("outcome").GetString(), done.GetProperty("lane").GetString(),
+                      done.GetProperty("plugin").GetString(), done.GetProperty("total_removed").GetInt32()));
+        // its one record gone, the plugin is an empty shell: said under its code, with no call to remove more
+        Assert.Equal(0, done.GetProperty("remaining_records").GetInt32());
+        Assert.Contains("plugin_now_empty", TypedResult.NoteCodes(done));
+        Assert.Empty(TypedResult.Next(done));
         using var back = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
         Assert.DoesNotContain(back.Weapons, x => x.FormKey == fk);
     }
@@ -227,7 +236,7 @@ public sealed class ExtendResolveRefusalTests
         Assert.True(OneSentence(r.Error!), r.Error);
         Assert.DoesNotContain("in_place", r.Error);
 
-        var tooled = RemoveTools.Remove(w.Svc, new[] { w.Fid }, into: "Foreign");
+        var tooled = TypedResult.Error(RemoveTools.Remove(w.Svc, new[] { w.Fid }, into: "Foreign")).Text;
         Assert.DoesNotContain("in_place", tooled);
         Assert.Contains("; try into=\"", tooled);
 
@@ -262,7 +271,7 @@ public sealed class ExtendResolveRefusalTests
         Assert.DoesNotContain("in_place", fw);
         Assert.Contains("; try into=\"", fw);
 
-        var rm = RemoveTools.Remove(w.Svc, new[] { fid }, into: "RemoveHereMod");
+        var rm = TypedResult.Error(RemoveTools.Remove(w.Svc, new[] { fid }, into: "RemoveHereMod")).Text;
         Assert.DoesNotContain("in_place", rm);
         Assert.Contains("; try into=\"", rm);
         Assert.Contains(WriteSentences.RemoveNoFreshPatch, rm);

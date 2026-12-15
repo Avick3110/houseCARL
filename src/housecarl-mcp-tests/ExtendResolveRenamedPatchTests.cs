@@ -198,6 +198,6 @@ public sealed class ExtendResolveRenamedPatchTests
             records: Doc("[{\"record_type\":\"Keyword\",\"editorid\":\"HcExtUnowned\"}]"), into: "Foreign")));
         Arm("un-owned forward tool", () => Assert.Contains("; try into=\"",
             ForwardTools.Forward(w.Svc, formids: new[] { fid }, source: w.MasterKey.FileName.String, into: "Foreign")));
-        Arm("un-owned remove tool", () => Assert.Contains("; try into=\"", RemoveTools.Remove(w.Svc, new[] { fid }, into: "Foreign")));
+        Arm("un-owned remove tool", () => Assert.Contains("; try into=\"", TypedResult.Error(RemoveTools.Remove(w.Svc, new[] { fid }, into: "Foreign")).Text));
     }
 }

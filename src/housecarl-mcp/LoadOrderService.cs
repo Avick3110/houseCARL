@@ -1344,7 +1344,7 @@ public sealed partial class LoadOrderService : IDisposable, IAssetHost, ICheckHo
         => _store.Update(c => c.Mo2InstanceDir = instanceDir);
 
     /// <summary>The prompt shown while unconfigured; one string because <see cref="ConfigPromptOrNull"/> and the <see cref="Resolver"/> getter's backstop must say the same thing.</summary>
-    const string NotConfiguredText =
+    internal const string NotConfiguredText =
         "houseCARL has no Mod Organizer 2 instance configured yet. Ask the user which MO2 instance folder to use — the " +
         "folder that contains ModOrganizer.ini (for a Wabbajack / portable list, that's the list's install folder). You " +
         "may help locate it, but do NOT silently pick one when more than one MO2 install exists: list the candidates you " +

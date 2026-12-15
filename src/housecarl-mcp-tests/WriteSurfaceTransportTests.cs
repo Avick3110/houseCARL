@@ -46,7 +46,7 @@ public sealed class WriteSurfaceTransportTests : IClassFixture<WriteSurfaceWorld
             "apply" => ApplyTools.Apply(bare, ops: Json($$"""[{"formid":"{{_w.SubjectFid}}","field_path":"Name","value":"x"}]"""), format: "json"),
             _ => SeqTools.WriteSeq(bare, source: _w.MasterName, format: "json"),
         };
-        Assert.Contains("no Mod Organizer 2 instance configured", Root(render).GetProperty("error").GetString());
+        Assert.Contains("no Mod Organizer 2 instance configured", Root(render).GetProperty("error").GetProperty("text").GetString());
     }
 
     // probe: create text: the unconfigured-MO2 prompt stays the trained prose block
@@ -64,7 +64,7 @@ public sealed class WriteSurfaceTransportTests : IClassFixture<WriteSurfaceWorld
     public void CreateJsonRefusalIsADocument()
     {
         var r = CreateTools.Create(_w.Svc, records: Json("[]"), format: "json");
-        Assert.Contains("empty array", Root(r).GetProperty("error").GetString());
+        Assert.Contains("empty array", Root(r).GetProperty("error").GetProperty("text").GetString());
     }
 
     // probe: remove format=json: the no-lane refusal is a document too
@@ -72,7 +72,7 @@ public sealed class WriteSurfaceTransportTests : IClassFixture<WriteSurfaceWorld
     public void RemoveJsonNoLaneRefusalIsADocument()
     {
         var r = RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, format: "json");
-        Assert.Contains("in_place=", Root(r).GetProperty("error").GetString());
+        Assert.Contains("in_place=", Root(r).GetProperty("error").GetProperty("text").GetString());
     }
 
     // probe: forward format=json: forwarded rows carry source, prior_winner and the two per-record flags
@@ -105,7 +105,7 @@ public sealed class WriteSurfaceTransportTests : IClassFixture<WriteSurfaceWorld
         Assert.NotNull(path);
         var d = Root(RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, into: Path.GetFileName(path!), format: "json"));
         Assert.False(d.GetProperty("ok").GetBoolean());
-        Assert.Contains("not carried by patch", d.GetProperty("error").GetString());
+        Assert.Contains("not carried by patch", d.GetProperty("error").GetProperty("text").GetString());
         Assert.Equal(JsonValueKind.String, d.GetProperty("epoch").ValueKind);
     }
 
@@ -119,12 +119,13 @@ public sealed class WriteSurfaceTransportTests : IClassFixture<WriteSurfaceWorld
         Assert.Equal("in_place", d.GetProperty("lane").GetString());
     }
 
-    // probe: json lane on an into= REFUSAL says into, not the patch lane (Fail leaves the outcome flags at default)
+    // probe: remove's into= REFUSAL names the into= value it could not resolve, under its code
     [Fact]
-    public void JsonLaneOnIntoRefusalIsInto()
+    public void RemoveIntoRefusalNamesTheIntoValue()
     {
-        var d = Root(RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, into: "NoSuchPatch2.esp", format: "json"));
-        Assert.Equal("into", d.GetProperty("lane").GetString());
+        var (code, _, input) = TypedResult.Error(RemoveTools.Remove(_w.Svc, formids: new[] { _w.SubjectFid }, into: "NoSuchPatch2.esp"));
+        Assert.Equal(HousecarlMcp.Results.ErrorCodes.PatchUnresolved, code);
+        Assert.Equal("NoSuchPatch2.esp", input);
     }
 
     // probe: json lane on a service-side in-place refusal says in_place too
@@ -162,19 +163,30 @@ public sealed class WriteSurfaceTransportTests : IClassFixture<WriteSurfaceWorld
         return (Path.GetFileName(path!), ids);
     }
 
-    // probe: remove text render: max_chars= drops trailing rows with an explicit notice (never a silent host cut)
-    // probe: remove's truncation remedy is executable — it does not prescribe the re-issue that gets refused
+    (string file, List<string> ids) Keywords(string stem, int n)
+    {
+        var recs = string.Join(",", Enumerable.Range(0, n).Select(i => $"{{\"record_type\":\"Keyword\",\"editorid\":\"{stem}{i:D2}\"}}"));
+        var made = CreateTools.Create(_w.Svc, patch: stem, records: Json("[" + recs + "]"));
+        var path = _w.ArtifactPathFrom(made);
+        Assert.NotNull(path);
+        var ids = FormIdsFrom(made);
+        Assert.Equal(n, ids.Count);
+        return (Path.GetFileName(path!), ids);
+    }
+
+    // probe: remove: max_chars= cuts the rows with a cut that says so, and every row is in the file it names
+    // probe: the cut's own note is the all-or-nothing remedy, never a re-issue that gets refused
     [Fact]
-    public void RemoveTextCapHasAnExecutableNotice()
+    public void RemoveCapWritesEveryRowToTheFileItNames()
     {
         var (file, ids) = ThreeKeywords("W2Cap");
-        var r = RemoveTools.Remove(_w.Svc, formids: ids.ToArray(), into: file, max_chars: 100);
-        Assert.Contains("[truncated:", r);
-        Assert.Contains("max_chars=100", r);
-        Assert.Contains("every one WAS removed", r);
-        Assert.Contains("exactly the formids= you passed", r);
-        Assert.Contains("a repeat is refused", r);
-        Assert.DoesNotContain("raise max_chars", r);
+        var r = TypedResult.Served(RemoveTools.Remove(_w.Svc, formids: ids.ToArray(), into: file, max_chars: 100));
+        var cut = r.GetProperty("cut");
+        Assert.Equal((0, 3, 100), (cut.GetProperty("shown").GetInt32(), cut.GetProperty("total").GetInt32(), cut.GetProperty("max_chars").GetInt32()));
+        Assert.Equal("rows_cut_below_fixed_part", cut.GetProperty("reason").GetProperty("code").GetString());
+        Assert.Equal(new[] { "removed_all_or_nothing" }, cut.GetProperty("notes").EnumerateArray().Select(n => n.GetProperty("code").GetString()));
+        var lines = File.ReadAllLines(cut.GetProperty("file").GetString()!);
+        Assert.Equal(ids.OrderBy(x => x), lines.Skip(1).Select(l => TypedResult.Root(l).GetProperty("formid").GetString()!).OrderBy(x => x));
     }
 
     // probe: …and the re-issue the OLD remedy prescribed really is refused (the dead end, proven)
@@ -183,20 +195,28 @@ public sealed class WriteSurfaceTransportTests : IClassFixture<WriteSurfaceWorld
     {
         var (file, ids) = ThreeKeywords("W2CapR");
         RemoveTools.Remove(_w.Svc, formids: ids.ToArray(), into: file, max_chars: 100);
-        var repeat = RemoveTools.Remove(_w.Svc, formids: ids.ToArray(), into: file, max_chars: 400000);
-        Assert.StartsWith("error:", repeat);
-        Assert.Contains("NOTHING removed", repeat);
+        var (code, text, _) = TypedResult.Error(RemoveTools.Remove(_w.Svc, formids: ids.ToArray(), into: file, max_chars: 400000));
+        Assert.Equal(HousecarlMcp.Results.ErrorCodes.RecordNotCarried, code);
+        Assert.Contains("NOTHING removed", text);
     }
 
-    // probe: remove format=json: the truncation note carries the SAME remedy as its text twin (D2)
+    // probe: remove: a cap that holds some rows keeps them whole, one per line, and the cut counts them
     [Fact]
-    public void RemoveJsonCapNoteCarriesTheSameRemedy()
+    public void RemoveCapKeepsTheRowsThatFitWhole()
     {
-        var (file, ids) = ThreeKeywords("W2CapJ");
-        var d = Root(RemoveTools.Remove(_w.Svc, formids: ids.ToArray(), into: file, max_chars: 100, format: "json"));
-        var note = d.GetProperty("truncated_note").GetString();
-        Assert.Contains("exactly the formids= you passed", note);
-        Assert.DoesNotContain("raise max_chars", note);
+        var (file, ids) = Keywords("W2CapJ", 20);
+        var whole = RemoveTools.Remove(_w.Svc, formids: ids.ToArray(), into: file, max_chars: 400000);
+        var fitsAt = whole.Length;
+        var (file2, ids2) = Keywords("W2CapK", 20);
+        var r = RemoveTools.Remove(_w.Svc, formids: ids2.ToArray(), into: file2, max_chars: fitsAt - 1);
+        var root = TypedResult.Served(r);
+        var cut = root.GetProperty("cut");
+        Assert.Equal(TypedResult.Rows(root, "removed").Count, cut.GetProperty("shown").GetInt32());
+        Assert.InRange(cut.GetProperty("shown").GetInt32(), 1, 19);
+        Assert.Equal(fitsAt, cut.GetProperty("fits_at").GetInt32());
+        Assert.Equal("rows_cut_to_file", cut.GetProperty("reason").GetProperty("code").GetString());
+        Assert.True(r.Length <= fitsAt - 1, $"{r.Length} > {fitsAt - 1}");
+        Assert.All(TypedResult.Rows(root, "removed"), row => Assert.Contains("\n" + row.GetRawText(), r));
     }
 
     string CappedCreate(string stem) => CreateTools.Create(_w.Svc, patch: stem, max_chars: 130, records: Json($$"""
@@ -323,7 +343,7 @@ public sealed class WriteSurfaceTransportTests : IClassFixture<WriteSurfaceWorld
     public void WriteSeqJsonLaneRefusalIsADocument()
     {
         var r = SeqTools.WriteSeq(_w.Svc, source: _w.MasterName, patch: "HcSeqNew", into: "HcSeqExisting.esp", format: "json");
-        Assert.Contains("exclusive", Root(r).GetProperty("error").GetString());
+        Assert.Contains("exclusive", Root(r).GetProperty("error").GetProperty("text").GetString());
     }
 
     // probe: write_seq: patch= ALONE is still honored (the refusal is the pair, not the parameter)

@@ -64,8 +64,15 @@ static class JsonWire
     internal static void WriteRefusal(Utf8JsonWriter w, string? error)
     {
         w.WriteBoolean("ok", false);
-        // `error` is nullable because a caller can pass an optional DTO field straight in.
-        WriteNullable(w, "error", error);
+        WriteError(w, error);
+    }
+
+    /// <summary>A whole-call refusal's <c>error</c> member in the D5 shape, <c>{code, text, input}</c>, under the code
+    /// <see cref="Results.ErrorCodes.Refused"/> until its tool moves to the typed result and codes it.</summary>
+    internal static void WriteError(Utf8JsonWriter w, string? error)
+    {
+        w.WritePropertyName("error");
+        w.WriteRawValue(Results.ResultJson.Of(new Results.ErrorBody(Results.ErrorCodes.Refused, Results.ErrorAnswer.Bare(error ?? ""), null)));
     }
 
     /// <summary>Optional response-envelope pairs written as top-level fields of their own kind at the START of a document, every "notes" pair one array;
@@ -97,21 +104,6 @@ static class JsonWire
         WriteNullable(w, "type", p.RecordType);
         WriteNullable(w, "editorid", p.EditorId);
         w.WriteEndObject();
-    }
-
-    /// <summary>A whole-call refusal document: <c>{ok:false, error, epoch}</c>, for tool-layer refusals with no
-    /// outcome object to render; the read surface's <c>ok</c> asymmetry is in docs/architecture/json-wire.md.</summary>
-    internal static string RenderError(string error, OrderStamp? epoch)
-    {
-        using var ms = new CharCountedStream();
-        using (var w = new Utf8JsonWriter(ms, Opts))
-        {
-            w.WriteStartObject();
-            WriteRefusal(w, error);
-            WriteEpoch(w, epoch);
-            w.WriteEndObject();
-        }
-        return Finish(ms);
     }
 
     /// <summary>Is the document already at its char ceiling? Flushes first, because the writer buffers.</summary>
@@ -2385,7 +2377,7 @@ static class JsonWire
             if (!o.Success)
             {
                 // NeedsAcknowledge carries its prompt in Error — labelled as a prompt, never as an error string.
-                WriteNullable(w, o.NeedsAcknowledge ? "confirmation" : "error", o.Error);
+                if (o.NeedsAcknowledge) WriteNullable(w, "confirmation", o.Error); else WriteError(w, o.Error);
                 w.WriteEndObject();
                 // Flush BEFORE reading the stream: this return is INSIDE the writer's using-block.
                 w.Flush();
@@ -2489,7 +2481,7 @@ static class JsonWire
             WriteEpoch(w, o.Stamp);
             if (!o.Success)
             {
-                WriteNullable(w, o.NeedsAcknowledge ? "confirmation" : "error", o.Error);
+                if (o.NeedsAcknowledge) WriteNullable(w, "confirmation", o.Error); else WriteError(w, o.Error);
                 w.WriteEndObject();
                 w.Flush();          // INSIDE the using — without it the buffered document is unwritten and the
                 return Finish(ms);  // caller gets an EMPTY string.
@@ -2634,7 +2626,7 @@ static class JsonWire
             w.WriteString("epoch_note", WriteSentences.Twins.SeqNoEpoch);
             if (!o.Success)
             {
-                WriteNullable(w, "error", o.Error);
+                WriteError(w, o.Error);
                 WriteNullable(w, "lane_note", outputNote);   // an ignored lane stays stated on a refusal too
                 w.WriteEndObject();
                 w.Flush();          // INSIDE the using — an unflushed refusal renders EMPTY. See RenderPatchOutcome.
@@ -2697,64 +2689,6 @@ static class JsonWire
         return Finish(ms);
     }
 
-    // ---- housecarl_remove ---------------------------------------------------------------------------
-    /// <summary>The machine-readable twin of <see cref="WriteTools.RenderRemoval"/>, on
-    /// <see cref="RenderPatchOutcome"/>'s contract; <c>remaining_records:0</c> is the inert-shell fact.</summary>
-    public static string RenderRemovalOutcome(WritePatchBuilder.RemovalOutcome o, int maxChars, string lane)
-    {
-        int cap = Wire.Cap(maxChars);
-        using var ms = new CharCountedStream();
-        using (var w = new Utf8JsonWriter(ms, Opts))
-        {
-            w.WriteStartObject();
-            w.WriteBoolean("ok", o.Success);
-            w.WriteBoolean("needs_acknowledge", o.NeedsAcknowledge);
-            w.WriteString("lane", lane);
-            WriteEpoch(w, o.Stamp);
-            if (!o.Success)
-            {
-                WriteNullable(w, o.NeedsAcknowledge ? "confirmation" : "error", o.Error);
-                w.WriteEndObject();
-                w.Flush();          // INSIDE the using — an unflushed refusal renders EMPTY. See RenderPatchOutcome.
-                return Finish(ms);
-            }
-
-            w.WriteString("path", o.OutputPath);
-            w.WriteString("file", Path.GetFileName(o.OutputPath));
-            w.WriteNumber("bytes", o.Bytes);
-            w.WriteNumber("remaining_records", o.RemainingRecords);
-            WriteStringArray(w, "masters", o.Masters.ToList());
-
-            w.WriteNumber("total_removed", o.Removed.Count);
-            w.WriteStartArray("removed");
-            int rendered = 0;
-            bool truncated = false;
-            foreach (var r in o.Removed)
-            {
-                if (Over(w, ms, cap)) { truncated = true; break; }
-                w.WriteStartObject();
-                w.WriteString("formid", FormIdToken.Of(r.Target));
-                w.WriteString("record_type", r.RecordType);
-                WriteNullable(w, "editorid", r.EditorId);
-                w.WriteEndObject();
-                rendered++;
-            }
-            w.WriteEndArray();
-            w.WriteNumber("rendered_removed", rendered);
-
-            WriteNullable(w, "note", o.Note);
-            w.WriteBoolean("truncated", truncated);
-            // Same remedy as the text twin: a repeated remove is REFUSED, so "raise max_chars" would name a failure.
-            if (truncated)
-                w.WriteString("truncated_note",
-                    $"{WriteSentences.JsonRowsCut(cap)}; {WriteSentences.RowsCutOperationIntact(false, "removed")} — "
-                    + WriteTools.RemovedRowsRemedy + ".");
-            WriteCapOverrun(w, ms, cap);
-            w.WriteEndObject();
-        }
-        return Finish(ms);
-    }
-
     // ---- housecarl_forward --------------------------------------------------------------------------
     /// <summary>The machine-readable twin of <see cref="WriteTools.RenderForward"/>, on
     /// <see cref="RenderPatchOutcome"/>'s contract; the bracketed per-record facts are flags here.</summary>
@@ -2772,7 +2706,7 @@ static class JsonWire
             WriteEpoch(w, o.Stamp);
             if (!o.Success)
             {
-                WriteNullable(w, o.NeedsAcknowledge ? "confirmation" : "error", o.Error);
+                if (o.NeedsAcknowledge) WriteNullable(w, "confirmation", o.Error); else WriteError(w, o.Error);
                 w.WriteEndObject();
                 w.Flush();          // INSIDE the using — an unflushed refusal renders EMPTY. See RenderPatchOutcome.
                 return Finish(ms);
@@ -3252,8 +3186,8 @@ static class JsonWire
             w.WriteBoolean("ok", o.Success);
             if (!o.Success)
             {
-                w.WriteString("error", o.Error);
-                // The same three keys RenderError writes, so a refusal from either door is one shape.
+                WriteError(w, o.Error);
+                // The same three keys ErrorAnswer writes, so a refusal from either door is one shape.
                 WriteEpoch(w, null, null);
                 w.WriteEndObject();
                 w.Flush();          // INSIDE the using — an unflushed refusal renders EMPTY. See RenderPatchOutcome.

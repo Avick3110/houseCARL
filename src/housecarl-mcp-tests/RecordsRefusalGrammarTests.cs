@@ -31,17 +31,17 @@ public sealed class RecordsRefusalGrammarTests : RecordsTestBase
 
     [Fact]
     public void AJsonRefusalCarriesTheSentenceInAnErrorString() =>
-        Assert.NotEmpty(Doc(RefusalJson()).GetProperty("error").GetString()!);
+        Assert.NotEmpty(Doc(RefusalJson()).GetProperty("error").GetProperty("text").GetString()!);
 
     [Fact]
     public void TheSentenceIsTheOneTheCallerNeeds_ItNamesTheRuleItBroke() =>
-        Assert.Contains("is not a form", Doc(RefusalJson()).GetProperty("error").GetString()!);
+        Assert.Contains("is not a form", Doc(RefusalJson()).GetProperty("error").GetProperty("text").GetString()!);
 
     // StartsWith rather than a [..7] slice: a sentence shorter than seven characters would throw
     // ArgumentOutOfRangeException instead of failing the assertion.
     [Fact]
     public void TheJsonSentenceCarriesNoTextLaneErrorPrefix_ThePropertyNameAlreadySaysWhatItIs() =>
-        Assert.False(Doc(RefusalJson()).GetProperty("error").GetString()!.StartsWith("error: ", StringComparison.Ordinal),
+        Assert.False(Doc(RefusalJson()).GetProperty("error").GetProperty("text").GetString()!.StartsWith("error: ", StringComparison.Ordinal),
                      "the json lane's error property opens with the text lane's 'error: ' prefix");
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class RecordsRefusalGrammarTests : RecordsTestBase
     {
         var text = RefusalText();
         Assert.StartsWith("error: ", text);
-        Assert.Equal(Doc(RefusalJson()).GetProperty("error").GetString()!.Trim(),
+        Assert.Equal(Doc(RefusalJson()).GetProperty("error").GetProperty("text").GetString()!.Trim(),
                      text["error: ".Length..].Trim());
     }
 

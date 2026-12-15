@@ -26,7 +26,7 @@ public sealed class TextureImageTests(TextureImageWorld w) : IClassFixture<Textu
         Assert.False(doc.TryGetProperty("error", out var e), e.ToString());
         return doc.GetProperty("rows").EnumerateArray().ToList();
     }
-    static string Error(string answer) => Doc(answer).GetProperty("error").GetString()!;
+    static string Error(string answer) => Doc(answer).GetProperty("error").GetProperty("text").GetString()!;
 
     /// <summary>The PNG entries on the path's first row.</summary>
     static List<JsonElement> Files(List<JsonElement> rows) => rows[0].GetProperty("images").EnumerateArray().ToList();

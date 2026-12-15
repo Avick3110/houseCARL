@@ -67,16 +67,9 @@ public sealed class TwinRenderSweep : IDisposable
             { Ops = applyOutcome.Ops.Select(o => o with { RecordAbsentFromFile = true, VerifyAttempted = true }).ToList() };
         Observe(WriteTools.Render(absentOutcome), JsonWire.RenderPatchOutcome(absentOutcome, 0, false, "patch"));
 
-        var rmOutcome = fx.Svc.RemoveRecords(new[] { fx.SubjectFid, fx.MasterOnlyFid }, "W2TwinFwd.esp");
-        Budgets["remove"] = (rmOutcome.Removed.Count,
-            cap => WriteTools.RenderRemoval(rmOutcome, cap),
-            cap => JsonWire.RenderRemovalOutcome(rmOutcome, cap, "into"),
-            "total_removed", $"removed {rmOutcome.Removed.Count} records");
-        Observe(WriteTools.RenderRemoval(rmOutcome, 60), JsonWire.RenderRemovalOutcome(rmOutcome, 60, "into"));
-
-        // remove's no-usable-patch refusal, and the un-owned half of the same resolver.
-        Observe(RemoveTools.Remove(fx.Svc, new[] { fx.SubjectFid }, into: "W2TwinNoSuchPatch"),
-                RemoveTools.Remove(fx.Svc, new[] { fx.SubjectFid }, into: "W2TwinNoSuchPatch", format: "json"));
+        // remove's no-usable-patch refusal (remove answers one JSON document, so only the sentences outside the twins
+        // are read off it), and the un-owned half of the same resolver.
+        ObserveOuter(RemoveTools.Remove(fx.Svc, new[] { fx.SubjectFid }, into: "W2TwinNoSuchPatch"));
         var foreignOps = Json($$"""[{"formid":"{{fx.SubjectFid}}","field_path":"Name","value":"x"}]""");
         Observe(ApplyTools.Apply(fx.Svc, ops: foreignOps, into: "W2Repl"),
                 ApplyTools.Apply(fx.Svc, ops: foreignOps, into: "W2Repl", format: "json"));
@@ -179,6 +172,14 @@ public sealed class TwinRenderSweep : IDisposable
         var first = w.Svc.NifSet(NifSetInstance.MeshRel, ops, null, "W2", null, false, false);
         File.WriteAllBytes(Path.Combine(first.OutputModFolder!, NifSetInstance.MeshRel), new byte[] { 1, 2, 3 });
         return NifSetWire.Render(w.Svc.NifSet(NifSetInstance.MeshRel, ops, null, null, Path.GetFileName(first.OutputModFolder!), false, false));
+    }
+
+    /// <summary>A one-document answer (a tool moved to the typed result): only the sentences outside the twins.</summary>
+    void ObserveOuter(string json)
+    {
+        var jsonText = JsonStrings(json);
+        foreach (var (name, sentence) in Outer)
+            if (jsonText.Contains(sentence, StringComparison.Ordinal)) SeenOuter.Add(name);
     }
 
     void Observe(string text, string json)
@@ -409,7 +410,7 @@ public sealed class WriteSurfaceTwinParityTests : IClassFixture<TwinRenderSweep>
     public WriteSurfaceTwinParityTests(TwinRenderSweep s) => _s = s;
 
     public static IEnumerable<object[]> Verbs() =>
-        new[] { "create", "forward", "apply", "remove", "write_seq" }.Select(v => new object[] { v });
+        new[] { "create", "forward", "apply", "write_seq" }.Select(v => new object[] { v });
 
     static bool? RootTruncated(string raw)
     {

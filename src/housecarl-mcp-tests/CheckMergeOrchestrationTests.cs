@@ -242,7 +242,7 @@ public class CheckMergeOrchestrationTests : IClassFixture<CheckMergeOrchestratio
         Assert.Contains("not-a-formid", badFormid);
         Assert.True(IsError(badExclude), badExclude);
         Assert.Contains("base_master", badExclude);
-        Assert.Contains("NOSUCHTYPE", Str(Root(badTypeJson), "error"));
+        Assert.Contains("NOSUCHTYPE", Root(badTypeJson).GetProperty("error").GetProperty("text").GetString());
         Assert.Contains("0F1AC1:HcOrch.esp", control);
         Assert.DoesNotContain("NOSUCHTYPE", control);
         Assert.DoesNotContain("not-a-formid", control);

@@ -128,6 +128,12 @@ public static class WritePatchBuilder
         /// <summary>An honesty note appended to a SUCCESSFUL outcome — a side effect that didn't land cleanly.</summary>
         public string? Note { get; init; }
 
+        /// <summary>A refusal's stable code (housecarl_remove's error code), or null for an engine failure the answer codes as remove_failed.</summary>
+        public string? Code { get; init; }
+
+        /// <summary>The one input a refusal names: the first offending FormID, or the file named.</summary>
+        public string? Input { get; init; }
+
         public static RemovalOutcome Fail(string error) =>
             new(false, error, "", Array.Empty<RemovedRecord>(), Array.Empty<string>(), 0, 0);
 
@@ -1055,7 +1061,7 @@ public static class WritePatchBuilder
         if (problems.Count > 0)
             return RemovalOutcome.Fail(
                 $"refused — {problems.Count} of {targets.Count} target(s) not carried by the patch; NOTHING removed:\n  - "
-                + string.Join("\n  - ", problems));
+                + string.Join("\n  - ", problems)) with { Code = NotCarriedCode, Input = FirstNotCarried(targets, carried) };
         // The whole patch is re-serialized, so it runs the round-trip check; the removed records are not counted.
         if (RoundTripRefusal(patchMod, outPath, SubrecordInventory.Remedy.Remove, false, session,
                 DroppedWith(patchMod, toRemove.Select(rr => rr.Target))) is { } lost)
@@ -1099,6 +1105,13 @@ public static class WritePatchBuilder
 
         return new RemovalOutcome(true, null, outPath, toRemove, masters, remaining, bytes);
     }
+
+    /// <summary>The code a removal refused for a record its file does not carry rides under.</summary>
+    const string NotCarriedCode = "record_not_carried";
+
+    /// <summary>The first target the file does not carry, as a token.</summary>
+    static string? FirstNotCarried<T>(IReadOnlyList<FormKey> targets, IReadOnlyDictionary<FormKey, T> carried) =>
+        targets.Where(t => !carried.ContainsKey(t)).Select(FormIdToken.Of).FirstOrDefault();
 
     /// <summary>Drop the targets the typed <c>Remove</c> could not reach by DETACHING them from the parent slot that holds them.</summary>
     static string? DetachOwnedChildren(SkyrimMod mod, IReadOnlyList<RemovedRecord> toRemove)
@@ -1198,7 +1211,7 @@ public static class WritePatchBuilder
         if (problems.Count > 0)
             return RemovalOutcome.Fail(
                 $"refused — {problems.Count} of {targets.Count} target(s) not carried by '{fileName}'; NOTHING removed:\n  - "
-                + string.Join("\n  - ", problems));
+                + string.Join("\n  - ", problems)) with { Code = NotCarriedCode, Input = FirstNotCarried(targets, carried) };
         // The target's OWN declared masters, opened once for both the round-trip check and the Phase-5 write.
         var masterOverlays = new List<IDisposable>();
         try

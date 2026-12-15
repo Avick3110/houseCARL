@@ -73,7 +73,6 @@ static partial class WriteTools
     /// <summary>The epoch stamp: one thin adapter per outcome record over <see cref="WriteSentences.Epoch"/>.</summary>
     static string Epoch(WritePatchBuilder.PatchOutcome o) => WriteSentences.Epoch(o.Stamp);
     static string Epoch(WritePatchBuilder.CreateOutcome o) => WriteSentences.Epoch(o.Stamp);
-    static string Epoch(WritePatchBuilder.RemovalOutcome o) => WriteSentences.Epoch(o.Stamp);
     static string Epoch(WritePatchBuilder.ForwardOutcome o) => WriteSentences.Epoch(o.Stamp);
 
     /// <summary>The "keep going on this plugin" line for a completed IN-PLACE write, in the one declared spelling.</summary>
@@ -235,61 +234,6 @@ static partial class WriteTools
         // The same split the json render makes; the second arm is defensive, such ops being filtered out upstream.
         : op.VerifyAttempted ? " [as applied — the re-opened file did not answer for this op]"
         : " [as applied — this lane ran no file check]";
-
-    /// <summary>Confirmation for housecarl_remove: what was dropped, the now-lean masters, and how many records remain
-    /// (0 means inert), or on a refusal the named reason.</summary>
-    internal static string RenderRemoval(WritePatchBuilder.RemovalOutcome o, int maxChars = 0)   // internal: housecarl_remove renders the same outcome
-    {
-        if (o.NeedsAcknowledge) return o.Error! + Epoch(o);  // the in-place consent prompt is a required confirmation, not an error
-        if (!o.Success) return "error: " + o.Error + Epoch(o);
-        var file = Path.GetFileName(o.OutputPath);
-        var modFolder = Path.GetFileName(Path.GetDirectoryName(o.OutputPath) ?? "");
-        var sb = new StringBuilder();
-        sb.Append("removed ").Append(o.Removed.Count).Append(o.Removed.Count == 1 ? " record from " : " records from ")
-          .Append(file);
-        if (o.InPlace)
-            sb.Append(" IN PLACE (").Append(o.Bytes).Append(" bytes; ")
-              .Append(o.RemainingRecords).Append(o.RemainingRecords == 1 ? " record remains" : " records remain")
-              .Append(" — ").Append(WriteSentences.InPlaceRewritten).Append(")\n")
-              .Append(WriteSentences.InPlaceModFolder(modFolder))
-              .Append(WriteSentences.RoundTripChecked);
-        else
-        {
-            sb.Append(" (").Append(o.Bytes).Append(" bytes; ")
-              .Append(o.RemainingRecords).Append(o.RemainingRecords == 1 ? " record remains)\n" : " records remain)\n");
-            // Not NewOrExtendedArtifact: a removal creates no artifact and grows no patch.
-            sb.Append("mod folder: ").Append(modFolder).Append('\n');
-        }
-        // Budgeted, with the masters line and the closing guidance OUTSIDE the budget as the accounting still needed.
-        int cap = Wire.Cap(maxChars);
-        for (int i = 0; i < o.Removed.Count; i++)
-        {
-            if (sb.Length >= cap)
-            {
-                // NOT "raise max_chars to see the rest": the records are gone, and the rows ARE the formids= passed.
-                sb.Append("  ... [truncated: ").Append(i).Append(" of ").Append(o.Removed.Count)
-                  .Append(" removed record(s) listed at max_chars=").Append(cap).Append("; ")
-                  .Append(WriteSentences.RowsCutOperationIntact(false, "removed"))
-                  .Append(" — ").Append(RemovedRowsRemedy).Append("]\n");
-                break;
-            }
-            var r = o.Removed[i];
-            sb.Append("  - ").Append(r.RecordType).Append(' ').Append(FormIdToken.Of(r.Target)).Append("  ")
-              .Append(r.EditorId ?? "<no editorid>").Append('\n');
-        }
-        sb.Append(WriteSentences.Masters(o.Masters));
-        if (o.Note is { } note) sb.Append("note: ").Append(note).Append('\n');
-        if (o.InPlace)
-            sb.Append(o.RemainingRecords == 0
-                ? "this plugin now carries no records — it's an inert shell; disable or delete the mod in MO2 if you don't need it."
-                : InPlaceAgainHint("to remove more records from this plugin in place", file));
-        else
-            sb.Append(o.RemainingRecords == 0
-                ? "this patch now carries no records — it's inert; disable or delete the mod folder in MO2 if you don't need it."
-                : "re-sort in MO2 if dropping this override changes a conflict winner.");
-        sb.Append(Epoch(o));
-        return sb.ToString();
-    }
 
     /// <summary>Confirmation for housecarl_forward: per record what was copied, the source it came FROM, the winner it
     /// out-ranks once enabled, and a NOTE where the copied version was already winning — never silently a no-op.</summary>

@@ -15,8 +15,9 @@ internal static class ToolCallShim
     {
         // MatchedPrimitive is resolved before filters run, so this only ever sees a name the server does not register.
         var p = request.Params;
+        bool json = Results.TypedTools.AnswersJson(p?.Name, p?.Arguments);   // read before coercion, as the caller spelled it
         if (request.MatchedPrimitive is not McpServerTool && AliasTable.RetiredToolHint(p?.Name) is { } retiredRedirect)
-            return NamedError(retiredRedirect);
+            return NamedError(json, retiredRedirect, Results.ErrorCodes.ToolRetired, p?.Name);
         var received = DescribeArgs(p?.Arguments);   // captured before coercion rewrites the dictionary, so a
                                                      // failure never reports a coerced shape as the caller's own
         try
@@ -27,12 +28,12 @@ internal static class ToolCallShim
                 var schema = tool.ProtocolTool.InputSchema;
                 ResolveAliases(p, schema);
                 CoerceObviousShapes(p, schema);
-                if (MissingRequired(p, schema) is { } refusal) return refusal;
-                if (UnknownParameters(p, schema) is { } unknownRefusal) return unknownRefusal;
-                if (InPlaceNamesAFile(p, schema) is { } laneRefusal) return laneRefusal;
-                if (TypeMismatches(p, schema) is { } typeRefusal) return typeRefusal;
+                if (MissingRequired(p, schema, json) is { } refusal) return refusal;
+                if (UnknownParameters(p, schema, json) is { } unknownRefusal) return unknownRefusal;
+                if (InPlaceNamesAFile(p, schema, json) is { } laneRefusal) return laneRefusal;
+                if (TypeMismatches(p, schema, json) is { } typeRefusal) return typeRefusal;
             }
-            var verdict = CallVerdict.Begin();
+            var verdict = CallVerdict.Begin(json);
             var result = await next(request, cancellationToken);
             if (verdict.Refused) result.IsError = true;   // the body's refusal, rendered by Guard.Tool
             return result;
@@ -42,12 +43,12 @@ internal static class ToolCallShim
                                    !(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
             Console.Error.WriteLine($"[houseCARL] {p?.Name}: exception during tool invocation: {ex}");   // full stack → stderr (the MCP log), never stdout (the protocol channel)
-            return NamedError(
+            return NamedError(json,
                 $"error: {p?.Name}: an argument most likely could not be bound to its declared parameter — " +
                 $"{ex.GetType().Name}: {Guard.Flatten(ex.Message)} Received {received}. Check each " +
                 "argument's TYPE against the tool's schema: array parameters take JSON arrays (a single bare " +
                 "string is auto-wrapped), numbers take numbers, booleans take true/false. Fix the mismatched " +
-                "argument and retry.");
+                "argument and retry.", Results.ErrorCodes.ArgumentBinding, null);
         }
     };
 
@@ -167,7 +168,7 @@ internal static class ToolCallShim
 
     /// <summary>Schema-required parameters absent from the call get a named refusal; null to proceed. An explicit JSON
     /// null counts as missing unless the schema declares null legal, and a refusal also names any undeclared keys.</summary>
-    static CallToolResult? MissingRequired(CallToolRequestParams p, JsonElement schema)
+    static CallToolResult? MissingRequired(CallToolRequestParams p, JsonElement schema, bool json)
     {
         if (schema.ValueKind != JsonValueKind.Object ||
             !schema.TryGetProperty("required", out var req) || req.ValueKind != JsonValueKind.Array) return null;
@@ -194,15 +195,15 @@ internal static class ToolCallShim
                      $"(it accepts only: {string.Join(", ", u.Supported)}). ";
 
         string plural = missing.Count == 1 ? "" : "s";
-        return NamedError(
+        return NamedError(json,
             $"error: {p.Name}: required parameter{plural} missing: {string.Join(", ", missing)}. Supplied: " +
             $"{(p.Arguments is { Count: > 0 } a ? string.Join(", ", a.Keys) : "(none)")}. {strays}" +
-            $"Add the missing argument{plural} and retry.");
+            $"Add the missing argument{plural} and retry.", Results.ErrorCodes.MissingParameter, missing[0]);
     }
 
     /// <summary>Undeclared arguments get a named refusal listing the offenders and the supported parameters; null to
     /// proceed. Skipped for a free-form schema, and must run after <see cref="CoerceObviousShapes"/>.</summary>
-    internal static CallToolResult? UnknownParameters(CallToolRequestParams p, JsonElement schema)
+    internal static CallToolResult? UnknownParameters(CallToolRequestParams p, JsonElement schema, bool json = false)
     {
         if (Undeclared(p, schema) is not { } u) return null;
         var (unknown, supported) = u;
@@ -211,10 +212,10 @@ internal static class ToolCallShim
         string knobHint = supported.Contains("depth")
             ? " (a wrong/guessed parameter often means the real knob is one of the above, e.g. depth= to expand a list/substruct)"
             : "";
-        return NamedError(
+        return NamedError(json,
             $"error: {p.Name}: unknown parameter{plural}: {string.Join(", ", unknown)}. This tool accepts only: " +
             $"{string.Join(", ", supported)}. An unrecognized argument is IGNORED (it does not change behavior), so " +
-            $"the call would otherwise run with that intent silently dropped — fix the name{knobHint} and retry.");
+            $"the call would otherwise run with that intent silently dropped — fix the name{knobHint} and retry.", Results.ErrorCodes.UnknownParameter, unknown[0]);
     }
 
     /// <summary>The call's arguments the schema does not declare, with the tool's supported parameter names; null when
@@ -239,7 +240,7 @@ internal static class ToolCallShim
 
     /// <summary>An <c>in_place=</c> spelling a boolean, quoted or bare, gets a named refusal; null to proceed. The
     /// parameter takes the filename being overwritten, so neither spelling is a file.</summary>
-    static CallToolResult? InPlaceNamesAFile(CallToolRequestParams p, JsonElement schema)
+    static CallToolResult? InPlaceNamesAFile(CallToolRequestParams p, JsonElement schema, bool json)
     {
         if (p.Arguments is not { Count: > 0 } args) return null;
         if (!args.TryGetValue("in_place", out var val)) return null;
@@ -253,22 +254,23 @@ internal static class ToolCallShim
         if (!declared.Contains("string") || declared.Contains("boolean")) return null;   // not the filename-valued shape
 
         var spelled = val.ValueKind == JsonValueKind.String ? $"\"{val.GetString()}\"" : val.GetRawText();
-        return NamedError(
+        return NamedError(json,
             $"error: {p.Name}: in_place={spelled} names no file — in_place takes the FILENAME being " +
             "overwritten (in_place=\"X.esp\"), and \"true\"/\"false\" are not files. Omit in_place entirely for the " +
-            "default new-patch lane. Fix the argument and retry.");
+            "default new-patch lane. Fix the argument and retry.", Results.ErrorCodes.InPlaceNotAFile, "in_place");
     }
 
     /// <summary>Declared arguments whose JSON kind cannot bind get a named refusal naming each offender, its expected
     /// types and the kind received; null to proceed. Judges only keys declared with a concrete type, and must run
     /// after <see cref="CoerceObviousShapes"/>.</summary>
-    static CallToolResult? TypeMismatches(CallToolRequestParams p, JsonElement schema)
+    static CallToolResult? TypeMismatches(CallToolRequestParams p, JsonElement schema, bool json)
     {
         if (p.Arguments is not { Count: > 0 } args) return null;
         if (schema.ValueKind != JsonValueKind.Object ||
             !schema.TryGetProperty("properties", out var props) || props.ValueKind != JsonValueKind.Object) return null;
 
         List<string>? bad = null;
+        string? firstBad = null;
         foreach (var kv in args)
         {
             if (kv.Value.ValueKind == JsonValueKind.Null) continue;          // null = optional-unset; the required-null case is MissingRequired's
@@ -276,16 +278,17 @@ internal static class ToolCallShim
             var declared = DeclaredTypes(propSchema);
             if (declared.Count == 0) continue;                              // untyped/polymorphic — leave for binding to judge
             if (KindSatisfies(kv.Value.ValueKind, declared)) continue;
+            firstBad ??= kv.Key;
             (bad ??= new()).Add(
                 $"{kv.Key} (expects {string.Join(" or ", declared.Where(t => t != "null"))}, received {KindName(kv.Value.ValueKind)})");
         }
         if (bad is null) return null;
 
         string plural = bad.Count == 1 ? "" : "s";
-        return NamedError(
+        return NamedError(json,
             $"error: {p.Name}: parameter{plural} whose type could not be bound: {string.Join("; ", bad)}. " +
             "Fix the argument's TYPE to match the schema (array parameters take JSON arrays — a single bare string " +
-            "is auto-wrapped; numbers take numbers; booleans take true/false) and retry.");
+            "is auto-wrapped; numbers take numbers; booleans take true/false) and retry.", Results.ErrorCodes.ParameterType, firstBad);
     }
 
     /// <summary>Whether a JSON kind can bind to at least one of a property's declared schema types; null never reaches
@@ -300,10 +303,12 @@ internal static class ToolCallShim
         _ => true,   // an unexpected kind — don't presume a mismatch; let binding judge
     };
 
-    static CallToolResult NamedError(string text) => new()
+    /// <summary>A refusal before any tool code: the text as written, or under <paramref name="json"/> the D5 error with its code
+    /// and the offending input.</summary>
+    static CallToolResult NamedError(bool json, string text, string code, string? input) => new()
     {
         IsError = true,
-        Content = [new TextContentBlock { Text = text }],
+        Content = [new TextContentBlock { Text = json ? Results.ErrorAnswer.Render(code, text, input, null) : text }],
     };
 
     /// <summary>Each received argument's name and JSON kind ("plugins=string, limit=object").</summary>

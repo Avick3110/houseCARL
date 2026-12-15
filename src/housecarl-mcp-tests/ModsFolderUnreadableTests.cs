@@ -260,7 +260,7 @@ public sealed class ModsFolderUnreadableTests : IClassFixture<ModsUnreadableWorl
         Assert.Equal("source_provider 'HcMuLost.bsa' is in no folder houseCARL could open, and 1 enabled mod " +
                      $"folder(s) could not be opened ('{ModsUnreadableWorld.BrokenMod}'): it may be in one of them. Make those " +
                      "folders readable and run this again.",
-                     JsonDocument.Parse(answer).RootElement.GetProperty("error").GetString());
+                     JsonDocument.Parse(answer).RootElement.GetProperty("error").GetProperty("text").GetString());
     }
 
     [Fact]
