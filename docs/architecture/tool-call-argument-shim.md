@@ -83,13 +83,14 @@ the shim.
 A tool body returns a `ToolAnswer`, never a string, and nothing converts a string into one, so the compiler
 makes each return name its kind. It does not check the kind: `Served` takes any string, an "error: …" too.
 `ToolAnswer.Served` is the call's answer. A refusal is `ToolAnswer.Refusal(json, message, epoch)`, rendered
-by `Guard` per transport — text keeps the message as written, json is `{ok:false, error, epoch}` with the
-`error: ` prefix stripped, `epoch` the stamp or null — and `epochLine: true` also puts the stamp on the text,
-on its own line, for the lanes that did so before. `ToolAnswer.Refusal(message)` is text on every transport:
-a tool with no `format=`, the `format=` error itself, the config prompt on `records`, `check` and `skse`
-(text to a `format=json` caller), the tool-path prompt, and the Guard's own. The other `format=` tools
-(`apply`, `create`, `forward`, `remove`, `place`, `asset_status`, `write_seq`) refuse the config prompt with
-`Refusal(json, prompt)`, so a json caller gets `{ok:false, …}`.
+by `Guard` per transport — text keeps the message as written, json is the coded error document of
+[`typed-result.md`](typed-result.md), `{ok:false, error:{code, text, input}, epoch}`, with the `error: ` prefix
+stripped — and `epochLine: true` also puts the stamp on the text, on its own line, for the lanes that did so
+before. `ToolAnswer.Refusal(message, code)` is text unless the call answers JSON: a tool with no `format=`, the
+`format=` error itself, the config prompt on `records`, `check` and `skse`, the tool-path prompt, and the Guard's
+own, each under its code. A call answers JSON when its tool has moved to the typed result (`ToolAnswer.Typed` and
+`ToolAnswer.Error`, always JSON) or it passed `format=json`: the shim reads that off the call's arguments before
+coercion, builds its own refusals in that shape, and opens the call's verdict with it, which `Guard` reads.
 A refused outcome keeps the document its lane renders (`ToolAnswer.Outcome`), so a
 failed write's json keeps `lane`, `dry_run` and `ok` on both outcomes, and a scan or check whose outcome
 carries the whole-call error is refused exactly where its json writes `ok:false`.
@@ -104,7 +105,8 @@ locked mid-re-sort, a refused game language, an explicit-paths overwrite root th
 will not open, an unhandled exception). The
 mods-folder refusal is text on every transport, its sentence followed by a pointer to `load_order_status`, which
 still answers. The in-place consent prompt is
-served: it is a question the next call answers, `needs_acknowledge` in json. A per-row error inside a
+served: it is a question the next call answers, `needs_acknowledge` in json (on `remove`, the `outcome`, and a
+`next` call that acknowledges). A per-row error inside a
 served batch is not a refusal. A tool method called directly, outside the filter, opens no verdict and
 returns the same text.
 
@@ -112,8 +114,9 @@ The body takes the call's `ToolCall`, which `Guard` opens and disposes around it
 mark, the game-language binding and the per-call context (`docs/architecture/load-order-service.md`, "The
 per-call context"). `Guard` refuses the call when the context or the mark carries a refusal. When the call's
 build carries an order note (some enabled mod folder would not open), `Guard` leads the rendered answer with it,
-on the outermost call only: the note's line ahead of a text answer, or `order_note` as the first member of a JSON
-object, which is then re-serialized indented. The note is added after the body was capped, so it is outside
+on the outermost call only: the note's line ahead of a text answer, the first entry of `notes` on a typed answer
+and on a JSON error (before any cut), or `order_note` as the first member of another JSON object, which is then
+re-serialized indented. On a string answer the note is added after the body was capped, so it is outside
 `max_chars` ([`render-budget.md`](render-budget.md)).
 
 ## Pinned by
