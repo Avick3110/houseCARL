@@ -1106,8 +1106,9 @@ public static class WritePatchBuilder
         return new RemovalOutcome(true, null, outPath, toRemove, masters, remaining, bytes);
     }
 
-    /// <summary>The code a removal refused for a record its file does not carry rides under.</summary>
-    const string NotCarriedCode = "record_not_carried";
+    /// <summary>The code a removal refused for a record its file does not carry rides under; housecarl_remove's
+    /// <c>ErrorCodes.RecordNotCarried</c> is this constant.</summary>
+    public const string NotCarriedCode = "record_not_carried";
 
     /// <summary>The first target the file does not carry, as a token.</summary>
     static string? FirstNotCarried<T>(IReadOnlyList<FormKey> targets, IReadOnlyDictionary<FormKey, T> carried) =>

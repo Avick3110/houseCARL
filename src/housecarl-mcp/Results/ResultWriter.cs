@@ -74,18 +74,20 @@ internal sealed record TypedDocument<THead, TRow>(
 
         Envelope.Raw(sb, Rows.Key, "[");
         var rows = Rows.Items.Select(r => ResultJson.Of(r)).ToList();
-        int full = sb.Length + RowsLength(rows, rows.Count) + Tail(null).Length;
+        int full = sb.Length + rows.Sum(r => r.Length) + 2 * rows.Count - (rows.Count > 0 ? 1 : 0) + Tail(null).Length;
         if (full <= cap) return Close(sb, rows, rows.Count, null);
 
         // Cut: every row to a file first, so the cut can name it; then as many rows as fit beside the cut that says so.
         var (file, fileError, tooCostly) = WriteFile(rows);
         int fixedPart = sb.Length + Tail(MakeCut(0, full, cap, file, fileError, tooCostly, belowFixed: true)).Length;
         bool below = fixedPart > cap;
+        // The cut's length moves only with the digits of shown, so the longest it can be (shown = every row) bounds it.
+        int tail = Tail(MakeCut(rows.Count, full, cap, file, fileError, tooCostly, false)).Length;
         int k = 0, used = sb.Length;
         while (!below && k < rows.Count)
         {
             int withNext = used + (k == 0 ? 1 : 2) + rows[k].Length;
-            if (withNext + Tail(MakeCut(k + 1, full, cap, file, fileError, tooCostly, false)).Length > cap) break;
+            if (withNext + tail > cap) break;
             used = withNext;
             k++;
         }
@@ -102,14 +104,6 @@ internal sealed record TypedDocument<THead, TRow>(
                 throw new InvalidOperationException($"{typeof(THead).Name}.{p.Name} reuses an envelope member name");
             Envelope.Raw(sb, p.Name, p.Value.GetRawText());
         }
-    }
-
-    /// <summary>The first <paramref name="k"/> rows, one per line, as they are written.</summary>
-    static int RowsLength(IReadOnlyList<string> rows, int k)
-    {
-        int n = 0;
-        for (int i = 0; i < k; i++) n += (i == 0 ? 1 : 2) + rows[i].Length;
-        return n;
     }
 
     string Close(StringBuilder sb, IReadOnlyList<string> rows, int k, Cut? cut)

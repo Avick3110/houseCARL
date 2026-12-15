@@ -52,13 +52,24 @@ internal sealed record Envelope(bool Ok, OrderStamp? Stamp, IReadOnlyList<Note> 
     {
         sb.Append('{');
         Member(sb, "ok", Ok, first: true);
-        Member(sb, "epoch", Stamp?.Epoch);
-        if (Stamp is { Degraded: true } s)
-            Member(sb, "excluded_plugins", s.ExcludedPlugins.Select(PluginName.Of).ToList());
+        WriteStamp(sb, Stamp);
+        Member(sb, "notes", NotesOf(lead, Stamp, Notes));
+    }
+
+    /// <summary><c>epoch</c>, and <c>excluded_plugins</c> beside it when the build lost plugins: every answer and error.</summary>
+    internal static void WriteStamp(StringBuilder sb, OrderStamp? stamp)
+    {
+        Member(sb, "epoch", stamp?.Epoch);
+        if (stamp is { Degraded: true } s) Member(sb, "excluded_plugins", s.ExcludedPlugins.Select(PluginName.Of).ToList());
+    }
+
+    /// <summary>The notes in their one order: the lead, the degraded-order note, the answer's own.</summary>
+    internal static List<Note> NotesOf(IReadOnlyList<Note> lead, OrderStamp? stamp, IReadOnlyList<Note> own)
+    {
         var notes = lead.ToList();
-        if (Stamp?.Note is { } degraded) notes.Add(Sentences.OrderDegraded.Note(("text", degraded)));
-        notes.AddRange(Notes);
-        Member(sb, "notes", notes);
+        if (stamp?.Note is { } degraded) notes.Add(Sentences.OrderDegraded.Note(("text", degraded)));
+        notes.AddRange(own);
+        return notes;
     }
 
     /// <summary>The member names the envelope owns; a tool's head may not reuse one.</summary>
@@ -73,6 +84,6 @@ internal sealed record Envelope(bool Ok, OrderStamp? Stamp, IReadOnlyList<Note> 
     internal static void Raw(StringBuilder sb, string name, string json, bool first = false)
     {
         if (!first) sb.Append(',');
-        sb.Append(JsonSerializer.Serialize(name, ResultJson.Options)).Append(':').Append(json);
+        sb.Append('"').Append(name).Append("\":").Append(json);   // member names are snake_case ASCII, nothing to escape
     }
 }
