@@ -117,6 +117,16 @@ public sealed class RemoveAnswerTests : IClassFixture<WriteSurfaceWorld>
         Assert.Equal((ErrorCodes.AcknowledgeWithoutInPlace, "acknowledge"), (e.Code, e.Input));
     }
 
+    // probe: a runtime FormID refused at the write door rides under its own code, the plugin form in its text
+    [Fact]
+    public void ARuntimeFormIdIsCodedApartFromAMalformedOne()
+    {
+        var runtime = "00" + _w.SubjectFid[..6];   // the master loads first
+        var e = TypedResult.Error(RemoveTools.Remove(_w.Svc, formids: new[] { runtime }, into: "X.esp"));
+        Assert.Equal((ErrorCodes.FormidRuntimeRefused, runtime), (e.Code, e.Input));
+        Assert.Contains(_w.SubjectFid, e.Text);
+    }
+
     // probe: a result artifact (the file a cut writes) does not drive a removal: refused under its code, naming the file
     [Fact]
     public void AResultArtifactIsRefusedNamingTheFile()

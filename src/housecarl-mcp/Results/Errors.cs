@@ -43,6 +43,7 @@ internal static class ErrorCodes
     internal const string FormidsEmpty = "formids_empty";
     internal const string FormidsArtifactRefused = "formids_artifact_refused";
     internal const string FormidMalformed = "formid_malformed";
+    internal const string FormidRuntimeRefused = "formid_runtime_refused";
     internal const string RecordNotCarried = WritePatchBuilder.NotCarriedCode;
     internal const string PatchUnresolved = "patch_unresolved";
     internal const string InPlaceTargetInactive = "in_place_target_inactive";
